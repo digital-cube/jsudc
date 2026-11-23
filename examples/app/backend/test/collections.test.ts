@@ -16,17 +16,23 @@ import {
 } from "@jsudc/server";
 import { makeSource, PostgresJsonbSource, seedCollection } from "@jsudc/server/postgres";
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { COLLECTIONS_DIR } from "../src/config.js";
+import { openTasksDb, TASKS_DATABASE } from "../src/tasks/db.js";
 import { useTestDb } from "./helpers.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "http");
 const fixtures = (name: string) => join(import.meta.dirname, "fixtures", name);
 // `describe` of a Postgres collection reads its schema revisions.
 const { db } = useTestDb();
+// The SQLite example's collections need their file: an empty one in memory will do here.
+const tasksDb = openTasksDb(":memory:");
+afterAll(() => tasksDb.close());
 
 function serve(dir: string, env: Record<string, string | undefined> = {}) {
-  const registry = loadRegistry(dir, (a) => makeSource(a, { db, env }));
+  const registry = loadRegistry(dir, (a) =>
+    makeSource(a, { db, env, sqlite: { [TASKS_DATABASE]: tasksDb } }),
+  );
   const dispatcher = createDispatcher(registry, { log: { error: vi.fn() } });
   const call = async <T>(action: string, payload: unknown) => {
     const res = await dispatcher.dispatch({ kind: `udc.${action}`, id: "t", payload });
@@ -55,6 +61,9 @@ describe("the demo collections in the registry", () => {
       "org",
       "quakes",
       "repos",
+      "task_boards",
+      "task_columns",
+      "tasks",
       "tickets",
     ]);
     // The appointments and the metrics are generated at seed time, around the day it runs;
@@ -70,6 +79,9 @@ describe("the demo collections in the registry", () => {
       "metrics",
       "quakes",
       "repos",
+      "task_boards",
+      "task_columns",
+      "tasks",
     ]);
     expect(Object.fromEntries(assets.map((a) => [a.name, a.source.kind]))).toMatchObject({
       companies: "postgres_jsonb",
@@ -82,6 +94,9 @@ describe("the demo collections in the registry", () => {
       mail_folders: "postgres_table",
       mail_messages: "postgres_table",
       mail_audit: "postgres_table",
+      tasks: "sqlite_table",
+      task_columns: "sqlite_table",
+      task_boards: "sqlite_table",
     });
     const tickets = assets.find((a) => a.name === "tickets");
     expect(tickets?.view.default_renderer).toBe("kanban");

@@ -1,0 +1,67 @@
+# The SQLite example: the demo user's tasks as a kanban board and a table.
+# Everything here is the same view.yaml a Postgres collection has: the source
+# is a table of a SQLite file (source.yaml), and nothing on screen differs.
+default_renderer: kanban
+available_renderers: [kanban, table]
+pagination: infinite
+page_size_default: 50
+
+# The table opens by due date, the undated last, then by title (0.6.0): the
+# first `list` carries this sort. A sort the user clicks replaces it. The board
+# orders by `position` itself.
+default_sort: [{field: due}, {field: title}]
+
+kanban_options:
+  # Columns: rows of `task_columns` whose board_id is the board on screen, by position.
+  bucket_collection: task_columns
+  bucket_filter_field: board_id
+  bucket_order_field: position
+  bucket_label_field: name
+  bucket_color_field: color
+  # Cards: the user's tasks on that board (board_id), in a column (column_id), by position.
+  ticket_board_field: board_id
+  ticket_bucket_field: column_id
+  ticket_order_field: position
+  card:
+    title_field: title
+    body_field: notes
+    priority_field: priority
+    due_field: due
+  cards:
+    title_lines: 2
+    body_lines: 2
+    show_priority_left_border: true
+    density: comfortable
+  buckets:
+    show_count: true
+    show_add_ticket_button: true
+    min_width_px: 280
+  board:
+    extendable_with_buckets: false
+    buckets_sortable: false
+
+# `notes` is the card's body on the board; in the table it is `hidden: true`
+# (0.6.0): not a column, but in the schema and in every row, so the search box
+# still matches it. `position` is the board's business, so it is hidden too.
+columns:
+  - {field: title, pin: left, editable: true, width: 280}
+  - {field: column_id, width: 120}
+  - {field: board_id, width: 120}
+  - {field: priority, editable: true, width: 110}
+  - {field: due, editable: true, width: 130}
+  - {field: notes, hidden: true}
+  - {field: position, hidden: true}
+
+search:
+  fields: [title, notes]
+  placeholder: Search title or notes
+  case_insensitive: true
+
+filters:
+  - field: priority
+    kind: select
+    label: Priority
+    options: [low, normal, high]
+
+filterable:
+  fields: [title, priority, due, column_id, board_id]

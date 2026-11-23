@@ -11,6 +11,8 @@
  * get the generated folders and messages of every demo user (src/mail/seed.ts),
  * and each user's long "Newsletters" folder whenever they have none yet, even
  * without --reset (so a deploy adds it without reseeding anything else).
+ * The SQLite example's file (TASKS_DB, else backend/data/tasks.db) is migrated
+ * and gets its boards, columns and tasks (src/tasks/db.ts); --db does not move it.
  */
 import { parseArgs } from "node:util";
 import { readCollectionAssets } from "@jsudc/server";
@@ -21,6 +23,7 @@ import { COLLECTIONS_DIR, config } from "../config.js";
 import { seedMail, seedNewsletters } from "../mail/seed.js";
 import { MAIL_COLLECTIONS } from "../mail/users.js";
 import { seedRowsFor } from "../seed-rows.js";
+import { migrateTasks, openTasksDb, seedTasks, TASK_COLLECTIONS } from "../tasks/db.js";
 
 const { values } = parseArgs({
   options: {
@@ -55,7 +58,8 @@ const assets = readCollectionAssets(COLLECTIONS_DIR).filter(
     (values.collection === undefined || a.name === values.collection),
 );
 const mail = values.collection === undefined || MAIL_COLLECTIONS.has(values.collection);
-if (assets.length === 0 && !mail)
+const tasks = values.collection === undefined || TASK_COLLECTIONS.has(values.collection);
+if (assets.length === 0 && !mail && !tasks)
   throw new Error(`no collection to seed (${values.collection ?? "none found"})`);
 
 const today = seedToday();
@@ -77,6 +81,20 @@ try {
         ? `${where}.${res.table}: already has rows, left alone (use --reset to reseed)`
         : `${where}.${res.table}: ${res.inserted} rows, schema revision 1 ${res.revision}`,
     );
+  }
+  if (tasks) {
+    const tasksDb = openTasksDb(config.tasksDb);
+    try {
+      await migrateTasks(tasksDb);
+      const res = await seedTasks(tasksDb, { reset: values.reset });
+      console.log(
+        res.skipped
+          ? `${config.tasksDb}: already has rows, left alone (use --reset to reseed)`
+          : `${config.tasksDb}: ${res.boards} boards, ${res.columns} columns, ${res.tasks} tasks`,
+      );
+    } finally {
+      tasksDb.close();
+    }
   }
   if (mail) {
     const res = await seedMail(handle.db, { today, reset: values.reset });

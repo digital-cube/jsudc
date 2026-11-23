@@ -501,7 +501,9 @@ function onEvent(w, ev) {
 
 async function runWorker(w) {
   const out = w.workers > 1 ? createWriteStream(w.logFile) : null;
-  const seedCmd = `SEED_TODAY=${SEED_TODAY} npm run seed --silent -w @jsudc/backend -- --reset --db ${w.db}`;
+  // The SQLite example's file: one per worker too, beside the run's temp files.
+  const tasksDb = join(E2E_TMPDIR, `tasks-w${w.index}.db`);
+  const seedCmd = `SEED_TODAY=${SEED_TODAY} TASKS_DB=${JSON.stringify(tasksDb)} npm run seed --silent -w @jsudc/backend -- --reset --db ${w.db}`;
   try {
     say(out, `worker ${w.index}: ${w.keys.length} spec files, database ${redact(w.db)}`);
     if (await ensureDatabase(w.db)) say(out, `created ${databaseName(w.db)}`);
@@ -513,7 +515,7 @@ async function runWorker(w) {
     );
     say(
       out,
-      `seeding every collection (200 companies, 3 boards, 15 buckets, 60 tickets, ~640 appointments around ${SEED_TODAY}, 80 comments, 134 org nodes, 8,640 metrics ending at its noon)`,
+      `seeding every collection (200 companies, 3 boards, 15 buckets, 60 tickets, ~640 appointments around ${SEED_TODAY}, 80 comments, 134 org nodes, 8,640 metrics ending at its noon, 36 SQLite tasks)`,
     );
     await run("sh", ["-c", seedCmd], {}, out);
 
@@ -528,6 +530,7 @@ async function runWorker(w) {
         env: {
           ...process.env,
           DATABASE_URL: w.db,
+          TASKS_DB: tasksDb,
           PORT: String(w.backendPort),
           LOG_LEVEL: "warn",
           UDC_HTTP_FIXTURES: HTTP_FIXTURES,
@@ -590,6 +593,8 @@ async function runWorker(w) {
             ...process.env,
             // Specs that edit rows reseed first, so each spec file starts from the same 200 rows.
             E2E_SEED_CMD: `cd ${JSON.stringify(ROOT)} && ${seedCmd}`,
+            // tasks.cy.ts writes the file as "another program" would (cy.task tasksSql).
+            TASKS_DB: tasksDb,
             E2E_EVENTS_FILE: w.eventsFile,
             ...(display !== null ? { DISPLAY: `:${display}` } : {}),
           },

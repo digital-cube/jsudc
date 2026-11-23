@@ -4,9 +4,16 @@ import { COLLECTIONS_DIR, config } from "./config.js";
 import { registerMailActions } from "./mail/actions.js";
 import { type DemoCtx, demoContext, demoRowScope } from "./mail/context.js";
 import { exampleSource } from "./sources.js";
+import { migrateTasks, openTasksDb, seedTasks, TASKS_DATABASE } from "./tasks/db.js";
 
 const handle = connect(config.databaseUrl);
-// Each collection's source.yaml picks its source: Postgres (the default), files on disk, the net;
+// The SQLite example (src/tasks/db.ts): one file, opened once, shared by its three collections.
+// `watch` polls its data_version, so a write by another process (the seed CLI, `sqlite3`)
+// reaches the change feed too. Migrated at startup; an empty file gets the seed.
+const tasksDb = openTasksDb(config.tasksDb, { watch: true });
+await migrateTasks(tasksDb);
+await seedTasks(tasksDb);
+// Each collection's source.yaml picks its source: Postgres (the default), SQLite, files on disk, the net;
 // the mailbox collections are registered in code (src/mail/sources.ts).
 // An http_api source logs every upstream call: the journal shows how often OpenSky is asked.
 const sourceLog = {
@@ -15,7 +22,13 @@ const sourceLog = {
 };
 // The library reads no environment of its own: the UDC_* overrides and the credentials come from here.
 const registry = loadRegistry(COLLECTIONS_DIR, (asset, reg) =>
-  exampleSource(asset, { db: handle.db, registry: reg, log: sourceLog, env: process.env }),
+  exampleSource(asset, {
+    db: handle.db,
+    sqlite: { [TASKS_DATABASE]: tasksDb },
+    registry: reg,
+    log: sourceLog,
+    env: process.env,
+  }),
 );
 
 // Dispatcher failures go to Fastify's logger, which exists once the app does.
@@ -40,6 +53,7 @@ const app = await buildApp({
 app.addHook("onClose", async () => {
   await changes.close();
   await handle.close();
+  tasksDb.close();
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void app.close().then(() => process.exit(0)));

@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "seed": "tsx src/cli/seed.ts",
     "seed:test": "tsx src/cli/seed.ts --reset --test",
+    "tasks:db": "tsx src/cli/tasks-db.ts",
     "generate:companies": "tsx scripts/generate-companies.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

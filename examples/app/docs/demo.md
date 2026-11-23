@@ -11,7 +11,7 @@ nvm use
 npm ci                      # installs @jsudc/* from npmjs.org, already built
 npm run db:setup
 npm run db:migrate -w @jsudc/backend   # once after pulling: new tables (0003 appointments … 0005 metrics, 0006 the mailbox, 0007 its full-text index)
-npm run seed -- --reset     # 200 companies (with lat / lng), 3 boards / 15 buckets / 60 tickets, ~640 appointments around today, 30 days of metrics up to now, 3 mailboxes of 300 messages plus 5,000 newsletters each
+npm run seed -- --reset     # 200 companies (with lat / lng), 3 boards / 15 buckets / 60 tickets, ~640 appointments around today, 30 days of metrics up to now, 3 mailboxes of 300 messages plus 5,000 newsletters each, 36 SQLite tasks
 npm run dev                 # backend :5100 + Vite (it prints its port)
 ```
 
@@ -763,6 +763,73 @@ Things to know in 0.5.0:
 - **Search and "all that match".** While a source search is typed, the bar
   offers no "Select all that match": `mutate_many` by filter cannot carry the
   search text, so only the loaded rows can be selected.
+
+## SQLite: `tasks`, a board over a file, no database server
+
+The same board and table, served from a SQLite file instead of Postgres
+(`@jsudc/*` 0.8.0): `backend/data/tasks.db` (`TASKS_DB` moves it). The server
+opens the file once with `openNodeSqlite` from `@jsudc/server/sqlite`
+(`node:sqlite`, built into Node 24, no native addon) and registers it as
+`SourceDeps.sqlite.tasks`; three collections say `kind: sqlite_table` in their
+`source.yaml` and read and write its tables.
+
+| part | where | what it demonstrates |
+|---|---|---|
+| the file, its migrations and seed | `backend/src/tasks/db.ts`, `npm run tasks:db` | one `SqliteDatabase` per file; migrations numbered by `PRAGMA user_version`, each in one transaction; `sqliteVersionTriggerSql` on every table, so a writer that does not bump `version` gets it bumped |
+| `task_boards`, `task_columns`, `tasks` | `backend/collections/task*/source.yaml` | `sqlite_table` with `database: tasks`, `table`, `version_column`; uuid TEXT ids; lookups between them (`board_id`, `column_id`) |
+| the board | `tasks/view.yaml` (`kanban_options`) | the same kanban as `tickets`: columns are rows of `task_columns`, cards are ordered by `position`; a drop between two equal positions calls `reindex` first |
+| rows per user | `USER_COLLECTIONS` in `backend/src/mail/users.ts` | the mailbox's row scope on a SQLite table: `owner = <user>` in the SQL of every statement, `owner` absent from `describe` and from every row, no user → signed out |
+| the table | `tasks/view.yaml` | `default_sort: [{field: due}, {field: title}]` (the undated last); `notes` and `position` are `hidden: true` |
+| live | `openTasksDb(…, { watch: true })` in `backend/src/main.ts` | the change feed: a change through the server reaches every open board at once; a write by another process (the `sqlite3` shell, `npm run tasks:db -- --reset`) within a second (`PRAGMA data_version`) |
+
+The server migrates the file at startup and seeds it when it is empty, so
+`npm run dev` needs nothing more. To start over:
+
+```sh
+npm run tasks:db -w @jsudc/backend -- --reset   # 2 boards (Home, Work), 3 columns each, 12 tasks per demo user
+npm run seed -- --reset                          # does the same, with everything else
+```
+
+Open **Views → Tasks board (SQLite)** (`/udc/tasks?tab=kanban`).
+
+1. **Ana's board.** The header says *Ana*: the *Home* board shows her six
+   home tasks in *To do*, *Doing* and *Done*, the priority as the card's left
+   border, the due date at its foot. The board switcher has *Work*.
+2. **Another user.** Switch to *Marko*: the same titles, but his rows (each
+   user is seeded alike). Choose *Nobody*: the board says you are signed out.
+3. **Drag.** Back as Ana, drag *Book the dentist* to *Doing*. One `mutate`
+   writes its `column_id` and a `position` between its new neighbours. Open a
+   second tab on the same board first: the card moves there as well, without
+   a reload (the change feed).
+4. **Out of numbers.** Two cards with the same `position` leave no number
+   between them. The board then asks for `reindex` (one transaction
+   renumbers that column, Ana's cards only, at 100, 200, …) and retries the
+   move. `frontend/cypress/e2e/tasks.cy.ts` forces it.
+5. **The table.** The *Table* tab: by due date, the undated last; no *Notes*
+   or *Position* column, yet the search box finds a word of the notes. Edit a
+   title in place.
+6. **Another program.** With the board open, write the file from a shell:
+
+   ```sh
+   sqlite3 backend/data/tasks.db "UPDATE task SET title = 'Edited in sqlite3' WHERE title = 'Book the dentist' AND owner = 'ana'"
+   ```
+
+   Within a second the card says so. The trigger bumped its `version`, so a
+   save from a screen that still had the old title is refused as a conflict
+   instead of overwriting it.
+
+Over HTTP, the same scope as the mailbox:
+
+```sh
+curl -s localhost:5100/udc/list -H 'content-type: application/json' -H 'x-demo-user: ana' \
+  -d '{"collection":"tasks","sort":[{"field":"due"}],"page":{"limit":2}}'
+# Ana's two tasks due first; no owner field; "total":12
+```
+
+A host's own tests can stand up the same thing without Postgres:
+`@jsudc/server/testing` (`openTestApp`: a `:memory:` database, the DDL, the
+collection directories, a ready app) is in the server's next release.
+`backend/test/tasks.test.ts` does it by hand today, on a `:memory:` file.
 
 ## What is behind it
 

@@ -27,6 +27,12 @@ export const MAIL_COLLECTIONS: ReadonlySet<string> = new Set([
   "mail_audit",
 ]);
 
+/**
+ * The collections held to the demo user (`owner = <user>`) and refused without
+ * one: the mailbox, and the SQLite example's tasks (src/tasks/db.ts).
+ */
+export const USER_COLLECTIONS: ReadonlySet<string> = new Set([...MAIL_COLLECTIONS, "tasks"]);
+
 export function demoUser(id: unknown): DemoUser | undefined {
   return typeof id === "string" ? DEMO_USERS.find((u) => u.id === id) : undefined;
 }

@@ -1,5 +1,7 @@
 import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { defineConfig } from "cypress";
 
 /** One JSON line per spec event for `scripts/e2e.mjs`, which owns the progress file. */
@@ -21,7 +23,7 @@ export default defineConfig({
     screenshotOnRunFailure: true,
     defaultCommandTimeout: 8000,
     retries: { runMode: 1, openMode: 0 },
-    setupNodeEvents(on) {
+    setupNodeEvents(on, config) {
       on("before:spec", (spec) => report({ event: "start", spec: spec.relative }));
       on("after:spec", (spec, results) =>
         report({
@@ -39,6 +41,33 @@ export default defineConfig({
           const cmd = process.env.E2E_SEED_CMD;
           if (cmd) execSync(cmd, { stdio: "inherit", timeout: 120_000 });
           return Boolean(cmd);
+        },
+        // The SQLite example (tasks.cy.ts). `npm run e2e` sets TASKS_DB, each worker's own file;
+        // without it both are no-ops, so `cypress open` never rewrites the dev file.
+        tasksReset() {
+          const file = process.env.TASKS_DB;
+          if (file) {
+            execSync("npx tsx src/cli/tasks-db.ts --reset", {
+              cwd: join(config.projectRoot, "..", "backend"),
+              env: { ...process.env, TASKS_DB: file },
+              stdio: "inherit",
+              timeout: 60_000,
+            });
+          }
+          return Boolean(file);
+        },
+        // SQL on the file from a connection of its own: "another program" writing it.
+        tasksSql(sql: string) {
+          const file = process.env.TASKS_DB;
+          if (!file) return false;
+          const db = new DatabaseSync(file);
+          try {
+            db.exec("PRAGMA busy_timeout = 5000");
+            db.exec(sql);
+          } finally {
+            db.close();
+          }
+          return true;
         },
       });
     },

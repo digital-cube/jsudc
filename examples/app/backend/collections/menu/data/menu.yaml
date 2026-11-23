@@ -83,6 +83,11 @@
       translation_key: MENU_VIEW_MAIL
       icon: lucide:messages-square
       url: /mail
+    # The SQLite example: a board over a table of backend/data/tasks.db, the user's own tasks.
+    - code: TASKS_KANBAN
+      translation_key: MENU_VIEW_TASKS
+      icon: lucide:kanban
+      url: /udc/tasks?tab=kanban
 
 # The collections that ship a README, straight to their Doc tab.
 - code: DOCS
@@ -125,6 +130,10 @@
       translation_key: COLLECTIONS_MENU
       icon: lucide:file-text
       url: /udc/menu?tab=doc
+    - code: DOC_TASKS
+      translation_key: COLLECTIONS_TASKS
+      icon: lucide:file-text
+      url: /udc/tasks?tab=doc
     - code: DOC_MAIL_MESSAGES
       translation_key: COLLECTIONS_MAIL_MESSAGES
       icon: lucide:file-text

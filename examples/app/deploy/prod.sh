@@ -146,8 +146,9 @@ main() {
   local vhost_before="" vhost_after=""
   [[ -f "$VHOST_SRC" ]] && vhost_before="$(sha256sum <"$VHOST_SRC")"
   git -C "$SRC" checkout --quiet --force --detach "$REF"
-  # -x also removes ignored files: keep the installed deps and the credentials.
-  git -C "$SRC" clean --quiet -ffdx -e node_modules -e backend/.env
+  # -x also removes ignored files: keep the installed deps, the credentials and the SQLite
+  # example's file (backend/data/tasks.db, its rows are the demo users' edits).
+  git -C "$SRC" clean --quiet -ffdx -e node_modules -e backend/.env -e backend/data
   [[ -f "$VHOST_SRC" ]] && vhost_after="$(sha256sum <"$VHOST_SRC")"
   local sha
   sha="$(git -C "$SRC" rev-parse --short=7 HEAD)"
