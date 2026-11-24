@@ -826,10 +826,29 @@ curl -s localhost:5100/udc/list -H 'content-type: application/json' -H 'x-demo-u
 # Ana's two tasks due first; no owner field; "total":12
 ```
 
-A host's own tests can stand up the same thing without Postgres:
-`@jsudc/server/testing` (`openTestApp`: a `:memory:` database, the DDL, the
-collection directories, a ready app) is in the server's next release.
-`backend/test/tasks.test.ts` does it by hand today, on a `:memory:` file.
+A host's own tests can stand up the same thing without Postgres, with
+`@jsudc/server/testing` (since `@jsudc/server` 0.9.0). `openTestApp` opens a
+`:memory:` database, runs the DDL, registers the collection directories over
+it and answers a ready app. `backend/test/tasks.test.ts` is built on it:
+
+```ts
+const t = await openTestApp<DemoCtx>({
+  collections,                  // a temp dir with copies of the three task* collections
+  database: TASKS_DATABASE,     // "tasks", as `database:` in their source.yaml
+  ddl: TASK_MIGRATIONS,
+  dispatcher: { rowScope: demoRowScope },
+  context: demoContext,
+});
+await seedTasks(t.db);
+const res = await t.call("list", { collection: "tasks" }, { "x-demo-user": "ana" });
+// res.kind === "udc.list.ok", res.payload.total === 12
+```
+
+Every request goes over HTTP (`app.inject`), with the same `context` and row
+scope as `backend/src/main.ts`: a request with no demo user gets
+`forbidden` / `unauthenticated`, as in the browser. The collection directory is
+a copy because `backend/collections` also holds collections that need Postgres
+or the network, and the loader takes real directories (a symlink is skipped).
 
 ## What is behind it
 
@@ -838,7 +857,8 @@ collection directories, a ready app) is in the server's next release.
   `@jsudc/server` and `@jsudc/react` are the server machinery and the data view.
   What you are looking at is the example: `backend/` (the collections, their
   tables, migrations and generators) and `frontend/` (the shell and its strings)
-  depend on the three from npmjs.org (all `^0.8.0`) and import their built
+  depend on the three from npmjs.org (`@jsudc/core` and `@jsudc/react`
+  `^0.8.0`, `@jsudc/server` `^0.9.0`) and import their built
   `dist`, as an outside project would.
 - One endpoint, `POST /udc/:action`, serves `describe`, `list`, `mutate`,
   `schema.*`, `reindex`, `tree.reparent` and `source.read`. The new column shows up because `describe` derives a column for

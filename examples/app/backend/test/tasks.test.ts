@@ -1,21 +1,19 @@
 /**
- * The SQLite example (src/tasks/db.ts, collections tasks / task_columns / task_boards):
- * the migrations and the seed on a `:memory:` file, then the three collections made by
- * the library's `makeSource` over it and served by the dispatcher with the example's
- * row scope — no database server involved.
+ * The SQLite example (src/tasks/db.ts, collections tasks / task_columns / task_boards),
+ * stood up by `@jsudc/server/testing`: a `:memory:` database with the example's
+ * migrations as DDL, the three collection directories, and a ready app with the
+ * example's `context` and row scope — then everything goes through HTTP, with the
+ * `x-demo-user` header the frontend sends. No database server involved.
  */
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { DescribeResponse, ListResponse, Row } from "@jsudc/core";
-import {
-  type CollectionRegistry,
-  createDispatcher,
-  loadRegistry,
-  readCollectionAssets,
-  type SqliteDatabase,
-} from "@jsudc/server";
-import { makeSource } from "@jsudc/server/postgres";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readCollectionAssets, type SqliteDatabase } from "@jsudc/server";
+import { openTestApp, type TestApp } from "@jsudc/server/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COLLECTIONS_DIR } from "../src/config.js";
-import { demoRowScope } from "../src/mail/context.js";
+import { type DemoCtx, demoContext, demoRowScope } from "../src/mail/context.js";
 import {
   migrateTasks,
   openTasksDb,
@@ -27,40 +25,53 @@ import {
   TASKS_DATABASE,
 } from "../src/tasks/db.js";
 
+let collections: string;
+let t: TestApp;
 let db: SqliteDatabase;
-let registry: CollectionRegistry;
 
 beforeAll(async () => {
-  db = openTasksDb(":memory:");
-  await migrateTasks(db);
-  await seedTasks(db);
-  // Only the SQLite collections: the rest of the directory needs Postgres or the net.
-  registry = loadRegistry(COLLECTIONS_DIR, (a, reg) =>
-    TASK_COLLECTIONS.has(a.name)
-      ? makeSource(a, { registry: reg, sqlite: { [TASKS_DATABASE]: db } })
-      : null,
-  );
-});
-afterAll(() => db?.close());
-
-function as(user: string | null) {
-  const dispatcher = createDispatcher<{ user: string | null }>(registry, {
-    log: { error: vi.fn() },
-    rowScope: demoRowScope,
+  // A directory with the three SQLite collections only: the rest of COLLECTIONS_DIR
+  // needs Postgres or the net. Copies, not symlinks: the loader takes directories.
+  collections = mkdtempSync(join(tmpdir(), "jsudc-tasks-"));
+  for (const name of TASK_COLLECTIONS)
+    cpSync(join(COLLECTIONS_DIR, name), join(collections, name), { recursive: true });
+  t = await openTestApp<DemoCtx>({
+    collections,
+    database: TASKS_DATABASE,
+    ddl: TASK_MIGRATIONS,
+    dispatcher: { rowScope: demoRowScope },
+    context: demoContext,
   });
+  db = t.db;
+  await seedTasks(db);
+});
+afterAll(async () => {
+  await t?.close();
+  if (collections) rmSync(collections, { recursive: true, force: true });
+});
+
+/** `POST /udc/<action>` as a demo user (`null`: no header); the payload of an `.ok`, or throws with the error's. */
+function as(user: string | null) {
   return async <T>(action: string, payload: unknown): Promise<T> => {
-    const res = await dispatcher.dispatch({ kind: `udc.${action}`, id: "t", payload }, { user });
+    const res = await t.call<T>(action, payload, user ? { "x-demo-user": user } : {});
     if (!res.kind.endsWith(".ok")) throw new Error(JSON.stringify(res.payload));
-    return res.payload as T;
+    return res.payload;
   };
 }
 
 describe("the tasks file", () => {
-  it("migrates once: a second run has nothing to do", async () => {
-    expect(await migrateTasks(db)).toEqual({
-      from: TASK_MIGRATIONS.length,
-      to: TASK_MIGRATIONS.length,
-    });
+  it("migrates a new file once: a second run has nothing to do", async () => {
+    // The migrator on a file of its own: the test app ran the same SQL as plain DDL.
+    const fresh = openTasksDb(":memory:");
+    try {
+      expect(await migrateTasks(fresh)).toEqual({ from: 0, to: TASK_MIGRATIONS.length });
+      expect(await migrateTasks(fresh)).toEqual({
+        from: TASK_MIGRATIONS.length,
+        to: TASK_MIGRATIONS.length,
+      });
+    } finally {
+      fresh.close();
+    }
   });
 
   it("seeds an empty file only, and everything again with reset", async () => {
@@ -88,14 +99,18 @@ describe("the tasks file", () => {
 
 describe("the tasks collections", () => {
   it("are sqlite_table collections of the tasks file; the board reads fields that exist", () => {
-    const assets = readCollectionAssets(COLLECTIONS_DIR).filter((a) =>
-      TASK_COLLECTIONS.has(a.name),
-    );
+    const assets = readCollectionAssets(collections);
     expect(assets.map((a) => [a.name, a.source.kind])).toEqual([
       ["task_boards", "sqlite_table"],
       ["task_columns", "sqlite_table"],
       ["tasks", "sqlite_table"],
     ]);
+    expect(
+      t.registry
+        .list()
+        .map((c) => c.name)
+        .sort(),
+    ).toEqual(["task_boards", "task_columns", "tasks"]);
     const tasks = assets.find((a) => a.name === "tasks");
     const columns = assets.find((a) => a.name === "task_columns");
     const opts = tasks?.view.kanban_options;
@@ -118,19 +133,33 @@ describe("the tasks collections", () => {
     expect(d.capabilities).toMatchObject({ mutate: true, reindex: true });
   });
 
-  it("each user lists their own twelve tasks; nobody lists none", async () => {
+  it("each user lists their own twelve tasks", async () => {
     for (const user of ["ana", "marko", "jelena"]) {
       const res = await as(user)<ListResponse>("list", {
         collection: "tasks",
         page: { limit: 100 },
       });
       expect(res.total).toBe(12);
-      const own = new Set(SEED_TASKS.filter((t) => t.owner === user).map((t) => t.id));
+      const own = new Set(SEED_TASKS.filter((s) => s.owner === user).map((s) => s.id));
       expect(res.rows.every((r) => own.has(r.__meta.id))).toBe(true);
       expect(res.rows[0]).not.toHaveProperty("owner");
     }
-    const none = await as(null)<ListResponse>("list", { collection: "tasks" });
-    expect(none.total).toBe(0);
+  });
+
+  it("without a known user the request is refused as unauthenticated", async () => {
+    const anonymous: Record<string, string>[] = [{}, { "x-demo-user": "nobody" }];
+    for (const headers of anonymous) {
+      const res = await t.call<{ code: string; details?: { reason?: string } }>(
+        "list",
+        { collection: "tasks" },
+        headers,
+      );
+      expect(res.kind).toBe("udc.list.err");
+      expect(res.payload).toMatchObject({
+        code: "forbidden",
+        details: { reason: "unauthenticated" },
+      });
+    }
   });
 
   it("an insert is pinned to the user; another user's task is not found", async () => {

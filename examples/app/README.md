@@ -187,8 +187,9 @@ workspace, `npm test` runs only that one.
 `backend/` depends on `@jsudc/core` and `@jsudc/server`, `frontend/` on
 `@jsudc/core` and `@jsudc/react`. They come **from npmjs.org**, like any other
 dependency: `backend/package.json` and `frontend/package.json` name `^0.8.0`
-for each (the three are released together; `^0.7.x` does not accept 0.8.0, and
-the `@jsudc/core` peer range of server and react is `^0.8.0`). `npm ci` downloads the published
+for core and react and `^0.9.0` for server (0.9.0 released server alone, with
+`@jsudc/server/testing`; the `@jsudc/core` peer range of server and react is
+still `^0.8.0`, and `^0.7.x` does not accept 0.8.0). `npm ci` downloads the published
 tarballs (already built, `dist` included) and `package-lock.json` pins their
 version and integrity. No GitHub credential is involved. `@jsudc/server` and
 `@jsudc/react` take `@jsudc/core` as a peer dependency, so npm installs a single
