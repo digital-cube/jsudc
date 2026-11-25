@@ -71,10 +71,14 @@ bulk_actions:
   - {kind: archive, label: Archive, icon: "lucide:archive"}
   - {kind: delete, label: Delete, icon: "lucide:trash-2", variant: destructive}
 
-# The same kinds for one row, in a "more" menu (also right-click, Shift+F10 or
-# "." on the active row), each only where its `when` holds for that row: no
-# "Mark read" on a read message, no "Archive" in the Archive.
-row_actions_display: menu
+# The same kinds for one row, each only where its `when` holds for that row:
+# no "Mark read" on a read message, no "Archive" in the Archive. `hover`
+# (0.8.1, the mail-list pattern): no action column; a hovered or focused row
+# shows a bar of round icon buttons over its trailing cells. Delete is
+# `placement: menu`, so it waits behind the bar's ⋮. Right-click, Shift+F10 or
+# "." on the active row open every action the row allows. On a device that
+# cannot hover the bar is the ⋮ column of `menu`.
+row_actions_display: hover
 row_action_defs:
   - kind: mark_read
     label: Mark read
@@ -90,4 +94,4 @@ row_action_defs:
     label: Archive
     icon: "lucide:archive"
     when: {field: folder_name, op: neq, value: Archive}
-  - {kind: delete, label: Delete, icon: "lucide:trash-2", variant: destructive}
+  - {kind: delete, label: Delete, icon: "lucide:trash-2", variant: destructive, placement: menu}

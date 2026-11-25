@@ -99,9 +99,11 @@ has what to click):
   page selected, "Select all that match" switches to the filter minus the
   unticked rows; the messages have no total (`total_count: false`), so it
   shows no number and the server reports what it changed.
-- **Row actions.** `row_action_defs` in a menu (`row_actions_display: menu`):
-  the dots, a right-click, Shift+F10 or `.`; each entry only where its `when`
-  holds (no *Mark read* on a read message, no *Archive* in the Archive).
+- **Row actions.** `row_action_defs` on hover (`row_actions_display: hover`):
+  a hovered row shows round icon buttons over its last cells, *Delete* waits
+  behind the ⋮ (`placement: menu`), and a right-click, Shift+F10 or `.` opens
+  them all; each only where its `when` holds (no *Mark read* on a read
+  message, no *Archive* in the Archive).
 - **A host action, typed end to end.** `mail.move_to_folder` is defined once
   with `defineHostAction` in `shared/` (the workspace `@jsudc/shared`, which
   both sides import), registered with `Dispatcher.register` in

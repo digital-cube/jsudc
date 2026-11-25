@@ -638,7 +638,7 @@ here the way a host such as a mail client would use it:
 |---|---|---|
 | the toolbar's **Select**, the checkboxes and the bulk bar | `mail_messages/view.yaml` (`multiselect`, `bulk_actions`), `MailPage.tsx` (`selectable`, `actions`) | selection (a range on shift-click, Space on the active row, the page); *Mark read* / *Mark unread* by `set` (a `mutate_many` update, no code); *Delete* built in (a confirmation, then `mutate_many` delete); *Archive* by a host handler (`actions={{ archive }}`) |
 | "Select all that match" | the same, on a folder | the selection by filter minus the unticked rows; `mail_messages` has `total_count: false`, so the offer and the bar carry no number and the result says what the server changed (`updated`) |
-| the dots at the end of each row | `row_action_defs`, `row_actions_display: menu` | row actions in a menu (also right-click, Shift+F10 or `.`), each where its `when` holds: no *Mark read* on a read message, no *Archive* in the Archive |
+| the buttons over the end of a hovered row | `row_action_defs`, `row_actions_display: hover`, `placement: menu` on *Delete* | row actions as a bar of round icon buttons on a hovered or focused row, with no column of their own; *Delete* behind the bar's ⋮; right-click, Shift+F10 or `.` open them all. Each where its `when` holds: no *Mark read* on a read message, no *Archive* in the Archive. A touch screen gets the ⋮ column of `menu` |
 | **Move to…** in the reading pane, and *Archive* | `shared/src/mail-actions.ts`, `backend/src/mail/actions.ts`, `MailPage.tsx` | a host action typed end to end: `defineHostAction` once in `@jsudc/shared`, `Dispatcher.register(moveToFolder, handler)` with the request context, `useUdcAction(moveToFolder)` in the browser. The handler reads the target folder under the caller's scope (another user's folder is `not_found`) and moves with one `mutate_many`, so the row scope, the audit and the feed all apply |
 | **Simulate incoming mail** and the *live* badge | `simulateIncoming` in the same files, `createChangeFeed()` in `backend/src/main.ts`, `DemoUserFeed` in `App.tsx` | the change feed: `UdcProvider changes`; a host's own write announced with `changes.notify("mail_messages", { op: "insert", ids, ctx })`, which only streams in that user's scope hear; `useUdcChanges` refreshes the folder counts, which the feed cannot know are derived from the messages |
 | the search box | migration `0007_mail_search.sql`, `MAIL_SEARCH` in `backend/src/mail/sources.ts` | search answered by the source: a generated `tsvector` (subject A, sender B, text C; `english` stemming) with a GIN index, the `postgres_table` `search` option (`match` and `rank`), `capabilities.search: "source"`; the box sends `search`, best match first |
@@ -669,11 +669,13 @@ the folder.
 
    ![All matching rows are selected](../frontend/public/screenshots/mail-select-all-matching.png)
 
-3. **A row's menu.** Without selecting anything, press the dots at the end of
-   an unread message (or right-click it, or Shift+F10 / `.` on the active
-   row): *Mark read*, *Archive*, *Delete*. On a read message the menu offers
-   *Mark unread* instead; in the Archive there is no *Archive*. *Mark read*
-   shows the message read at once and puts it back if the server refuses.
+3. **A row's actions.** Without selecting anything, move the mouse over an
+   unread message: round buttons for *Mark read* and *Archive* appear over the
+   end of the row, and a ⋮ that holds *Delete*. On a read message the bar
+   offers *Mark unread* instead; in the Archive there is no *Archive*.
+   Right-click the row (or Shift+F10 / `.` on the active row) for a menu of
+   every action it allows. *Mark read* shows the message read at once and puts
+   it back if the server refuses.
 
    ![The row menu of a read message](../frontend/public/screenshots/mail-row-menu.png)
 

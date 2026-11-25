@@ -3,8 +3,8 @@ import type { Row } from "@jsudc/core";
 /*
  * /mail on @jsudc/* 0.5.0: what the release adds, as the example uses it —
  * selection and the bulk bar (mark read / unread by `set`, archive by a host
- * handler, "select all that match" without a total), the row menu with
- * `when`, the typed host action `mail.move_to_folder` (useUdcAction), live
+ * handler, "select all that match" without a total), the row actions with
+ * `when` (a hover bar since 0.8.1), the typed host action `mail.move_to_folder` (useUdcAction), live
  * updates (the change feed; "simulate incoming mail"), the search answered by
  * the full-text index, and the 5,000-message Newsletters folder windowed.
  * The spec changes the mailbox, so it reseeds when it is done.
@@ -57,9 +57,34 @@ function scrollUntilLoaded(n: number, tries = 30) {
     });
 }
 
-function openMail(user: string, query = "") {
+/**
+ * The pointer the page sees. `row_actions_display: hover` (0.8.1) draws its bar only where
+ * `(hover: none)` is false and falls back to the ⋮ column of `menu` where it is true; what a
+ * test browser answers depends on how it was started, so a test that cares says which.
+ */
+function pointer(win: Window, canHover: boolean) {
+  const real = win.matchMedia.bind(win);
+  win.matchMedia = (q: string) =>
+    q === "(hover: none)"
+      ? ({
+          matches: !canHover,
+          media: q,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        } as MediaQueryList)
+      : real(q);
+}
+
+function openMail(user: string, query = "", canHover?: boolean) {
   cy.visit(`/mail${query}`, {
-    onBeforeLoad: (win) => win.localStorage.setItem("example:demo-user", user),
+    onBeforeLoad: (win) => {
+      win.localStorage.setItem("example:demo-user", user);
+      if (canHover !== undefined) pointer(win, canHover);
+    },
   });
   cy.get('[data-testid="mail-page"]').should("have.attr", "data-user", user);
   rows().should("have.length.at.least", 5);
@@ -142,8 +167,8 @@ describe("/mail on @jsudc/* 0.5.0", () => {
     });
   });
 
-  it("a row's menu offers only what its `when` allows; Mark read is a `set`", () => {
-    openMail("ana");
+  it("a row's hover bar offers only what its `when` allows; Mark read is a `set`", () => {
+    openMail("ana", "", true);
     folder("inbox").click();
     cy.get('[data-testid="mail-unread-only"]').click();
     // Wait for the unread-only page to replace the full one before picking a row.
@@ -155,24 +180,53 @@ describe("/mail on @jsudc/* 0.5.0", () => {
         );
       }
     });
+    // A hidden bar takes no pointer; the focus shows it as the mouse would (CSS :hover cannot
+    // be faked from a test), so each button is focused before it is clicked.
+    const bar = (id: string, kind: string) =>
+      row(id).find(`[data-testid="row-actions"] [data-testid="${kind}"]`);
     idsAt([1]).then(([id = ""]) => {
-      row(id).find('[data-testid="row-actions-more"]').click();
+      row(id).find('[data-testid="row-actions"]').should("have.attr", "data-display", "hover");
+      bar(id, "row-action-mark_read").should("exist");
+      bar(id, "row-action-archive").should("exist");
+      bar(id, "row-action-mark_unread").should("not.exist");
+      // Delete is `placement: menu`: not a button, it waits behind the bar's ⋮.
+      bar(id, "row-action-delete").should("not.exist");
+      bar(id, "row-actions-more").focus().click();
       cy.get('[data-testid="row-actions-menu"]').within(() => {
-        cy.get('[data-testid="row-action-item-mark_read"]').should("exist");
-        cy.get('[data-testid="row-action-item-mark_unread"]').should("not.exist");
-        cy.get('[data-testid="row-action-item-archive"]').should("exist");
-        cy.get('[data-testid="row-action-item-mark_read"]').click();
+        cy.get('[data-testid="row-action-item-delete"]').should("exist");
+        cy.get('[data-testid="row-action-item-mark_read"]').should("not.exist");
       });
+      cy.get("body").type("{esc}");
+      cy.get('[data-testid="row-actions-menu"]').should("not.exist");
+      bar(id, "row-action-mark_read").focus().click();
       udcAs<{ row: Row }>("ana", "read", { collection: "mail_messages", id }).then(({ row: r }) =>
         expect(r.seen).to.eq(true),
       );
       // Off "unread only", the same row now offers Mark unread and no Mark read.
       cy.get('[data-testid="mail-unread-only"]').click();
       row(id).find('[data-testid="unread-dot"]').should("have.attr", "data-unread", "false");
+      bar(id, "row-action-mark_unread").should("exist");
+      bar(id, "row-action-mark_read").should("not.exist");
+      // A right-click opens every action the row allows, the bar's and the ⋮'s.
       row(id).find('[data-testid="cell-subject"]').rightclick();
       cy.get('[data-testid="row-actions-menu"]').within(() => {
         cy.get('[data-testid="row-action-item-mark_unread"]').should("exist");
+        cy.get('[data-testid="row-action-item-archive"]').should("exist");
+        cy.get('[data-testid="row-action-item-delete"]').should("exist");
         cy.get('[data-testid="row-action-item-mark_read"]').should("not.exist");
+      });
+    });
+  });
+
+  it("a device that cannot hover gets the row menu behind the ⋮ instead of the bar", () => {
+    openMail("ana", "", false);
+    idsAt([0]).then(([id = ""]) => {
+      row(id).find('[data-testid="row-actions"]').should("have.attr", "data-display", "menu");
+      row(id).find('[data-testid="row-action-archive"]').should("not.exist");
+      row(id).find('[data-testid="row-actions-more"]').click();
+      cy.get('[data-testid="row-actions-menu"]').within(() => {
+        cy.get('[data-testid="row-action-item-archive"]').should("exist");
+        cy.get('[data-testid="row-action-item-delete"]').should("exist");
       });
     });
   });
