@@ -388,19 +388,26 @@ deploy/systemd/jsudc-dev.service             user unit running `npm run dev`; ~/
 ```
 
 Vite is on 5101, not 5173: podman's `rootlessport` holds 5170–5189 on this machine.
-The unit runs from the root checkout `/home/digital/work/jsudc` on `main` (never a
-worktree), with Node v24.19.0 from nvm hardcoded, and starts at boot through linger.
+The unit runs `npm run dev` from the root of the monorepo checkout
+`/home/digital/work/jsudc-monorepo` on `main` (never a worktree), with Node v24.19.0
+from nvm hardcoded, and starts at boot through linger. The example resolves
+`@jsudc/core`, `server` and `react` to the workspace packages (`packages/*/dist`).
+The commands run from the repository root:
 
-- `deploy/deploy.sh [--branch jsudc] [--reset-seed] [--no-merge]` — a normal deploy,
-  from the root checkout: `git merge --ff-only jsudc`, stop the unit, `npm ci`,
-  `npm run build` (the frontend), migrate, `npm run seed` (new collections only; `--reset-seed`
-  reseeds everything and loses edits made on the site), start the unit, then waits
-  for `/healthz` through nginx and lists one row of every database collection.
-- `deploy/install.sh [--dry-run]` — once, and again whenever the unit or the vhost
-  file is renamed or a link is lost: links both files into the checkout, removes the
-  old link `/etc/nginx/sites-enabled/jsudc.igor.digitalcube.work` if it is still
-  there, enables the unit, reloads nginx and checks linger. It refuses to run from
-  anywhere but `/home/digital/work/jsudc`.
+- `examples/app/deploy/deploy.sh [--branch origin/main] [--reset-seed] [--no-merge]` —
+  a normal deploy: `git fetch`, `git merge --ff-only origin/main` (or a local branch),
+  stop the unit, `npm ci` and `npm run build` at the root (the packages core → server,
+  react, then the example), migrate, `npm run seed` (new collections only;
+  `--reset-seed` reseeds everything and loses edits made on the site), start the
+  unit, then waits for `/healthz` through nginx and lists one row of every database
+  collection.
+- `examples/app/deploy/install.sh [--dry-run]` — once, and again whenever the unit
+  or the vhost file is renamed or a link is lost: links both files into the checkout,
+  copies `backend/.env` and `backend/data` over from the old checkout
+  `/home/digital/work/jsudc` (a clone of `jsudc-example`) when they are there and not
+  here, removes the old link `/etc/nginx/sites-enabled/jsudc.igor.digitalcube.work`
+  if it is still there, enables the unit, reloads nginx and checks linger. It refuses
+  to run from anywhere but `/home/digital/work/jsudc-monorepo`.
 
 ```sh
 systemctl --user restart jsudc-dev
@@ -409,11 +416,11 @@ journalctl --user -u jsudc-dev -f
 tail -f /var/log/nginx/examples.stage.jsudc.access.log /var/log/nginx/examples.stage.jsudc.error.log
 ```
 
-`DATABASE_URL` or `PORT` overrides, if ever needed, go into `backend/.env` in the
-root checkout (see [`backend/.env.example`](backend/.env.example)). The unit's own
+`DATABASE_URL` or `PORT` overrides, if ever needed, go into `examples/app/backend/.env`
+in the monorepo checkout (see [`backend/.env.example`](backend/.env.example)). The unit's own
 `Environment=` lines win over that file, though (the environment beats `.env`), so
 moving the backend off 5100 under the unit means editing `PORT` in
-`deploy/systemd/jsudc-dev.service` (and `UDC_PROXY_TARGET` for Vite's proxy).
+`examples/app/deploy/systemd/jsudc-dev.service` (and `UDC_PROXY_TARGET` for Vite's proxy).
 
 ## Deploy: examples.jsudc.dev (production)
 
@@ -430,44 +437,56 @@ edge (TLS)  ->  nginx :80 examples.jsudc.dev
                   POST /udc/*   ->  Fastify 127.0.0.1:5100   (GET /udc/<collection> is an app route -> /index.html)
                   /udc/files/blob, /healthz  ->  Fastify
                 Fastify: `npm start -w @jsudc/backend` under the user unit jsudc-prod,
-                         DATABASE_URL from src/backend/.env -> local Postgres, database jsudc
+                         DATABASE_URL from src/examples/app/backend/.env -> local Postgres, database jsudc
 
-deploy/prod.sh                            the deploy script, runs ON the VM as `digital`
-deploy/nginx/examples.jsudc.dev.conf      the vhost; /etc/nginx/sites-available/examples.jsudc.dev links to it
-deploy/systemd/jsudc-prod.service         the user unit; ~/.config/systemd/user/ links to it
+examples/app/deploy/prod.sh                         the deploy script, runs ON the VM as `digital`
+examples/app/deploy/nginx/examples.jsudc.dev.conf   the vhost; /etc/nginx/sites-available/examples.jsudc.dev links to it
+examples/app/deploy/systemd/jsudc-prod.service      the user unit; ~/.config/systemd/user/ links to it
 
 /home/digital/sites/examples.jsudc.dev/
-  src/                  the checkout, detached at origin/main; backend/.env (DATABASE_URL, mode 600) lives here
-  releases/<short sha>/ one built frontend/dist per commit, the last three kept
+  src/                  a clone of the monorepo digital-cube/jsudc, detached at origin/main
+  src/examples/app/backend/.env    DATABASE_URL, mode 600; backend/data/ the SQLite tasks example
+  releases/<short sha>/ one built examples/app/frontend/dist per commit, the last three kept
   current -> releases/… what nginx serves, swapped atomically
   node -> ~/.nvm/versions/node/vX/bin   the Node the unit runs (the newest installed v24, re-pointed by prod.sh)
 ```
 
-- `deploy/prod.sh [--install] [--ref <committish>] [--reset-seed] [--force]` — a
+- `examples/app/deploy/prod.sh [--install] [--ref <committish>] [--reset-seed] [--force]` — a
   normal deploy, on the VM: fetch, check out `origin/main` (refusing a commit
-  that lacks the vhost or the unit), `npm ci`, `npm run build`, migrate, `npm run seed`
+  that lacks the vhost or the unit), `git clean -x` (keeping every `node_modules`,
+  `examples/app/backend/.env` and `examples/app/backend/data`), `npm ci` and
+  `npm run build` at the repository root (the packages core → server, react, then
+  the example), migrate, `npm run seed`
   (new collections only; `--reset-seed` reseeds everything and loses edits made
-  on the site), copy `frontend/dist` to `releases/<short sha>/`, repoint `current`,
+  on the site), copy `examples/app/frontend/dist` to `releases/<short sha>/`, repoint `current`,
   restart the unit, then wait for `/healthz` through nginx, `GET /udc/companies`
   (the app), `POST /udc/collections`, one row of every database collection, and
   `/healthz` through the edge. Run again for the same commit it rebuilds nothing
-  and only re-checks the site. It refuses to run as root, as another user, or on
-  another host. `--ref <tag|sha>` deploys that commit instead of `origin/main`
-  (a pinned build or a roll-forward).
-- `deploy/prod.sh --install` — the one-time steps, harmless to repeat: Postgres
+  and only re-checks the site (no checkout, no clean). It refuses to run as root,
+  as another user, or on another host. `--ref <tag|sha>` deploys that commit
+  instead of `origin/main` (a pinned build or a roll-forward). The first run on a
+  `src/` that is still a clone of `jsudc-example` migrates it: a fresh clone in
+  `src/`, the old one kept as `src.jsudc-example-<sha>`, `backend/.env` copied and
+  `backend/data` moved to `src/examples/app/backend/`, unit and vhost re-linked.
+- `examples/app/deploy/prod.sh --rehearse <dir> [--ref <c>]` — the same steps
+  anywhere but production: `ROOT=<dir>`, unit `jsudc-rehearse` on 127.0.0.1:5199, a
+  database `jsudc_rehearse`, the vhost rendered into `<dir>/nginx` and served by an
+  nginx of this user on 127.0.0.1:8099. `--rehearse <dir> --rehearse-down` removes
+  the unit, the nginx and the database again.
+- `examples/app/deploy/prod.sh --install` — the one-time steps, harmless to repeat: Postgres
   role and database `jsudc` with a generated password written to
-  `src/backend/.env`, `loginctl enable-linger digital`, link the unit, replace
+  `src/examples/app/backend/.env`, `loginctl enable-linger digital`, link the unit, replace
   the hand-written vhost in `sites-available` with a symlink into the checkout
   (the old file stays as `examples.jsudc.dev.coming-soon`), `nginx -t`, reload;
   then a normal deploy. The first run on a fresh VM:
 
   ```sh
-  scp deploy/prod.sh digitalcube-production-websites:/tmp/jsudc-prod.sh
+  scp examples/app/deploy/prod.sh digitalcube-production-websites:/tmp/jsudc-prod.sh
   ssh digitalcube-production-websites 'bash /tmp/jsudc-prod.sh --install'
   ```
 
   `prod.sh` clones the repository itself; afterwards it is
-  `~/sites/examples.jsudc.dev/src/deploy/prod.sh` on the VM.
+  `~/sites/examples.jsudc.dev/src/examples/app/deploy/prod.sh` on the VM.
 
 **Roll back** to a previous release: `current` is a symlink and the last three
 builds are kept, so repoint it and, when the backend changed too, check out that
@@ -477,7 +496,7 @@ commit and restart the unit:
 cd ~/sites/examples.jsudc.dev
 ls -lt releases/                                   # what is there
 ln -sfn releases/<short sha> .current.tmp && mv -T .current.tmp current   # frontend only, atomic
-deploy/prod.sh --ref <sha>                         # frontend + backend at that commit
+src/examples/app/deploy/prod.sh --ref <sha>        # frontend + backend at that commit
 ```
 
 Logs and the usual commands:
@@ -490,6 +509,6 @@ tail -f /var/log/nginx/examples.jsudc.dev.access.log /var/log/nginx/examples.jsu
 ```
 
 The unit's `Environment=` lines (`PORT=5100`, `HOST`, `NODE_ENV=production`,
-`LOG_LEVEL`) win over `backend/.env`, which carries only `DATABASE_URL`. The
+`LOG_LEVEL`) win over `examples/app/backend/.env`, which carries only `DATABASE_URL`. The
 production database was created with the server's default collation,
 `C.UTF-8` (libc), so text sorts by code point.
