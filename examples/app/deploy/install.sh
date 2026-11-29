@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
-# Install the deployment of examples.stage.jsudc.dev from this checkout:
-#   ~/.config/systemd/user/jsudc-dev.service       -> <repo>/deploy/systemd/jsudc-dev.service
-#   /etc/nginx/sites-enabled/examples.stage.jsudc.dev -> <repo>/deploy/nginx/examples.stage.jsudc.dev.conf
+# Install the deployment of examples.stage.jsudc.dev from this monorepo checkout
+# (digital-cube/jsudc; the app is examples/app):
+#   ~/.config/systemd/user/jsudc-dev.service       -> <repo>/examples/app/deploy/systemd/jsudc-dev.service
+#   /etc/nginx/sites-enabled/examples.stage.jsudc.dev -> <repo>/examples/app/deploy/nginx/examples.stage.jsudc.dev.conf
 # and removes the link of the old name, /etc/nginx/sites-enabled/jsudc.igor.digitalcube.work
 # (the 301 for that name lives in the new vhost), then daemon-reload + enable the
 # unit (it is NOT started or restarted here), nginx -t + reload, and a check that
 # linger is on (the unit starts at boot).
+# The first run after the move from the old checkout /home/digital/work/jsudc (a clone
+# of digital-cube/jsudc-example): its backend/.env and backend/data, when they exist and
+# the new place has none, are copied to examples/app/backend/ (copied, not moved: the
+# old checkout stays runnable as the rollback).
 #
-# Idempotent: running it again changes nothing. Run it from the root checkout
-# /home/digital/work/jsudc after a merge to main that touched deploy/.
+# Idempotent: running it again changes nothing. Run it from the monorepo checkout
+# /home/digital/work/jsudc-monorepo after a merge to main that touched examples/app/deploy/.
 #
-# Usage: deploy/install.sh [--dry-run] [--allow-root <path>]
+# Usage: examples/app/deploy/install.sh [--dry-run] [--allow-root <path>]
 set -euo pipefail
 
-EXPECTED_ROOT=/home/digital/work/jsudc
+EXPECTED_ROOT=/home/digital/work/jsudc-monorepo
+OLD_ROOT=/home/digital/work/jsudc # the stage checkout before the monorepo (jsudc-example)
+APP=examples/app
 SITE=examples.stage.jsudc.dev
 OLD_SITE=jsudc.igor.digitalcube.work # redirected by the vhost of $SITE; its own link goes away
 UNIT=jsudc-dev.service
@@ -22,11 +29,12 @@ LINGER_USER=digital
 
 usage() {
   cat <<EOF
-Usage: deploy/install.sh [--dry-run] [--allow-root <path>]
+Usage: $APP/deploy/install.sh [--dry-run] [--allow-root <path>]
 
 Links the systemd user unit and the nginx vhost of $SITE into this
-checkout, removes the old link of $OLD_SITE, enables the unit, reloads nginx
-and checks linger.
+monorepo checkout ($APP/deploy/), copies backend/.env and backend/data over
+from the old checkout $OLD_ROOT when they exist there and not here, removes
+the old link of $OLD_SITE, enables the unit, reloads nginx and checks linger.
 
   --dry-run            print every command that changes something instead of running it
   --allow-root <path>  accept a repo root other than $EXPECTED_ROOT
@@ -53,7 +61,7 @@ while (($#)); do
   shift
 done
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)" # examples/app/deploy -> the root
 
 # The guard that keeps a worktree from installing itself over the live site.
 if [[ "$REPO" != "$EXPECTED_ROOT" ]]; then
@@ -64,9 +72,9 @@ if [[ "$REPO" != "$EXPECTED_ROOT" ]]; then
   fi
 fi
 
-UNIT_SRC="$REPO/deploy/systemd/$UNIT"
+UNIT_SRC="$REPO/$APP/deploy/systemd/$UNIT"
 UNIT_DST="$UNIT_DIR/$UNIT"
-VHOST_SRC="$REPO/deploy/nginx/$SITE.conf"
+VHOST_SRC="$REPO/$APP/deploy/nginx/$SITE.conf"
 VHOST_ENABLED="/etc/nginx/sites-enabled/$SITE"
 VHOST_AVAILABLE="/etc/nginx/sites-available/$SITE"
 OLD_VHOST_ENABLED="/etc/nginx/sites-enabled/$OLD_SITE"
@@ -86,6 +94,26 @@ run() {
 }
 
 ((DRY_RUN)) && echo "install.sh: dry run from $REPO — nothing is changed"
+
+echo "==> carry over from the old checkout $OLD_ROOT"
+carried=0
+if [[ -f "$OLD_ROOT/backend/.env" && ! -e "$REPO/$APP/backend/.env" ]]; then
+  echo "    copying $OLD_ROOT/backend/.env -> $APP/backend/.env"
+  run cp -p "$OLD_ROOT/backend/.env" "$REPO/$APP/backend/.env"
+  carried=1
+fi
+if [[ -d "$OLD_ROOT/backend/data" && ! -e "$REPO/$APP/backend/data" ]]; then
+  # A SQLite file with its WAL is copied consistently only while nobody writes it.
+  if ((!DRY_RUN)) && systemctl --user is-active --quiet "$UNIT"; then
+    echo "install.sh: $OLD_ROOT/backend/data has to be copied, and $UNIT is running from the old checkout." >&2
+    echo "  systemctl --user stop $UNIT, run this again, then $APP/deploy/deploy.sh" >&2
+    exit 1
+  fi
+  echo "    copying $OLD_ROOT/backend/data -> $APP/backend/data"
+  run cp -a "$OLD_ROOT/backend/data" "$REPO/$APP/backend/data"
+  carried=1
+fi
+((carried)) || echo "    nothing to carry over"
 
 echo "==> systemd user unit"
 run mkdir -p "$UNIT_DIR"
