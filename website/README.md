@@ -27,29 +27,38 @@ In `website/` the same scripts run as `npm run dev`, `build`, `check`, `check:sn
 `preview` (serves `dist/`) and `gen` (the generated pages alone; dev, build and check run it
 first).
 
-`@jsudc/core` is pinned to an exact version in `package.json`, so npm installs that release
-from the registry into `website/node_modules` instead of linking `packages/core` of the
-workspace: the Reference documents what is on npm, and moves when the pin does.
+`@jsudc/core` is a dependency with the same semver range the other workspaces use
+(`^0.10.0`), so npm links `packages/core` of this checkout into `node_modules`: the Reference
+documents the core the site lives beside, and a change to its schemas shows on the site in the
+same pull request. The root `prepare` builds the three packages' `dist` on `npm ci`; the
+generators read that build, so `gen` (and `dev`, `build` and `check`, which run it) needs
+`npm ci` or `npm run build:packages` at the root first. After editing `packages/core`, rebuild it
+(`npm run build -w @jsudc/core`) before `npm run gen`.
 
 ## Snippets
 
 Every TypeScript snippet the site shows is a file in `snippets/`. `npm run check:snippets`
-compiles them in a scratch project (`.snippets/`) against `@jsudc/*` from npm and runs the
-server quick start (the full-stack one too with `SNIPPETS_DATABASE_URL`, a scratch database).
-`SNIPPETS_FROM=local` packs `packages/{core,server,react}` of this repository instead: the code
-about to be released.
+compiles them in a scratch project (`.snippets/`) against `@jsudc/*` and runs the server quick
+start (the full-stack one too with `SNIPPETS_DATABASE_URL`, a scratch database). Where the
+packages come from:
+
+- `SNIPPETS_FROM=local` packs `packages/{core,server,react}` of this repository: the code about
+  to be released. CI runs this mode, so a pull request that changes an API the docs show fails
+  there before a release.
+- `SNIPPETS_FROM=npm` (the default) installs the latest release from npm: what a reader who
+  follows the docs installs.
 
 ## Generated pages
 
 Two sections are written at build time and are not in git (`.gitignore`):
 
-- **Reference** (`src/content/docs/reference/`): `scripts/gen-reference.mjs` imports the
-  installed `@jsudc/core` (pinned in `package.json`) and walks its exported Zod schemas: keys,
+- **Reference** (`src/content/docs/reference/`): `scripts/gen-reference.mjs` imports
+  `@jsudc/core` (the workspace's `packages/core`, as built) and walks its exported Zod schemas: keys,
   types, optional and default, the constraints `z.toJSONSchema` reports, the JSDoc the package
   ships in `dist/*.js` above every schema and key, the messages of its refinements, and its
   registries (`ACTIONS`, the `filter` builders, `filterableForType`, `RENDERER_NAMES`,
-  `SOURCE_KINDS`). Each page states the version it came from. To move the reference to a new
-  release, bump `@jsudc/core` and build; nothing is edited by hand.
+  `SOURCE_KINDS`, and which `view.yaml` keys hold each renderer's block). Each page states the
+  version it came from. The pages follow the package: nothing is edited by hand.
 - **Changelogs and versions** (`src/content/docs/packages/changelogs/`,
   `src/generated/packages.json`): `scripts/gen-packages.mjs` reads
   `https://registry.npmjs.org/@jsudc%2F<name>` and each repository's `CHANGELOG.md` at the tag of

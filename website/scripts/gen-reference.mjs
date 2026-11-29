@@ -2,8 +2,10 @@
 /**
  *   node scripts/gen-reference.mjs        (npm run gen; build, dev and check run it first)
  *
- * The Reference section, generated from the installed @jsudc/core so it cannot
- * drift from the package: every page under src/content/docs/reference/ is
+ * The Reference section, generated from @jsudc/core so it cannot drift from the
+ * package. The website depends on it with the workspace's own range, so this is
+ * packages/core of the checkout, as `npm run build:packages` (the root `prepare`,
+ * run by `npm ci`) built it: every page under src/content/docs/reference/ is
  * written here, from
  *
  *   - the package's exported Zod schemas, walked through their definitions
@@ -11,16 +13,17 @@
  *   - the JSDoc the package ships in dist/*.js above each schema and each key,
  *     and the messages of its refinements (the rules checked at load);
  *   - its registries and tables: ACTIONS, SUPPORTED_OPS and the `filter`
- *     builders, filterableForType, FIELD_TYPES, RENDERER_NAMES, SOURCE_KINDS.
+ *     builders, filterableForType, FIELD_TYPES, RENDERER_NAMES, SOURCE_KINDS, and
+ *     the view.yaml keys of ViewConfigSchema that hold each renderer's block.
  *
- * Nothing here restates a key by hand: bump @jsudc/core and the pages follow.
+ * Nothing here restates a key by hand: change @jsudc/core and the pages follow.
  * The generated directory is git-ignored; each page says which version it was
  * generated from.
  */
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as core from "@jsudc/core";
 import corePkg from "@jsudc/core/package.json" with { type: "json" };
 import GithubSlugger from "github-slugger";
 import ts from "typescript";
@@ -29,6 +32,12 @@ import { z } from "zod";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src", "content", "docs", "reference");
 const DIST = dirname(fileURLToPath(import.meta.resolve("@jsudc/core")));
+if (!existsSync(DIST)) {
+  throw new Error(
+    `gen-reference: ${DIST} does not exist. @jsudc/core is the workspace's packages/core: build it first (npm ci at the repository root, or npm run build:packages).`,
+  );
+}
+const core = await import("@jsudc/core");
 const VERSION = corePkg.version;
 const REPO = "https://github.com/digital-cube/jsudc";
 /**
@@ -739,24 +748,51 @@ PAGES.push({
   },
 });
 
-const RENDERER_PAGES = {
-  table: {
-    schemas: [
-      "ColumnConfigSchema",
-      "ColumnColorSchema",
-      "RowColorConfigSchema",
-      "RowColorRuleSchema",
-      "FolderOptionsSchema",
-    ],
-    keys: "`columns`, `row_color`, `folder_options`",
-  },
-  cards: { schemas: ["CardOptionsSchema"], keys: "`card_options`" },
-  kanban: { schemas: ["KanbanOptionsSchema"], keys: "`kanban_options`" },
-  calendar: { schemas: ["CalendarOptionsSchema"], keys: "`calendar_options`" },
-  tree: { schemas: ["TreeOptionsSchema"], keys: "`tree_options`" },
-  map: { schemas: ["MapOptionsSchema"], keys: "`map_options`" },
-  chart: { schemas: ["ChartOptionsSchema"], keys: "`chart_options`" },
+/**
+ * Each renderer's page: the schemas of its own block. Which view.yaml keys those are is read
+ * from ViewConfigSchema (a key whose value, or whose list's element, is one of them), not
+ * written here.
+ */
+const RENDERER_SCHEMAS = {
+  table: [
+    "ColumnConfigSchema",
+    "ColumnsModeSchema",
+    "ColumnColorSchema",
+    "RowColorConfigSchema",
+    "RowColorRuleSchema",
+    "FolderOptionsSchema",
+  ],
+  cards: ["CardOptionsSchema"],
+  kanban: ["KanbanOptionsSchema"],
+  calendar: ["CalendarOptionsSchema"],
+  tree: ["TreeOptionsSchema"],
+  map: ["MapOptionsSchema"],
+  chart: ["ChartOptionsSchema"],
 };
+
+const VIEW_SHAPE = unwrap(core.ViewConfigSchema, core.ViewConfigSchema).schema._zod.def.shape;
+
+/** The top-level view.yaml keys whose value is one of `schemas` (or a list or record of one). */
+function viewKeysOf(schemas) {
+  const wanted = new Set(schemas.map((n) => EXPORTS.get(n)));
+  return Object.entries(VIEW_SHAPE)
+    .filter(([, field]) => {
+      const s = unwrap(field).schema;
+      const d = s._zod.def;
+      const inner = d.type === "array" ? d.element : d.type === "record" ? d.valueType : undefined;
+      return wanted.has(s) || (inner !== undefined && wanted.has(unwrap(inner).schema));
+    })
+    .map(([key]) => key);
+}
+
+const RENDERER_PAGES = Object.fromEntries(
+  Object.entries(RENDERER_SCHEMAS).map(([r, schemas]) => {
+    const keys = viewKeysOf(schemas);
+    if (!keys.length)
+      throw new Error(`gen-reference: no view.yaml key holds ${schemas.join(", ")}`);
+    return [r, { schemas, keys: keys.map(code).join(", ") }];
+  }),
+);
 
 PAGES.push({
   slug: "view-yaml",
