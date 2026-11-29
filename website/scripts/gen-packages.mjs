@@ -40,6 +40,12 @@ const repoUrl = (meta, name) =>
     .replace(/^git\+/, "")
     .replace(/\.git$/, "");
 
+/** The package's directory in its repository ("packages/core/"), "" at the repository's root. */
+const repoDir = (meta) => {
+  const dir = (meta.repository?.directory ?? "").replace(/^\/+|\/+$/g, "");
+  return dir ? `${dir}/` : "";
+};
+
 const packages = [];
 await rm(CHANGELOGS, { recursive: true, force: true });
 await mkdir(CHANGELOGS, { recursive: true });
@@ -50,6 +56,8 @@ for (const [i, name] of PACKAGES.entries()) {
   const latest = meta["dist-tags"].latest;
   const manifest = meta.versions[latest];
   const repo = repoUrl(meta, name);
+  // Since 0.10.0 the three are one repository, digital-cube/jsudc, each in packages/<name>.
+  const dir = repoDir(meta);
   // Only releases: a prerelease such as 0.0.0-stage is a pipeline test, not a version to list.
   const versions = Object.keys(meta.versions)
     .filter((v) => !v.includes("-"))
@@ -57,7 +65,7 @@ for (const [i, name] of PACKAGES.entries()) {
     .reverse();
 
   const raw = repo.replace("https://github.com/", "https://raw.githubusercontent.com/");
-  const changelog = await get(`${raw}/v${latest}/CHANGELOG.md`, "text");
+  const changelog = await get(`${raw}/v${latest}/${dir}CHANGELOG.md`, "text");
   // The page has its own title; the file's `# Changelog` would be a second one.
   const body = changelog.replace(/^#\s+Changelog\s*\n/, "");
   await writeFile(
@@ -65,17 +73,17 @@ for (const [i, name] of PACKAGES.entries()) {
     [
       "---",
       `title: ${JSON.stringify(`${npmName} changelog`)}`,
-      `description: ${JSON.stringify(`Every release of ${npmName}, from CHANGELOG.md of ${repo.replace("https://github.com/", "")} at v${latest}.`)}`,
+      `description: ${JSON.stringify(`Every release of ${npmName}, from ${dir}CHANGELOG.md of ${repo.replace("https://github.com/", "")} at v${latest}.`)}`,
       "sidebar:",
       `  label: ${JSON.stringify(`${npmName} changelog`)}`,
       `  order: ${10 + i}`,
       "editUrl: false",
       "---",
       "",
-      `<!-- Written by scripts/gen-packages.mjs from ${raw}/v${latest}/CHANGELOG.md. Do not edit: the build rewrites it. -->`,
+      `<!-- Written by scripts/gen-packages.mjs from ${raw}/v${latest}/${dir}CHANGELOG.md. Do not edit: the build rewrites it. -->`,
       "",
       `:::note[From the repository]`,
-      `[\`CHANGELOG.md\`](${repo}/blob/v${latest}/CHANGELOG.md) of [${repo.replace("https://github.com/", "")}](${repo}) at \`v${latest}\`, the version on npm, fetched when this site was built.`,
+      `[\`${dir}CHANGELOG.md\`](${repo}/blob/v${latest}/${dir}CHANGELOG.md) of [${repo.replace("https://github.com/", "")}](${repo}) at \`v${latest}\`, the version on npm, fetched when this site was built.`,
       ":::",
       "",
       body,
@@ -90,7 +98,7 @@ for (const [i, name] of PACKAGES.entries()) {
     date: meta.time[latest]?.slice(0, 10) ?? null,
     versions,
     license: manifest.license ?? meta.license ?? null,
-    repository: repo,
+    repository: dir ? `${repo}/tree/main/${dir.slice(0, -1)}` : repo,
     npm: `https://www.npmjs.com/package/${npmName}`,
     changelog: `/packages/changelogs/${name}/`,
     peers: Object.keys(manifest.peerDependencies ?? {}),
