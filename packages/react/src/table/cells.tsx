@@ -2,6 +2,7 @@ import { type ColumnConfig, type FieldDef, lookupOf, type Row } from "@jsudc/cor
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { type CellRegistry, cellComponent } from "../cells/registry.js";
+import { useIconRegistry } from "../icons/registry.js";
 import { resolveIcon } from "../icons/resolve.js";
 import { cn } from "../lib/utils.js";
 import { LookupValue } from "../lookup/LookupValue.js";
@@ -114,6 +115,7 @@ export function CellValue({
   surface?: "table" | "card";
 }): ReactNode {
   const { timeZone } = useTimezone();
+  const icons = useIconRegistry();
   const Custom = row && collection !== undefined ? cellComponent(cells, column.render) : undefined;
   if (Custom && row && collection !== undefined) {
     return (
@@ -155,7 +157,7 @@ export function CellValue({
   }
   if (kind === "heading_glyph") return <HeadingGlyph value={value} />;
   if (kind === "icon") {
-    const Icon = resolveIcon(value);
+    const Icon = resolveIcon(value, icons);
     return Icon ? (
       <span title={String(value)} data-testid="icon-value" data-icon={String(value)}>
         <Icon className="udc:size-4 udc:text-muted-foreground" aria-hidden />

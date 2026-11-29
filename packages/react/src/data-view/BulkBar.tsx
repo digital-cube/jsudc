@@ -30,6 +30,12 @@ import {
   useBulkActionHandlers,
 } from "../actions/bulk.js";
 import { useI18n } from "../i18n/i18n.js";
+import {
+  bareIconName,
+  type IconRegistry,
+  registeredIcon,
+  useIconRegistry,
+} from "../icons/registry.js";
 import { FALLBACK_ICON, resolveIcon } from "../icons/resolve.js";
 import { humanize } from "../lib/utils.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
@@ -84,10 +90,16 @@ const ACTION_ICONS: Readonly<Record<string, LucideIcon>> = {
   "trash-2": Trash2,
 };
 
-/** A def's `icon` (`lucide:<name>` or a bare name), or none when the name is not known. */
-export function actionIcon(name: string | undefined): LucideIcon | null {
+/**
+ * A def's `icon` (`lucide:<name>` or a bare name), or none when the name is not known: the
+ * host's registered icon of that name (`icons`, from `useIconRegistry()`: `UdcProvider
+ * icons`) first, then the built-in ones.
+ */
+export function actionIcon(name: string | undefined, icons?: IconRegistry): LucideIcon | null {
   if (!name) return null;
-  const bare = name.startsWith("lucide:") ? name.slice("lucide:".length) : name;
+  const registered = registeredIcon(icons, name);
+  if (registered) return registered;
+  const bare = bareIconName(name);
   const own = ACTION_ICONS[bare];
   if (own) return own;
   const icon = resolveIcon(`lucide:${bare}`);
@@ -117,6 +129,7 @@ export function BulkBar({
   const { toast } = useToast();
   const { t, tMaybe, intlLocale } = useI18n();
   const provided = useBulkActionHandlers();
+  const icons = useIconRegistry();
   const client = useUdcClient();
   const qc = useQueryClient();
   const mutateMany = useUdcMutateMany(collection);
@@ -290,7 +303,7 @@ export function BulkBar({
           {defs.map((def) => {
             const label = labelOf(def);
             const eligible = bulkActionEligible(def, selection);
-            const Icon = actionIcon(def.icon);
+            const Icon = actionIcon(def.icon, icons);
             return (
               <span key={def.kind} title={eligible ? undefined : t("APP", "BULK_NOT_ELIGIBLE")}>
                 <Button

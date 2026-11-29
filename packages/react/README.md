@@ -1136,7 +1136,7 @@ shows nothing.
   the full menu (every eligible action).
 
   Which actions are buttons: in declared order, each eligible action that has
-  an icon (a known `icon`, or the kind `delete`) and is not `placement: menu`,
+  an icon (a known `icon`, see "Icons" below, or the kind `delete`) and is not `placement: menu`,
   up to `row_actions_max` (default 4). Every other eligible action (no icon,
   `placement: menu`, past the cap) goes to a round "more" (⋮) button at the
   end of the bar; with nothing left over there is no ⋮. While an action runs,
@@ -1152,6 +1152,40 @@ shows nothing.
   answer with it), so an older core refuses a view that says `hover` at load,
   with no fallback. `placement` and `row_actions_max` pass an older core
   untouched.
+
+**Icons.** An action's `icon` is `lucide:<name>` (or the bare name). The
+library knows the lucide icons it bundles (`LUCIDE_ICONS`, and the ones a
+mailbox's actions name most: `archive`, `check`, `clock`, `flag`,
+`folder-input`, `mail`, `mail-open`, `star`, `tag`, `trash-2`) and
+**the icons the host registers**: `UdcProvider icons={{ "user-x": UserX }}`,
+name → lucide-react component (an `IconRegistry`). An action with any other
+icon has no icon button: `hover` puts it behind the ⋮, `inline` draws its
+label as text. A registered name wins over a built-in one of the same name.
+The registry is read wherever a name becomes an icon: the row actions
+(buttons, menu items, the width of the `inline` column), the bulk bar, a
+table's `render: icon` cells and the tree's node icons (`resolveIcon(name,
+icons)`). Keys are bare names (`"user-x"`); a key written `"lucide:user-x"`
+means the same. Nested `UdcProvider`s (or `UdcIconsProvider`s) add up, an
+inner one's names winning; `useIconRegistry()` reads the merged registry.
+Keep the object stable: a module constant, or a memo.
+
+```tsx
+import { type IconRegistry, UdcProvider } from "@jsudc/react";
+import { KeyRound, LockOpen, ShieldOff, UserCheck, UserX } from "lucide-react";
+
+// An admin table's actions: icon: lucide:user-x, lucide:user-check, …
+const ICONS: IconRegistry = {
+  "user-x": UserX,
+  "user-check": UserCheck,
+  "lock-open": LockOpen,
+  "key-round": KeyRound,
+  "shield-off": ShieldOff,
+};
+
+<UdcProvider client={client} renderers={RENDERERS} icons={ICONS}>
+  {/* … */}
+</UdcProvider>;
+```
 
 The cards draw the same actions as a "more" menu on each card (right-click
 opens it too), whatever the display, `hover` included. Kanban, tree,
@@ -1914,7 +1948,10 @@ actions `UdcActionsProvider`, `useBulkActionHandlers`, `planBulkAction`,
 `eligibleRowActions`, `isRowMenuKey`, `RowActionsControls`, `useRowMenu`,
 `rowMenuHandlers`, `rowActionsColumnWidth` and the `RowActions` /
 `RowActionsDisplay` / `RowMenuState` / `RowMenuVia` /
-`RowActionsControlsProps` / `RowMenuKeyEvent` types; the hooks `useUdcMutateMany`, `useUdcAction` and the
+`RowActionsControlsProps` / `RowMenuKeyEvent` types; the host's icons
+`UdcIconsProvider`, `useIconRegistry`, `registeredIcon`, `mergeIconRegistries`,
+`bareIconName` and the `IconRegistry` / `UdcIconsProviderProps` types (see
+[Row actions](#row-actions)); the hooks `useUdcMutateMany`, `useUdcAction` and the
 cache helpers `applyToListRows`, `mutateManyTouches`, `callAction`; the cells `createCellRegistry`,
 `cellComponent`, `mergeCellRegistries`, `UdcCellsProvider`, `useCellRegistry`
 and the `CellProps` / `CellComponent` / `CellDefinition` / `CellRegistry`
@@ -1926,8 +1963,8 @@ types; `mergeMessages`, `makeT`,
 `UrlStateAdapter` / `MemoryUrlStateAdapter` types; the embedding types
 `UdcDataViewChrome` / `UdcDataViewChromePreset` with `resolveChrome`, and
 `UDC_SCOPE_CLASS` (also on `@jsudc/react/ui`); `UdcUiProvider`, `useUiKit` and the `UiKit` type with
-its props types; `resolveIcon` with the `lucide:<name>` icons the package
-bundles (`LUCIDE_ICONS`); and the zone helpers `allZones`, `offsetLabel`,
+its props types; `resolveIcon` (a registered icon first, given the registry)
+with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zone helpers `allZones`, `offsetLabel`,
 `zoneCity`; the lookups: `useUdcLookup`, `useUdcLookups`, `useLookupBatch`,
 `UdcLookupBatch`, `LookupValue`, `useLookupLabels`, `useLookupOptions`,
 `LookupSelectChip`, `LookupCombobox`, `UdcLinksProvider`, `useUdcLinks`,
