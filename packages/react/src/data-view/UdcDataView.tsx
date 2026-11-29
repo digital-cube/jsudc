@@ -310,12 +310,19 @@ function DataViewBody({
   const sourceOn = hasSource && chrome.sourceTab;
   // A source that answers search itself (0.5.0) gets the text as `search`, not as `contains`.
   const bySource = sourceAnswersSearch(live?.capabilities);
+  // A source that pages by cursor only cannot answer `page.offset`: it stays infinite, and
+  // neither the view's `pagination`, `?mode=`, a stored choice nor `pagingMode` change that.
+  const byOffset = live?.capabilities.paging?.includes("offset") ?? true;
   const state = useDataViewState(collection, view, {
     doc: docOn,
     source: sourceOn,
     renderers: registry,
-    ...(pagingMode ? { mode: pagingMode } : {}),
-    ...(chrome.pagingToggle ? {} : { fixedMode: true }),
+    ...(byOffset
+      ? {
+          ...(pagingMode ? { mode: pagingMode } : {}),
+          ...(chrome.pagingToggle ? {} : { fixedMode: true }),
+        }
+      : { mode: "infinite", fixedMode: true }),
     defaultSort,
     sourceSearch: bySource,
   });
@@ -520,7 +527,7 @@ function DataViewBody({
         ...(sourceOn ? [{ name: SOURCE_TAB, entry: undefined, doc: true }] : []),
       ]
     : [];
-  const showToggle = Boolean(view) && paging && chrome.pagingToggle;
+  const showToggle = Boolean(view) && paging && chrome.pagingToggle && byOffset;
   const showTabs = Boolean(view) && tabs.length > 1;
   const resetKey = JSON.stringify(
     listSearch === undefined
