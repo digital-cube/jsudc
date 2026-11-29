@@ -1,3 +1,4 @@
+// CI probe (TCKUE6MX2K): a comment-only change in examples/app only. Not for merging.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
