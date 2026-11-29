@@ -1,0 +1,6 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "include": [".astro/types.d.ts", "**/*"],
+  // snippets/ is compiled by scripts/check-snippets.mjs against @jsudc/* in .snippets/
+  "exclude": ["dist", "snippets", ".snippets"]
+}

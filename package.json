@@ -2,7 +2,7 @@
   "name": "jsudc-monorepo",
   "private": true,
   "type": "module",
-  "description": "The jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react) and their example app, one npm workspace",
+  "description": "The jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react), their example app and the website jsudc.dev, one npm workspace",
   "engines": {
     "node": ">=24"
   },
@@ -10,13 +10,17 @@
     "packages/*",
     "examples/app/shared",
     "examples/app/backend",
-    "examples/app/frontend"
+    "examples/app/frontend",
+    "website"
   ],
   "scripts": {
     "prepare": "npm run build:packages",
     "build": "npm run build:packages && npm run build:example",
     "build:packages": "npm run build -w @jsudc/core && npm run build -w @jsudc/server -w @jsudc/react",
     "build:example": "npm run build -w @jsudc/frontend",
+    "build:website": "npm run build -w jsudc-website",
+    "check:website": "npm run check -w jsudc-website",
+    "check:snippets": "npm run check:snippets -w jsudc-website",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "biome check .",
@@ -24,6 +28,7 @@
     "dev": "concurrently -k -n backend,web -c blue,magenta \"npm run dev -w @jsudc/backend\" \"npm run dev -w @jsudc/frontend\"",
     "dev:backend": "npm run dev -w @jsudc/backend",
     "dev:web": "npm run dev -w @jsudc/frontend",
+    "dev:website": "npm run dev -w jsudc-website",
     "db:setup": "npm run db:create -w @jsudc/backend && npm run db:migrate -w @jsudc/backend && npm run db:migrate:test -w @jsudc/backend",
     "seed": "npm run seed -w @jsudc/backend --",
     "e2e": "node examples/app/scripts/e2e.mjs"
