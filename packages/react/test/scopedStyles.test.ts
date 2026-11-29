@@ -5,13 +5,21 @@
 // headless Chrome when one is installed (CI's ubuntu runners have it; set CHROME_BIN to
 // point at another); the token checks run in jsdom.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
-const tailwind = join(root, "node_modules/.bin/tailwindcss");
+/** The tailwindcss bin of the nearest node_modules up from the package (npm workspaces hoist it). */
+function findBin(name: string, from: string): string {
+  for (let d = from; ; d = dirname(d)) {
+    const bin = join(d, "node_modules", ".bin", name);
+    if (existsSync(bin)) return bin;
+    if (dirname(d) === d) throw new Error(`no node_modules/.bin/${name} above ${from}`);
+  }
+}
+const tailwind = findBin("tailwindcss", root);
 const dir = mkdtempSync(join(tmpdir(), "udc-scoped-"));
 const scopedPath = join(dir, "styles.scoped.css");
 const defaultPath = join(dir, "styles.css");
