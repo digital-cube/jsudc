@@ -30,6 +30,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   a generator script (`scripts/generate-icons.mjs`) that is not in this
   repository. `LUCIDE_ICONS` is unchanged.
 
+### Fixed
+
+- `UdcDataView`: a source that pages by cursor only (`capabilities.paging`
+  given and without `"offset"`, jsvola's `files` for one) stays in infinite
+  mode and gets no pages / infinite switch. Until now the view's
+  `pagination: "pages"`, `?mode=pages`, a remembered `"pages"` or the host's
+  `pagingMode="pages"` put it in pages mode, which asks for
+  `page: { limit, offset }` and the source refused. These are now ignored for
+  such a source; a source that does not declare `capabilities.paging` pages as
+  before.
+
 ## [0.10.0] - 2026-11-29
 
 `@jsudc/core`, `@jsudc/server` and `@jsudc/react` now live in one repository,

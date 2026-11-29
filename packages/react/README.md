@@ -477,6 +477,13 @@ kanban, the calendar, the tree, the map and the chart load the folder's rows
 too. Change it and the view asks again; an equal object passed anew each
 render asks nothing.
 
+**Paging mode.** `pagingMode` wins over the view's `pagination`; with the
+toggle on, `?mode=` and the choice remembered for the collection win over
+both. A source that pages by cursor only (`capabilities.paging` given and
+without `"offset"`, jsvola's `files` for one) cannot answer pages mode's
+`page.offset`, so its view is infinite whatever any of these say: no
+pages / infinite switch, and a host's `pagingMode="pages"` is ignored.
+
 **Chrome.** `chrome` is a preset or flags, `true` drawing the part; a flag
 left out takes the preset's value (`full`: all on, `embedded`: all off):
 
@@ -1319,7 +1326,9 @@ scrollbar, the scroll position and the sticky header behave as if every row
 were there. Rows have one height (the view's `row_height`, default 40 px),
 so the window is arithmetic: no dependency, no measuring of each row.
 
-**When it applies.** Only in infinite mode (pages mode is never windowed)
+**When it applies.** Only in infinite mode (pages mode is never windowed;
+a source that pages by cursor only is always infinite, see
+[Embedding a view](#embedding-a-view))
 and, by default, only once **more than 200 rows** are loaded: a list at or
 under that draws exactly the markup it drew before 0.5.0. The `virtualize`
 prop of `UdcDataView` (and of `TableRenderer`) changes that:
