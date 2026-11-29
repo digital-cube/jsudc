@@ -52,6 +52,15 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   such a source; a source that does not declare `capabilities.paging` pages as
   before.
 
+- `UdcDataView`, pages mode: another page opens at its first row. Until now
+  the table and the cards scrolled back to the top only for a new filter,
+  sort, mode or search, so a user who scrolled to the end of page 1 and
+  pressed › (or a page number) saw page 2 still scrolled to its end, its first
+  rows above the viewport. The renderers' `resetKey` now holds the page in
+  pages mode, so every renderer that scrolls back on it (a host's own
+  included) does so on a page change too. Infinite mode keeps its place, and
+  the selection, which has its own key, still lasts across pages.
+
 ## [0.10.0] - 2026-11-29
 
 `@jsudc/core`, `@jsudc/server` and `@jsudc/react` now live in one repository,

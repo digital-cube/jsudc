@@ -192,7 +192,7 @@ when this table drifts).
 | `sort`, `onSort(field, multi)`       | `SortKey[]`, function                      | the sort and the header click that cycles it                                                                                      |
 | `mode`, `page`, `limit`, `onPage(n)` | `"pages" \| "infinite"`, numbers, function | the paging mode, the 1-based page, the page size, go to a page                                                                    |
 | `filtered`, `onClearFilters()`       | `boolean`, function                        | did the user filter (the host's `filter` does not count), and "clear filters" for the empty state                                 |
-| `resetKey`                           | `string`                                   | changes whenever the rows mean something else: scroll back to the top on it                                                       |
+| `resetKey`                           | `string`                                   | changes whenever the rows mean something else (in pages mode, another page too): scroll back to the top on it                     |
 | `onCount(count \| null)`             | function                                   | a renderer with `paging: false` reports what the toolbar's "Showing N of M" says (`RendererCount`)                                |
 | `onSchemaAction`                     | function (optional)                        | set when the schema may be edited and the renderer has `editMode`                                                                 |
 | `folder`                             | `FolderNav \| undefined` (optional)        | set when the view has `folder_options`                                                                                            |

@@ -156,6 +156,35 @@ describe("companies table", () => {
     cy.get('[data-testid="infinite-footer"]').should("contain.text", "All 200 rows loaded");
   });
 
+  it("pages mode: › after scrolling page 1 to its end opens page 2 at its first row", () => {
+    // The list for page 2 (offset 50), so its first row is known by id.
+    cy.intercept("POST", "/udc/list", (req) => {
+      if (req.body?.page?.offset === 50) req.alias = "page2";
+    });
+    cy.openCompanies("?mode=pages");
+    cy.get('[data-testid="pager-status"]').should("have.text", "Page 1 of 4");
+    rows().should("have.length", 50);
+    cy.get('[data-testid="table-scroll"]').scrollTo("bottom");
+    cy.get('[data-testid="table-scroll"]').its("0.scrollTop").should("be.greaterThan", 0);
+
+    cy.get('[data-testid="pager-next"]').click();
+    cy.get('[data-testid="pager-status"]').should("have.text", "Page 2 of 4");
+    cy.wait("@page2")
+      .its("response.body.payload.rows.0.__meta.id")
+      .then((firstId: string) => {
+        cy.get('[data-testid="table-scroll"]').its("0.scrollTop").should("eq", 0);
+        rows().first().should("have.attr", "data-row-id", firstId);
+        cy.get('[data-testid="table-scroll"]').then(($scroll) => {
+          const box = ($scroll[0] as HTMLElement).getBoundingClientRect();
+          cy.get(`[data-testid="row"][data-row-id="${firstId}"]`).should(($row) => {
+            const r = ($row[0] as HTMLElement).getBoundingClientRect();
+            expect(r.top, "first row's top inside the table").to.be.at.least(box.top);
+            expect(r.bottom, "first row's bottom inside the table").to.be.at.most(box.bottom);
+          });
+        });
+      });
+  });
+
   it("locale switch to sr changes the headers and persists", () => {
     cy.openCompanies();
     cy.get('[data-testid="locale-sr"]').click();

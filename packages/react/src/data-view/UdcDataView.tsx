@@ -553,11 +553,15 @@ function DataViewBody({
     : [];
   const showToggle = Boolean(view) && paging && chrome.pagingToggle && byOffset;
   const showTabs = Boolean(view) && tabs.length > 1;
-  const resetKey = JSON.stringify(
-    listSearch === undefined
-      ? [filter ?? null, sort, state.mode]
-      : [filter ?? null, sort, state.mode, listSearch],
-  );
+  // The renderer scrolls back to the top on it. In pages mode another page is other rows, so it
+  // holds the page too; infinite mode keeps its place. Selection has a key of its own (above).
+  const resetKey = JSON.stringify([
+    filter ?? null,
+    sort,
+    state.mode,
+    ...(listSearch === undefined ? [] : [listSearch]),
+    ...(state.mode === "pages" ? [{ page }] : []),
+  ]);
 
   return (
     <div
