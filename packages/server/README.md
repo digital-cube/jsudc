@@ -5,7 +5,7 @@
 A UDC (Universal Data Collection) server in TypeScript. Point it at a
 directory of collections — each one a `view.yaml`, a `schema.json` and,
 optionally, a `source.yaml` — and it serves them through the UDC protocol of
-[`@jsudc/core`](https://github.com/digital-cube/jsudc-core): `describe`, `list`
+[`@jsudc/core`](https://github.com/digital-cube/jsudc/tree/main/packages/core): `describe`, `list`
 with server-side filters, sorts and paging, `read`, `mutate`, and schema edits
 that add, change or soft-delete a field at runtime.
 
@@ -38,8 +38,6 @@ npm install pg
 # SQLite collections need nothing more: node:sqlite is built into Node 24 (@jsudc/server/sqlite)
 # the OpenAPI docs at /docs (on by default):
 npm install @fastify/swagger @fastify/swagger-ui fastify-type-provider-zod
-# or straight from a GitHub tag:
-npm install github:digital-cube/jsudc-core#v0.8.0 github:digital-cube/jsudc-server#v0.9.0
 ```
 
 ## Quick start

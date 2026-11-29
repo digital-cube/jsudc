@@ -7,6 +7,28 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-29
+
+`@jsudc/core`, `@jsudc/server` and `@jsudc/react` now live in one repository,
+the monorepo [`digital-cube/jsudc`](https://github.com/digital-cube/jsudc)
+(`packages/core`, `packages/server`, `packages/react`), and from this release on
+they share one version and are released together: 0.10.0 for all three. Core skips 0.9.0, which was a release of `@jsudc/server` alone.
+Names, `exports` maps and published file lists are unchanged.
+
+No change in the code: `dist` is byte for byte the one of 0.8.1, and so are
+`dependencies` (`zod`) and `engines`.
+
+### Changed
+
+- `repository` (now with `directory: packages/core`), `homepage` and `bugs` point
+  at `digital-cube/jsudc`. The package is published from that repository's
+  `publish.yml`, with provenance.
+- The README no longer offers `npm install github:digital-cube/jsudc-…#v…`: a
+  package in a subdirectory of a monorepo cannot be installed from a GitHub
+  tag. Install it from npm.
+- The published `package.json` runs the build in `prepack` instead of
+  `prepare`. Nothing changes for an install from npm, which runs neither.
+
 ## [0.8.1] - 2026-11-25
 
 One addition, the `hover` display of the row actions; released together with
@@ -268,7 +290,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc-core/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-core/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/digital-cube/jsudc-core/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/digital-cube/jsudc-core/compare/v0.6.0...v0.7.0

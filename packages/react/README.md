@@ -12,7 +12,7 @@ drop, and a schema editor that adds, edits and deletes columns at runtime.
 What is in the package:
 
 - **`UdcProvider`** and **`createUdcQueryClient`**, and TanStack Query hooks over
-  the transport client of [`@jsudc/core`](https://github.com/digital-cube/jsudc-core)
+  the transport client of [`@jsudc/core`](https://github.com/digital-cube/jsudc/tree/main/packages/core)
   (`useUdcCollections`, `useUdcDescribe`, `useUdcCollection`, `useUdcAllRows`,
   `useUdcMutate`, `useUdcMutateMany`, `useUdcAction`, `useUdcSchema`,
   `useUdcSource`);
@@ -40,8 +40,6 @@ npm install @jsudc/react @jsudc/core \
   react react-dom @tanstack/react-query radix-ui lucide-react
 # then the peers of the renderers you register (see Renderers), all of them:
 npm install @tanstack/react-table leaflet recharts @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities
-# or straight from a GitHub tag:
-npm install github:digital-cube/jsudc-core#v0.8.1 github:digital-cube/jsudc-react#v0.8.1
 ```
 
 ## Quick start
@@ -75,7 +73,7 @@ createRoot(document.getElementById("root") as HTMLElement).render(
 ```
 
 The server is any UDC server, for example
-[`@jsudc/server`](https://github.com/digital-cube/jsudc-server). It must be
+[`@jsudc/server`](https://github.com/digital-cube/jsudc/tree/main/packages/server). It must be
 same-origin, behind your dev server's proxy, or send CORS headers itself: the
 client `POST`s JSON to `<httpUrl>/udc/<action>`.
 

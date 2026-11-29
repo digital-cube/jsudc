@@ -22,11 +22,12 @@
   "author": "DigitalCube",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/digital-cube/jsudc-server.git"
+    "url": "git+https://github.com/digital-cube/jsudc.git",
+    "directory": "packages/server"
   },
-  "homepage": "https://github.com/digital-cube/jsudc-server#readme",
+  "homepage": "https://github.com/digital-cube/jsudc/tree/main/packages/server#readme",
   "bugs": {
-    "url": "https://github.com/digital-cube/jsudc-server/issues"
+    "url": "https://github.com/digital-cube/jsudc/issues"
   },
   "engines": {
     "node": ">=24"

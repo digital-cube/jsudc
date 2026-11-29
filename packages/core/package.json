@@ -19,11 +19,12 @@
   "author": "DigitalCube",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/digital-cube/jsudc-core.git"
+    "url": "git+https://github.com/digital-cube/jsudc.git",
+    "directory": "packages/core"
   },
-  "homepage": "https://github.com/digital-cube/jsudc-core#readme",
+  "homepage": "https://github.com/digital-cube/jsudc/tree/main/packages/core#readme",
   "bugs": {
-    "url": "https://github.com/digital-cube/jsudc-core/issues"
+    "url": "https://github.com/digital-cube/jsudc/issues"
   },
   "engines": {
     "node": ">=24"

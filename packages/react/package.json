@@ -21,11 +21,12 @@
   "author": "DigitalCube",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/digital-cube/jsudc-react.git"
+    "url": "git+https://github.com/digital-cube/jsudc.git",
+    "directory": "packages/react"
   },
-  "homepage": "https://github.com/digital-cube/jsudc-react#readme",
+  "homepage": "https://github.com/digital-cube/jsudc/tree/main/packages/react#readme",
   "bugs": {
-    "url": "https://github.com/digital-cube/jsudc-react/issues"
+    "url": "https://github.com/digital-cube/jsudc/issues"
   },
   "engines": {
     "node": ">=24"
