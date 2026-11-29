@@ -1,5 +1,5 @@
 import { type CollectionListing, SOURCE_GROUPS, type SourceGroup, sourceGroup } from "@jsudc/core";
-import { cn, LOCALES, type Locale, useI18n, useTheme, useUdcCollections } from "@jsudc/react";
+import { cn, type Locale, useI18n, useTheme, useUdcCollections } from "@jsudc/react";
 import { Button, Segmented, Skeleton, Tip } from "@jsudc/react/ui";
 import {
   Activity,
@@ -89,7 +89,7 @@ export function AppShell() {
 }
 
 function TopBar() {
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, locales, setLocale } = useI18n();
   const { theme, toggle } = useTheme();
   const themeLabel = t("APP", theme === "dark" ? "THEME_LIGHT" : "THEME_DARK");
   return (
@@ -115,7 +115,9 @@ function TopBar() {
           data-testid="locale-switch"
           value={locale}
           onChange={setLocale}
-          options={LOCALES.map((l) => ({
+          // Every locale the library ships (en, sr, de, it), and any the
+          // example's own messages add.
+          options={locales.map((l) => ({
             value: l,
             label: l.toUpperCase(),
             testId: `locale-${l}`,

@@ -86,7 +86,8 @@ describe("schema labels in i18n", () => {
       NAME: { en: "Company", sr: "Firma" },
       CITY: undefined,
       WEBSITE: { en: "Website" },
-      NOTE: { en: "Napomena", sr: "Napomena" },
+      // A plain string is the label in every built-in locale.
+      NOTE: { en: "Napomena", sr: "Napomena", de: "Napomena", it: "Napomena" },
     } as never);
   });
 

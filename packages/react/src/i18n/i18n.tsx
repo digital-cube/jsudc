@@ -1,5 +1,13 @@
 import type { SchemaDoc } from "@jsudc/core";
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { humanize, storage } from "../lib/storage.js";
 import {
   type BuiltinLocale,
@@ -11,12 +19,26 @@ import {
 
 export const LOCALE_STORAGE_KEY = "udc-locale";
 
-/** The BCP 47 tag `Intl` formats numbers and dates with, per built-in locale. */
-export const INTL_LOCALE: Record<BuiltinLocale, string> = { en: "en-US", sr: "sr-Latn-RS" };
+/**
+ * The BCP 47 tag `Intl` formats numbers and dates with, per built-in locale.
+ * A host changes it for one provider with `<UdcI18nProvider intlLocales>`.
+ */
+export const INTL_LOCALE: Record<BuiltinLocale, string> = {
+  en: "en-US",
+  sr: "sr-Latn-RS",
+  de: "de-DE",
+  it: "it-IT",
+};
 
-/** `Intl`'s tag for a locale: the built-in ones are mapped, any other is used as it is. */
-export function intlLocaleOf(locale: Locale): string {
-  return (INTL_LOCALE as Record<string, string>)[locale] ?? locale;
+/** Per locale, the `Intl` tag a host wants instead of the built-in one: `{ en: "en-GB" }`. */
+export type IntlLocales = Partial<Record<Locale, string>>;
+
+/**
+ * `Intl`'s tag for a locale: the host's `overrides` first, then the built-in
+ * mapping; any other locale is used as it is.
+ */
+export function intlLocaleOf(locale: Locale, overrides?: IntlLocales): string {
+  return overrides?.[locale] || (INTL_LOCALE as Record<string, string>)[locale] || locale;
 }
 
 export type Vars = Record<string, string | number>;
@@ -145,8 +167,23 @@ export interface UdcI18nProviderProps {
   onLocaleChange?: (locale: Locale) => void;
   /** Layered over the library's dictionary: the host's own sections, overrides, other locales. */
   messages?: Messages;
-  /** The locales on offer. Default: `en`, `sr` and every locale `messages` has a string in. */
+  /**
+   * The locales on offer. Default: the built-in ones (`en`, `sr`, `de`, `it`)
+   * and every locale `messages` has a string in.
+   */
   locales?: readonly Locale[];
+  /**
+   * The `Intl` tag numbers and dates are formatted with, per locale, over the
+   * built-in mapping (`INTL_LOCALE`): `{ en: "en-GB" }` shows English dates
+   * day first, 24-hour. `intlLocale` in the context follows it.
+   */
+  intlLocales?: IntlLocales;
+  /**
+   * Whether the provider writes `<html lang>`, with the locale's `Intl` tag
+   * (`sr-Latn-RS`, not the bare `sr`). Default `true`; pass `false` when the
+   * host keeps `<html lang>` itself.
+   */
+  htmlLang?: boolean;
 }
 
 /**
@@ -161,6 +198,8 @@ export function UdcI18nProvider({
   onLocaleChange,
   messages,
   locales: localesProp,
+  intlLocales,
+  htmlLang = true,
 }: UdcI18nProviderProps) {
   const dictionary = useMemo(() => mergeMessages(TRANSLATIONS, messages), [messages]);
   const locales = useMemo<readonly Locale[]>(
@@ -170,6 +209,13 @@ export function UdcI18nProvider({
   const [own, setOwn] = useState<Locale>(() => initialLocale(locales));
   const [overlay, setOverlay] = useState<Overlay>({});
   const locale = controlled ?? own;
+  // A string, so a host's inline `intlLocales={{ en: "en-GB" }}` does not
+  // rebuild the context on every render.
+  const intlLocale = intlLocaleOf(locale, intlLocales);
+
+  useEffect(() => {
+    if (htmlLang) document.documentElement.lang = intlLocale;
+  }, [htmlLang, intlLocale]);
 
   const setLocale = useCallback(
     (l: Locale) => {
@@ -192,11 +238,10 @@ export function UdcI18nProvider({
     [],
   );
 
-  const value = useMemo<I18n>(() => {
-    document.documentElement.lang = locale;
-    return {
+  const value = useMemo<I18n>(
+    () => ({
       locale,
-      intlLocale: intlLocaleOf(locale),
+      intlLocale,
       locales,
       setLocale,
       t: makeT(locale, dictionary, overlay),
@@ -205,8 +250,9 @@ export function UdcI18nProvider({
         return s === null ? null : fill(s, vars);
       },
       setSectionTerms,
-    };
-  }, [locale, locales, setLocale, dictionary, overlay, setSectionTerms]);
+    }),
+    [locale, intlLocale, locales, setLocale, dictionary, overlay, setSectionTerms],
+  );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
