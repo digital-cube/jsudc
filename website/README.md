@@ -76,18 +76,19 @@ example (igor.digitalcube.work; TLS ends at the edge in front of it). On that VM
 from any copy of this repository:
 
 ```sh
-deploy/stage.sh --install   # once: links deploy/nginx/stage.jsudc.dev.conf into sites-enabled, reloads nginx, deploys
-deploy/stage.sh             # every deploy: builds main (v1 until main exists) and swaps it in
+website/deploy/stage.sh --install   # once: links website/deploy/nginx/stage.jsudc.dev.conf into sites-enabled, reloads nginx, deploys
+website/deploy/stage.sh             # every deploy: builds origin/main of digital-cube/jsudc and swaps it in
 ```
 
-It builds into `/home/digital/sites/stage.jsudc.dev/releases/<short sha>` with
-`SITE_URL=https://stage.jsudc.dev`, repoints the `current` symlink nginx serves,
-keeps the last three releases and fails unless the site answers 200. Re-running it
-with nothing new rebuilds nothing. `deploy/stage.sh --help` has the options.
+It fetches the monorepo into `/home/digital/sites/stage.jsudc.dev/src`, runs `npm ci` at
+its root and the build in `website/` with `SITE_URL=https://stage.jsudc.dev`, copies
+`website/dist` to `releases/<short sha>`, repoints the `current` symlink nginx serves,
+keeps the last three releases and fails unless the site answers. Re-running it with
+nothing new rebuilds nothing. `website/deploy/stage.sh --help` has the options.
 
 The build reads two variables (`src/site.mjs`): `SITE_URL`, the site's own origin
 (default `https://jsudc.dev`), and `EXAMPLE_URL`, where every live-example link
-points (default `https://examples.jsudc.dev`; `deploy/stage.sh` passes
+points (default `https://examples.jsudc.dev`; `stage.sh` passes
 `https://examples.stage.jsudc.dev`).
 
 ## Deploy: production
@@ -97,19 +98,23 @@ nginx on `digitalcube-production-websites` (hetzner2), next to the production
 example; TLS ends at the edge in front of it. On that VM, as `digital`:
 
 ```sh
-deploy/prod.sh --install   # once: links deploy/nginx/jsudc.dev.conf over the "coming soon" vhost, reloads nginx, deploys
-deploy/prod.sh             # every deploy: builds origin/main (origin/v1 until main exists) and swaps it in
-deploy/prod.sh --ref <sha> # a rollback or a pinned build
+website/deploy/prod.sh --install   # once: links website/deploy/nginx/jsudc.dev.conf over the "coming soon" vhost, reloads nginx, deploys
+website/deploy/prod.sh             # every deploy: builds origin/main of digital-cube/jsudc and swaps it in
+website/deploy/prod.sh --ref <sha> # a rollback or a pinned build
 ```
 
 The same build-and-swap as stage, in `/home/digital/sites/jsudc.dev`, with
 `SITE_URL=https://jsudc.dev` and `EXAMPLE_URL=https://examples.jsudc.dev`. It
 refuses another host, another user and root, and fails unless the built home page
 (its canonical URL and the example links), the 404, the `www` redirect and
-`https://jsudc.dev/` through the edge all answer. `deploy/prod.sh --help` has the
-options. The first run can be a copy: `scp deploy/prod.sh
+`https://jsudc.dev/` through the edge all answer. `website/deploy/prod.sh --help` has
+the options. The first run can be a copy: `scp website/deploy/prod.sh
 digitalcube-production-websites:/tmp/ && ssh digitalcube-production-websites
-/tmp/prod.sh --install`.
+/tmp/prod.sh`.
+
+Both scripts migrate a `src/` that is still a clone of the old `digital-cube/jsudc-website`
+on their first run, and both rehearse in a scratch directory with `--rehearse <dir>`:
+[DEPLOY.md](DEPLOY.md).
 
 ## Licence
 

@@ -311,7 +311,8 @@ NGINX
     "${ngx[@]}" -s reload
     echo "    $NGINX_DIR/$HOST.conf rendered from $VHOST_SRC, nginx -t ok, reloaded (pid $(cat "$NGINX_DIR/nginx.pid"))"
   else
-    "${ngx[@]}"
+    # Without fd 9: the daemon would inherit the deploy lock and hold it for good.
+    "${ngx[@]}" 9>&-
     echo "    $NGINX_DIR/$HOST.conf rendered from $VHOST_SRC, nginx -t ok, started on $HTTP"
   fi
 }
