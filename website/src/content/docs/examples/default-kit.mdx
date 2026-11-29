@@ -7,6 +7,9 @@ sidebar:
 
 import ExampleShot from "../../../components/ExampleShot.astro";
 import LiveExample from "../../../components/LiveExample.astro";
+import { Code } from "@astrojs/starlight/components";
+import renderersTs from "../../../../snippets/examples/default-kit/renderers.ts?raw";
+import appTsx from "../../../../snippets/examples/default-kit/App.tsx?raw";
 
 What a host gets with no styling work at all: `UdcProvider` without a `kit`, so every renderer
 draws with the default UI kit (Radix primitives styled with Tailwind, from `@jsudc/react/ui`), and
@@ -31,59 +34,11 @@ the library's utilities are `udc:`-prefixed, so the two never collide:
 The renderers, registered one by one from their subpaths. A host that never shows a map leaves
 `mapRenderer` out and does not install Leaflet:
 
-```ts title="src/renderers.ts"
-import { createRendererRegistry } from "@jsudc/react";
-import { calendarRenderer } from "@jsudc/react/calendar";
-import { cardsRenderer } from "@jsudc/react/cards";
-import { chartRenderer } from "@jsudc/react/chart";
-import { kanbanRenderer } from "@jsudc/react/kanban";
-import { mapRenderer } from "@jsudc/react/map";
-import { tableRenderer } from "@jsudc/react/table";
-import { treeRenderer } from "@jsudc/react/tree";
-
-export const EXAMPLE_RENDERERS = createRendererRegistry(
-  tableRenderer,
-  cardsRenderer,
-  kanbanRenderer,
-  calendarRenderer,
-  treeRenderer,
-  mapRenderer,
-  chartRenderer,
-);
-```
+<Code code={renderersTs} lang="ts" title="src/renderers.ts" />
 
 The providers, with no `kit`, and one route per collection:
 
-```tsx title="src/App.tsx (excerpt)"
-import { UdcClient } from "@jsudc/core/client";
-import { createUdcQueryClient, UdcDataView, UdcProvider } from "@jsudc/react";
-import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
-import { Toaster, TooltipProvider } from "@jsudc/react/ui";
-
-const client = new UdcClient({ httpUrl: "" });
-const queryClient = createUdcQueryClient();
-
-<UdcProvider client={client} renderers={EXAMPLE_RENDERERS}>
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider delayDuration={400}>
-      <Toaster>
-        <BrowserRouter>
-          <UdcReactRouterUrlState>
-            <Routes>
-              <Route path="udc/:collection" element={<CollectionRoute />} />
-            </Routes>
-          </UdcReactRouterUrlState>
-        </BrowserRouter>
-      </Toaster>
-    </TooltipProvider>
-  </QueryClientProvider>
-</UdcProvider>;
-
-function CollectionRoute() {
-  const { collection = "" } = useParams();
-  return <UdcDataView key={collection} collection={collection} />;
-}
-```
+<Code code={appTsx} lang="tsx" title="src/App.tsx (excerpt)" />
 
 `UdcReactRouterUrlState` keeps the tab, search, chips, filter, sort and page in react-router's
 query string; a host without react-router uses the `window.location` adapter instead.

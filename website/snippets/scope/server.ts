@@ -1,5 +1,6 @@
 import { UdcError, unauthenticatedError } from "@jsudc/core";
-import { connect, createDispatcher, loadRegistry, makeSource, udcPlugin } from "@jsudc/server";
+import { createDispatcher, loadRegistry, udcPlugin } from "@jsudc/server";
+import { connect, makeSource } from "@jsudc/server/postgres";
 import Fastify from "fastify";
 
 // The host's own: who is signed in. jsudc knows nothing of users, sessions or tenants.

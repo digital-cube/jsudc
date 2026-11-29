@@ -1,4 +1,5 @@
-import { loadRegistry, makeSource, withSearchIndex } from "@jsudc/server";
+import { loadRegistry, withSearchIndex } from "@jsudc/server";
+import { makeSource } from "@jsudc/server/postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 declare const db: NodePgDatabase;

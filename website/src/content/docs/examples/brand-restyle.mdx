@@ -7,6 +7,10 @@ sidebar:
 
 import ExampleShot from "../../../components/ExampleShot.astro";
 import LiveExample from "../../../components/LiveExample.astro";
+import { Code } from "@astrojs/starlight/components";
+import { region } from "../../../snippet";
+import mainTsx from "../../../../snippets/examples/brand-restyle/main.tsx?raw";
+import brandTs from "../../../../snippets/examples/brand-restyle/shell/brand.ts?raw";
 
 The Acme brand is the [token layer](/concepts/theming/#1-tokens-and-classes-restyle-with-css) and
 nothing else: one stylesheet that redefines the variables the components paint from, under
@@ -52,23 +56,9 @@ html[data-brand="acme"].dark {
 }
 ```
 
-```tsx title="src/main.tsx (excerpt)"
-import "./index.css";
-import "./brand.css";
-import { applyBrand, loadBrand } from "./shell/brand";
+<Code code={mainTsx} lang="tsx" title="src/main.tsx (excerpt)" />
 
-// Before the first paint, so a stored brand never flashes the default one.
-applyBrand(loadBrand());
-```
-
-```ts title="src/shell/brand.ts (excerpt)"
-/** Puts `brand` on <html> (only the attribute, nothing stored). */
-export function applyBrand(brand: Brand): void {
-  const root = document.documentElement;
-  if (brand === "default") root.removeAttribute("data-brand");
-  else root.setAttribute("data-brand", brand);
-}
-```
+<Code code={region(brandTs, "apply")} lang="ts" title="src/shell/brand.ts (excerpt)" />
 
 The rest of `brand.ts` stores the choice and reads `?brand=` from a link, so
 `/udc/companies?brand=acme` opens in the brand.

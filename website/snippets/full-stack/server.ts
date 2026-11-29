@@ -1,11 +1,6 @@
-import {
-  connect,
-  createDispatcher,
-  ensureUdcSchema,
-  loadRegistry,
-  makeSource,
-  udcPlugin,
-} from "@jsudc/server";
+import { createDispatcher, loadRegistry, udcPlugin } from "@jsudc/server";
+// Everything that needs `pg` is in this entry; its makeSource makes every kind, Postgres ones too.
+import { connect, ensureUdcSchema, makeSource } from "@jsudc/server/postgres";
 import Fastify from "fastify";
 
 const { db } = connect(process.env.DATABASE_URL ?? "postgresql://localhost/app");

@@ -1,10 +1,6 @@
 import { type SchemaDoc, UdcError, type ViewConfig } from "@jsudc/core";
-import {
-  type CollectionRegistry,
-  type Db,
-  type OnMutateHook,
-  PostgresTableSource,
-} from "@jsudc/server";
+import type { CollectionRegistry } from "@jsudc/server";
+import { type Db, type OnMutateHook, PostgresTableSource } from "@jsudc/server/postgres";
 import { sql } from "drizzle-orm";
 
 declare const db: Db;

@@ -9,6 +9,9 @@ sidebar:
     variant: note
 ---
 
+import { Code } from "@astrojs/starlight/components";
+import muiTsx from "../../../../snippets/examples/mui.tsx?raw";
+
 :::note[Not built yet]
 This route is planned for phase 2 of jsudc and is not in the live example yet. The page says
 what it will show.
@@ -19,15 +22,7 @@ The [UI kit layer](/concepts/theming/#2-the-ui-kit-your-own-components): `@jsudc
 `Toast`, `Segmented` and `Spinner` are Material UI components. The host passes it to the provider
 and the same data view draws with MUI, theme and all:
 
-```tsx
-import { muiKit } from "@jsudc/ui-mui";
-
-<ThemeProvider theme={theme}>
-  <UdcProvider client={client} renderers={renderers} kit={muiKit}>
-    <UdcDataView collection="companies" />
-  </UdcProvider>
-</ThemeProvider>;
-```
+<Code code={muiTsx} lang="tsx" />
 
 The example will get a route that shows the companies with it, next to the
 [default kit](/examples/default-kit/). Follow the [roadmap](/packages/#roadmap).

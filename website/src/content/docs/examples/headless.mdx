@@ -9,6 +9,9 @@ sidebar:
     variant: note
 ---
 
+import { Code } from "@astrojs/starlight/components";
+import headlessTsx from "../../../../snippets/examples/headless.tsx?raw";
+
 :::note[Not built yet]
 This route is planned for phase 2 of jsudc and is not in the live example yet. The hooks it uses
 ship today in `@jsudc/react/headless`.
@@ -18,21 +21,7 @@ The [headless layer](/concepts/theming/#3-headless-your-own-renderers): no rende
 stylesheet. The route will draw the companies as a plain `<table>` from the same hooks the
 renderers use, and keep the same URL state:
 
-```tsx
-import { useDataViewState, useUdcCollection, useUdcDescribe } from "@jsudc/react/headless";
-
-function CompaniesTable() {
-  const describe = useUdcDescribe("companies");
-  const state = useDataViewState("companies", describe.data?.view);
-  const rows = useUdcCollection({
-    collection: "companies",
-    sort: state.sort, // composeFilter(…) adds the search, chips and filter tree as `filter`
-    mode: "pages",
-    pageLimit: 50,
-  });
-  // a <table> over describe.data.view.columns and the rows
-}
-```
+<Code code={headlessTsx} lang="tsx" />
 
 The exact signatures are in the [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#headless).
 Follow the [roadmap](/packages/#roadmap).

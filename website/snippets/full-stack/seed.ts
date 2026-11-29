@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
+import { readCollectionAssets } from "@jsudc/server";
 import {
   connect,
   createCollectionTableSql,
   ensureUdcSchema,
-  readCollectionAssets,
   seedCollection,
-} from "@jsudc/server";
+} from "@jsudc/server/postgres";
 import { sql } from "drizzle-orm";
 
 const handle = connect(process.env.DATABASE_URL ?? "postgresql://localhost/app");
