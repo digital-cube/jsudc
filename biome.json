@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/coverage", "!**/test/fixtures", "!docs"]
+    "includes": ["**", "!**/dist", "!**/coverage", "!**/test/fixtures", "!examples/app/docs"]
   },
   "formatter": {
     "enabled": true,
@@ -27,9 +27,29 @@
       "trailingCommas": "all"
     }
   },
+  "markdown": {
+    "formatter": { "enabled": false },
+    "linter": { "enabled": false }
+  },
+  "yaml": {
+    "formatter": { "enabled": false },
+    "linter": { "enabled": false }
+  },
   "css": {
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/test/source.test.ts", "packages/server/test/http-api.test.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    }
+  ]
 }

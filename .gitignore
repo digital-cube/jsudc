@@ -1,0 +1,10 @@
+# thilo-runner: scaffolding this runner creates in the checkout
+.worktrees/
+.thilo/
+.claude/
+.mcp.json
+
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
