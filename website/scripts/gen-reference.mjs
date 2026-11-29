@@ -30,7 +30,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src", "content", "docs", "reference");
 const DIST = dirname(fileURLToPath(import.meta.resolve("@jsudc/core")));
 const VERSION = corePkg.version;
-const REPO = "https://github.com/digital-cube/jsudc-core";
+const REPO = "https://github.com/digital-cube/jsudc";
+/**
+ * @jsudc/core's sources at the release the pages come from. Up to 0.8.1 the release tags of
+ * its own repository were imported as core-v<version>; from 0.10.0 the monorepo tags v<version>.
+ */
+const [MAJOR, MINOR] = VERSION.split(".").map(Number);
+const TAG = MAJOR > 0 || MINOR >= 10 ? `v${VERSION}` : `core-v${VERSION}`;
+const SRC = `${REPO}/blob/${TAG}/packages/core/src`;
 
 const isSchema = (v) => Boolean(v && typeof v === "object" && v._zod?.def);
 
@@ -510,7 +517,7 @@ const banner = (file) =>
     `Every table on this page is read from the Zod schemas and the doc comments of`,
     `[\`@jsudc/core\` ${VERSION}](https://www.npmjs.com/package/@jsudc/core/v/${VERSION})${
       file
-        ? ` (${file.map((f) => `[\`src/${f.replace(/\.js$/, ".ts")}\`](${REPO}/blob/v${VERSION}/src/${f.replace(/\.js$/, ".ts")})`).join(", ")})`
+        ? ` (${file.map((f) => `[\`src/${f.replace(/\.js$/, ".ts")}\`](${SRC}/${f.replace(/\.js$/, ".ts")})`).join(", ")})`
         : ""
     } by \`scripts/gen-reference.mjs\` at build time; it changes when the package does.`,
     ":::",

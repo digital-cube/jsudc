@@ -35,14 +35,15 @@ async function get(url, as) {
   return as === "json" ? res.json() : res.text();
 }
 
-const repoUrl = (meta, name) =>
-  (meta.repository?.url ?? `https://github.com/${ORG}/jsudc-${name}`)
+const repoUrl = (meta) =>
+  (meta.repository?.url ?? `https://github.com/${ORG}/jsudc`)
     .replace(/^git\+/, "")
     .replace(/\.git$/, "");
 
 /** The package's directory in its repository ("packages/core/"), "" at the repository's root. */
-const repoDir = (meta) => {
-  const dir = (meta.repository?.directory ?? "").replace(/^\/+|\/+$/g, "");
+const repoDir = (meta, name) => {
+  const given = meta.repository ? (meta.repository.directory ?? "") : `packages/${name}`;
+  const dir = given.replace(/^\/+|\/+$/g, "");
   return dir ? `${dir}/` : "";
 };
 
@@ -55,9 +56,9 @@ for (const [i, name] of PACKAGES.entries()) {
   const meta = await get(`https://registry.npmjs.org/${encodeURIComponent(npmName)}`, "json");
   const latest = meta["dist-tags"].latest;
   const manifest = meta.versions[latest];
-  const repo = repoUrl(meta, name);
+  const repo = repoUrl(meta);
   // Since 0.10.0 the three are one repository, digital-cube/jsudc, each in packages/<name>.
-  const dir = repoDir(meta);
+  const dir = repoDir(meta, name);
   // Only releases: a prerelease such as 0.0.0-stage is a pipeline test, not a version to list.
   const versions = Object.keys(meta.versions)
     .filter((v) => !v.includes("-"))

@@ -1,23 +1,43 @@
 # jsudc-website
 
-The website of the jsudc libraries, [`@jsudc/core`](https://github.com/digital-cube/jsudc-core),
-[`@jsudc/server`](https://github.com/digital-cube/jsudc-server) and
-[`@jsudc/react`](https://github.com/digital-cube/jsudc-react): **jsudc.dev**.
+The website of the jsudc libraries, [`@jsudc/core`](https://github.com/digital-cube/jsudc/tree/main/packages/core),
+[`@jsudc/server`](https://github.com/digital-cube/jsudc/tree/main/packages/server) and
+[`@jsudc/react`](https://github.com/digital-cube/jsudc/tree/main/packages/react): **jsudc.dev**.
+It is the `website/` directory and the npm workspace `jsudc-website` of
+[digital-cube/jsudc](https://github.com/digital-cube/jsudc), whose `.nvmrc`, `biome.json` and
+`package-lock.json` it uses; until the import it was its own repository, `digital-cube/jsudc-website`.
 
 Astro + Starlight, MDX content under `src/content/docs` (the sidebar follows the
 directory tree), Pagefind search, dark and light themes from the library's own
 tokens (`src/styles/theme.css`).
 
+From the root of the repository:
+
 ```sh
-nvm use            # Node from .nvmrc
-npm ci
-npm run dev        # http://localhost:4321
-npm run build      # dist/, fails on a broken internal link
-npm run preview    # serves dist/
-npm run check      # astro check
-npm run lint       # biome
-npm run gen        # the generated pages alone (dev, build and check run it first)
+nvm use                  # Node from the root .nvmrc
+npm ci                   # one install for the whole workspace
+npm run dev:website      # http://localhost:4321
+npm run build:website    # website/dist, fails on a broken internal link
+npm run check:website    # astro check
+npm run check:snippets   # see Snippets below
+npm run lint             # Biome over the whole repository, website/ included
 ```
+
+In `website/` the same scripts run as `npm run dev`, `build`, `check`, `check:snippets`,
+`preview` (serves `dist/`) and `gen` (the generated pages alone; dev, build and check run it
+first).
+
+`@jsudc/core` is pinned to an exact version in `package.json`, so npm installs that release
+from the registry into `website/node_modules` instead of linking `packages/core` of the
+workspace: the Reference documents what is on npm, and moves when the pin does.
+
+## Snippets
+
+Every TypeScript snippet the site shows is a file in `snippets/`. `npm run check:snippets`
+compiles them in a scratch project (`.snippets/`) against `@jsudc/*` from npm and runs the
+server quick start (the full-stack one too with `SNIPPETS_DATABASE_URL`, a scratch database).
+`SNIPPETS_FROM=local` packs `packages/{core,server,react}` of this repository instead: the code
+about to be released.
 
 ## Generated pages
 
