@@ -16,8 +16,9 @@
  *      (a scratch database) the full-stack seed.ts and server.ts run against Postgres too.
  *
  * SNIPPETS_FROM  npm    the published packages (default)
- *                local  `npm pack` of the sibling checkouts ../jsudc-{core,server,react}
- *                       (SNIPPETS_LIBS=<dir> to look elsewhere): the code about to be released
+ *                local  `npm pack` of this repository's packages/{core,server,react}
+ *                       (SNIPPETS_LIBS=<dir> for another directory holding core/, server/
+ *                       and react/): the code about to be released
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -37,7 +38,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SNIPPETS = join(ROOT, "snippets");
 const WORK = join(ROOT, ".snippets");
 const FROM = process.env.SNIPPETS_FROM || "npm";
-const LIBS = process.env.SNIPPETS_LIBS || join(ROOT, "..");
+const LIBS = process.env.SNIPPETS_LIBS || join(ROOT, "..", "packages");
 const PACKAGES = ["core", "server", "react"];
 
 /** What the quick starts tell a reader to install next to @jsudc/*. */
@@ -100,9 +101,9 @@ if (FROM === "npm") {
   mkdirSync(tarballs);
   specs = {};
   for (const p of PACKAGES) {
-    const dir = join(LIBS, `jsudc-${p}`);
+    const dir = join(LIBS, p);
     if (!existsSync(join(dir, "package.json"))) throw new Error(`no checkout at ${dir}`);
-    // `npm pack` runs the package's prepare (its build), as an install from git would.
+    // `npm pack` runs the package's prepack (its build), so the tarball holds a fresh dist.
     const r = spawnSync("npm", ["pack", dir, "--pack-destination", tarballs, "--loglevel=error"], {
       stdio: ["ignore", "ignore", "inherit"],
     });

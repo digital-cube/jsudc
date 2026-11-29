@@ -6,7 +6,17 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/coverage", "!**/test/fixtures", "!examples/app/docs"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/coverage",
+      "!**/test/fixtures",
+      "!examples/app/docs",
+      "!**/.astro",
+      "!**/*.astro",
+      "!**/*.mdx",
+      "!website/design/*.html"
+    ]
   },
   "formatter": {
     "enabled": true,

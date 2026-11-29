@@ -1,15 +1,16 @@
 # jsudc
 
 UDC (Universal Data Collection) in TypeScript: the protocol, a Node server and a React UI
-as three npm packages, plus the example app that uses all three. A collection is described
+as three npm packages, plus the example app that uses all three and the website
+[jsudc.dev](https://jsudc.dev). A collection is described
 by a schema document and a view config (`schema.json`, `view.yaml`); the server serves it
 through one generic protocol (`describe`, `list` with server-side filter, sort and paging,
 `mutate`, schema edits), and both sides import that protocol from `@jsudc/core`, so it is
 declared once.
 
 This repository is the one home of all of it since 0.10.0. It replaces `jsudc-core`,
-`jsudc-server`, `jsudc-react` and `jsudc-example`, whose histories were imported here
-(`git log --follow` and `git blame` reach their first commits).
+`jsudc-server`, `jsudc-react`, `jsudc-example` and `jsudc-website`, whose histories were
+imported here (`git log --follow` and `git blame` reach their first commits).
 
 ## Layout
 
@@ -19,6 +20,7 @@ This repository is the one home of all of it since 0.10.0. It replaces `jsudc-co
 | `packages/server` | `@jsudc/server`: dispatcher, collection registry, sources (memory, filesystem, http_api, Postgres jsonb and tables, SQLite), the Fastify plugin, the test kit | [@jsudc/server](https://www.npmjs.com/package/@jsudc/server) |
 | `packages/react` | `@jsudc/react`: hooks, `<UdcDataView>` and its renderers, the default UI kit, i18n, the compiled stylesheet | [@jsudc/react](https://www.npmjs.com/package/@jsudc/react) |
 | `examples/app` | the example app (not published): `shared`, `backend`, `frontend`, its deploy and its docs; see [examples/app/README.md](examples/app/README.md) | |
+| `website` | [jsudc.dev](https://jsudc.dev), Astro + Starlight (not published): its content, the generated Reference, its deploy; see [website/README.md](website/README.md) | |
 
 The three packages share one version and are released together. Each package's README
 is what npm shows: [core](packages/core/README.md), [server](packages/server/README.md),
@@ -92,16 +94,35 @@ Workers, resume, single specs and the `TMPDIR` note are in the example's
 [README](examples/app/README.md#end-to-end-tests-cypress), and so are its deploys to
 stage and production.
 
+## The website
+
+`website/` is the workspace `jsudc-website`. It pins `@jsudc/core` to an exact version
+(`0.5.0` today), so npm installs that release from the registry for it instead of linking
+`packages/core`: its Reference section is generated from the installed `@jsudc/core` and
+moves only when the pin does. The root `build` does not build it; these do:
+
+```sh
+npm run dev:website      # http://localhost:4321
+npm run build:website    # website/dist; fails on a broken internal link
+npm run check:website    # astro check
+npm run check:snippets   # every snippet compiled against @jsudc/* from npm, the quick starts run
+SNIPPETS_FROM=local npm run check:snippets   # the same against packages/* of this checkout
+```
+
+`build`, `dev` and `check` need the network: they read the npm registry and the packages'
+`CHANGELOG.md` on GitHub. Its deploys to stage and production are in
+[website/README.md](website/README.md#deploy-stage).
+
 ## CI and releases
 
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml), on every pull request and push
   to `main`: lint, typecheck, build, every workspace's tests on Postgres 16, the server's
-  suites again on a `C.UTF-8` database, without a database and without `pg`, and the
-  example's e2e.
+  suites again on a `C.UTF-8` database, without a database and without `pg`, the
+  example's e2e, and the website's `check`, `build` and `check:snippets`.
 - [`.github/workflows/publish.yml`](.github/workflows/publish.yml), on a pushed `v*` tag:
   publishes core, server and react to npm with provenance.
 - [docs/RELEASING.md](docs/RELEASING.md): how a release is made, one page.
 
 ## License
 
-MIT, per package (`packages/*/LICENSE`).
+MIT, per package (`packages/*/LICENSE`) and for the website (`website/LICENSE`).
