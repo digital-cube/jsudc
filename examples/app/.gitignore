@@ -1,0 +1,28 @@
+# thilo-runner: scaffolding this runner creates in the checkout
+.worktrees/
+.thilo/
+.claude/
+.mcp.json
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+.venv/
+*~
+
+# jsudc
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+frontend/cypress/screenshots/
+frontend/cypress/downloads/
+# the SQLite example's file (npm run tasks:db), with its WAL
+backend/data/
+
+# external library clones (digital-cube/jsudc-*), worked on in their own repos
+libs/

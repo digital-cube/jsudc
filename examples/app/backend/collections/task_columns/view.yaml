@@ -1,0 +1,13 @@
+# The columns of the SQLite task board, one row per column per board. A plain
+# table: the board draws them through `tasks`' kanban_options.
+default_renderer: table
+available_renderers: [table]
+pagination: infinite
+page_size_default: 50
+default_sort: [{field: board_id}, {field: position}]
+
+columns:
+  - {field: name, pin: left, editable: true, width: 200}
+  - {field: board_id, width: 160}
+  - {field: color, width: 110}
+  - {field: position, render: number_format, align: right, width: 100}

@@ -1,0 +1,152 @@
+[
+  {
+    "__meta": {
+      "id": "4ce98b89-94a0-4b40-99c3-28ff47b7ac0d"
+    },
+    "board_id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e",
+    "name": "Backlog",
+    "color": "muted",
+    "order": 100,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "9193e821-1c9c-4d9e-9236-626123af858a"
+    },
+    "board_id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e",
+    "name": "Ready",
+    "color": "info",
+    "order": 200,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "3ea35921-7f3f-44f2-a020-b4d59d09eba2"
+    },
+    "board_id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e",
+    "name": "In progress",
+    "color": "accent",
+    "order": 300,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "e76146d7-7e70-4bf0-b2a2-d922b10533c5"
+    },
+    "board_id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e",
+    "name": "Review",
+    "color": "warning",
+    "order": 400,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "4682dca7-1c51-4577-af6b-8cf8b95183f6"
+    },
+    "board_id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e",
+    "name": "Done",
+    "color": "success",
+    "order": 500,
+    "is_done": true
+  },
+  {
+    "__meta": {
+      "id": "af28f964-3fb0-4b63-84f4-a9d140de81c5"
+    },
+    "board_id": "4b10ce75-b18e-4122-8d2d-2e61936e67da",
+    "name": "New",
+    "color": "info",
+    "order": 100,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "2ba1053c-4ff6-452d-95aa-841be8471954"
+    },
+    "board_id": "4b10ce75-b18e-4122-8d2d-2e61936e67da",
+    "name": "Triage",
+    "color": "warning",
+    "order": 200,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "1aa42a7a-34eb-48f0-932d-57ad51f0a167"
+    },
+    "board_id": "4b10ce75-b18e-4122-8d2d-2e61936e67da",
+    "name": "In progress",
+    "color": "accent",
+    "order": 300,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "95105712-2574-4ac1-844a-d2253ce5b253"
+    },
+    "board_id": "4b10ce75-b18e-4122-8d2d-2e61936e67da",
+    "name": "Waiting on customer",
+    "color": "muted",
+    "order": 400,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "70768979-66ee-4d7d-94a9-f69def41b795"
+    },
+    "board_id": "4b10ce75-b18e-4122-8d2d-2e61936e67da",
+    "name": "Resolved",
+    "color": "success",
+    "order": 500,
+    "is_done": true
+  },
+  {
+    "__meta": {
+      "id": "e4577d77-a14b-486a-8ea9-be5047402cb5"
+    },
+    "board_id": "1783e6ee-db53-456f-8aa7-72709e286814",
+    "name": "Planned",
+    "color": "muted",
+    "order": 100,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "961761ef-eb26-4b3d-ba09-5132b4dfa43b"
+    },
+    "board_id": "1783e6ee-db53-456f-8aa7-72709e286814",
+    "name": "Building",
+    "color": "accent",
+    "order": 200,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "80b6ccd0-35fb-4b1f-abc2-25d8eb488ab9"
+    },
+    "board_id": "1783e6ee-db53-456f-8aa7-72709e286814",
+    "name": "Testing",
+    "color": "warning",
+    "order": 300,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "cabba80b-3a99-4e67-8fa9-353ac662e1ec"
+    },
+    "board_id": "1783e6ee-db53-456f-8aa7-72709e286814",
+    "name": "Staging",
+    "color": "info",
+    "order": 400,
+    "is_done": false
+  },
+  {
+    "__meta": {
+      "id": "b4812c06-0279-4eba-b423-e43d665665f1"
+    },
+    "board_id": "1783e6ee-db53-456f-8aa7-72709e286814",
+    "name": "Released",
+    "color": "success",
+    "order": 500,
+    "is_done": true
+  }
+]

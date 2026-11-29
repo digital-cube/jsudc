@@ -1,0 +1,20 @@
+/*
+ * Two stylesheets side by side, as the library asks of a Tailwind host:
+ * `@jsudc/react/styles.css` is the library's own, compiled with every
+ * utility `udc:`-prefixed, so nothing here scans the package. The shell
+ * (menu, header, pages) runs its own unprefixed Tailwind over src/ and
+ * takes the library's tokens for it: `tokens.css` maps `--background`,
+ * `--primary`, … to `bg-background`, `text-primary`, … in this build too.
+ * src/brand.css comes after both (src/main.tsx).
+ */
+@import "@jsudc/react/styles.css";
+@import "tailwindcss";
+@import "@jsudc/react/tokens.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+}
