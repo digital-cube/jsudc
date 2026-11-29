@@ -3,6 +3,7 @@ import type { Row } from "@jsudc/core";
 import { ChevronRight, CornerLeftUp, MoreVertical } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { useIconRegistry } from "../icons/registry.js";
 import { resolveIcon } from "../icons/resolve.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -60,6 +61,7 @@ export function TreeNode({ row, depth }: { row: Row; depth: number }) {
   const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tip } =
     useUiKit();
   const { t } = useI18n();
+  const icons = useIconRegistry();
   const ctx = useTree();
   const { opts, lazy, can, drag } = ctx;
   const id = idOf(row);
@@ -112,7 +114,7 @@ export function TreeNode({ row, depth }: { row: Row; depth: number }) {
 
   const avatar = opts.avatar_field ? row[opts.avatar_field] : undefined;
   const iconName = opts.icon_field ? row[opts.icon_field] : undefined;
-  const Icon = resolveIcon(iconName);
+  const Icon = resolveIcon(iconName, icons);
   const path = opts.path_field ? row[opts.path_field] : undefined;
   const menu = [
     { key: "details", label: t("APP", "TREE_DETAILS"), run: () => ctx.onOpenDetail(row) },

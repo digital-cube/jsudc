@@ -7,6 +7,29 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `UdcProvider icons`: the host registers icons by name,
+  `icons={{ "user-x": UserX }}` (an `IconRegistry`, name → lucide-react
+  component), for an `icon: lucide:<name>` the library does not bundle. Until
+  now an action whose icon was not among the built-in ones had no icon button,
+  so `row_actions_display: hover` put it behind the ⋮ and a host could not
+  change that. The registry is read wherever a name becomes an icon: the row
+  actions (buttons, menu items, the width of the `inline` column), the bulk
+  bar, a table's `render: icon` cells and the tree's node icons. A registered
+  name wins over a built-in one; nested providers add up, the inner names
+  winning. Also exported: `UdcIconsProvider`, `useIconRegistry`,
+  `registeredIcon`, `mergeIconRegistries`, `bareIconName` and the
+  `IconRegistry` / `UdcIconsProviderProps` types. `resolveIcon(name, icons?)`
+  takes the registry as an optional second argument; without it, it answers as
+  before (README "Row actions").
+
+### Changed
+
+- `src/icons/lucide.generated.ts` says it is edited by hand: its header named
+  a generator script (`scripts/generate-icons.mjs`) that is not in this
+  repository. `LUCIDE_ICONS` is unchanged.
+
 ### Fixed
 
 - `UdcDataView`: a source that pages by cursor only (`capabilities.paging`

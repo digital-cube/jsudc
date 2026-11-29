@@ -445,5 +445,8 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     LNG: { en: "Longitude", sr: "Geografska dužina" },
     FOUNDED: { en: "Founded", sr: "Osnovano" },
     ACTIVE: { en: "Active", sr: "Aktivno" },
+    // The hover bar's buttons (view.yaml row_action_defs).
+    ACTION_DEACTIVATE: { en: "Deactivate", sr: "Deaktiviraj" },
+    ACTION_ACTIVATE: { en: "Activate", sr: "Aktiviraj" },
   },
 };
