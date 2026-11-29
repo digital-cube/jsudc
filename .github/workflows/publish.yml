@@ -1,0 +1,139 @@
+name: Publish
+
+# A pushed tag v* publishes @jsudc/core, @jsudc/server and @jsudc/react at that version to
+# npmjs.org, with provenance. npm trusts this workflow through OIDC (trusted publishing,
+# configured on each package's npm settings page for digital-cube/jsudc and exactly this
+# file name, publish.yml), so there is no NPM_TOKEN secret: the id-token permission is the
+# credential.
+#
+# Tag main AFTER the release is merged: the tag must point at a commit of main, and the
+# three package.json files must name the tag's version.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+# Two runs for one tag (a rerun while the first still runs) would race to publish.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: check, build, test, publish core, server, react
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # As in ci.yml: Postgres 16 with the image's default collation, en_US.utf8.
+        image: postgres:16
+        env:
+          POSTGRES_USER: jsudc
+          POSTGRES_PASSWORD: jsudc
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jsudc -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+      # The same two databases as ci.yml: the server's fixture tables and the backend's
+      # migrated tables cannot share one.
+      SERVER_TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_server_test
+      TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_test
+      DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, for the "tag is on main" check below.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing (OIDC) needs npm >= 11.5.1. Major 11, not latest: a new npm major
+      # is not taken by a release run.
+      - run: npm install -g npm@^11.5.1
+      - run: npm --version
+
+      # Before anything is built, and long before anything is published.
+      - name: The tag names the version of all three packages
+        run: |
+          node -e '
+            const tag = process.env.GITHUB_REF_NAME;
+            const bad = [];
+            for (const p of ["core", "server", "react"]) {
+              const { name, version } = require(`./packages/${p}/package.json`);
+              console.log(`${name} ${version}`);
+              if (`v${version}` !== tag) bad.push(`${name} is ${version}`);
+            }
+            if (bad.length) {
+              console.error(`::error::tag ${tag} does not match: ${bad.join(", ")}`);
+              process.exit(1);
+            }
+          '
+      - name: The internal ranges are ^<version>
+        run: |
+          node -e '
+            const version = require("./packages/core/package.json").version;
+            const want = `^${version}`;
+            const bad = [];
+            for (const p of ["server", "react"]) {
+              const pkg = require(`./packages/${p}/package.json`);
+              for (const field of ["dependencies", "peerDependencies", "devDependencies"]) {
+                const range = pkg[field]?.["@jsudc/core"];
+                if (range !== undefined && range !== want) bad.push(`${pkg.name} ${field} @jsudc/core ${range}`);
+              }
+            }
+            if (bad.length) {
+              console.error(`::error::want ${want}: ${bad.join(", ")}`);
+              process.exit(1);
+            }
+          '
+      - name: The tag points at a commit of main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD || {
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on main. Merge the release first, then tag main."
+            exit 1
+          }
+
+      # `npm ci` also runs the root `prepare`, which builds the three packages' dist.
+      - run: npm ci
+      - run: npm run build
+      - name: Test @jsudc/server (postgres 16)
+        run: npm test -w @jsudc/server
+        env:
+          TEST_DATABASE_URL: ${{ env.SERVER_TEST_DATABASE_URL }}
+      - name: Test core, react, the example's backend and frontend
+        run: >-
+          npm test
+          -w @jsudc/core
+          -w @jsudc/react
+          -w @jsudc/backend
+          -w @jsudc/frontend
+      - run: npm run check:types -w @jsudc/react
+
+      # Core first: server and react peer-depend on it. A version that is already on npm
+      # is skipped, so a rerun after a partial failure (core out, server not) publishes
+      # only the rest. Rerun the same run; do not move the tag or bump the version.
+      - name: Publish core, server, react
+        run: |
+          for p in core server react; do
+            name=$(node -p "require('./packages/$p/package.json').name")
+            version=$(node -p "require('./packages/$p/package.json').version")
+            # Empty for a version npm does not have (an unknown package exits non-zero).
+            published=$(npm view "$name@$version" version 2>/dev/null || true)
+            if [ "$published" = "$version" ]; then
+              echo "::notice::$name@$version is already on npm, skipped"
+              continue
+            fi
+            echo "Publishing $name@$version"
+            npm publish --provenance --access public -w "$name"
+          done

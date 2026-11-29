@@ -1,0 +1,9 @@
+# The `task` table of backend/data/tasks.db (SQLite, node:sqlite; src/tasks/db.ts
+# creates and seeds it). `owner` is the row scope: every request is held to the
+# demo user in x-demo-user (src/mail/context.ts), inside the SQL of every
+# statement, and describe leaves the field out.
+kind: sqlite_table
+options:
+  database: tasks
+  table: task
+  version_column: version

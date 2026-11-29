@@ -1,0 +1,32 @@
+[
+  {
+    "__meta": {
+      "id": "6c8d4c3b-984f-4cf8-9523-592ed901a69e"
+    },
+    "name": "Product roadmap",
+    "key": "ROA",
+    "description": "What the product team builds next, from idea to shipped.",
+    "color": "accent",
+    "order": 100
+  },
+  {
+    "__meta": {
+      "id": "4b10ce75-b18e-4122-8d2d-2e61936e67da"
+    },
+    "name": "Support desk",
+    "key": "SUP",
+    "description": "Customer requests, triaged and answered.",
+    "color": "info",
+    "order": 200
+  },
+  {
+    "__meta": {
+      "id": "1783e6ee-db53-456f-8aa7-72709e286814"
+    },
+    "name": "Release 3.0",
+    "key": "REL",
+    "description": "The steps from feature freeze to the 3.0 release.",
+    "color": "success",
+    "order": 300
+  }
+]

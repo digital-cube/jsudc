@@ -1,0 +1,22 @@
+{
+  "version": "v1",
+  "core_fields": [],
+  "fields": {
+    "owner": { "type": "string", "length": 40 },
+    "board_id": {
+      "type": "lookup",
+      "lookup": { "collection": "task_boards", "label_field": "name" },
+      "required": true
+    },
+    "column_id": {
+      "type": "lookup",
+      "lookup": { "collection": "task_columns", "label_field": "name" },
+      "required": true
+    },
+    "position": { "type": "integer" },
+    "title": { "type": "string", "length": 200, "required": true },
+    "notes": { "type": "text" },
+    "priority": { "type": "enum", "values": ["low", "normal", "high"] },
+    "due": { "type": "date" }
+  }
+}

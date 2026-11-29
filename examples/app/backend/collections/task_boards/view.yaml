@@ -1,0 +1,16 @@
+# The boards of the SQLite task board. `tasks` reads them for its board switcher
+# (the board field's lookup target, listed by `position`, the column order's name).
+default_renderer: table
+available_renderers: [table]
+pagination: infinite
+page_size_default: 50
+default_sort: [{field: position}]
+
+columns:
+  - {field: name, pin: left, editable: true, width: 220}
+  - {field: position, render: number_format, align: right, width: 100}
+
+# Drill-down: a click on a board opens its tasks.
+row_link:
+  collection: tasks
+  filter: {field: board_id, value_from: id}

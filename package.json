@@ -1,0 +1,38 @@
+{
+  "name": "jsudc-monorepo",
+  "private": true,
+  "type": "module",
+  "description": "The jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react) and their example app, one npm workspace",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "examples/app/shared",
+    "examples/app/backend",
+    "examples/app/frontend"
+  ],
+  "scripts": {
+    "prepare": "npm run build:packages",
+    "build": "npm run build:packages && npm run build:example",
+    "build:packages": "npm run build -w @jsudc/core && npm run build -w @jsudc/server -w @jsudc/react",
+    "build:example": "npm run build -w @jsudc/frontend",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "dev": "concurrently -k -n backend,web -c blue,magenta \"npm run dev -w @jsudc/backend\" \"npm run dev -w @jsudc/frontend\"",
+    "dev:backend": "npm run dev -w @jsudc/backend",
+    "dev:web": "npm run dev -w @jsudc/frontend",
+    "db:setup": "npm run db:create -w @jsudc/backend && npm run db:migrate -w @jsudc/backend && npm run db:migrate:test -w @jsudc/backend",
+    "seed": "npm run seed -w @jsudc/backend --",
+    "e2e": "node examples/app/scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/node": "^24",
+    "concurrently": "^10.0.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}

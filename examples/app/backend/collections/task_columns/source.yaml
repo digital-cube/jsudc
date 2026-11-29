@@ -1,0 +1,6 @@
+# A table of backend/data/tasks.db (SQLite, node:sqlite): see src/tasks/db.ts.
+kind: sqlite_table
+options:
+  database: tasks
+  table: task_column
+  version_column: version
