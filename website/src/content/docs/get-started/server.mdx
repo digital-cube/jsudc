@@ -25,8 +25,9 @@ without touching the server.
    npm install @jsudc/server @jsudc/core fastify zod
    ```
 
-   npm also installs `drizzle-orm` and `pg`, the server's other peers; a memory collection never
-   opens a connection.
+   npm also installs `drizzle-orm`, the server's other required peer (its SQL compiler builds
+   Drizzle `SQL`; nothing here connects to a database). `pg` is an optional peer since 0.7.0:
+   only `@jsudc/server/postgres` needs it, and a memory collection never imports that entry.
 
 2. Lay out one collection, `books`:
 
@@ -87,6 +88,9 @@ a fourth book: a memory collection keeps it until the process ends.
 - The OpenAPI document of every action at `/docs`: drop `swagger: false` and install
   `@fastify/swagger @fastify/swagger-ui fastify-type-provider-zod`.
 - Draw the books: [a React data view](/get-started/react/) pointed at this server.
+- Keep them in a file: [SQLite](/concepts/sqlite/), the same books in `books.db`, with nothing
+  more to install.
 - Keep them in Postgres: [the full stack](/get-started/full-stack/), or serve a table you already
   have with [`postgres_table`](/concepts/sources/#postgres_table).
+- Test them: [a test suite with no database server](/concepts/testing/).
 - Serve many tenants and users from one collection: [request context and scope](/concepts/request-context/).

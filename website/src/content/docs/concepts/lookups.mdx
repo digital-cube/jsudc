@@ -2,7 +2,7 @@
 title: Lookups and drill-down
 description: A lookup field stores the key of a row of another collection and shows that row's label; row_link turns a row into a link to another collection. New in 0.3.0.
 sidebar:
-  order: 7
+  order: 9
 ---
 
 import { Code } from "@astrojs/starlight/components";
@@ -10,6 +10,9 @@ import ExampleShot from "../../../components/ExampleShot.astro";
 import LiveExample from "../../../components/LiveExample.astro";
 import assigneesTsx from "../../../../snippets/lookups/assignees.tsx?raw";
 import linksTsx from "../../../../snippets/lookups/links.tsx?raw";
+import chipsCss from "../../../../snippets/lookups/chips.css?raw";
+import messagesSchema from "../../../../snippets/lookups/messages/schema.json?raw";
+import plainChipsTsx from "../../../../snippets/lookups/plain-chips.tsx?raw";
 
 A ticket is on a board and in a column, and people work on it. Each of those is a row of another
 collection. A **lookup** field stores the key of that row and the data view shows the row's
@@ -51,6 +54,7 @@ A field of type `lookup` holds one key, `lookup_array` a list of keys. Its `look
 | `label_field`  | the target's field shown in the cell, the chip and the combobox                               |
 | `key_field`    | the target's field the key matches; without it, the target's **row id** (`__meta.id`)       |
 | `extra_fields` | target fields fetched with the label, shown as the link's tooltip (here a person's job title) |
+| `color_field`  | a target field whose value colours a `lookup_array` chip: a palette name, never a raw colour ([below](#coloured-chips-color_field)) |
 
 A key is a string or an integer, and it travels as it is: a `lookup` value is `"b1"` or `7`, a
 `lookup_array` value is `["p3", "p9"]`. A `lookup` block on any other type is an error at load.
@@ -168,6 +172,34 @@ saying where links go ([below](#where-links-go)).
 - **Fresh labels.** A write through `useUdcMutate` invalidates the lookups and the chip options of
   the collection it wrote, so a renamed board shows its new name at once.
 
+### Coloured chips: `color_field`
+
+New in 0.8.0. A label, a tag or a status is a row of its own collection with a colour, and its
+chip should wear it. Name the target's field that holds the colour:
+
+<Code code={messagesSchema} lang="json" title="collections/messages/schema.json" />
+
+Each chip of `labels` then takes the value of its label row's `color` as its `data-color`. The
+value is a **name, never a raw colour**, so every theme decides what it looks like:
+
+- a tone of the palette (`accent`, `success`, `warning`, `danger`, `info`, `muted`, `default`)
+  draws as that tone's badge, in both themes;
+- any other name (`red`, `teal`, a brand's own) is the host's to map with two variables on the
+  chip, `--udc-chip-bg` and `--udc-chip-fg`; a name the host does not map, and a row with no
+  value, draw the default chip.
+
+The server checks the name at load as it checks `extra_fields`: a `color_field` the target's
+schema has no live field for stops it with the reason (`lookupProblems`). A single `lookup` stays
+a plain link; `lookupColor(row, lookup)` gives the value to a cell of your own.
+
+**Long chips** (0.8.1) end in "…" inside their rounded box instead of being cut at the cell's
+edge. A chip is at most `--udc-chip-max-width` wide (default `12em`); when the chips do not fit,
+the first keep their width and the last visible one shrinks first, down to
+`--udc-chip-min-width` (default `2.5rem`, "K…"). The text is `--udc-chip-font-weight` (default
+`500`) at `--udc-chip-font-size` (default `11px`). All of them are variables of the host:
+
+<Code code={chipsCss} lang="css" title="src/chips.css" />
+
 ### `useUdcLookup`
 
 The same resolution is a hook for a component of your own. `useUdcLookup(target, keys)` makes one
@@ -220,6 +252,18 @@ a collection's view is mounted. Under react-router, `collectionPath` on `UdcReac
 
 Without either, links go to `/c/<collection>` and are followed with `history.pushState` and a
 `popstate` event (`defaultUdcLinks`).
+
+**Chips that are not links** (0.8.1). A host with no view of a target collection (one embedded
+list, no screen for the labels or the people) answers `null` from `UdcLinks.href` for it, or from
+`collectionPath` under react-router. The chips and labels of that lookup are then plain text, a
+`<span>` with no hover underline, and a click on one falls through to the row: its
+`onRowActivate`, its `row_link`. A `row_link` to such a collection does nothing. A link chip
+carries `data-link`, so a stylesheet can tell the two apart.
+
+<Code code={plainChipsTsx} lang="tsx" title="Mail.tsx" />
+
+`UdcLinks.href` and `filterHref` are typed `string | null` from 0.8.1: a `UdcLinks` that returns a
+string needs no change, and code of the host's that calls `filterHref` itself handles `null`.
 
 ## A kanban board from lookups
 

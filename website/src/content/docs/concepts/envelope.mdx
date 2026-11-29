@@ -2,7 +2,7 @@
 title: The envelope
 description: Every UDC request and answer is one message — kind, id, payload — over HTTP; twelve actions and the host's own, three kinds each, six error codes.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 import LiveExample from "../../../components/LiveExample.astro";
@@ -76,9 +76,22 @@ A row is flat: its fields at the top level and `__meta` with its `id` and `versi
 ## Errors
 
 An error payload has a `code` from a closed set (`not_found`, `validation_error`,
-`version_conflict`, `forbidden`, `unsupported_op`, `internal`), a `message` for people and
+`version_conflict`, `forbidden`, `unsupported_op`, `busy`, `internal`), a `message` for people and
 optional `details`. `UdcError` is the matching exception on both sides. Every key:
-[Envelope and errors](/reference/envelope/).
+[Envelope and errors](/reference/envelope/#errorcode).
+
+**`busy`** (new in 0.7.0): the data was locked by another writer for longer than the server waits
+(5 s by default in `@jsudc/server`), for instance another process holding a
+[SQLite file](/concepts/sqlite/#busy-another-writer-holds-the-file)'s write lock. Nothing was
+written, and the request may be retried. Any write can get it (`mutate`, `mutate_many`,
+`reindex`, a host action that writes) and, rarely, a read that had to wait for a lock;
+`UdcClient` throws it as a `UdcError` whose `code` is `busy`, and `isBusy(err)` recognises it.
+`@jsudc/react` shows it as a warning toast, "The data is busy" / "Someone else is writing to it
+right now. Nothing was saved; try again in a moment." (`BUSY_TITLE`, `BUSY_BODY`, in English and
+Serbian), on every write path (a cell edit, a kanban drop, a calendar move, a tree move, a row or
+bulk action), rolls back the optimistic change as for any failed write, and retries a query that
+failed with it twice, as it does a transport failure. A client older than 0.7.0 reads a `busy`
+reply as a malformed error payload (`internal`).
 
 **Not signed in** is not a code of its own: it is `forbidden` with
 `details.reason: "unauthenticated"` (new in 0.4.0), so a client that predates it still parses the

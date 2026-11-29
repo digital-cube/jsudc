@@ -2,10 +2,14 @@
 title: Theming
 description: Three layers so any design system works — headless hooks, a swappable UI kit, and CSS variables with stable udc-* classes.
 sidebar:
-  order: 17
+  order: 20
 ---
 
 import LiveExample from "../../../components/LiveExample.astro";
+import { Code } from "@astrojs/starlight/components";
+import { region } from "../../../snippet";
+import stylesTs from "../../../../snippets/theming/styles.ts?raw";
+import kitTsx from "../../../../snippets/theming/kit.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -14,9 +18,7 @@ default look, draw it with its own components, or build its own renderers on the
 
 Import the compiled stylesheet once; it works with or without a Tailwind of your own:
 
-```ts
-import "@jsudc/react/styles.css";
-```
+<Code code={stylesTs} lang="ts" />
 
 Every colour the components use is a CSS variable on `:root` (light) and `.dark` (dark):
 `--background`, `--foreground`, `--surface`, `--primary`, `--border`, the semantic tones
@@ -62,11 +64,7 @@ Radix primitives styled with Tailwind in the shadcn pattern, is `defaultUiKit` f
 `@jsudc/react/ui`. Hand another one to the provider and the same data view draws with Material,
 Ant Design or your own shadcn components:
 
-```tsx
-<UdcProvider client={client} kit={myKit}>
-  <UdcDataView collection="companies" />
-</UdcProvider>
-```
+<Code code={region(kitTsx, "provider")} lang="tsx" />
 
 Kits for MUI and Ant Design are planned as `@jsudc/ui-mui` and `@jsudc/ui-antd` (phase 2).
 

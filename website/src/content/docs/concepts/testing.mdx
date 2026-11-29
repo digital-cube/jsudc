@@ -1,0 +1,66 @@
+---
+title: Testing a host
+description: "@jsudc/server/testing — openTestApp gives each test a SQLite database of its own and a ready server, with no database server and no test runner imported. New in 0.9.0."
+sidebar:
+  order: 19
+---
+
+import { Code } from "@astrojs/starlight/components";
+import booksTest from "../../../../snippets/sqlite/books.test.ts?raw";
+
+New in 0.9.0: `@jsudc/server/testing`, for a host's own tests. `openTestApp` opens a SQLite
+database in memory (or a temp file), runs the host's DDL, makes its collections over it and
+answers a server that is already `ready()`: one database and one server per call, nothing shared
+between two calls. No Postgres, no Docker, and no test runner imported: call it from `before` /
+`beforeAll` / `beforeEach` of whichever runner the host uses.
+
+## A suite for the books
+
+The [SQLite page](/concepts/sqlite/)'s books, tested with Node's own runner. The same
+`collections/` directory and `schema.sql` the server uses:
+
+<Code code={booksTest} lang="ts" title="books.test.ts" />
+
+```sh
+node --test books.test.ts
+# ✔ lists the books, oldest first
+# ✔ refuses a book without a title
+```
+
+The site's `npm run check:snippets` runs exactly this file, in its CI on every pull request.
+
+## What `openTestApp` takes and gives
+
+| Option        | What                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `collections` | the collection directory, or `(db) => [{ name, source, view }]` for collections made in code             |
+| `ddl`         | a string, or a list run in order, before the collections are made                                       |
+| `database`    | the name the collections' `source.yaml` gives in `database:` (default `main`)                            |
+| `where`       | `"memory"` (the default) or `"file"`: `test.db` in a temp directory of its own                          |
+| `open`        | the driver: `openBetterSqlite` instead of `node:sqlite`                                                  |
+| `context`     | `(request) => ctx`: who is asking, from the request's headers                                           |
+| `dispatcher`  | the dispatcher's options: `rowScope`, `access`, `mutateManyLimit`, …                                     |
+| `changes`     | `true`: a change feed, and `GET /udc/changes` served                                                     |
+| `sourceDeps`  | the rest of `SourceDeps` for a directory of collections (`env`, `fetch`, …)                              |
+
+The answer, a `TestApp`:
+
+- **`call(action, payload, headers?)`** posts one action and answers its envelope
+  (`{ kind, id, payload }`); the headers are what `context` reads, so a test of the
+  [row scope](/concepts/request-context/) passes a different user per call;
+- **`db`**, the `SqliteDatabase` the collections use, for the test's own SQL;
+- **`app`**, the Fastify instance (`inject`, or `listen` for a real `UdcClient`);
+- `registry`, `dispatcher`, `changes`, and `path` (the file, with `where: "file"`);
+- **`close()`** closes the app, the feed and the database and removes the temp directory. Safe to
+  call twice.
+
+Left out on purpose: Postgres (a test database per file is the host's business), fixtures beyond
+the DDL, a client, and any test runner's API.
+
+## jsudc's own suites without a database
+
+The same release split `@jsudc/server`'s own tests: `npm run test:no-db` runs every suite that
+needs no database server (the dispatcher, the scope, the change feed, the memory, filesystem,
+`http_api` and `yaml_menu` sources, the SQLite suites and the test kit) with no Postgres service
+and with `pg` removed, and a CI job of the repository runs it that way on every pull request. A
+file of those suites that imports `pg` fails there.

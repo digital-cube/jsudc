@@ -1,8 +1,8 @@
 ---
 title: Search answered by the source
-description: capabilities.search "source" — the search box's text travels as search in list and the source matches and ranks it, from a tsvector on postgres_table or an external index; never wider than the caller's scope. New in 0.5.0.
+description: capabilities.search "source" — the search box's text travels as search in list and the source matches and ranks it, from a tsvector on postgres_table, FTS5 on sqlite_table or an external index; never wider than the caller's scope. New in 0.5.0.
 sidebar:
-  order: 15
+  order: 17
 ---
 
 import { Code } from "@astrojs/starlight/components";
@@ -63,6 +63,19 @@ next offset, so a client that walks by cursor walks a search too). With a `sort`
 SELECT … WHERE tenant_id = $1 AND (tsv @@ websearch_to_tsquery('simple', $2))
 ORDER BY (ts_rank(tsv, websearch_to_tsquery('simple', $3))) DESC NULLS LAST, id ASC LIMIT 51 OFFSET 0
 ```
+
+## On `sqlite_table`: FTS5
+
+New in 0.8.0: `SqliteTableSource` takes the same `search` option, and `@jsudc/server/sqlite` builds
+it over an external-content FTS5 table kept in step by triggers in the database
+(`sqliteFts5Sql`, `sqliteFts5Search`, `fts5MatchExpression`), so a write by another process is
+indexed in its own transaction. The match, the row scope and the filter run in one statement, and
+a search without a sort comes by `bm25` rank. See [SQLite](/concepts/sqlite/#search-with-fts5).
+
+**FTS5 or `withSearchIndex`?** FTS5 when the text lives in the SQLite file and other processes
+write it: the index is part of the database, always in step, and a page is never short. An
+external index when it is a service of its own (OpenSearch, a vector store) or does what FTS5
+does not (semantic search, typo tolerance, one index over many collections).
 
 ## An external index: `withSearchIndex`
 

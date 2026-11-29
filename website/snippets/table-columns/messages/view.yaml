@@ -1,0 +1,16 @@
+# A message list in the pane between the folders and the reading pane.
+default_renderer: table
+available_renderers: [table]
+# Newest first until the user picks another order; not written into the URL.
+default_sort:
+  - { field: received_at, dir: desc }
+# Only the columns below. Without it (`all`), a field added at runtime gets a column at once.
+columns_mode: listed
+columns:
+  - { field: from, width: 210, hide_below: 560 } # gone while the pane is under 560 px
+  - { field: subject, width: fill, min_width: 240 } # the rest of the pane's width
+  - { field: snippet, width: fill, grow: 2, sortable: false, hide_below: 900 }
+  - { field: received_at, width: 84, align: right }
+  - { field: body_html, hidden: true } # never a column; still in the rows, filters, search
+search:
+  fields: [from, subject, snippet]

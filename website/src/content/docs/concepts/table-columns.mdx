@@ -1,0 +1,113 @@
+---
+title: Table columns and order
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below. New in 0.6.0.
+sidebar:
+  order: 8
+---
+
+import { Code } from "@astrojs/starlight/components";
+import mailListTsx from "../../../../snippets/table-columns/mail-list.tsx?raw";
+import viewYaml from "../../../../snippets/table-columns/messages/view.yaml?raw";
+import sourceTs from "../../../../snippets/table-columns/source.ts?raw";
+
+New in 0.6.0: what a mail client's list views asked for after 0.5.0. A view says the order its rows
+come in, keeps a field out of the table without taking it out of the schema, and lays its columns
+out to the pane it is drawn in; a header is a sort button only where the source can sort. Every
+key is optional: a view that uses none of them draws exactly what it drew before 0.6.0.
+
+The whole list of a mailbox, in the pane between the folders and the reading pane:
+
+<Code code={viewYaml} lang="yaml" title="collections/messages/view.yaml" />
+
+## The order rows come in: `default_sort`
+
+`default_sort` is a list of [sort keys](/reference/filter/#sortkey), the order of a view's rows
+until the user picks one. `UdcDataView` sends it as the `list`'s `sort` while the URL state has
+none, so the very first page of a fresh load is already newest first, with any URL adapter (the
+address bar, react-router, memory).
+
+- **It is not written into the URL.** An absent `sort` means the default, so a link stays short
+  and a later change of the default reaches old links. The headers show it
+  (`RendererProps.sort`), and a header click starts from it: `received_at` descending, then none,
+  then ascending. "None" is written as an empty `sort=`, so the default does not come back;
+  picking the default again removes the parameter.
+- **A search answered by the source steps it aside.** While the box holds a
+  [search the source ranks](/concepts/search/) and the user picked no sort, the rows come best
+  match first; the default returns when the box is cleared. A search composed into the filter
+  (`contains`) has no order of its own, and the default stays.
+- **The host may override it.** The `defaultSort` prop of `UdcDataView` replaces the view's, and
+  `[]` turns it off:
+
+<Code code={mailListTsx} lang="tsx" title="MailList.tsx" />
+
+The server checks it when it loads the registry: a `default_sort` that names a field the schema
+lacks or has deleted, names one twice, or is not a list of sort keys stops the server with the
+reason (`defaultSortProblems` in `@jsudc/core`, `viewDefaultSortProblems` in `@jsudc/server`).
+
+## Which fields are columns: `hidden` and `columns_mode`
+
+A message has fields a list never shows: its HTML body, its thread id. Two ways to keep them out
+of the table, both leaving the field in the schema, in every row (`CellProps.row`), in the filter
+builder and in search:
+
+- **`hidden: true` on a column** takes that one field out. `describe` adds no default column for
+  it, and no renderer draws it: not the table, not the cards' default title, not the map's default
+  popup, not the detail dialog. A `card_options.meta_fields` entry that names it still shows it.
+- **`columns_mode: listed`** makes the table the view's `columns` and nothing else. The default,
+  `all`, is the behaviour so far: the listed columns plus a default column for every live field
+  the view does not list, so a field added at runtime with the
+  [schema editor](/concepts/schema-revisions/) shows at once.
+
+## Headers that sort: `describe.sortable` and `sortable: false`
+
+Not every source sorts on every field. A `postgres_table` field over a text column without an
+index, a computed value, a `json` field: a sort on it is refused with `validation_error`, and a
+header that offered it would turn the list into "Could not load the data". From 0.6.0 the server
+says which fields sort, and the client believes it:
+
+- **`describe.sortable`** ([`Sortable`](/reference/actions/describe/#sortable), `{ fields }`) lists
+  the live fields the source sorts on, in `field_order`, without the scope's hidden fields. A
+  `postgres_table` field declared `sortable: false` is not in it. `sortableField(describe, field)`
+  reads it.
+- **A header is a sort button only for a field in it.** Any other is a plain header, like a
+  `json` field's. A sort on such a field never goes out, whether it comes from the URL, an old
+  link or a `default_sort`.
+- **`sortable: false` on a column** takes the button off a field the source does sort, for
+  display alone.
+
+An older server sends no `sortable`; every header then sorts, as before.
+
+On a `postgres_table` the two go together with a default order of the source's own, used for a
+`list` with no `sort` at all (a client that is not a data view, a script):
+
+<Code code={sourceTs} lang="ts" title="server.ts (excerpt)" />
+
+`defaultSort` replaces the id order of a `list` whose `sort` is absent or empty; a ranked search
+without a sort still comes by rank, and cursor paging follows the default. The constructor refuses
+a field that is unknown or `sortable: false`. `ArraySource` already had the same option.
+
+## Widths that follow the pane: `fill`, `grow`, `min_width`, `hide_below`
+
+A column's `width` is pixels, or **`fill`**: the table lays itself out to its pane, the scroll box
+it is drawn in, measured with a `ResizeObserver` (not the window, so it works in a split view).
+
+- A **`fill`** column takes what is left after the fixed columns and the checkbox, actions and
+  add-column columns, never less than its **`min_width`** (default: the view's
+  `default_column_width`). Several `fill` columns share the room by **`grow`** (default 1). Below
+  the floors the table scrolls sideways, as before.
+- **`hide_below: N`** leaves a column out, header and cells, while the pane is narrower than N
+  px; its room goes to the `fill` columns. It works on any column, fixed or filling.
+- `grow` and `min_width` on a column that does not fill are refused when the view loads.
+
+With the view above, a wide pane gives the sender its 210 px and the date its 84 px, and the
+subject and the snippet share the rest, the snippet twice as much, neither under its floor. Under
+900 px the snippet is gone; under 560 px the sender is gone too, and the subject takes the pane
+with the date still on screen. The pane is measured only when a column uses `fill` or
+`hide_below`; a view with neither renders exactly as before.
+
+A renderer of your own uses the same pieces: `layoutColumnWidths`, `hiddenAtWidth`, `isFillWidth`
+and `usePaneWidth` from `@jsudc/react/table`, `isFillColumn` and `COLUMN_WIDTH_FILL` from
+`@jsudc/core`.
+
+Every key: [the table's reference](/reference/renderers/table/), and `default_sort` and
+`columns_mode` on [view.yaml](/reference/view-yaml/).

@@ -34,9 +34,12 @@ you need: the other side can be anything that speaks it, and you can add our hal
 - **Node 24.** The server quick starts run TypeScript as it is (`node server.ts`): Node 24 strips the
   types itself.
 - **A package manager.** The pages say `npm`; pnpm, yarn and bun work the same.
-- **Postgres**, only for the full stack. The other two keep their rows in memory or ask a server.
+- **Postgres**, only for the full stack. The other two keep their rows in memory or ask a server;
+  [SQLite](/concepts/sqlite/) needs no database server either (`node:sqlite` is in Node 24).
 
-Every code block on these pages is a file the site's build compiles against the published
-packages, and the server quick starts are started and asked for their rows, so what you copy
-works with the version on npm: <code>@jsudc/*@{latest}</code> when this site was built (see
+Every code block on these pages is a file the site compiles, and the server quick starts (memory,
+SQLite and Postgres) are started and asked for their rows. The site's CI does it against the
+packages of the repository it lives in, so a page and the API it shows change in the same pull
+request, and `SNIPPETS_FROM=npm` does it against what npm serves: the pages describe
+<code>@jsudc/*@{latest}</code>, the version on npm when this site was built (see
 [Packages](/packages/)).

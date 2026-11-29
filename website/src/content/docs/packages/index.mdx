@@ -1,16 +1,61 @@
 ---
 title: Packages
-description: The three jsudc packages, the version of each on npm, their changelogs, and what comes next.
+description: The three jsudc packages, one repository and one version, the version on npm, their changelogs, and what comes next.
 sidebar:
   order: 0
 ---
 
 import PackageTable from "../../../components/PackageTable.astro";
 
-jsudc is three npm packages, one repository each. They share one version line and release
-together: a client and a server speak the same protocol when their minor versions match.
+jsudc is three npm packages in one repository, the monorepo
+[digital-cube/jsudc](https://github.com/digital-cube/jsudc) (`packages/core`, `packages/server`,
+`packages/react`, next to the live example in `examples/app` and this site in `website`). From
+0.10.0 they share **one version** and are released together, from that repository's
+`publish.yml` with provenance: a client and a server speak the same protocol when their versions
+match.
 
 <PackageTable />
+
+0.10.0 is the move to the monorepo, with no change in the code: core's `dist` is byte for byte the
+one of 0.8.1, server's the one of 0.9.0, and react's is rebuilt with the monorepo's build tools to
+equivalent output. Core and react skip 0.9.0, which was a release of `@jsudc/server` alone.
+`repository` (with its `directory`), `homepage` and `bugs` point at `digital-cube/jsudc`. **The
+peer ranges are now `^0.10.0`**: a host updates all the `@jsudc/*` it has to 0.10.0 together,
+since `^0.8.0` does not take 0.10.0 and 0.10.0 does not take a core 0.8.x. Install from npm: a
+package in a subdirectory of a monorepo cannot be installed from a GitHub tag, so the READMEs no
+longer offer `npm install github:…`.
+
+0.9.0 (`@jsudc/server` alone) is [testing a host](/concepts/testing/) with no database
+(`@jsudc/server/testing`, `openTestApp`), the server's own suites runnable with no database server
+(`npm run test:no-db`), and a fix: `SqliteDatabase.close()` folds the WAL into the main file and
+removes `-wal` and `-shm`, as it was documented to.
+
+0.8.0 and 0.8.1 complete [SQLite](/concepts/sqlite/): `mutate_many` and `onMutate` on
+`sqlite_table`, the `better-sqlite3` driver, [FTS5 search](/concepts/search/#on-sqlite_table-fts5),
+several files behind one registry and several `udcPlugin` instances in one app,
+`checkpoint()`, and the writes of other processes on the change feed (`watch`); `ChangeFeed.close()`
+[ends its streams](/concepts/live-updates/#closing-a-feed); `reindex` on
+[`postgres_table`](/concepts/sources/#postgres_table). `@jsudc/core` adds `color_field`, which
+[colours a lookup chip](/concepts/lookups/#coloured-chips-color_field), and 0.8.1 the
+[hover bar of the row actions](/concepts/row-actions/#the-hover-bar-row_actions_display-hover)
+(`row_actions_display: hover`, `row_actions_max`, `placement`), with chips that truncate, take
+host variables, and are plain text where the host has no view of the target.
+
+0.7.0 is the first SQLite set: the `sqlite_table` kind and the [`busy`](/concepts/envelope/#errors)
+error code in `@jsudc/core`, `SqliteTableSource` over one `SqliteDatabase` per file
+(`@jsudc/server/sqlite`, `node:sqlite`), a dialect in the SQL compiler, and a warning toast and a
+retry for `busy` in `@jsudc/react`. **Breaking for a Postgres host, imports only**: everything that
+needs `pg` [moved to `@jsudc/server/postgres`](/concepts/sources/#which-entry-serves-which-kind),
+and `pg` became an optional peer.
+
+0.6.0 is what a mail client's list views asked for: a view's
+[default order](/concepts/table-columns/#the-order-rows-come-in-default_sort), columns kept out of
+the table (`hidden`, `columns_mode`), headers that sort only what the source sorts
+(`describe.sortable`), widths that follow the pane (`width: fill`, `grow`, `min_width`,
+`hide_below`), and in `@jsudc/react` a data view [without a toolbar](/concepts/embedding/#chrome-switches-and-toolbar-slots)
+and an empty state per collection. `@jsudc/react` 0.5.1 before it added
+[`changes={{ identity }}`](/concepts/live-updates/#when-the-user-behind-the-client-changes) and
+`reconnect()`, and fixed the row count and the pager of a source that does not count.
 
 0.5.0 is what a mailbox-sized UI needs. `@jsudc/core` adds the `mutate_many` action, host
 actions typed end to end (`defineHostAction`), action eligibility and the `set` / `action` /
@@ -44,7 +89,7 @@ labels, chips, the combobox and `useUdcLookup` in `@jsudc/react`.
 
 | You are writing                                  | Install                                         |
 | ------------------------------------------------ | ----------------------------------------------- |
-| A server that answers the UDC protocol           | `@jsudc/server @jsudc/core fastify zod`         |
+| A server that answers the UDC protocol           | `@jsudc/server @jsudc/core fastify drizzle-orm zod`, and `pg` for Postgres collections |
 | A React app over any UDC server                  | `@jsudc/react @jsudc/core` and the peers below  |
 | A client in another framework, or a script       | `@jsudc/core` (its `@jsudc/core/client`)        |
 
@@ -54,8 +99,9 @@ map imports no `@jsudc/react/map` and installs no Leaflet. The
 
 ## Changelogs
 
-Each repository keeps a `CHANGELOG.md` in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-format. The site renders the one of the version on npm:
+Each package keeps a `CHANGELOG.md` in its directory of the repository, in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The site renders each one at the
+tag of the version on npm:
 
 - [`@jsudc/core`](/packages/changelogs/core/)
 - [`@jsudc/server`](/packages/changelogs/server/)

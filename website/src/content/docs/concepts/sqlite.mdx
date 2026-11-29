@@ -1,0 +1,210 @@
+---
+title: SQLite
+description: sqlite_table, a table of a SQLite file as a collection — one SqliteDatabase per file, node:sqlite or better-sqlite3, the busy error, several files, FTS5 search, writes of other processes on the change feed, checkpoint and close. New in 0.7.0, completed in 0.8.0 and 0.9.0.
+sidebar:
+  order: 3
+---
+
+import { Code, FileTree, Steps } from "@astrojs/starlight/components";
+import backupTs from "../../../../snippets/sqlite/backup.ts?raw";
+import schemaSql from "../../../../snippets/sqlite/schema.sql?raw";
+import searchTs from "../../../../snippets/sqlite/search.ts?raw";
+import serverTs from "../../../../snippets/sqlite/server.ts?raw";
+import sourceYaml from "../../../../snippets/sqlite/collections/books/source.yaml?raw";
+import watchTs from "../../../../snippets/sqlite/watch.ts?raw";
+
+New in 0.7.0: **`sqlite_table`**, one table of a SQLite file with typed columns, served like a
+[`postgres_table`](/concepts/sources/#postgres_table): the same filter operators, sort, keyset and
+offset paging, `read`, `mutate` with the row scope in every statement, and `reindex`. 0.8.0 added
+`mutate_many`, `onMutate`, a second driver, search with FTS5, several files behind one registry,
+`checkpoint()` and the writes of other processes on the change feed; 0.9.0 made `close()` leave
+the main file whole. A host that serves only SQLite (and `memory`, `filesystem`, `http_api`,
+`yaml_menu`) installs no Postgres driver: `pg` is an optional peer of `@jsudc/server` since 0.7.0.
+
+## The books, in a SQLite file
+
+The [server quick start](/get-started/server/)'s books, kept in `books.db` instead of memory. The
+collection's `schema.json` and `view.yaml` are the same; `source.yaml` names the table:
+
+<FileTree>
+- server.ts
+- schema.sql the table, owned by the host
+- collections/
+  - books/
+    - schema.json
+    - view.yaml
+    - source.yaml kind: sqlite_table
+</FileTree>
+
+<Steps>
+
+1. Install the server; nothing for SQLite (`node:sqlite` is built into Node 24):
+
+   ```sh
+   npm install @jsudc/server @jsudc/core fastify drizzle-orm zod
+   ```
+
+2. The table and its rows. jsudc never creates a `sqlite_table`'s table: it is the host's, as a
+   relational Postgres table is.
+
+   <Code code={schemaSql} lang="sql" title="schema.sql" />
+   <Code code={sourceYaml} lang="yaml" title="collections/books/source.yaml" />
+
+3. The server opens the file once and registers it under the name `source.yaml` gives:
+
+   <Code code={serverTs} lang="ts" title="server.ts" />
+
+4. Run it and ask for the books, exactly as before:
+
+   ```sh
+   node server.ts
+   curl -s localhost:5100/udc/list -H 'content-type: application/json' \
+     -d '{"collection":"books","sort":[{"field":"year","dir":"asc"}]}'
+   ```
+
+</Steps>
+
+The options of `sqlite_table` ([`SqliteTableOptions`](/reference/source-yaml/#sqlitetableoptions))
+are `postgres_table`'s that carry over, plus `database`: `table` (default the collection's name),
+`id_column` (default `id`), `id_type` (`uuid`, the default, stored as lower-case TEXT and assigned
+with `crypto.randomUUID()`; `text`; or `integer`, an `INTEGER PRIMARY KEY`), `version_column`
+(without it every row is version 1), `columns` (field → column) and `total_count`. **The file's
+path is never in `source.yaml`**: the host opens the file and registers the handle.
+`sourceGroup` puts the collection in the sidebar's `database` group, beside `postgres_table`.
+
+In code, `SqliteTableSource` from `@jsudc/server/sqlite` takes the options of
+`PostgresTableSource` that carry over (`fields` with `column`, `sql`, `computed`, `readOnly`,
+`filterable` and `sortable`; `where`; `defaultSort`; `onMutate`; `search`; …) and a `db`. There is
+no `from` with joins (a computed field can still be a correlated subquery) and no tree reparent;
+`capabilities` says so. Columns hold what `sqliteColumnResolver` expects: `integer` and `year`
+INTEGER, `bool` INTEGER 0 / 1, `date` TEXT `YYYY-MM-DD`, `datetime` TEXT in UTC ISO form,
+arrays and `json` TEXT holding JSON. Rows go out in the protocol's JSON types (booleans from 0 / 1,
+arrays parsed). For writers that do not bump the version, install the trigger
+`sqliteVersionTriggerSql({ table, versionColumn })` returns: the source bumps, the trigger covers
+everyone else, never twice.
+
+## One `SqliteDatabase` per file
+
+A SQLite handle is one connection, and a statement the host ran on it while the source awaited
+inside a transaction would land in that transaction. So the host opens each file **once**, as a
+`SqliteDatabase`, and runs its own SQL through the same object:
+
+- **one write connection behind an in-process queue** and **one read-only read connection**, in
+  WAL mode, so reads never wait for a writer;
+- `transaction(fn)` waits for the queue, takes the file's write lock with `BEGIN IMMEDIATE`,
+  commits when `fn` resolves and rolls back when it throws; code inside `fn`, awaited or not,
+  runs in it (a nested `transaction` is a `SAVEPOINT`);
+- `run`, `all`, `get` and `exec` for the host's SQL; `proxy` is the callback of
+  `drizzle-orm/sqlite-proxy`, so the host's own Drizzle shares the handle;
+- `openNodeSqlite(path, opts)` (`@jsudc/server/sqlite`) opens it with `node:sqlite`, no native
+  addon; `openBetterSqlite(path, opts)` (`@jsudc/server/better-sqlite3`, 0.8.0) opens it with
+  `better-sqlite3`, an optional peer loaded only by that entry. Another driver implements
+  `SqliteConnection` and goes to `new SqliteDatabase({ write, read })`.
+
+### `busy`: another writer holds the file
+
+Other processes open the file too: a customer's tool, the `sqlite3` shell, a backup, a second
+server. SQLite has one writer per file. The lock is waited for without blocking the event loop, up
+to `busyTimeoutMs` (default 5000, the in-process queue counting towards it); then the request is
+answered with the protocol error **`busy`** (`details: { database, waited_ms }`). Nothing was
+written; the request may be retried. Any write can get it (`create`, `update`, `delete`,
+`mutate_many`, `reindex`, a host action that writes) and, rarely, a read that had to wait for a
+lock. `@jsudc/react` shows it as a warning toast that says to try again, not as a failure; see
+[the envelope](/concepts/envelope/#errors).
+
+## Writing: `mutate_many` and `onMutate`
+
+From 0.8.0 a `sqlite_table` that writes serves
+[`mutate_many`](/concepts/selection/#mutate_many-on-the-wire) (`capabilities.mutate_many: true`)
+as `postgres_table` does: one `BEGIN IMMEDIATE` transaction, the patch validated before anything
+is written, by ids or by filter inside the base `where` and the row scope, the dispatcher's limit
+refused before any write, each version bumped, all or nothing.
+
+`onMutate(ctx, change, tx)` (typed `SqliteOnMutateHook`) is the
+[hook of the Postgres sources](/concepts/sources/#onmutate-a-hosts-own-write): after the
+source's statement and before `COMMIT`, on every `mutate` and on every row of a `mutate_many`;
+`tx` is a `SqliteExecutor` on the write connection, and a throw rolls everything back.
+
+:::caution[A slow hook holds every writer of the file]
+The hook runs while the source holds the file's one write lock. Every other write to that file
+(another request, the host's own SQL, another process, the `sqlite3` shell) waits until `COMMIT`
+and gets `busy` once it has waited `busyTimeoutMs`. Bound the hook's external calls well under
+that, and do slow work after the response.
+:::
+
+## Search with FTS5
+
+`SqliteTableSource` takes the same `search` option as `postgres_table` (0.8.0), so the search box
+is [answered by the source](/concepts/search/): the match ANDed with the base `where`, the row
+scope and the client's filter in one statement, ranked when there is no sort. The recommended
+index is an **external-content FTS5 table kept in step by triggers in the database**, not by the
+source, because other processes write the file too:
+
+<Code code={searchTs} lang="ts" title="server.ts (excerpt)" />
+
+- `sqliteFts5Sql({ table, columns })` returns the `CREATE VIRTUAL TABLE … USING fts5`, the
+  insert, delete and update triggers and a `rebuild`, all `IF NOT EXISTS`;
+- `sqliteFts5Search({ table, weights })` is the `search` option over it, ranked by `-bm25()`;
+- `fts5MatchExpression(text)` turns the box's text into a MATCH expression FTS5 never refuses:
+  every term quoted, the terms ANDed, the last a prefix (search as you type). A text with no term
+  matches nothing instead of failing.
+
+The default tokenizer, `unicode61`, folds case and drops diacritics from Latin letters (`ručak`
+finds `rucak`). After a `VACUUM` of a table whose id is not an `INTEGER PRIMARY KEY`, run
+`sqliteFts5RebuildSql(opts)`: the index is keyed by `rowid`.
+
+## Several files, several instances
+
+**Several files behind one registry** (0.8.0). Each `sqlite_table` names its file with `database:`,
+and the host opens each one and registers it under that name: `sqlite: { boards, tickets }`. A
+lookup or a `row_link` from a collection in one file to one in another needs nothing more: the
+client resolves labels with an ordinary `list` of the target, so neither is a join. Every file has
+its own write queue and lock; a transaction across two files does not exist, and `ATTACH` is not
+supported.
+
+**Several `udcPlugin` instances in one Fastify app**, each under its own prefix with its own
+registry, dispatcher, change feed, SQLite handles and Swagger: one per vault, say. The plugin keeps
+no module-level state. To close one vault while the others serve, stop routing to it, then
+`await changes.close()` (it ends that feed's open streams and answers 404 to their reconnects; see
+[Live updates](/concepts/live-updates/#closing-a-feed)) and `close()` its databases last.
+
+## Writes by other processes: `watch`
+
+A write another program makes to the file goes through neither jsudc nor the host, so nothing
+calls `notify`. Open the file with **`watch`** (0.8.0) and the server notices it:
+
+<Code code={watchTs} lang="ts" title="server.ts (excerpt)" />
+
+The `SqliteDatabase` polls `PRAGMA data_version`, which moves only when **another connection**
+commits, every `DEFAULT_SQLITE_WATCH_MS` (1000 ms) or `{ intervalMs }`. When it moved, every
+collection served from that file gets one `update` **without ids** on every stream of this process,
+scoped streams too, and the views refetch under their own scope. It tells that the file changed,
+not which rows; it is as late as the interval; it is not put on the bus, so each server process
+that opens the file with `watch` notices for itself. A write through the `SqliteDatabase` itself is
+never seen as external: announce it with `notify` if it needs announcing.
+
+## Copying the file: `checkpoint()` and `close()`
+
+In WAL mode the newest commits are in the main file **and** in `books.db-wal`; a copy of the main
+file alone misses the latter. `checkpoint()` (0.8.0) folds the WAL into the main file in its turn
+of the write queue, outside a transaction, and answers `{ busy, log, checkpointed }`:
+
+<Code code={backupTs} lang="ts" title="backup.ts" />
+
+`busy: true` means a reader of another process was still on the WAL after `busyTimeoutMs`. Writes
+that arrive after the checkpoint may land in `-wal` again before the copy is done: stop writing
+first if the copy must be exact.
+
+**`close()` checkpoints too** (fixed in 0.9.0): it closes the read connection, runs
+`wal_checkpoint(TRUNCATE)` on the write connection and closes that one last, so SQLite removes
+`-wal` and `-shm` and the main file alone holds every commit. The quick start above closes it in
+Fastify's `onClose`; stopping it leaves `books.db` and nothing beside it. (Up to 0.8.0 `close()`
+closed the read-only connection last, nothing was folded in, and a copy made after `close()` could
+lack the newest commits: there, call `await db.checkpoint()` before `close()`.)
+
+## Testing without a database server
+
+A SQLite database in memory is the database of a test that needs no Postgres: see
+[Testing a host](/concepts/testing/), whose suite runs this page's books.
+
+Every option: the [`@jsudc/server` README](https://github.com/digital-cube/jsudc/tree/main/packages/server#sqlite_table-a-table-of-a-sqlite-file).
