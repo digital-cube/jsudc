@@ -213,10 +213,12 @@ jobs:
           retention-days: 7
 
   website:
-    # website/ (jsudc.dev) as its own CI ran it before the import: astro check, the build
-    # (starlight-links-validator fails it on a broken internal link) and check:snippets.
-    # Lint is the root `npm run lint` of the first job. gen-packages reads the npm registry
-    # and the packages' CHANGELOG.md on GitHub, so check and build need the network.
+    # website/ (jsudc.dev): astro check, the build (starlight-links-validator fails it on a
+    # broken internal link) and check:snippets. Lint is the root `npm run lint` of the first
+    # job. The site depends on @jsudc/core with the workspace's range, so its Reference is
+    # generated from packages/core of this checkout, which `npm ci` builds (the root
+    # `prepare`) before any step below runs. gen-packages reads the npm registry and the
+    # packages' CHANGELOG.md on GitHub, so check and build need the network.
     name: website (check, build, snippets)
     runs-on: ubuntu-latest
     services:
@@ -241,17 +243,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Also runs the root `prepare`: packages/{core,server,react}/dist, which gen-reference reads.
       - run: npm ci
       - run: npm run check:website
       - run: npm run build:website
-      # Every snippet compiled against @jsudc/* from npm, the quick starts run (the
-      # full-stack one on this Postgres). Allowed to fail, as it was in the website's own
-      # CI: on v1 (651f09c) it reports 12 problems, inline code fences in 11 pages and
-      # snippets written for @jsudc/server 0.5.0 that 0.10.0 no longer compiles (Postgres
-      # moved to @jsudc/server/postgres in 0.7.0). Fixing them changes the site's content,
-      # which the import does not; drop continue-on-error with that fix.
-      - name: check:snippets (allowed to fail until the snippets follow 0.10.0)
+      # Every snippet compiled against this repository's packages (npm pack of
+      # packages/{core,server,react}), the quick starts run (the full-stack one on this
+      # Postgres): a pull request that changes an API the docs show fails here, before a
+      # release. `SNIPPETS_FROM=npm` (the default) checks what readers install from npm.
+      - name: check:snippets (against this checkout's packages)
         run: npm run check:snippets
-        continue-on-error: true
         env:
+          SNIPPETS_FROM: local
           SNIPPETS_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/snippets
