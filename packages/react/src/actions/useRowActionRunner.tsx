@@ -11,6 +11,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { useIconRegistry } from "../icons/registry.js";
 import { humanize } from "../lib/utils.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import { busyToast } from "../udc/busy.js";
@@ -71,6 +72,7 @@ export function useRowActionRunner({
   const { toast } = useToast();
   const { t, tMaybe } = useI18n();
   const provided = useBulkActionHandlers();
+  const icons = useIconRegistry();
   const client = useUdcClient();
   const qc = useQueryClient();
   const mutate = useUdcMutate(collection);
@@ -205,12 +207,15 @@ export function useRowActionRunner({
             defs,
             eligible: (row: Row) => eligibleRowActions(defs, row),
             split: (row: Row) =>
-              splitRowActions(eligibleRowActions(defs, row), { hasIcon: rowActionHasIcon, max }),
+              splitRowActions(eligibleRowActions(defs, row), {
+                hasIcon: (def) => rowActionHasIcon(def, icons),
+                max,
+              }),
             label,
             run,
             runningOn: (rowId: string) => (running?.id === rowId ? running.kind : null),
           },
-    [defs, display, max, label, run, running],
+    [defs, display, max, icons, label, run, running],
   );
 
   const confirmTitle = (p: Pending) => {

@@ -41,6 +41,7 @@ import { useCellRegistry } from "../cells/registry.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
 import { columnSortable, sourceSortable } from "../data-view/liveView.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
+import { useIconRegistry } from "../icons/registry.js";
 import { cn } from "../lib/utils.js";
 import { UdcLookupBatch, useLookupBatch } from "../lookup/batch.js";
 import { filterHref, followLink, useUdcLinks } from "../lookup/links.js";
@@ -200,9 +201,10 @@ export function TableRenderer(props: TableRendererProps) {
   const rowActions = props.rowActions;
   const rowMenu = useRowMenu();
   const canHover = useCanHover();
+  const icons = useIconRegistry();
   const actionsDisplay = effectiveRowActionsDisplay(rowActions?.display ?? "inline", canHover);
   const hoverBar = rowActions !== undefined && actionsDisplay === "hover";
-  const actionsWidth = rowActions ? rowActionsColumnWidth(rowActions, actionsDisplay) : 0;
+  const actionsWidth = rowActions ? rowActionsColumnWidth(rowActions, actionsDisplay, icons) : 0;
   const schemaEdit = capabilities.schema_edit && props.onSchemaAction !== undefined;
 
   // Column sizing (0.6.0): `width: fill` shares the pane's free width, `hide_below` drops a
