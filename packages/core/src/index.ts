@@ -1,3 +1,4 @@
+// CI probe (TCKUE6MX2K): a comment-only change in packages/core. Not for merging.
 export * from "./actions.js";
 export * from "./calendar.js";
 export * from "./changes.js";
