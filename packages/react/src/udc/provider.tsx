@@ -2,6 +2,7 @@ import type { UdcClient } from "@jsudc/core/client";
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
 import { type BulkActionHandlers, UdcActionsProvider } from "../actions/bulk.js";
 import { type CellRegistry, UdcCellsProvider } from "../cells/registry.js";
+import { type IconRegistry, UdcIconsProvider } from "../icons/registry.js";
 import { type UdcLinks, UdcLinksProvider } from "../lookup/links.js";
 import { UdcRenderersProvider } from "../renderers/context.js";
 import type { RendererRegistry } from "../renderers/types.js";
@@ -47,6 +48,7 @@ export function UdcProvider({
   renderers,
   links,
   cells,
+  icons,
   actions,
   changes,
   children,
@@ -63,6 +65,15 @@ export function UdcProvider({
   renderers?: RendererRegistry;
   /** `createCellRegistry(...)`: the cell components a column's `render` may name (README "Custom cells"). */
   cells?: CellRegistry;
+  /**
+   * The host's icons, by name: `{ "user-x": UserX }` (lucide-react components). An
+   * `icon: lucide:user-x` (a row or bulk action's, a table's icon cell, a tree's node
+   * icon) draws the registered one, which wins over a built-in icon of the same name;
+   * so an action whose icon the library does not bundle still gets a button in the
+   * `hover` bar instead of going behind ⋮ (README "Row actions"). Nested providers
+   * add up, an inner one's names winning.
+   */
+  icons?: IconRegistry;
   /**
    * The default handlers of the bulk actions of every data view below, by
    * `kind` (README "Selection and bulk actions"); a view's `actions` win.
@@ -112,6 +123,7 @@ export function UdcProvider({
   );
   if (links) inner = <UdcLinksProvider links={links}>{inner}</UdcLinksProvider>;
   if (cells) inner = <UdcCellsProvider cells={cells}>{inner}</UdcCellsProvider>;
+  if (icons) inner = <UdcIconsProvider icons={icons}>{inner}</UdcIconsProvider>;
   if (actions) inner = <UdcActionsProvider actions={actions}>{inner}</UdcActionsProvider>;
   if (renderers) inner = <UdcRenderersProvider renderers={renderers}>{inner}</UdcRenderersProvider>;
   return kit ? <UdcUiProvider kit={kit}>{inner}</UdcUiProvider> : inner;

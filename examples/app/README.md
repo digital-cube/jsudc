@@ -104,6 +104,10 @@ has what to click):
   behind the ⋮ (`placement: menu`), and a right-click, Shift+F10 or `.` opens
   them all; each only where its `when` holds (no *Mark read* on a read
   message, no *Archive* in the Archive).
+  The companies table does the same with *Deactivate* / *Activate*, whose
+  icons (`lucide:power-off`, `lucide:power`) @jsudc/react does not bundle:
+  the frontend registers them (`UdcProvider icons`, `frontend/src/icons.ts`),
+  without which they would wait behind a ⋮.
 - **A host action, typed end to end.** `mail.move_to_folder` is defined once
   with `defineHostAction` in `shared/` (the workspace `@jsudc/shared`, which
   both sides import), registered with `Dispatcher.register` in

@@ -99,6 +99,16 @@ export {
 } from "./i18n/translations.js";
 // Icons, theme, helpers, renderer registry and types, the time zone.
 export { LUCIDE_ICONS } from "./icons/lucide.generated.js";
+// The host's icons (`UdcProvider icons`): names `resolveIcon` and the action buttons know first.
+export {
+  bareIconName,
+  type IconRegistry,
+  mergeIconRegistries,
+  registeredIcon,
+  UdcIconsProvider,
+  type UdcIconsProviderProps,
+  useIconRegistry,
+} from "./icons/registry.js";
 export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
 export { THEME_STORAGE_KEY, type Theme, ThemeProvider, useTheme } from "./lib/theme.js";

@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { type IconRegistry, useIconRegistry } from "../icons/registry.js";
 import { cn } from "../lib/utils.js";
 import { ownsKeys } from "../rows/useRowActivation.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -89,16 +90,19 @@ const MENU_COLUMN = 40;
  * eligible subset, so the column does not jump as rows change). As in
  * udc-js, actions with a `when` count as alternatives: only the widest.
  * `hover` takes no width (its bar lies over the row's trailing cells);
- * `display` is what the renderer draws, the view's display by default.
+ * `display` is what the renderer draws, the view's display by default;
+ * `icons` the host's (`useIconRegistry()`), so an action whose icon only the
+ * host registers is sized as an icon button.
  */
 export function rowActionsColumnWidth(
   rowActions: RowActions,
   display: RowActionsDisplay = rowActions.display,
+  icons?: IconRegistry,
 ): number {
   if (display === "hover") return 0;
   if (display === "menu") return MENU_COLUMN;
   const widthOf = (def: ActionDef) =>
-    hasIcon(def)
+    hasIcon(def, icons)
       ? ICON_BUTTON
       : Math.ceil(rowActions.label(def).length * LABEL_CHAR) + LABEL_PADDING;
   const always = rowActions.defs.filter((d) => d.when === undefined);
@@ -155,6 +159,7 @@ export function RowActionsControls({
   const { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, Spinner, Tip } =
     useUiKit();
   const { t } = useI18n();
+  const icons = useIconRegistry();
   const box = useRef<HTMLDivElement>(null);
   const display = effectiveRowActionsDisplay(asked, useCanHover());
   const actions = rowActions.eligible(row);
@@ -169,7 +174,7 @@ export function RowActionsControls({
 
   const run = (def: ActionDef) => void rowActions.run(def, row);
   const items = menuDefs.map((def) => {
-    const Icon = iconOf(def);
+    const Icon = iconOf(def, icons);
     return (
       <DropdownMenuItem
         key={def.kind}
@@ -268,7 +273,7 @@ export function RowActionsControls({
         )}
       >
         {split.bar.map((def) => {
-          const Icon = iconOf(def);
+          const Icon = iconOf(def, icons);
           const name = rowActions.label(def);
           return (
             <Tip key={def.kind} label={name}>
@@ -312,7 +317,7 @@ export function RowActionsControls({
         ? dropdown("button")
         : [
             ...actions.map((def) => {
-              const Icon = iconOf(def);
+              const Icon = iconOf(def, icons);
               const name = rowActions.label(def);
               const busy = running === def.kind;
               const button = (

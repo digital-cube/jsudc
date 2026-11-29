@@ -19,6 +19,7 @@ import { Circle, Kanban, Users } from "lucide-react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_MESSAGES } from "../src/i18n/messages";
+import { EXAMPLE_ICONS } from "../src/icons";
 import { readmeIntro } from "../src/shell/AboutPage";
 import { AppShell } from "../src/shell/AppShell";
 import {
@@ -143,7 +144,7 @@ describe("icon resolution", () => {
     expect(resolveIcon(42)).toBeNull();
   });
 
-  it("the generated map has every lucide: name the collections reference", () => {
+  it("every lucide: name the collections reference is bundled or registered by the app", () => {
     const dir = join(import.meta.dirname, "..", "..", "backend", "collections");
     const names = new Set<string>();
     const walk = (d: string) => {
@@ -173,11 +174,19 @@ describe("icon resolution", () => {
       "tag",
       "trash-2",
     ]);
-    const missing = [...names].filter((n) => !(n in LUCIDE_ICONS) && !actionIcons.has(n));
+    // The rest the app registers itself (`UdcProvider icons`, src/icons.ts).
+    const missing = [...names].filter(
+      (n) => !(n in LUCIDE_ICONS) && !actionIcons.has(n) && !(n in EXAMPLE_ICONS),
+    );
     expect(
       missing,
-      "not in @jsudc/react's LUCIDE_ICONS: add them to jsudc-react, release a tag, bump it here",
+      "neither bundled by @jsudc/react nor registered by the app: add them to src/icons.ts",
     ).toEqual([]);
+    // The registered ones are drawn as registered (not the fallback circle).
+    for (const [name, icon] of Object.entries(EXAMPLE_ICONS)) {
+      expect(resolveIcon(`lucide:${name}`, EXAMPLE_ICONS)).toBe(icon);
+      expect(resolveIcon(`lucide:${name}`)).toBe(Circle);
+    }
   });
 });
 

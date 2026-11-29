@@ -124,3 +124,20 @@ row_color:
     - {value: false, color: muted}
 
 row_actions: []
+
+# A row's actions in a `hover` bar over its trailing cells: deactivate / activate,
+# whichever `active` allows. Their icons (`power-off`, `power`) are not among the
+# ones @jsudc/react bundles: the frontend registers them (`UdcProvider icons`, in
+# src/icons.ts), else each would wait behind the bar's ⋮.
+row_actions_display: hover
+row_action_defs:
+  - kind: deactivate
+    label: Deactivate
+    icon: "lucide:power-off"
+    set: {active: false}
+    when: {field: active, op: eq, value: true}
+  - kind: activate
+    label: Activate
+    icon: "lucide:power"
+    set: {active: true}
+    when: {field: active, op: eq, value: false}
