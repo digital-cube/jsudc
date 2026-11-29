@@ -155,14 +155,17 @@ docs/                design, plans and the two-minute demo script (docs/demo.md)
 
 ## From a clean clone to a running app
 
-Requires Node 24 (pinned in `.nvmrc`), Postgres on localhost with the role `jsudc`
-(password `123`, `CREATEDB`; see [Backend](#backend) to point elsewhere). No GitHub
-account or token: the libraries come from npmjs.org (see below).
+The example lives in the `digital-cube/jsudc` monorepo, next to the libraries it uses
+(`packages/core`, `packages/server`, `packages/react`). Everything is installed and run
+from the repository root; the commands below work from `examples/app` too (npm finds the
+root `package.json`). Requires Node 24 (pinned in the root `.nvmrc`), Postgres on
+localhost with the role `jsudc` (password `123`, `CREATEDB`; see [Backend](#backend) to
+point elsewhere).
 
 ```sh
-git clone https://github.com/digital-cube/jsudc-example.git && cd jsudc-example
+git clone https://github.com/digital-cube/jsudc.git && cd jsudc
 nvm use                    # Node 24
-npm ci                     # installs @jsudc/core, server and react from npmjs.org, already built
+npm ci                     # one install for the libraries and the example; builds core, then server and react
 npm run db:setup           # create jsudc + jsudc_test, apply the drizzle migrations to both
 npm run seed -- --reset    # every database collection: schema revision 1 + its seed rows
 npm run dev                # backend :5100, Vite :5173
@@ -174,38 +177,32 @@ and <http://localhost:5173/mail> is the mailbox.
 ## Install and test
 
 ```sh
-npm run typecheck  # tsc --noEmit in backend and frontend
-npm run lint       # Biome, one config for the whole repo
-npm test           # Vitest in backend and frontend (backend needs Postgres)
-npm run build      # the frontend's vite build
+npm run typecheck  # tsc --noEmit in every workspace
+npm run lint       # Biome, one config (the root biome.json) for the whole repo
+npm test           # Vitest in every workspace (server and backend need Postgres)
+npm run build      # core, then server and react, then the frontend's vite build
 npm run format     # Biome, rewrites files
 ```
 
-`npx vitest` at the root runs both workspaces' tests as Vitest projects; inside a
-workspace, `npm test` runs only that one.
+`npx vitest` in `examples/app` runs the backend's and the frontend's tests as Vitest
+projects; `npm test -w @jsudc/backend` (or `-w @jsudc/frontend`) runs only that one.
 
 ## How the example uses the libraries
 
 `backend/` depends on `@jsudc/core` and `@jsudc/server`, `frontend/` on
-`@jsudc/core` and `@jsudc/react`. They come **from npmjs.org**, like any other
-dependency: `backend/package.json` and `frontend/package.json` name `^0.8.0`
-for core and react and `^0.9.0` for server (0.9.0 released server alone, with
-`@jsudc/server/testing`; the `@jsudc/core` peer range of server and react is
-still `^0.8.0`, and `^0.7.x` does not accept 0.8.0). `npm ci` downloads the published
-tarballs (already built, `dist` included) and `package-lock.json` pins their
-version and integrity. No GitHub credential is involved. `@jsudc/server` and
-`@jsudc/react` take `@jsudc/core` as a peer dependency, so npm installs a single
-copy of each. Since `@jsudc/server` 0.7.0 everything that needs `pg` (`connect`,
+`@jsudc/core` and `@jsudc/react`, all with the range `^0.10.0`. The three libraries are
+workspaces of the same npm workspace and carry that version, so npm links them
+(`node_modules/@jsudc/core` -> `packages/core`, ...) instead of downloading them: the
+example always runs the libraries of the same commit. `@jsudc/server` and
+`@jsudc/react` take `@jsudc/core` as a peer dependency, so there is a single copy of
+each. Since `@jsudc/server` 0.7.0 everything that needs `pg` (`connect`,
 `Db`, `collectionTable`, `seedCollection`, the Postgres sources) comes from
-`@jsudc/server/postgres`, and `pg` is the backend's own dependency. The sources live in their own repositories:
-[digital-cube/jsudc-core](https://github.com/digital-cube/jsudc-core),
-[digital-cube/jsudc-server](https://github.com/digital-cube/jsudc-server) and
-[digital-cube/jsudc-react](https://github.com/digital-cube/jsudc-react).
+`@jsudc/server/postgres`, and `pg` is the backend's own dependency.
 
 The packages resolve through their `exports` to the built `dist`; there is no path
 alias to a library's source anywhere (not in `vite.config.ts`, `vitest.config.ts`
-or any `tsconfig.json`). To change a library, change it in its repository, publish
-a release to npm, and bump the version here.
+or any `tsconfig.json`). After changing a library, rebuild it (`npm run build -w
+@jsudc/core`, or `npm run build:packages` for all three) before the example sees it.
 
 The frontend uses `@jsudc/react` as its CHANGELOG's 0.2.0 migration asks (unchanged in 0.3.0, 0.4.0, 0.5.0, 0.5.1, 0.6.0, 0.7.0 and 0.8.0):
 `frontend/src/index.css` imports the compiled `@jsudc/react/styles.css` (the
