@@ -72,6 +72,7 @@ export {
 // Strings: the provider, the library dictionary and the helpers over it.
 export {
   INTL_LOCALE,
+  type IntlLocales,
   intlLocaleOf,
   isLocale,
   LOCALE_STORAGE_KEY,
