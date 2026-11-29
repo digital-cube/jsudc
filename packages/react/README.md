@@ -462,6 +462,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filter`                     | a `FilterNode` of the host's (the open folder), ANDed into every list the view and its renderers load and counted in "of M"; not a chip or pill, not in the URL, not removed by "clear filters" |
 | `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                                  |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
+| `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
@@ -483,6 +484,21 @@ both. A source that pages by cursor only (`capabilities.paging` given and
 without `"offset"`, jsvola's `files` for one) cannot answer pages mode's
 `page.offset`, so its view is infinite whatever any of these say: no
 pages / infinite switch, and a host's `pagingMode="pages"` is ignored.
+
+**Page size.** `pageSize` is how many rows a page holds in pages mode and how
+many each load asks for in infinite mode; without it, the view's
+`page_size_default` (else 50). The count ("1–200 of 1,234"), the pager, "more
+than loaded" and "select the page" follow it, and every size has a cache
+entry of its own (the list's query key carries `limit`), so switching back
+draws the earlier size's rows at once. Change it on a mounted view and it goes
+back to page 1 as a new filter does (`?p=` is dropped, the old page number is
+never asked for at the new size); the active row stays. It is not written into
+the URL: a host offering its users a choice (a mail client's "50 / 100 / 200
+per page" setting) keeps that choice and passes it in.
+
+```tsx
+<UdcDataView collection="messages" pagingMode="pages" pageSize={settings.pageSize} />
+```
 
 **Chrome.** `chrome` is a preset or flags, `true` drawing the part; a flag
 left out takes the preset's value (`full`: all on, `embedded`: all off):
@@ -1325,6 +1341,9 @@ outside the window are stood in for by spacer rows of their height, so the
 scrollbar, the scroll position and the sticky header behave as if every row
 were there. Rows have one height (the view's `row_height`, default 40 px),
 so the window is arithmetic: no dependency, no measuring of each row.
+Each page loaded asks for the view's `page_size_default` rows (else 50), or
+`UdcDataView`'s `pageSize` when the host passes one (see
+[Embedding a view](#embedding-a-view)).
 
 **When it applies.** Only in infinite mode (pages mode is never windowed;
 a source that pages by cursor only is always infinite, see

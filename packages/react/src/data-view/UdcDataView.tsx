@@ -68,6 +68,13 @@ export interface UdcDataViewProps {
   /** The paging mode to open in, instead of the view's `pagination`. */
   pagingMode?: PagingMode | undefined;
   /**
+   * The rows on a page in `pages` mode and the rows of each load in `infinite` mode, instead of
+   * the view's `page_size_default` (else 50). The count, the pager and "select all on page"
+   * follow it. A new value on a mounted view goes back to page 1, as a new filter does; the
+   * active row stays. Not written into the URL. See README "Long lists".
+   */
+  pageSize?: number | undefined;
+  /**
    * The order the rows come in until the user picks one, instead of the view's `default_sort`
    * (`[]`: none, even if the view has one). Sent as the list's `sort` while the URL state has no
    * `sort`, shown in the headers, not written into the URL; it steps aside while a search
@@ -213,6 +220,11 @@ export function resolveChrome(
   };
 }
 
+/** A host's `pageSize` when it is a whole number of rows, at least 1; `undefined` otherwise. */
+function validPageSize(n: number | undefined): number | undefined {
+  return n !== undefined && Number.isInteger(n) && n >= 1 ? n : undefined;
+}
+
 /** `a AND b AND …` of the parts that are set; `undefined` when none is. */
 function andAll(...parts: (FilterNode | undefined)[]): FilterNode | undefined {
   const set = parts.filter((p): p is FilterNode => p !== undefined);
@@ -249,6 +261,7 @@ function DataViewBody({
   filter: hostFilterProp,
   chrome: chromeProp,
   pagingMode,
+  pageSize,
   defaultSort,
   toolbarStart,
   toolbarEnd,
@@ -422,14 +435,25 @@ function DataViewBody({
   // A renderer without paging loads its own rows; the count it reports replaces the list's.
   const [ownCount, setOwnCount] = useState<RendererCount | null>(null);
 
-  const limit = view?.page_size_default ?? 50;
+  const limit = validPageSize(pageSize) ?? view?.page_size_default ?? 50;
+  // A new `pageSize` goes back to page 1: `?p=` is dropped, and until it is gone page 1 is the
+  // page, so the old page number is never asked for at the new size.
+  const [pagedAt, setPagedAt] = useState(pageSize);
+  const resizing = pagedAt !== pageSize;
+  const { setPage } = state;
+  useEffect(() => {
+    if (!resizing) return;
+    if (state.page !== 1) setPage(1);
+    else setPagedAt(pageSize);
+  }, [resizing, state.page, setPage, pageSize]);
+  const page = resizing ? 1 : state.page;
   const data = useUdcCollection({
     collection,
     filter,
     sort,
     mode: state.mode,
     pageLimit: limit,
-    page: state.page,
+    page,
     enabled: describe.isSuccess && paging,
     capabilities: live?.capabilities,
     refetchInterval: view?.refresh_interval_ms,
@@ -507,7 +531,7 @@ function DataViewBody({
   const countPending = paging
     ? data.isLoading
     : ownCount === null || (ownCount.total === null && live?.capabilities.total_count !== false);
-  const pageFrom = (Math.max(1, state.page) - 1) * limit + 1;
+  const pageFrom = (Math.max(1, page) - 1) * limit + 1;
   const fetchedAt = paging ? data.fetchedAt : (ownCount?.fetchedAt ?? null);
   const stale = paging ? data.stale : ownCount?.stale === true;
   // Without the renderer tabs, a Doc or Source tab still needs a way back: the renderer in use.
@@ -817,7 +841,7 @@ function DataViewBody({
             sort={sort}
             onSort={(field, multi) => state.setSort(cycleSort(sort, field, multi))}
             mode={state.mode}
-            page={state.page}
+            page={page}
             limit={limit}
             onPage={state.setPage}
             filtered={filtered}
