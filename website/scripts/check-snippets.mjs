@@ -10,10 +10,14 @@
  *   2. a scratch project in .snippets/ installs @jsudc/* the way a reader would,
  *      with the peers the quick starts name, and `tsc --noEmit` compiles every
  *      snippet against them;
- *   3. the home page's abridged collection (src/home/repos) passes @jsudc/core's schemas;
- *   4. the server quick start is started for real on a free port and answers a
- *      `list` of the books collection with `udc.list.ok`; with SNIPPETS_DATABASE_URL
- *      (a scratch database) the full-stack seed.ts and server.ts run against Postgres too.
+ *   3. every collection the site shows (each schema.json, view.yaml and source.yaml under
+ *      snippets/, and the home page's abridged one in src/home/repos) passes @jsudc/core's
+ *      schemas;
+ *   4. the server quick start and the SQLite one are started for real on a free port and
+ *      answer a `list` of the books collection with `udc.list.ok` (the SQLite one leaves no
+ *      books.db-wal once it is stopped); the SQLite page's test suite runs with `node --test`;
+ *      with SNIPPETS_DATABASE_URL (a scratch database) the full-stack seed.ts and server.ts
+ *      run against Postgres too.
  *
  * SNIPPETS_FROM  npm    the published packages (default)
  *                local  `npm pack` of this repository's packages/{core,server,react}
@@ -172,27 +176,44 @@ const tsc = spawnSync(join(WORK, "node_modules", ".bin", "tsc"), ["-p", WORK], {
 });
 if (tsc.status !== 0) failures.push("tsc --noEmit failed (above)");
 
-// --- 3. the home page's collection files are valid documents ---------------------------
-// src/home/repos is an abridged copy of the live example's repos collection.
+// --- 3. every collection the site shows is a valid one ----------------------------------
+// The directories under snippets/ that hold collection files, and src/home/repos (an abridged
+// copy of the live example's repos collection, drawn on the home page).
+const collectionDirs = [
+  ...new Set(
+    walk(SNIPPETS)
+      .filter((f) => /\/(schema\.json|view\.yaml|source\.yaml)$/.test(f))
+      .map((f) => dirname(f)),
+  ),
+  join(ROOT, "src", "home", "repos"),
+];
 const validate = spawnSync(
   process.execPath,
   [
     "--input-type=module",
     "-e",
-    `import { readFileSync } from "node:fs";
+    `import { existsSync, readFileSync } from "node:fs";
      import { SchemaDocSchema, SourceConfigSchema, ViewConfigSchema } from "@jsudc/core";
      import { parse } from "yaml";
-     const dir = process.argv[1];
-     const read = (f) => readFileSync(dir + "/" + f, "utf8");
-     SchemaDocSchema.parse(JSON.parse(read("schema.json")));
-     ViewConfigSchema.parse(parse(read("view.yaml")));
-     SourceConfigSchema.parse(parse(read("source.yaml")));`,
-    join(ROOT, "src", "home", "repos"),
+     const checks = [["schema.json", SchemaDocSchema, JSON.parse], ["view.yaml", ViewConfigSchema, parse], ["source.yaml", SourceConfigSchema, parse]];
+     let bad = 0;
+     for (const dir of process.argv.slice(1)) {
+       for (const [file, schema, read] of checks) {
+         const path = dir + "/" + file;
+         if (!existsSync(path)) continue;
+         const res = schema.safeParse(read(readFileSync(path, "utf8")));
+         if (res.success) console.log("valid: " + path);
+         else { bad++; console.error(path + ": " + res.error.message); }
+       }
+     }
+     process.exit(bad ? 1 : 0);`,
+    ...collectionDirs.map((d) => relative(WORK, d)),
   ],
   { cwd: WORK, encoding: "utf8" },
 );
-if (validate.status === 0) console.log("src/home/repos: schema.json, view.yaml, source.yaml valid");
-else failures.push(`src/home/repos is not a valid collection:\n${validate.stderr}`);
+if (validate.status === 0) {
+  console.log(`collections: ${validate.stdout.trim().split("\n").length} files valid`);
+} else failures.push(`a collection the site shows is not valid:\n${validate.stderr}`);
 
 // --- 4. run the quick starts --------------------------------------------------------------
 const freePort = () =>
@@ -203,8 +224,11 @@ const freePort = () =>
     });
   });
 
-/** Start `<dir>/server.ts` on a free port and expect the three books from a `list`. */
-async function serveBooks(name, dir, env = {}) {
+/**
+ * Start `<dir>/server.ts` on a free port and expect the three books from a `list`; then stop it
+ * with SIGTERM and wait for it to exit (`afterExit(dir)` checks what it left behind).
+ */
+async function serveBooks(name, dir, env = {}, afterExit) {
   const port = await freePort();
   const server = join(dir, "server.ts");
   writeFileSync(server, readFileSync(server, "utf8").replace("port: 5100", `port: ${port}`));
@@ -213,6 +237,7 @@ async function serveBooks(name, dir, env = {}) {
     env: { ...process.env, ...env },
     stdio: ["ignore", "ignore", "pipe"],
   });
+  const exited = new Promise((resolve) => child.once("exit", resolve));
   let stderr = "";
   child.stderr.on("data", (d) => {
     stderr += d;
@@ -235,12 +260,27 @@ async function serveBooks(name, dir, env = {}) {
       failures.push(`${name}: ${JSON.stringify(answer)}\n${stderr}`);
     }
   } finally {
-    child.kill();
+    child.kill("SIGTERM");
+    await Promise.race([exited, new Promise((r) => setTimeout(r, 10_000))]);
   }
+  if (afterExit) afterExit(dir);
 }
 
 if (tsc.status === 0) {
   await serveBooks("server quick start", join(SRC, "server"));
+  // node:sqlite, no database server: always run.
+  await serveBooks("sqlite quick start", join(SRC, "sqlite"), {}, (dir) => {
+    // SqliteDatabase.close() (0.9.0) folds the WAL in and removes -wal and -shm.
+    const left = readdirSync(dir).filter((f) => /^books\.db-(wal|shm)$/.test(f));
+    if (left.length) failures.push(`sqlite quick start: left ${left.join(", ")} after SIGTERM`);
+    else console.log("sqlite quick start: stopped, books.db alone holds the data");
+  });
+  const test = spawnSync(process.execPath, ["--test", "books.test.ts"], {
+    cwd: join(SRC, "sqlite"),
+    encoding: "utf8",
+  });
+  if (test.status === 0) console.log("sqlite books.test.ts: node --test passed");
+  else failures.push(`sqlite books.test.ts failed:\n${test.stdout}\n${test.stderr}`);
   // The Postgres one needs a database it may write to: SNIPPETS_DATABASE_URL.
   const url = process.env.SNIPPETS_DATABASE_URL;
   if (url) {
