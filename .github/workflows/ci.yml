@@ -1,0 +1,213 @@
+name: CI
+
+# The whole monorepo, on every pull request and every push to main: no path filters, at
+# this size running everything is cheaper than reasoning about what a change can break.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same pull request (or main) cancels the run it makes stale.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Lint, typecheck, build and every workspace's tests: core, react, the example's
+    # frontend, and the Postgres suites of @jsudc/server and the example's backend.
+    name: lint, typecheck, build, test (postgres 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # The image's default collation, en_US.utf8 (linguistic): what catches a text
+        # comparison in the server's SQL compiler without COLLATE "C".
+        image: postgres:16
+        env:
+          POSTGRES_USER: jsudc
+          POSTGRES_PASSWORD: jsudc
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jsudc -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Only the e2e job runs Cypress; everywhere else `npm ci` skips its binary.
+      CYPRESS_INSTALL_BINARY: "0"
+      # Each suite's global setup creates its database when it is missing, then its
+      # tables: the server its UDC objects and fixture tables, the backend its migrations.
+      # Two databases, so neither suite ever sees the other's tables.
+      SERVER_TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_server_test
+      TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_test
+      DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # `npm ci` also runs the root `prepare`, which builds the three packages' dist.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Test @jsudc/server (postgres en_US.utf8, coverage thresholds)
+        run: npm run test:cov -w @jsudc/server
+        env:
+          TEST_DATABASE_URL: ${{ env.SERVER_TEST_DATABASE_URL }}
+      # Not the root `npm test`: that one runs every workspace on one TEST_DATABASE_URL, and
+      # the server's fixture table `companies` and the backend's migrated `companies` cannot
+      # share a database. @jsudc/server ran above; these are all the others with tests.
+      - name: Test core, react, the example's backend and frontend
+        run: >-
+          npm test
+          -w @jsudc/core
+          -w @jsudc/react
+          -w @jsudc/backend
+          -w @jsudc/frontend
+      # The published .d.ts of @jsudc/react as a host sees them (NodeNext and Bundler).
+      - run: npm run check:types -w @jsudc/react
+      # What each tarball would hold: dist, README and LICENSE.
+      - run: npm pack --dry-run -w @jsudc/core -w @jsudc/server -w @jsudc/react
+
+  server-c-utf8:
+    # The server's Postgres suites again on a C.UTF-8 database, the collation of
+    # development. (Not plain C: its lower() and ILIKE fold ASCII only, so a
+    # case-insensitive match of "Č" would differ.)
+    name: "@jsudc/server tests (postgres 16, C.UTF-8)"
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jsudc
+          POSTGRES_PASSWORD: jsudc
+          POSTGRES_DB: postgres
+          POSTGRES_INITDB_ARGS: --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jsudc -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+      TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @jsudc/server
+
+  server-no-db:
+    # The server's suites that need no database server (vitest projects `no-db` and
+    # `sqlite-table`). No Postgres service on purpose, and `pg` is removed after `npm ci`:
+    # a file of these projects that imports it fails here.
+    name: "@jsudc/server without a database (vitest)"
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Remove pg
+        run: |
+          rm -rf node_modules/pg node_modules/@types/pg packages/server/node_modules/pg
+          cd packages/server && ! node -e "require.resolve('pg')" 2>/dev/null
+      - run: npm run test:no-db -w @jsudc/server
+
+  server-no-pg:
+    # @jsudc/server as a host without Postgres installs it: npm pack, npm install of the
+    # tarball in an empty directory (optional peers such as pg stay out), then the root
+    # entry serves a memory collection. The core it installs is this checkout's, packed
+    # (NO_PG_CORE_DIR), not the one on npm: a server change may need a core not released yet.
+    name: "@jsudc/server without pg (npm pack)"
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:no-pg -w @jsudc/server
+        env:
+          NO_PG_CORE_DIR: ${{ github.workspace }}/packages/core
+
+  e2e:
+    # The example end to end: `npm run e2e` migrates and seeds the test database (one per
+    # worker), starts the backend and Vite on it and runs Cypress headless in Electron. On
+    # Linux without DISPLAY it starts an Xvfb of its own for each worker (the runner image
+    # has Xvfb and Cypress's system libraries), so no display action is needed here.
+    name: e2e (cypress, postgres 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jsudc
+          POSTGRES_PASSWORD: jsudc
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jsudc -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc_test
+      DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/jsudc
+      # Two workers on the runner's two cores (the default four is for a workstation).
+      E2E_WORKERS: "2"
+      # No retries here: cypress.config.ts retries every test once in run mode, which
+      # would turn a flaky test green without anybody seeing it. A test that fails here
+      # fails the run. (The known flake of edit.cy.ts, TCK7F3XRHY, is not retried either;
+      # if it ever needs one, give it to that spec alone, not to the run.)
+      CYPRESS_RETRIES: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # e2e.mjs starts one Xvfb per worker when /usr/bin/Xvfb exists (the runner image has
+      # it); without it every Cypress would start its own on :99 and the workers would race.
+      - name: Xvfb
+        run: command -v Xvfb || { sudo apt-get update && sudo apt-get install -y xvfb; }
+      - run: npm ci
+      - run: npx cypress verify
+        working-directory: examples/app/frontend
+      - run: npm run e2e
+      - name: Upload the e2e logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            examples/app/.thilo/e2e-*.log
+            examples/app/.thilo/e2e-progress.json
+            examples/app/frontend/cypress/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
