@@ -9,6 +9,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- German and Italian: `LOCALES` is `["en", "sr", "de", "it"]` and every term
+  of the library's dictionary has `de` and `it`, so the pager, filters, menus,
+  bulk bar, empty states and the other renderers' chrome follow a German or
+  Italian host. `INTL_LOCALE` maps `de` → `de-DE` and `it` → `it-IT`. A host
+  that already passed its own `de` / `it` strings in `messages` keeps them: a
+  host term still wins over the library's.
+
+- `UdcI18nProvider intlLocales`: the host's `Intl` tag per locale over the
+  built-in mapping, `intlLocales={{ en: "en-GB" }}` for English dates day
+  first and 24-hour. `intlLocale` in the context, and every formatter that
+  reads it, follows it. `intlLocaleOf(locale, overrides?)` takes the same map;
+  the `IntlLocales` type is exported (README "i18n").
+
+- `UdcI18nProvider htmlLang`: `htmlLang={false}` leaves `<html lang>` to the
+  host. Until now the provider wrote it on every render, with no way out.
+
 - `UdcProvider icons`: the host registers icons by name,
   `icons={{ "user-x": UserX }}` (an `IconRegistry`, name → lucide-react
   component), for an `icon: lucide:<name>` the library does not bundle. Until
@@ -25,6 +41,12 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   before (README "Row actions").
 
 ### Changed
+
+- `UdcI18nProvider` writes `<html lang>` with the locale's `Intl` tag
+  (`sr-Latn-RS`, `en-US`) instead of the bare code: a bare `sr` reads as
+  Cyrillic and overwrote a Latin-script host's `sr-Latn`. It is written from
+  an effect when the tag changes, no longer from inside the context's
+  `useMemo` on every render.
 
 - `src/icons/lucide.generated.ts` says it is edited by hand: its header named
   a generator script (`scripts/generate-icons.mjs`) that is not in this

@@ -867,7 +867,7 @@ What happens:
 - **The indicator.** Beside the freshness pill the data view shows "live"
   while the stream carries its collection and "reconnecting" while it is
   being reopened (`FEED_LIVE`, `FEED_RECONNECTING` and their `_HINT`
-  tooltips, `en` and `sr`); `liveIndicator={false}` hides it, and
+  tooltips, in every built-in locale); `liveIndicator={false}` hides it, and
   `LiveIndicator` draws it in a toolbar of your own.
 
 `changes` also takes `UdcChangeFeedOptions`: `debounceMs`, `batchMs`,
@@ -1745,7 +1745,8 @@ styles (row height, column widths, pinned offsets) need it.
 
 ## i18n
 
-`UdcI18nProvider` ships the library's strings (section `APP`) in `en` and `sr`.
+`UdcI18nProvider` ships the library's strings (section `APP`) in `en`, `sr`,
+`de` and `it` (`LOCALES`).
 `t(section, term)` looks in the field labels of the collection's schema first,
 then in your `messages`, then in the library's dictionary, in the current
 locale and then in English; a term found nowhere is humanised (`revenue_eur` →
@@ -1782,10 +1783,24 @@ const messages: Messages = {
     TBL_MAIL_MESSAGES: { EMPTY_PLAIN: { en: "No messages here.", sr: "Ovde nema poruka." } },
   };
   ```
-- **Another locale** is just strings in it: add `de` to the terms you translate
-  and it is offered (`useI18n().locales` is `en`, `sr` and every locale your
-  messages use); missing terms fall back to English. `Intl` formats with the
-  locale tag as it is (`en` → `en-US` and `sr` → `sr-Latn-RS` are mapped).
+- **Another locale** is just strings in it: add `fr` to the terms you translate
+  and it is offered (`useI18n().locales` is `en`, `sr`, `de`, `it` and every
+  locale your messages use); missing terms fall back to English. Pass
+  `locales` to offer fewer.
+- **The `Intl` tag per locale.** Numbers and dates are formatted with
+  `intlLocale`: the built-in locales are mapped (`INTL_LOCALE`: `en` →
+  `en-US`, `sr` → `sr-Latn-RS`, `de` → `de-DE`, `it` → `it-IT`), any other is
+  used as it is. `intlLocales` overrides that mapping for one provider; every
+  date, number and byte cell, the pager and the charts follow it:
+
+  ```tsx
+  // English with dates day first and a 24-hour clock: "24 Nov 2026, 00:01"
+  <UdcI18nProvider intlLocales={{ en: "en-GB" }}>…</UdcI18nProvider>
+  ```
+- **`<html lang>`.** The provider writes the current locale's `Intl` tag to
+  `document.documentElement.lang` (`sr-Latn-RS`, not the bare `sr`, which
+  reads as Cyrillic), after render. A host that keeps `<html lang>` itself
+  passes `htmlLang={false}` and the provider never touches it.
 - **Who owns the locale**: by default the provider does, remembered in
   `localStorage` (`udc-locale`). Pass `locale` and `onLocaleChange` to keep it in
   your own state, a URL or a user profile.
