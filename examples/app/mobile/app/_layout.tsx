@@ -8,6 +8,7 @@ import {
   useUdcTheme,
 } from "@jsudc/react-native";
 import { cardsRenderer } from "@jsudc/react-native/cards";
+import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
 import { tableRenderer } from "@jsudc/react-native/table";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -17,13 +18,24 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { EXAMPLE_CELLS } from "../src/cells";
 import { EXAMPLE_ICONS } from "../src/icons";
-import { demoUserHeaders, initSession, subscribeSession, useBackendUrl } from "../src/session";
+import {
+  demoUserHeaders,
+  initSession,
+  subscribeSession,
+  useBackendUrl,
+  useDemoUser,
+} from "../src/session";
 
 /*
  * The root: the preferences (AsyncStorage) are read before anything else, then the session (demo
  * user, backend URL), then the providers of @jsudc/react-native with the example's dictionary
- * and icons, and the stack: the tabs, the collection screen, the smoke test, the kit gallery.
+ * and icons, the links between collections (Expo Router pushes of `/udc/<collection>?…`) and the
+ * change feed (reopened for another demo user), and the stack: the tabs, the collection screen,
+ * the smoke test, the kit gallery.
  */
+
+/** A lookup value and a `row_link` push the collection screen with its filter in the route. */
+const LINKS = createExpoRouterLinks();
 
 const storage = createAsyncStorageUdcStorage();
 
@@ -60,6 +72,9 @@ function Providers({ children }: { children: ReactNode }) {
     [backendUrl],
   );
   const [queryClient] = useState(() => createUdcQueryClient());
+  const [user] = useDemoUser();
+  // The stream is scoped to the user the server sees: another user reopens it.
+  const changes = useMemo(() => ({ identity: user }), [user]);
   // Another user, or another backend: every cached answer was someone else's.
   useEffect(() => subscribeSession(() => void queryClient.resetQueries()), [queryClient]);
   return (
@@ -68,6 +83,8 @@ function Providers({ children }: { children: ReactNode }) {
       storage={storage}
       queryClient={queryClient}
       renderers={RENDERERS}
+      links={LINKS}
+      changes={changes}
       cells={EXAMPLE_CELLS}
       icons={EXAMPLE_ICONS}
       i18n={{ messages: EXAMPLE_MESSAGES }}

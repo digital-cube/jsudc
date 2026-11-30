@@ -186,6 +186,40 @@ sortable header cycles asc → desc → none (the arrow and, with several keys, 
 the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
+### Lookups, links, live updates and time zones
+
+```tsx
+import { createExpoRouterLinks, UdcExpoRouterUrlState } from "@jsudc/react-native/expo-router";
+
+<UdcProvider client={createNativeUdcClient(opts)} links={createExpoRouterLinks()} changes={{ identity: user }}>
+  …
+</UdcProvider>;
+
+// app/udc/[collection].tsx
+<UdcExpoRouterUrlState>
+  <UdcDataView collection={collection} />
+</UdcExpoRouterUrlState>;
+```
+
+- A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows
+  loaded), a `lookup_array` as chips toned by `lookup.color_field`. With `links` a value opens its
+  target filtered by the key and a tap on a row of a view with `row_link` drills down; without
+  `links` both are plain. `UdcLinks` is the web's contract: `href(collection, search)` (`null`:
+  the app has no screen of it) and `navigate(href)`.
+- `@jsudc/react-native/expo-router` (peer: `expo-router`): `createExpoRouterLinks({ path?, router? })`
+  pushes `/udc/<collection>?<search>`; `UdcExpoRouterUrlState` keeps the state of the views below
+  in the screen's route parameters, so a link or a deep link opens a view as the web URL does.
+- `changes`: the live dot in the header (live, reconnecting, offline). The stream closes in the
+  background and reopens on return; `identity` reopens it for another user. `createNativeUdcClient`
+  passes `expo/fetch`, whose body streams; with a `fetch` that cannot stream the lists poll every
+  15 s (`fallbackPollMs`) and the dot says "reconnecting".
+- A source that serves a fetched copy (`http_api`) gets the freshness pill: "updated … ago", the
+  stale pill, and on a tap when it was fetched, the upstream credential and the server's cache.
+- Every date and time is drawn in the zone of `useTimezone()` (the provider mounts
+  `TimezoneProvider`, stored under `udc-tz`); `setTimeZone(zone)` or `setTimeZone(BROWSER_TZ)` for
+  the device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list
+  them for a picker.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -217,18 +251,18 @@ or `not yet`. A feature's ticket updates its rows.
 | Data view | Tabs | differs: a segmented control that scrolls sideways past four tabs; an unregistered renderer is drawn disabled and says why on a tap (the web's tooltip) |
 | Data view | Doc and Source tabs | not yet |
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
-| Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft; lookup options not yet |
+| Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | not yet |
 | Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |
 | Data view | Empty, loading and error states | done |
-| Data view | Freshness, stale, polling | not yet |
-| Data view | Live updates | not yet |
-| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarEnd` ends the chips row; the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it |
+| Data view | Freshness, stale, polling | differs: "updated … ago" and the stale pill sit in the chips row; a tap opens a sheet with what the web's tooltip says (fetched when, in the chosen zone; the upstream credential; the server's cache; why a copy is stale). `refresh_interval_ms` polls as on the web |
+| Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting" |
+| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarEnd` ends the chips row; the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
 | Data view | Sessions (signed-out state) | done |
 | Data view | i18n (en, sr, de, it) | done |
-| Data view | Time zones | not yet |
+| Data view | Time zones | done (`UdcProvider` mounts `TimezoneProvider`, kept under `udc-tz` through the storage seam; every date and time in the chosen zone. The picker is the host's: the example's Settings lists the device's zone, the common zones, then all, with offsets; on Hermes without `Intl.supportedValuesOf` the shipped IANA list) |
 | Data view | Custom cells | done (`createCellRegistry` with native components, `UdcProvider cells`, `UdcDataView cells`) |
 | Data view | Theming, light and dark | done |
 | Cells | `text`, `number`, `number_format` | done |
@@ -239,7 +273,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Cells | `icon` | done |
 | Cells | `sparkline` | differs: min – max · last is the accessibility label (no tooltip) |
 | Cells | `heading_glyph` | differs: the degrees are the accessibility label (no tooltip) |
-| Cells | Lookups: link or chips | not yet (drawn as the raw key) |
+| Cells | Lookups: link or chips | differs: the label, then chips toned by `color_field` for a `lookup_array`, from one batch per field (`useLookupBatch`); a tap follows the link (no Cmd-click, no new tab); `extra_fields` (the web's tooltip) are a second line where there is room (the filter sheet, `CellValue lookupExtras`); without `links` plain text |
 | Cells | `string_array`, blank values | done |
 | Cells | Transforms (`titlecase`, `truncate`, `date_format`) | done |
 | Cells | Column `color`, `bg`, `align`; `row_color` | done (`CellValue rowTone`; the cards' edge) |
@@ -249,9 +283,9 @@ or `not yet`. A feature's ticket updates its rows.
 | Actions | Bulk actions | not yet |
 | Actions | Row actions | not yet |
 | Actions | Host actions | not yet |
-| Actions | Row activation | not yet |
-| Actions | `row_link` | not yet |
-| Lookups | Drill-down between collections | not yet |
+| Actions | Row activation | not yet (a tap calls `onRowActivate`, tap rule 3; the active row and its highlight come with 10/19) |
+| Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); without `links` the row is not pressable (no `window.history` to fall back on); no middle-click |
+| Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
@@ -259,7 +293,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
 | Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | not yet (the record sheet, row actions, selection and the schema editor) |
-| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; cards are not tappable yet (no selection, row menu or folders) |
+| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card is tappable for `row_link` and `onRowActivate` (no selection, row menu or folders yet) |
 | Renderers | Kanban | not yet |
 | Renderers | Calendar | not yet |
 | Renderers | Tree | not yet |
@@ -267,7 +301,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Chart | not yet |
 | Around | Folders and file preview | not yet |
 | Around | Schema editor | not yet |
-| Navigation | expo-router links and URL state | not yet |
+| Navigation | expo-router links and URL state | done (`@jsudc/react-native/expo-router`: `createExpoRouterLinks`, `href` `/udc/<collection>?<search>`, `navigate` a router push; `UdcExpoRouterUrlState` keeps a screen's state in its route parameters, written with `setParams`) |
 
 ## License
 

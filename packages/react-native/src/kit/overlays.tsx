@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react-native";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -291,6 +291,10 @@ export function Picker<T>({
   const t = useKitT();
   const c = theme.colors;
   const [query, setQuery] = useState("");
+  // Each opening starts with an empty search, as the web's pickers do.
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
   const showSearch = searchable ?? (onSearch !== undefined || options.length > 8);
   const chosen = useMemo(() => {
     if (value === undefined || value === null) return new Set<T>();

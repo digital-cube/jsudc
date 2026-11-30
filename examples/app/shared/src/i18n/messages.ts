@@ -207,6 +207,21 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       it: "Predefinito: {url}",
     },
     DEVICE: { en: "Device", sr: "Uređaj", de: "Gerät", it: "Dispositivo" },
+    // The time zone picker (React Native 7/19): the device's zone, the common ones, then all.
+    TZ: { en: "Time zone", sr: "Vremenska zona", de: "Zeitzone", it: "Fuso orario" },
+    TZ_DEVICE: {
+      en: "Device · {zone}",
+      sr: "Uređaj · {zone}",
+      de: "Gerät · {zone}",
+      it: "Dispositivo · {zone}",
+    },
+    TZ_COMMON: { en: "common", sr: "česte", de: "häufig", it: "comuni" },
+    TZ_HINT: {
+      en: "Every date and time is shown in this zone.",
+      sr: "Svi datumi i vremena prikazuju se u ovoj zoni.",
+      de: "Alle Daten und Uhrzeiten werden in dieser Zone angezeigt.",
+      it: "Tutte le date e gli orari sono mostrati in questo fuso.",
+    },
     SMOKE: {
       en: "Device smoke test",
       sr: "Test uređaja",

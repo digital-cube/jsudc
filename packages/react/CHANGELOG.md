@@ -7,6 +7,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The change feed reports `reconnecting` when its first attempt to open the stream failed and is
+  being retried (React Native 7/19, TCKKUFYFW6). It stayed `connecting` for good with a `fetch`
+  that cannot stream a body, so the live indicator drew nothing while the lists polled on
+  `fallbackPollMs`. On the web the amber "reconnecting" pill now also shows when the first
+  connection fails; a stream that opens is reported as before.
+- `ageText` and `ttlText` on Hermes, React Native's engine (React Native 7/19): it has no
+  `Intl.RelativeTimeFormat` (found on the Android emulator: the freshness pill threw) and may not
+  format `Intl.NumberFormat`'s `unit` style. Where the runtime has them they answer as before;
+  elsewhere the same words in en, sr, de and it (any other locale reads as English).
+
 ### Added
 
 Fallbacks for Hermes, React Native's engine (React Native 4/19, TCK9C7M75T): the device smoke

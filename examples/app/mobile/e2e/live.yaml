@@ -1,0 +1,43 @@
+# The phone's tasks.cy.ts "another client and another program" (React Native 7/19): with tasks
+# open, a write from another client appears without a reload. The flow is that other client: it
+# renames a task through POST /udc/mutate (scripts/rename-task.js); the change feed (expo/fetch
+# reads the stream) carries the change and the open table refetches. The live dot says "live".
+# Not here: the kanban (11/19: tasks open on their table), the write by another program (the
+# server's file watch is the same event once on the stream). The non-streaming fetch and its 15 s
+# fallback poll are proven by the package's component tests (test/components/live.test.tsx).
+appId: dev.jsudc.mobile
+name: live
+tags: [live]
+---
+- runFlow: common/launch.yaml
+- openLink: "jsudc://udc/tasks"
+- extendedWaitUntil:
+    visible: "Fix the bathroom tap"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: feed-status-live }
+    timeout: 20000
+- takeScreenshot: tasks-live
+
+# Another client renames the task; no reload, no pull: the row changes in place.
+- runScript:
+    file: scripts/rename-task.js
+    env: { FROM: "Fix the bathroom tap", TO: "Fixed by another client" }
+- extendedWaitUntil:
+    visible: "Fixed by another client"
+    timeout: 10000
+- assertNotVisible: "Fix the bathroom tap"
+- assertVisible: { id: feed-status-live }
+- takeScreenshot: tasks-live-renamed
+
+# A tap on the dot says what it means.
+- tapOn: { id: feed-status }
+- assertVisible: "Rows refresh as soon as they change on the server"
+
+# And back, from the other client again.
+- runScript:
+    file: scripts/rename-task.js
+    env: { FROM: "Fixed by another client", TO: "Fix the bathroom tap" }
+- extendedWaitUntil:
+    visible: "Fix the bathroom tap"
+    timeout: 10000

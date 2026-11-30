@@ -10,3 +10,7 @@ executionOrder:
     - settings
     - cards
     - table
+    - lookups
+    - live
+    - freshness
+    - timezone

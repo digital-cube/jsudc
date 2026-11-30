@@ -1,0 +1,75 @@
+# Time zones (React Native 7/19): the picker in Settings (the device's zone, the common zones,
+# then all, each with its offset); a switch to Asia/Tokyo moves the times on appointments (the
+# table tab) and survives a restart. The first appointment's start in UTC and in Tokyo comes
+# from the backend (scripts/appointment.js); the start column is pinned left of the title.
+appId: dev.jsudc.mobile
+name: timezone
+tags: [timezone]
+---
+- runFlow: common/launch.yaml
+- runScript: scripts/appointment.js
+
+# UTC first, so the "before" does not depend on the emulator's zone.
+- runFlow: common/tab-settings.yaml
+- scrollUntilVisible:
+    element: { id: tz-trigger }
+    direction: DOWN
+- tapOn: { id: tz-trigger }
+- extendedWaitUntil:
+    visible: { id: tz-option-browser }
+    timeout: 15000
+- assertVisible: { id: "tz-option-Asia/Tokyo" }
+- takeScreenshot: tz-picker
+- tapOn: { id: tz-search }
+- inputText: "UTC"
+- hideKeyboard
+- tapOn: { id: tz-option-UTC }
+- assertVisible: { id: tz-current, text: "UTC" }
+
+- openLink: "jsudc://udc/appointments?tab=table"
+- extendedWaitUntil:
+    visible: "${output.title}"
+    timeout: 30000
+- assertVisible:
+    text: ".*, ${output.utc}"
+    leftOf: { text: "${output.title}" }
+- takeScreenshot: appointments-utc
+- back
+
+# Asia/Tokyo: the same row, nine hours later.
+- runFlow: common/tab-settings.yaml
+- scrollUntilVisible:
+    element: { id: tz-trigger }
+    direction: DOWN
+- tapOn: { id: tz-trigger }
+- tapOn: { id: tz-search }
+- inputText: "Tokyo"
+- hideKeyboard
+- tapOn: { id: "tz-option-Asia/Tokyo" }
+- assertVisible: { id: tz-current, text: "Asia/Tokyo" }
+- assertVisible: { id: tz-offset, text: "UTC\\+9" }
+- takeScreenshot: settings-tokyo
+- openLink: "jsudc://udc/appointments?tab=table"
+- extendedWaitUntil:
+    visible: "${output.title}"
+    timeout: 30000
+- assertVisible:
+    text: ".*, ${output.tokyo}"
+    leftOf: { text: "${output.title}" }
+- takeScreenshot: appointments-tokyo
+
+# A restart keeps the zone.
+- runFlow: common/relaunch.yaml
+- runFlow: common/tab-settings.yaml
+- scrollUntilVisible:
+    element: { id: tz-current }
+    direction: DOWN
+- assertVisible: { id: tz-current, text: "Asia/Tokyo" }
+- openLink: "jsudc://udc/appointments?tab=table"
+- extendedWaitUntil:
+    visible: "${output.title}"
+    timeout: 30000
+- assertVisible:
+    text: ".*, ${output.tokyo}"
+    leftOf: { text: "${output.title}" }
+- takeScreenshot: appointments-tokyo-after-restart

@@ -277,6 +277,29 @@ describe.each([
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("Picker opens again with an empty search", async () => {
+    const options = ["UTC", "Asia/Tokyo", "Europe/Belgrade"].map((v) => ({ value: v, label: v }));
+    const ui = (open: boolean) => (
+      <UdcThemeProvider theme={theme}>
+        <kit.Picker
+          open={open}
+          title="Zone"
+          options={options}
+          searchable
+          onSelect={jest.fn()}
+          onClose={jest.fn()}
+        />
+      </UdcThemeProvider>
+    );
+    const r = await render(ui(true));
+    await fireEvent.changeText(screen.getByLabelText("Search"), "UTC");
+    expect(screen.queryByRole("radio", { name: "Asia/Tokyo" })).not.toBeOnTheScreen();
+    await r.rerender(ui(false));
+    await r.rerender(ui(true));
+    expect(screen.getByLabelText("Search").props.value).toBe("");
+    expect(screen.getByRole("radio", { name: "Asia/Tokyo" })).toBeOnTheScreen();
+  });
+
   it("DatePicker", async () => {
     await renderIn(
       theme,

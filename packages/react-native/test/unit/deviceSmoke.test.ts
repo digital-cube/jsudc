@@ -16,6 +16,8 @@ describe("runDeviceSmokeTest", () => {
       "date range (formatRange or headless' fallback)",
       "Intl.DateTimeFormat dateStyle",
       "time zones (supportedValuesOf or headless' list)",
+      "relative time (RelativeTimeFormat or headless' words)",
+      "unit numbers (NumberFormat unit or headless' words)",
       "RegExp /\\p{L}/u",
     ]);
   });

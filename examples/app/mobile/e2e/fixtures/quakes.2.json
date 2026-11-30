@@ -1,0 +1,1 @@
+upstream unavailable: the second call fails, so the first copy is served marked stale

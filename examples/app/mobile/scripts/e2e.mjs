@@ -5,7 +5,7 @@
  * The phone's end-to-end run, what examples/app/scripts/e2e.mjs does for the web (spec
  * 2026-11-30 §9.5): migrate and reseed the TEST database (SEED_TODAY, default 2026-10-27),
  * start the backend on it with the http_api collections answered from the recorded fixtures
- * (UDC_HTTP_FIXTURES), boot the emulator (scripts/android.sh), install the dev client when it is
+ * (UDC_HTTP_FIXTURES; for quakes the second upstream call fails, see httpFixtures), boot the emulator (scripts/android.sh), install the dev client when it is
  * not installed, `adb reverse` the backend's and Metro's ports, start Metro with
  * EXPO_PUBLIC_UDC_URL pointing at the backend, run the Maestro flows of e2e/, and stop
  * everything it started, whatever happens. The emulator is stopped only when this run booted it
@@ -148,6 +148,24 @@ async function ensureDatabase(url) {
   }
 }
 
+/**
+ * The recorded upstream answers of the run: the backend's fixtures, and for quakes a series in
+ * which the first call answers and every later one fails (e2e/fixtures/quakes.2.json is not
+ * JSON). With quakes' cache at 3 s (UDC_QUAKES_CACHE_TTL_MS) the server serves its first copy
+ * marked stale from the second refresh on: what freshness.yaml asserts (sources.cy.ts "marks a
+ * stale copy", which the web fakes by rewriting the response).
+ */
+function httpFixtures() {
+  const dir = join(OUT, "http-fixtures");
+  mkdirSync(dir, { recursive: true });
+  for (const f of readdirSync(HTTP_FIXTURES)) {
+    if (f.endsWith(".json")) copyFileSync(join(HTTP_FIXTURES, f), join(dir, f));
+  }
+  copyFileSync(join(HTTP_FIXTURES, "quakes.json"), join(dir, "quakes.1.json"));
+  copyFileSync(join(MOBILE, "e2e", "fixtures", "quakes.2.json"), join(dir, "quakes.2.json"));
+  return dir;
+}
+
 function adb(...args) {
   return spawnSync("adb", ["-s", SERIAL, ...args], { encoding: "utf8" });
 }
@@ -207,9 +225,10 @@ async function main() {
       TASKS_DB: tasksDb,
       PORT: String(backendPort),
       LOG_LEVEL: "warn",
-      UDC_HTTP_FIXTURES: HTTP_FIXTURES,
+      UDC_HTTP_FIXTURES: httpFixtures(),
       UDC_HTTP_SOURCES: "on",
       UDC_FLIGHTS_CACHE_TTL_MS: "1000",
+      UDC_QUAKES_CACHE_TTL_MS: "3000",
     },
   });
   await waitFor(`${backendUrl}/healthz`, "backend");

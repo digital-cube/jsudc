@@ -1,0 +1,46 @@
+# The freshness pill (React Native 7/19): flights.cy.ts "the freshness pill says the upstream is
+# called anonymously, and how long the server keeps it" and sources.cy.ts "marks a stale copy".
+# The run's fixtures (scripts/e2e.mjs, httpFixtures) answer quakes' first upstream call and fail
+# every later one, and its cache is 3 s: from the second refresh on the copy is stale.
+appId: dev.jsudc.mobile
+name: freshness
+tags: [freshness]
+---
+- runFlow: common/launch.yaml
+
+# Flights: "updated … ago"; a tap tells the credential and the server's cache (1 s in the run).
+- openLink: "jsudc://udc/flights?tab=table"
+- extendedWaitUntil:
+    visible: { id: updated-ago, text: "updated .* ago" }
+    timeout: 30000
+- tapOn: { id: updated-ago }
+- extendedWaitUntil:
+    visible: { id: freshness-detail }
+    timeout: 10000
+- assertVisible: { id: freshness-auth, text: "Upstream access: anonymous" }
+- assertVisible: { id: freshness-cache, text: "Server cache: 1 .*" }
+- assertVisible: { id: freshness-fetched, text: "Fetched .*" }
+- takeScreenshot: flights-freshness
+- back
+
+# Quakes: once the upstream fails the server serves its copy marked stale; pull to refresh.
+- openLink: "jsudc://udc/quakes?tab=table"
+- extendedWaitUntil:
+    visible: { id: updated-ago }
+    timeout: 30000
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: stale-pill }
+    commands:
+      - swipe: { start: "50%, 45%", end: "50%, 85%", duration: 400 }
+      - waitForAnimationToEnd
+- assertVisible: { id: stale-pill, text: "stale" }
+- takeScreenshot: quakes-stale
+- tapOn: { id: stale-pill }
+- extendedWaitUntil:
+    visible: { id: freshness-stale }
+    timeout: 10000
+- assertVisible: "The source could not be reached; this is the last copy it sent"
+- takeScreenshot: quakes-stale-detail
+- back

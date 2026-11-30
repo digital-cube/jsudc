@@ -1,0 +1,136 @@
+# The phone's lookups.cy.ts (React Native 7/19): lookups read as names and lead to their target;
+# the lookup chips list the target's rows; a row_link row drills down. What to expect comes from
+# the backend (scripts/lookups.js), as the web spec asks /udc/list and /udc/read.
+#
+# Covered: the board and the assignees by name, not by id (lookups.cy "shows the board and the
+# assignees by name"); a lookup link opens the target collection filtered by the key ("a lookup
+# link opens the target collection"); the board chip offers board names and filters by board id
+# ("the board chip offers board names"); the assignee chip searches people by name, org having
+# more than 50 ("the assignee chip searches people by name"); a tap on a boards row opens that
+# board's tickets (row_link "a click on a board row").
+# Not here: the combobox edit (the record sheet, 9/19); the filter builder's pill of the
+# drill-down's filter (8/19); the kanban landing on the clicked board (11/19).
+appId: dev.jsudc.mobile
+name: lookups
+tags: [lookups, links]
+---
+- runFlow: common/launch.yaml
+- runScript: scripts/lookups.js
+
+# Tickets as a table (a link with the tab, read from the route).
+- openLink: "jsudc://udc/tickets?tab=table"
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 30000
+- assertVisible: { id: tab-table, selected: true }
+
+# The assignees by name: their column is a few drags right of the pinned key and title.
+- repeat:
+    times: 8
+    while:
+      notVisible: "${output.person1}"
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertVisible: "${output.person1}"
+- assertVisible: "${output.person2}"
+- assertNotVisible: "[0-9a-f]{8}-[0-9a-f]{4}-.*"
+- takeScreenshot: tickets-assignees
+
+# The board by name, further right.
+- repeat:
+    times: 12
+    while:
+      notVisible: "${output.boardName}"
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertVisible: "${output.boardName}"
+- assertNotVisible: "[0-9a-f]{8}-[0-9a-f]{4}-.*"
+- takeScreenshot: tickets-board
+
+# A lookup link opens the target collection filtered by the key: one board.
+- tapOn: "${output.boardName}"
+- extendedWaitUntil:
+    visible: { id: collection-boards }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Showing 1 of 1"
+    timeout: 15000
+- assertVisible: "${output.boardName}"
+- takeScreenshot: boards-from-lookup-link
+- back
+- extendedWaitUntil:
+    visible: { id: collection-tickets }
+    timeout: 10000
+
+# The board chip offers the boards by name and filters the tickets by the board's id.
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-board_id }
+- extendedWaitUntil:
+    visible: { id: "chip-option-${output.firstBoardId}", text: "${output.firstBoardName}" }
+    timeout: 15000
+- takeScreenshot: board-chip-options
+- tapOn: { id: "chip-option-${output.firstBoardId}" }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.boardShown} of ${output.boardTotal}"
+    timeout: 15000
+- assertVisible: { id: chip-board_id, text: ".*${output.firstBoardName}" }
+- takeScreenshot: tickets-board-chip
+- tapOn: { id: chip-board_id-remove }
+- extendedWaitUntil:
+    notVisible: { id: chip-board_id }
+    timeout: 10000
+
+# The assignee chip searches people by name on the server (org has more than 50 rows).
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-assignees }
+- extendedWaitUntil:
+    visible: { id: chip-search-assignees }
+    timeout: 15000
+- tapOn: { id: chip-search-assignees }
+- inputText: "${output.person1}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: { id: "chip-option-${output.personId}", text: "${output.person1}" }
+    timeout: 15000
+- takeScreenshot: assignee-chip-search
+- tapOn: { id: "chip-option-${output.personId}" }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.personShown} of ${output.personTotal}"
+    timeout: 15000
+- assertVisible: { id: chip-assignees, text: ".*${output.person1}" }
+# The table is still scrolled to the board column: back to the assignees.
+- repeat:
+    times: 12
+    while:
+      notVisible: "${output.person1}"
+    commands:
+      - swipe: { start: "65%, 60%", end: "95%, 60%", duration: 800 }
+- assertVisible: "${output.person1}"
+- takeScreenshot: tickets-assignee-chip
+- tapOn: { id: chip-assignees-remove }
+- back
+
+# row_link: a tap on a board opens that board's tickets (the boards open on their cards here).
+- openLink: "jsudc://udc/boards"
+- extendedWaitUntil:
+    visible: "${output.drillBoardName}"
+    timeout: 30000
+- takeScreenshot: boards
+- tapOn: "${output.drillBoardName}"
+- extendedWaitUntil:
+    visible: { id: collection-tickets }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Showing ${output.drillShown} of ${output.drillTotal}"
+    timeout: 15000
+- assertVisible: { id: tab-table, selected: true }
+- repeat:
+    times: 12
+    while:
+      notVisible: "${output.drillBoardName}"
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertVisible: "${output.drillBoardName}"
+- takeScreenshot: tickets-of-board

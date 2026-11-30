@@ -10,6 +10,33 @@ release that ships it.
 
 ### Added
 
+Lookups and drill-down, live updates and freshness, time zones, the expo-router links (React
+Native 7/19, TCKKUFYFW6). **Experimental: it may change until `@jsudc/react-native` ships.**
+
+- Lookups: `LookupValue` (and `lookupHref`) draws a `lookup` as its target's `label_field`, the key
+  until the label arrives; a `lookup_array` as chips toned by `lookup.color_field`; `extra_fields`
+  as a second line where asked (`CellValue lookupExtras`). The table and the cards resolve one
+  batch per lookup field for the rows loaded (`useLookupBatch`); a card title or subtitle that is
+  a lookup reads as its label.
+- Links and tap rule 4: with `UdcProvider links` a lookup value opens its target filtered by the
+  key, and a tap on a row or a card of a view with `row_link` drills down (`useRowTap`,
+  `rowLinkHref`; a host's `onRowActivate` comes first, tap rule 3). Without `links` both are plain.
+- The quick-filter sheet: a `select` on a lookup field lists the target's rows by label (their
+  `extra_fields` under each) and stores keys; a target of more than 50 rows gets a search field
+  that asks the server. The applied chip names its rows (`useLookupChipSummary`).
+- `LiveDot` in the header: live, reconnecting, offline (refused); a tap says what it means.
+  `FreshnessPill` in the chips row: "updated … ago" (every 5 s), the stale pill, and a sheet with
+  when the copy was fetched (in the chosen zone), the upstream credential and the server's cache.
+- `UdcProvider` mounts `TimezoneProvider` over the storage seam: every date and time is drawn in
+  the chosen zone, kept under `udc-tz`.
+- `@jsudc/react-native/expo-router`: `createExpoRouterLinks` (`href` `/udc/<collection>?<search>`,
+  `navigate` a router push) and `UdcExpoRouterUrlState` (a screen's URL state in its route
+  parameters). `expo-router` is a new optional peer, imported by that subpath only.
+- `CellValue` no longer draws a lookup's raw key for good: the key shows until the label arrives
+  (a lookup cell needs the client of a `UdcProvider`, as on the web).
+- The kit's `Picker` opens with an empty search each time (it kept the last one's text).
+- The device smoke test checks the relative time and unit words (`ageText`, `ttlText`).
+
 The table (React Native 6/19, TCK2FD6NWP). **Experimental: it may change until
 `@jsudc/react-native` ships.**
 

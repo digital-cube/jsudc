@@ -4,10 +4,12 @@
 // (test/deviceSmoke.test.ts). What fails on a device gets a fallback in headless.
 import type { FilterNode } from "@jsudc/core";
 import {
+  ageText,
   allZones,
   decodeFilterParam,
   encodeFilterParam,
   formatDateRange,
+  ttlText,
 } from "@jsudc/react/headless";
 
 // The globals under test, typed here: the package compiles without the DOM library, and React
@@ -156,6 +158,22 @@ export function runDeviceSmokeTest(): SmokeCheck[] {
         ? true
         : passed(`no Intl.supportedValuesOf: headless' list, ${zones.length} zones`);
     }),
+    // Hermes has no Intl.RelativeTimeFormat (found on the Android emulator, React Native 7/19):
+    // headless' `ageText` has the words of the four built-in locales.
+    check("relative time (RelativeTimeFormat or headless' words)", () => {
+      const at = new Date(instant.getTime() - 125_000).toISOString();
+      const r = eq(
+        [ageText(at, instant.getTime(), "en-US"), ageText(at, instant.getTime(), "de-DE")],
+        ["2 min. ago", "vor 2 Min."],
+      );
+      if (r !== true) return r;
+      const native =
+        typeof (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat === "function";
+      return native ? true : passed("no Intl.RelativeTimeFormat: headless' words");
+    }),
+    check("unit numbers (NumberFormat unit or headless' words)", () =>
+      eq([ttlText(1000, "en-US"), ttlText(240_000, "it-IT")], ["1 sec", "4 min"]),
+    ),
     check("RegExp /\\p{L}/u", () => {
       const re = /^\p{L}+$/u;
       return re.test("Čačak") && re.test("東京") && !re.test("abc1")
