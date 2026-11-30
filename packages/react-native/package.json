@@ -1,0 +1,113 @@
+{
+  "name": "@jsudc/react-native",
+  "version": "0.11.0",
+  "private": true,
+  "type": "module",
+  "description": "React Native components for UDC collections: the provider, theme, i18n and native kit the renderers stand on, over the same headless layer as @jsudc/react.",
+  "keywords": [
+    "udc",
+    "jsudc",
+    "universal-data-collection",
+    "universal-data-collections",
+    "react-native",
+    "expo",
+    "data-grid",
+    "tanstack-query"
+  ],
+  "license": "MIT",
+  "author": "DigitalCube",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/digital-cube/jsudc.git",
+    "directory": "packages/react-native"
+  },
+  "homepage": "https://github.com/digital-cube/jsudc/tree/main/packages/react-native#readme",
+  "bugs": {
+    "url": "https://github.com/digital-cube/jsudc/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "biome check .",
+    "theme": "node scripts/gen-theme.mjs",
+    "test": "npm run test:unit && npm run test:components",
+    "test:unit": "vitest run",
+    "test:components": "jest"
+  },
+  "peerDependencies": {
+    "@jsudc/core": "^0.11.0",
+    "@jsudc/react": "^0.11.0",
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "@react-native-community/datetimepicker": "^9.3.0",
+    "@react-native-community/netinfo": "^12.0.1",
+    "@react-native-community/slider": "^5.2.2",
+    "@tanstack/react-query": "^5.104.4",
+    "expo": "^58.0.0",
+    "lucide-react-native": "^1.84.0",
+    "react": "^19.3.0",
+    "react-native": "^0.88.0",
+    "react-native-gesture-handler": "^3.5.0",
+    "react-native-reanimated": "^4.8.0",
+    "react-native-svg": "^15.16.1"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-community/datetimepicker": {
+      "optional": true
+    },
+    "@react-native-community/netinfo": {
+      "optional": true
+    },
+    "@react-native-community/slider": {
+      "optional": true
+    },
+    "expo": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@jsudc/core": "^0.11.0",
+    "@jsudc/react": "^0.11.0",
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "@react-native-community/datetimepicker": "^9.3.0",
+    "@react-native-community/netinfo": "^12.0.1",
+    "@react-native-community/slider": "^5.2.2",
+    "@tanstack/react-query": "^5.104.4",
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24",
+    "@types/react": "^19.3.0",
+    "expo": "~58.1.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
+    "lucide-react-native": "^1.84.0",
+    "react": "^19.3.1",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "^3.5.0",
+    "react-native-reanimated": "^4.8.0",
+    "react-native-svg": "^15.16.1",
+    "react-native-worklets": "^0.14.0",
+    "test-renderer": "^1.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}

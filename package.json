@@ -2,7 +2,7 @@
   "name": "jsudc-monorepo",
   "private": true,
   "type": "module",
-  "description": "The jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react), their example app and the website jsudc.dev, one npm workspace",
+  "description": "The jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react, @jsudc/react-native), their example app and the website jsudc.dev, one npm workspace",
   "engines": {
     "node": ">=24"
   },
@@ -16,7 +16,7 @@
   "scripts": {
     "prepare": "npm run build:packages",
     "build": "npm run build:packages && npm run build:example",
-    "build:packages": "npm run build -w @jsudc/core && npm run build -w @jsudc/server -w @jsudc/react",
+    "build:packages": "npm run build -w @jsudc/core && npm run build -w @jsudc/server -w @jsudc/react && npm run build -w @jsudc/react-native",
     "build:example": "npm run build -w @jsudc/frontend",
     "build:website": "npm run build -w jsudc-website",
     "check:website": "npm run check -w jsudc-website",

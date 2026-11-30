@@ -1,0 +1,150 @@
+// The device smoke test (spec 2026-11-30 §7.2): the web-platform globals headless relies on,
+// each exercised the way the library uses it. Ticket 4's example runs it on the emulator from a
+// hidden screen and its first Maestro flow asserts every line passes; Node passes it too
+// (test/deviceSmoke.test.ts). What fails on a device gets a fallback in headless.
+import type { FilterNode } from "@jsudc/core";
+import { decodeFilterParam, encodeFilterParam } from "@jsudc/react/headless";
+
+// The globals under test, typed here: the package compiles without the DOM library, and React
+// Native's types do not declare them (Expo installs them at runtime).
+declare const TextEncoder: new () => { encode(input: string): Uint8Array };
+declare const TextDecoder: new (
+  label?: string,
+  options?: { fatal?: boolean },
+) => { decode(input: Uint8Array): string };
+declare function btoa(data: string): string;
+declare function atob(data: string): string;
+
+/** One check: its name, whether it passed, and what was seen when it did not. */
+export interface SmokeCheck {
+  name: string;
+  ok: boolean;
+  detail?: string;
+}
+
+function check(name: string, run: () => true | string): SmokeCheck {
+  try {
+    const r = run();
+    return r === true ? { name, ok: true } : { name, ok: false, detail: r };
+  } catch (error) {
+    return {
+      name,
+      ok: false,
+      detail: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    };
+  }
+}
+
+const eq = (got: unknown, want: unknown) =>
+  JSON.stringify(got) === JSON.stringify(want)
+    ? true
+    : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
+
+/** A filter tree with what the codec must survive: a group, negation, a list, non-ASCII. */
+const SAMPLE_FILTER: FilterNode = {
+  and: [
+    { field: "city", op: "eq", value: "Čačak & Niš", case_insensitive: true },
+    {
+      not: {
+        or: [
+          { field: "tags", op: "in", value: ["a b", "ž/š?=#"] },
+          { field: "revenue", op: "gte", value: 1250.5 },
+        ],
+      },
+    },
+  ],
+};
+
+/**
+ * Runs every check and returns one line per check, in a fixed order. Never throws.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function runDeviceSmokeTest(): SmokeCheck[] {
+  const instant = new Date(Date.UTC(2026, 10, 30, 12, 34, 0));
+  return [
+    check("URLSearchParams mutation", () => {
+      const p = new URLSearchParams("a=1&tab=table");
+      p.append("a", "3");
+      p.set("q", "a b č");
+      p.delete("tab");
+      p.set("a", "2");
+      if (!p.has("q") || p.get("a") !== "2" || p.getAll("a").length !== 1)
+        return `read back ${p.toString()}`;
+      p.sort();
+      return eq(p.toString(), "a=2&q=a+b+%C4%8D");
+    }),
+    check("TextEncoder / TextDecoder (fatal)", () => {
+      const bytes = new TextEncoder().encode("čž€");
+      const back = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      if (back !== "čž€") return `round trip gave ${back}`;
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array([0xc4, 0xff]));
+      } catch {
+        return eq([...bytes], [196, 141, 197, 190, 226, 130, 172]);
+      }
+      return "invalid UTF-8 decoded without an error";
+    }),
+    check("btoa / atob", () => {
+      const b = btoa("udc:ÿ");
+      return b === "dWRjOv8=" && atob(b) === "udc:ÿ" ? true : `btoa gave ${b}`;
+    }),
+    check("filter codec round trip", () => {
+      const raw = encodeFilterParam(SAMPLE_FILTER);
+      if (!raw) return "encoded to nothing";
+      return eq(decodeFilterParam(raw), SAMPLE_FILTER);
+    }),
+    check("Intl.DateTimeFormat timeZone", () => {
+      const f = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Tokyo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+      return eq(f.format(instant), "21:34");
+    }),
+    check("Intl.DateTimeFormat formatToParts", () => {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "UTC",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(instant);
+      const get = (t: string) => parts.find((p) => p.type === t)?.value;
+      return eq([get("year"), get("month"), get("day")], ["2026", "11", "30"]);
+    }),
+    check("Intl.DateTimeFormat formatRange", () => {
+      const f = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "short",
+      });
+      const end = new Date(instant.getTime() + 2 * 86_400_000);
+      const s = f.formatRange(instant, end);
+      return /30/.test(s) && /2/.test(s) && s !== f.format(instant) ? true : `got ${s}`;
+    }),
+    check("Intl.DateTimeFormat dateStyle", () => {
+      const s = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" }).format(
+        instant,
+      );
+      return eq(s, "30.11.2026");
+    }),
+    check("Intl.supportedValuesOf", () => {
+      const zones = Intl.supportedValuesOf("timeZone");
+      return zones.length > 100 && zones.includes("Europe/Belgrade")
+        ? true
+        : `${zones.length} zones`;
+    }),
+    check("RegExp /\\p{L}/u", () => {
+      const re = /^\p{L}+$/u;
+      return re.test("Čačak") && re.test("東京") && !re.test("abc1")
+        ? true
+        : "no Unicode property escapes";
+    }),
+  ];
+}
+
+/** Did every check pass? */
+export function deviceSmokePassed(checks: readonly SmokeCheck[]): boolean {
+  return checks.every((c) => c.ok);
+}

@@ -1,0 +1,13 @@
+{
+  // The tests and configs: Vitest's (node) and Jest's (jest-expo) globals; Bundler resolution,
+  // as both runners resolve (extensionless and `.ts` imports).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node", "jest"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}
