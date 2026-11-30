@@ -79,7 +79,8 @@ describe("changes.fallbackPollMs", () => {
     await screen.findByText("2");
     expect(pane().getAttribute("data-poll")).toBe("40");
     await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(4), { timeout: 2000 });
-    expect(pane().getAttribute("data-status")).not.toBe("live");
+    // The first attempt failed and is retried: reconnecting, not connecting (React Native 7/19).
+    expect(pane().getAttribute("data-status")).toBe("reconnecting");
   });
 
   it("is off by default: without it, nothing polls while the feed is not live", async () => {

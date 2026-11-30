@@ -155,7 +155,9 @@ export class UdcChangeFeed {
     }
     const pen = this.pending;
     if (pen?.collections.has(collection)) {
-      if (pen.state === "live" || pen.state === "down") return pen.state;
+      // A first attempt that failed is retrying (a `fetch` that cannot stream never gets
+      // further): "reconnecting", and the view polls, as after a drop.
+      if (pen.state !== "connecting") return pen.state;
       return pen.resumed ? "reconnecting" : "connecting";
     }
     return "connecting";
