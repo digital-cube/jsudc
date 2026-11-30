@@ -7,6 +7,8 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
 ### Added
 
 - The filter builder edits any `FilterNode` (TCK2EEND37). A group is a pair of
@@ -1002,7 +1004,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-react/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/digital-cube/jsudc-react/compare/v0.7.0...v0.8.0

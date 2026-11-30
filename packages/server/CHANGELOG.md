@@ -7,6 +7,10 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
+No change; released with core and react.
+
 ## [0.10.0] - 2026-11-29
 
 `@jsudc/core`, `@jsudc/server` and `@jsudc/react` now live in one repository,
@@ -635,7 +639,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/server-v0.9.0...v0.10.0
 [0.9.0]: https://github.com/digital-cube/jsudc-server/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/digital-cube/jsudc-server/compare/v0.7.0...v0.8.0

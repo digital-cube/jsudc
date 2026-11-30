@@ -7,6 +7,8 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
 ### Added
 
 - A filter as text and back (TCK2EEND37): `parseFilterText(text, fields)`
@@ -308,7 +310,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-core/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/digital-cube/jsudc-core/compare/v0.7.0...v0.8.0
