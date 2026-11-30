@@ -159,6 +159,7 @@ export function TreeNode({ row, depth }: { row: Row; depth: number }) {
           data-open={open || undefined}
           data-orphan={orphan || undefined}
           data-drop-refused={drag && !dragging && !intoOk ? true : undefined}
+          data-drop-over={dropInto.isOver || undefined}
           onKeyDown={onKeyDown}
           onDoubleClick={() => can.rename && setRenaming(true)}
           className={cn(

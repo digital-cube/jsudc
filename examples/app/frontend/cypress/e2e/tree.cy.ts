@@ -31,11 +31,14 @@ const pointer = (x: number, y: number) => ({
   force: true,
 });
 
-/** Drag `source` and release it over the middle of `target` (`dy` from its top when given). */
+/**
+ * Drag `source` and drop it into `target`. Each step waits on the tree's own state, not
+ * on a time: the drag has started (the gap strips are drawn) before the move to the
+ * target, and the target is highlighted as the drop (`data-drop-over`) before the release.
+ */
 function drag(
   source: Cypress.Chainable<JQuery<HTMLElement>>,
   target: () => Cypress.Chainable<JQuery<HTMLElement>>,
-  dy?: number,
 ) {
   source.then(($s) => {
     const r = $s[0]?.getBoundingClientRect() as DOMRect;
@@ -43,15 +46,14 @@ function drag(
     const y = r.top + r.height / 2;
     cy.wrap($s).trigger("pointerdown", pointer(x, y));
     cy.document().trigger("pointermove", pointer(x + 8, y + 8));
-    cy.wait(80);
+    cy.get('[data-testid="tree-drop-before"]').should("exist");
     target().then(($t) => {
       const t = $t[0]?.getBoundingClientRect() as DOMRect;
       const tx = t.left + 120;
-      const ty = t.top + (dy ?? t.height / 2);
+      const ty = t.top + t.height / 2;
       cy.document().trigger("pointermove", pointer(tx, ty - 12));
-      cy.wait(60);
       cy.document().trigger("pointermove", pointer(tx, ty));
-      cy.wait(150);
+      target().should("have.attr", "data-drop-over");
       cy.document().trigger("pointerup", pointer(tx, ty));
     });
   });
@@ -139,18 +141,17 @@ describe("tree: org (lazy: true)", () => {
       const eng = named(seed, "Inženjering");
       cy.visit("/udc/org");
       rows().should("have.length", 1 + departments.length);
-      cy.intercept("POST", "/udc/list").as("list");
+      // Only the read of the department's children gets the alias: other lists (the roots
+      // refetched, the count) may go out around the click too, and in any order.
+      const children = JSON.stringify({ field: "parent_id", op: "eq", value: eng.__meta.id });
+      cy.intercept("POST", "/udc/list", (req) => {
+        if (JSON.stringify(req.body?.filter ?? null).includes(children)) req.alias = "teams";
+      });
       cy.get('[data-testid="row-count"]').should("contain", `1 of ${seed.length} nodes`);
       cy.get('[data-testid="tree-expand-all"]').should("not.exist");
 
       rowById(eng.__meta.id).find('[data-testid="tree-toggle"]').click();
-      cy.wait("@list")
-        .its("request.body.filter")
-        .should((f) => {
-          expect(JSON.stringify(f)).to.contain(
-            JSON.stringify({ field: "parent_id", op: "eq", value: eng.__meta.id }),
-          );
-        });
+      cy.wait("@teams");
       rowNamed("Platforma").should("be.visible");
       rowById(eng.__meta.id).find('[data-testid="tree-count"]').should("have.text", "4");
     });
@@ -159,11 +160,15 @@ describe("tree: org (lazy: true)", () => {
   it("renames a team inline; it is still renamed after a reload", () => {
     all("org").then((seed) => {
       const eng = named(seed, "Inženjering");
+      cy.intercept("POST", "/udc/mutate").as("rename");
       cy.visit("/udc/org");
       rowById(eng.__meta.id).find('[data-testid="tree-toggle"]').click();
       rowNamed("Podaci").find('[data-testid="tree-label"]').dblclick();
       cy.get('[data-testid="tree-rename-input"]').clear().type("Podaci i analitika{enter}");
+      // Optimistic: the label changes before the write reaches the server. A reload now
+      // would cancel the request on a slow runner, so wait for the server's answer first.
       rowNamed("Podaci i analitika").should("be.visible");
+      cy.wait("@rename").its("response.statusCode").should("eq", 200);
       cy.reload();
       rowNamed("Podaci i analitika").should("be.visible");
       cy.udc("read", { collection: "org", id: named(seed, "Podaci").__meta.id }).then(({ row }) => {
