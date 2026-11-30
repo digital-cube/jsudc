@@ -45,6 +45,10 @@
       "types": "./dist/headless.d.ts",
       "default": "./dist/headless.js"
     },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "default": "./dist/i18n.js"
+    },
     "./all": {
       "types": "./dist/all.d.ts",
       "default": "./dist/all.js"
@@ -146,6 +150,15 @@
       "optional": true
     },
     "leaflet": {
+      "optional": true
+    },
+    "lucide-react": {
+      "optional": true
+    },
+    "radix-ui": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     },
     "react-router": {

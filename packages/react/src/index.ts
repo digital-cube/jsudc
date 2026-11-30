@@ -44,7 +44,11 @@ export {
   splitRowActions,
 } from "./actions/row.js";
 // Can the device hover: `hover` draws as `menu` on touch (0.8.1; also in headless).
-export { effectiveRowActionsDisplay, useCanHover } from "./actions/useCanHover.js";
+export {
+  effectiveRowActionsDisplay,
+  setUdcCanHover,
+  useCanHover,
+} from "./actions/useCanHover.js";
 // Custom cells: components a column's `render` names, registered like the renderers.
 export {
   type CellComponent,
@@ -111,6 +115,8 @@ export {
 } from "./icons/registry.js";
 export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
+// Where preferences are kept: `localStorage` unless a host replaces it (experimental).
+export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";
 export { THEME_STORAGE_KEY, type Theme, ThemeProvider, useTheme } from "./lib/theme.js";
 export { cn, humanize, storage } from "./lib/utils.js";
 export {
@@ -153,27 +159,30 @@ export {
   useUdcLookups,
   valueKeys,
 } from "./lookup/useUdcLookup.js";
-export {
-  UdcRenderersProvider,
-  type UdcRenderersProviderProps,
-  useRendererRegistry,
-} from "./renderers/context.js";
-export {
-  createRendererRegistry,
-  type RendererTab,
-  rendererEntry,
-  rendererTabs,
-  resolveTab,
-} from "./renderers/registry.js";
+export { resolveTab } from "./renderers/registry.js";
 export {
   type FolderNav,
   isFolderRow,
   type RendererCount,
   type RendererDefinition,
+  type RendererDefinitionBase,
   type RendererEntry,
+  type RendererEntryBase,
+  type RendererNames,
   type RendererProps,
+  type RendererPropsBase,
   type RendererRegistry,
 } from "./renderers/types.js";
+// The renderer registry, typed with the web's definitions (the generic forms are in headless).
+export {
+  createRendererRegistry,
+  type RendererTab,
+  rendererEntry,
+  rendererTabs,
+  UdcRenderersProvider,
+  type UdcRenderersProviderProps,
+  useRendererRegistry,
+} from "./renderers/web.js";
 // Row activation and keyboard movement, for a host renderer (also in `@jsudc/react/headless`).
 export {
   ownsKeys,
@@ -316,6 +325,7 @@ export {
 // a router's adapter through the provider (the package ships one on a subpath, see README).
 export {
   createMemoryUrlStateAdapter,
+  defaultUrlStateAdapter,
   type MemoryUrlStateAdapter,
   prefixUrlStateAdapter,
   type SetUrlSearchParams,

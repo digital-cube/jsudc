@@ -29,6 +29,7 @@ const ENTRIES: Record<string, string> = {
   "schema-editor": "schema-editor/index",
   ui: "ui-kit/ui",
   "react-router": "react-router/index",
+  i18n: "i18n/index",
 };
 const FILE_OF_MODULE = Object.fromEntries(
   Object.entries(ENTRIES).map(([entry, mod]) => [mod, `${entry}.js`]),

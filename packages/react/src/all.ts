@@ -6,7 +6,7 @@ import { cardsRenderer } from "./cards/index.js";
 import { chartRenderer } from "./chart/index.js";
 import { kanbanRenderer } from "./kanban/index.js";
 import { mapRenderer } from "./map/index.js";
-import { createRendererRegistry } from "./renderers/registry.js";
+import { createRendererRegistry } from "./renderers/web.js";
 import { tableRenderer } from "./table/index.js";
 import { treeRenderer } from "./tree/index.js";
 

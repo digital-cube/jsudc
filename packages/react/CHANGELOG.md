@@ -7,6 +7,60 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+Platform seams for a host without a DOM (React Native ticket 1, TCKTRWUCJH): each place the
+headless layer assumed a browser is now injectable, with the browser as the default, so
+nothing changes for a web host. Everything below is **experimental: it may change until
+`@jsudc/react-native` ships**, and is marked `@experimental` in its doc comment.
+
+- `setUdcStorage({ get, set })` (and `getUdcStorage`, the `UdcStorage` type), on the root and
+  `@jsudc/react/headless`: replaces the `localStorage` behind every preference (paging mode,
+  tree expand, time zone, theme, locale). `null` restores `localStorage`. A storage that
+  throws reads as empty.
+- `defaultUrlStateAdapter`: what a data view uses without a `UdcUrlStateProvider`. In a
+  browser it is `windowLocationAdapter`, as before; where there is no `window.location`
+  (React Native, a worker, a server render) it is one in-memory query string instead of an
+  adapter that throws. `windowLocationAdapter.get()` reads `""` there.
+- `setUdcCanHover(false | true | null)`: answers `useCanHover` for the whole app (`false` on a
+  touch platform without `matchMedia`, so the `hover` row actions display becomes `menu`);
+  `null` asks the media query again.
+- `RendererPropsBase` (every member of `RendererProps` but `virtualize`),
+  `RendererEntryBase<P, I>`, `RendererDefinitionBase<P, I>` (generic in the props and the
+  icon type) and `RendererNames` (any registry of names). The web's `RendererProps`,
+  `RendererEntry`, `RendererDefinition` and `RendererRegistry` are these with the web's props
+  and lucide-react's `LucideIcon` filled in, unchanged for web hosts. `useDataViewState`'s
+  `renderers` option and `resolveTab` take any registry of names.
+- `@jsudc/react/i18n`: a subpath with `UdcI18nProvider`, `useI18n`, `makeT`, `mergeMessages`,
+  `schemaLabelTerms`, `tableSection`, `intlLocaleOf`, `LOCALES`, `TRANSLATIONS` and the rest
+  of the root's i18n exports; it needs only `react`. The same modules as the root's, so one
+  provider serves both. The provider's `<html lang>` write is skipped without a `document`.
+- `UdcTone` and `UDC_TONES`: the tone names (`"success"`, `"danger"`, …) the models answer
+  (`badgeTone`, `resolveRowColor`, `markerTone`), beside the class maps `BADGE_TONE`,
+  `TEXT_COLOR`, `BG_COLOR` that draw them on the web. `airplaneGlyph(rotation, size)` returns
+  `airplaneHtml`'s glyph as data (`path`, `viewBox`, `rotation`, `size`). Token references
+  (`var(--chart-7)`, `var(--primary)`) stay as they are.
+- `useDataViewState(…, { defaultRenderer })`: the tab to open while the parameters name none,
+  instead of the view's `default_renderer`.
+- `UdcProvider changes={{ fallbackPollMs }}` (`UdcChangeFeedOptions.fallbackPollMs`, off by
+  default): while the change feed is not live, the lists of every subscribed collection
+  (`capabilities.changes`) refetch on that timer, even without `refresh_interval_ms` (the
+  shorter of the two wins). For a `fetch` that cannot stream, where the feed never becomes
+  live. `useUdcChanges` reports it as `fallbackPollMs`; `listPollInterval` (headless) is the
+  rule.
+
+### Changed
+
+- `react-dom`, `radix-ui` and `lucide-react` are optional peers (`peerDependenciesMeta`):
+  `@jsudc/react/headless` and `@jsudc/react/i18n` need none of them. The root entry, the
+  renderers and `@jsudc/react/ui` still import them; a web host installs them as before.
+- `@jsudc/react/headless` no longer reaches lucide-react, not even through a type: its
+  registry functions (`createRendererRegistry`, `rendererEntry`, `rendererTabs`,
+  `UdcRenderersProvider`, `useRendererRegistry`) are generic in the renderer's props and
+  icon, and the web-typed `RendererEntry`, `RendererDefinition` and `RendererRegistry` are
+  exported from the package root only. The root's functions keep their web signatures.
+  `test/entries.test.ts` walks both entries, type imports included.
+
 ## [0.11.0] - 2026-11-30
 
 ### Added

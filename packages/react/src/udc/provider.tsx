@@ -4,8 +4,8 @@ import { type BulkActionHandlers, UdcActionsProvider } from "../actions/bulk.js"
 import { type CellRegistry, UdcCellsProvider } from "../cells/registry.js";
 import { type IconRegistry, UdcIconsProvider } from "../icons/registry.js";
 import { type UdcLinks, UdcLinksProvider } from "../lookup/links.js";
-import { UdcRenderersProvider } from "../renderers/context.js";
 import type { RendererRegistry } from "../renderers/types.js";
+import { UdcRenderersProvider } from "../renderers/web.js";
 import { UdcUiProvider } from "../ui-kit/context.js";
 import type { UiKit } from "../ui-kit/types.js";
 import { UdcChangeFeed, type UdcChangeFeedOptions } from "./changeFeed.js";

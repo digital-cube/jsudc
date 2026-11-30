@@ -1,3 +1,5 @@
+import { hasWindowLocation } from "./env.js";
+
 /**
  * Where the data view keeps what the user chose (filters, sort, page, the
  * kanban board, the chart and calendar windows): the query string of the
@@ -26,7 +28,7 @@ const emit = () => {
  * router that keys its entries there is not confused.
  */
 export const windowLocationAdapter: UrlStateAdapter = {
-  get: () => new URLSearchParams(typeof window === "undefined" ? "" : window.location.search),
+  get: () => new URLSearchParams(hasWindowLocation() ? window.location.search : ""),
   set(next, opts) {
     const qs = next.toString();
     const { pathname, hash } = window.location;

@@ -9,7 +9,25 @@ function query(): MediaQueryList | null {
   return window.matchMedia(NO_HOVER);
 }
 
-function subscribe(onChange: () => void): () => void {
+/** The host's answer (`setUdcCanHover`), `null` to ask the media query. */
+let injected: boolean | null = null;
+const injectedListeners = new Set<() => void>();
+
+/**
+ * Answer `useCanHover` for the whole app instead of `@media (hover: none)`: `false` on a
+ * platform without a hovering pointer and without `matchMedia` (React Native), so the `hover`
+ * row actions display becomes `menu` there. `null` restores the media query. Components on
+ * screen re-render with the new answer.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function setUdcCanHover(canHover: boolean | null): void {
+  if (injected === canHover) return;
+  injected = canHover;
+  for (const listener of injectedListeners) listener();
+}
+
+function subscribeMedia(onChange: () => void): () => void {
   const mql = query();
   if (!mql) return () => {};
   // Safari before 14 has only the deprecated addListener.
@@ -21,13 +39,23 @@ function subscribe(onChange: () => void): () => void {
   return () => mql.removeListener(onChange);
 }
 
-const canHoverNow = () => !(query()?.matches ?? false);
-const canHoverOnServer = () => true;
+function subscribe(onChange: () => void): () => void {
+  injectedListeners.add(onChange);
+  const off = subscribeMedia(onChange);
+  return () => {
+    injectedListeners.delete(onChange);
+    off();
+  };
+}
+
+const canHoverNow = () => injected ?? !(query()?.matches ?? false);
+const canHoverOnServer = () => injected ?? true;
 
 /**
  * `false` while the primary pointer cannot hover (`@media (hover: none)`: a
  * touch screen), `true` otherwise. Without `window.matchMedia` (SSR, jsdom)
- * it answers `true`: the device is taken to hover.
+ * it answers `true`: the device is taken to hover. A host's `setUdcCanHover`
+ * answer wins over both.
  */
 export function useCanHover(): boolean {
   return useSyncExternalStore(subscribe, canHoverNow, canHoverOnServer);

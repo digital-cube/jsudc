@@ -95,7 +95,10 @@ export function formatBytes(v: unknown, intlLocale: string): string {
 export const isTone = (v: unknown): v is ColumnColor =>
   typeof v === "string" && (COLUMN_COLORS as readonly string[]).includes(v);
 
-/** Badge tone → classes (a badge cell, a toned lookup chip). Literal strings so Tailwind sees them. */
+/**
+ * Badge tone → classes (a badge cell, a toned lookup chip): the web's drawing of the tone name
+ * `badgeTone` answers. Literal strings so Tailwind sees them.
+ */
 export const BADGE_TONE: Record<ColumnColor, string> = {
   default: "udc:bg-muted udc:text-foreground",
   accent: "udc:bg-sem-accent-bg udc:text-sem-accent",
@@ -106,7 +109,10 @@ export const BADGE_TONE: Record<ColumnColor, string> = {
   muted: "udc:bg-muted udc:text-muted-foreground",
 };
 
-/** The tone of one badge value: `render_options.map[value]`, else `render_options.default`, else muted. */
+/**
+ * The tone of one badge value, as a tone name (`UDC_TONES`): `render_options.map[value]`, else
+ * `render_options.default`, else muted.
+ */
 export function badgeTone(value: unknown, options: ColumnConfig["render_options"]): ColumnColor {
   const map = options?.map;
   const mapped =

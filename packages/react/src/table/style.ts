@@ -1,6 +1,26 @@
-import type { ColumnColor, RowColorConfig } from "@jsudc/core";
+import { COLUMN_COLORS, type ColumnColor, type RowColorConfig } from "@jsudc/core";
 
-/** Semantic text colour tokens → classes. Literal strings so Tailwind sees them. */
+/**
+ * A tone of the palette by name (`"success"`, `"danger"`, …): what the models answer, platform
+ * neutral. The web draws a tone with the class maps below (`TEXT_COLOR`, `BG_COLOR`, and
+ * `BADGE_TONE` of format.ts); another platform maps the name to its theme's `sem*` colours.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export type UdcTone = ColumnColor;
+
+/**
+ * Every tone name, in the palette's order. The names `badgeTone`, `resolveRowColor` and
+ * `markerTone` answer are always among these.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export const UDC_TONES: readonly UdcTone[] = COLUMN_COLORS;
+
+/**
+ * Semantic text colour tokens → classes (the web's drawing of a tone name). Literal strings so
+ * Tailwind sees them.
+ */
 export const TEXT_COLOR: Record<ColumnColor, string> = {
   default: "udc:text-foreground",
   accent: "udc:text-sem-accent",
@@ -22,6 +42,7 @@ export const BG_COLOR: Record<ColumnColor, string> = {
   muted: "udc:bg-sem-muted-bg",
 };
 
+/** A row's colour as tone names (`row_color`), not classes: `TEXT_COLOR` / `BG_COLOR` draw it. */
 export interface RowTone {
   color?: ColumnColor;
   bg?: ColumnColor;

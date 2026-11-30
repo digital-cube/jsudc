@@ -5,6 +5,7 @@ export {
   prefixUrlStateAdapter,
 } from "./adapters.js";
 export {
+  defaultUrlStateAdapter,
   type SetUrlSearchParams,
   UdcUrlStateProvider,
   type UdcUrlStateProviderProps,

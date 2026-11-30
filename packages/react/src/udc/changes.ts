@@ -35,6 +35,13 @@ export interface UdcChangesResult {
   status: UdcChangeFeedStatus;
   /** `status === "live"`: the stream carries the collection, timer polling is suspended. */
   live: boolean;
+  /**
+   * The feed's `fallbackPollMs` while the collection is subscribed and the feed is not live:
+   * how often its lists refetch meanwhile. `false` when live, off, or not set.
+   *
+   * @experimental may change until `@jsudc/react-native` ships.
+   */
+  fallbackPollMs: number | false;
 }
 
 const noSubscribe = () => () => {};
@@ -111,7 +118,9 @@ export function useUdcChanges(
     () => (feed && subscribed ? feed.status(collection) : "off"),
     () => "off" as const,
   );
-  return { status, live: status === "live" };
+  const live = status === "live";
+  const poll = feed?.fallbackPollMs ?? 0;
+  return { status, live, fallbackPollMs: subscribed && !live && poll > 0 ? poll : false };
 }
 
 /** `useUdcChanges` for several collections at once, without a status (the lookup hooks). */

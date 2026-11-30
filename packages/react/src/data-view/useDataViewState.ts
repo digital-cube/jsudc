@@ -1,9 +1,9 @@
 import { type FilterNode, type SortKey, SortKeySchema, type ViewConfig } from "@jsudc/core";
 import { useCallback, useMemo } from "react";
 import { storage } from "../lib/storage.js";
+import type { RendererNames } from "../renderers/base.js";
 import { useRendererRegistry } from "../renderers/context.js";
 import { resolveTab } from "../renderers/registry.js";
-import type { RendererRegistry } from "../renderers/types.js";
 import type { PagingMode } from "../udc/keys.js";
 import { useUrlSearchParams } from "../url-state/UrlState.js";
 import {
@@ -109,8 +109,18 @@ export function useDataViewState(
   opts: {
     doc?: boolean;
     source?: boolean;
-    /** The renderers a tab may resolve to; the provider's registry when absent. */
-    renderers?: RendererRegistry;
+    /**
+     * The renderers a tab may resolve to; the provider's registry when absent. Only the names
+     * count, so any platform's registry passes.
+     */
+    renderers?: RendererNames;
+    /**
+     * The tab to open when the URL state names none (or one that is not available): instead of
+     * the view's `default_renderer`. A React Native screen opens on `cards` this way.
+     *
+     * @experimental may change until `@jsudc/react-native` ships.
+     */
+    defaultRenderer?: string | undefined;
     /** The paging mode to open in, instead of the view's `pagination`. */
     mode?: PagingMode;
     /**
@@ -132,7 +142,7 @@ export function useDataViewState(
   } = {},
 ): DataViewState {
   const [params, setParams] = useUrlSearchParams();
-  const provided = useRendererRegistry();
+  const provided = useRendererRegistry<unknown>();
   const registry = opts.renderers ?? provided;
 
   const update = useCallback(
@@ -180,7 +190,12 @@ export function useDataViewState(
       ? DOC_TAB
       : opts.source && raw.tab === SOURCE_TAB
         ? SOURCE_TAB
-        : resolveTab(registry, raw.tab ?? "", renderers, view?.default_renderer ?? "table");
+        : resolveTab(
+            registry,
+            raw.tab ?? "",
+            renderers,
+            opts.defaultRenderer ?? view?.default_renderer ?? "table",
+          );
   const defaultMode = opts.mode ?? view?.pagination ?? "infinite";
   const mode = opts.fixedMode
     ? defaultMode

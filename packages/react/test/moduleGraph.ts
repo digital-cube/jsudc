@@ -24,14 +24,15 @@ function resolveLocal(from: string, spec: string): string {
 /**
  * The runtime imports of one module: `import type` / `export type` are left out (erased),
  * an import whose every specifier is `type` is kept (verbatimModuleSyntax keeps the load).
+ * With `types`, those are kept too: what the emitted declarations import.
  */
-function runtimeImports(file: string): string[] {
+function runtimeImports(file: string, types = false): string[] {
   const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   const out: string[] = [];
   const visit = (n: ts.Node) => {
-    if (ts.isImportDeclaration(n) && !n.importClause?.isTypeOnly) {
+    if (ts.isImportDeclaration(n) && (types || !n.importClause?.isTypeOnly)) {
       out.push((n.moduleSpecifier as ts.StringLiteral).text);
-    } else if (ts.isExportDeclaration(n) && n.moduleSpecifier && !n.isTypeOnly) {
+    } else if (ts.isExportDeclaration(n) && n.moduleSpecifier && (types || !n.isTypeOnly)) {
       out.push((n.moduleSpecifier as ts.StringLiteral).text);
     } else if (
       ts.isCallExpression(n) &&
@@ -54,15 +55,18 @@ export interface ModuleGraph {
   packages: Map<string, string[]>;
 }
 
-/** Every module and package reachable from `entry` (relative to src/) at runtime. */
-export function moduleGraph(entry: string): ModuleGraph {
+/**
+ * Every module and package reachable from `entry` (relative to src/) at runtime; with `types`,
+ * through the type-only imports as well (what a host's compiler reads in the declarations).
+ */
+export function moduleGraph(entry: string, opts: { types?: boolean } = {}): ModuleGraph {
   const seen = new Set<string>();
   const packages = new Map<string, string[]>();
   const walk = (file: string) => {
     if (seen.has(file)) return;
     seen.add(file);
     if (file.endsWith(".css")) return;
-    for (const spec of runtimeImports(file)) {
+    for (const spec of runtimeImports(file, opts.types)) {
       if (spec.startsWith(".")) walk(resolveLocal(file, spec));
       else {
         const pkg = packageOf(spec);

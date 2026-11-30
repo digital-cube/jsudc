@@ -156,6 +156,16 @@ interface I18n {
 
 const I18nContext = createContext<I18n | null>(null);
 
+/**
+ * `<html lang>` ← `tag`, where there is a document; `false` (nothing written) without one
+ * (React Native, a worker). Internal: the provider's `htmlLang`.
+ */
+export function writeHtmlLang(tag: string): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  document.documentElement.lang = tag;
+  return true;
+}
+
 export interface UdcI18nProviderProps {
   children: ReactNode;
   /**
@@ -181,7 +191,8 @@ export interface UdcI18nProviderProps {
   /**
    * Whether the provider writes `<html lang>`, with the locale's `Intl` tag
    * (`sr-Latn-RS`, not the bare `sr`). Default `true`; pass `false` when the
-   * host keeps `<html lang>` itself.
+   * host keeps `<html lang>` itself. Without a `document` (React Native) nothing
+   * is written.
    */
   htmlLang?: boolean;
 }
@@ -214,7 +225,7 @@ export function UdcI18nProvider({
   const intlLocale = intlLocaleOf(locale, intlLocales);
 
   useEffect(() => {
-    if (htmlLang) document.documentElement.lang = intlLocale;
+    if (htmlLang) writeHtmlLang(intlLocale);
   }, [htmlLang, intlLocale]);
 
   const setLocale = useCallback(

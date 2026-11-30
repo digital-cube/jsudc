@@ -134,6 +134,7 @@ table.
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
 | `@jsudc/react/headless`      | hooks and models, no markup (below)                           | none: `react`, `@tanstack/react-query`, `@jsudc/core` only |
+| `@jsudc/react/i18n`          | `UdcI18nProvider`, `useI18n`, `makeT`, the dictionary         | none: `react` only (experimental)                          |
 
 A subpath whose peer is not installed fails at that import and nowhere else:
 Node stops with `ERR_MODULE_NOT_FOUND` for `leaflet`; Vite, which knows the
@@ -286,6 +287,47 @@ URL state.
   `createMemoryUrlStateAdapter`), so its hooks behave exactly as inside
   `UdcDataView`.
 
+### Platform seams (experimental)
+
+For a host without a DOM (React Native: `@jsudc/react-native` builds on
+headless), every place the headless layer assumed a browser can be replaced;
+the browser stays the default, so a web host changes nothing. These are
+**experimental: they may change until `@jsudc/react-native` ships**, and are
+not covered by the stability promises above.
+
+- `setUdcStorage({ get, set })`: where preferences are kept (the paging mode,
+  a tree's expanded nodes, the time zone, the theme, the locale). Synchronous;
+  `localStorage` by default, `null` restores it.
+- `defaultUrlStateAdapter`: without `window.location` the data view's URL
+  state lives in memory instead of throwing; pass an adapter of your own
+  (`UdcUrlStateProvider`, `createMemoryUrlStateAdapter`) for one per screen.
+- `setUdcCanHover(false)`: a touch platform answers `useCanHover` itself, so
+  the `hover` row actions display becomes `menu`.
+- `RendererPropsBase`, `RendererEntryBase<P, I>`, `RendererDefinitionBase<P, I>`:
+  the renderer contract without the DOM (`RendererProps` is `RendererPropsBase`
+  plus `virtualize`) and with any icon type. Headless's registry functions are
+  generic in both; `resolveTab` and `useDataViewState`'s `renderers` take any
+  registry of names (`RendererNames`). The web-typed `RendererEntry`,
+  `RendererDefinition` and `RendererRegistry` are on the package root.
+- `useDataViewState(collection, view, { defaultRenderer })`: the tab a screen
+  opens on when the parameters name none.
+- `UDC_TONES` / `UdcTone`: the models answer tone names (`badgeTone`,
+  `resolveRowColor`, `markerTone`), which a platform maps to its own colours;
+  `airplaneGlyph` is the map's aeroplane as a path and a rotation. Series and
+  accent colours stay token references (`var(--chart-7)`).
+- `UdcProvider changes={{ fallbackPollMs: 15_000 }}`: while the change feed is
+  not live (a `fetch` that cannot stream never makes it live), the lists of
+  every collection with `capabilities.changes` refetch on that timer. Off by
+  default.
+- `@jsudc/react/i18n`: the provider, `useI18n`, `makeT`, `mergeMessages`,
+  `schemaLabelTerms`, `tableSection`, `intlLocaleOf`, `LOCALES` and
+  `TRANSLATIONS` without the rest of the root; `<html lang>` is not written
+  where there is no `document`.
+
+Neither `@jsudc/react/headless` nor `@jsudc/react/i18n` reaches `react-dom`,
+`radix-ui`, `lucide-react` or a stylesheet, not even through a type import
+(`test/entries.test.ts`), and those three are optional peers.
+
 ## URL state
 
 The data view keeps what the user chose in the query string, so a link or a
@@ -309,7 +351,9 @@ interface UrlStateAdapter {
 **Default: no router needed.** Without a provider the view uses
 `windowLocationAdapter`: `window.location.search`, written with
 `history.pushState` / `replaceState`, the path and the hash left alone, read
-again on `popstate`. That is all a plain React page needs.
+again on `popstate`. That is all a plain React page needs. Where there is no
+`window.location` (React Native, a server render) the default is an in-memory
+query string instead (`defaultUrlStateAdapter`, experimental).
 
 **On react-router** (^7), mount the adapter from the subpath inside your
 router, around the views. It is the only module of the package that imports
@@ -1584,12 +1628,15 @@ so there is one copy of it in the bundle:
 
 - `@jsudc/core` ^0.8.1 — one copy of the protocol, shared with the host's
   own `UdcClient`;
-- `react`, `react-dom` ^19 — one React, or hooks break;
+- `react`, `react-dom` ^19 — one React, or hooks break (`react-dom` is marked
+  optional: `@jsudc/react/headless` and `@jsudc/react/i18n` do not need it);
 - `@tanstack/react-query` ^5 — one `QueryClient` context, shared with the
   host's own queries;
 - `lucide-react` — the icons;
 - `radix-ui` — the default UI kit (`@jsudc/react/ui`), the fallback when no
   other kit is given (see [Bring your own primitives](#bring-your-own-primitives));
+  it and `lucide-react` are marked optional for the same reason, but the root
+  entry, the renderers and `/ui` import them;
 - **optional**, each needed only by its subpath (see [Renderers](#renderers)):
   `@tanstack/react-table` (table), `@dnd-kit/core` (kanban, tree),
   `@dnd-kit/sortable` and `@dnd-kit/utilities` (kanban), `leaflet` (map),
@@ -2020,6 +2067,8 @@ with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zon
 
 The subpaths: one per renderer and `@jsudc/react/all` (see
 [Renderers](#renderers)), `@jsudc/react/headless` (see [Headless](#headless)),
+`@jsudc/react/i18n` (the i18n exports alone, experimental: see
+[Platform seams](#platform-seams-experimental)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
 `Toaster`, `TooltipProvider`, …), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,

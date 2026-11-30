@@ -37,18 +37,37 @@ import {
   createCellRegistry as headlessCells,
   createMemoryUrlStateAdapter as headlessMemory,
   prefixUrlStateAdapter as headlessPrefix,
+  createRendererRegistry as headlessRegistry,
+  resolveTab as headlessResolveTab,
   isRowMenuKey,
+  type RendererDefinitionBase,
+  type RendererPropsBase,
   rowActionDefs,
+  setUdcCanHover,
+  setUdcStorage,
+  type UdcStorage,
   type useDataViewState,
   useRowActivation,
   useRowSelection,
   useUdcAction,
   useUdcMutateMany,
 } from "@jsudc/react/headless";
+import {
+  intlLocaleOf,
+  LOCALES,
+  type Locale,
+  makeT,
+  mergeMessages,
+  schemaLabelTerms,
+  TRANSLATIONS,
+  tableSection,
+  UdcI18nProvider,
+  useI18n,
+} from "@jsudc/react/i18n";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import { defaultUiKit, Toaster } from "@jsudc/react/ui";
-import { Inbox } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 import { type ComponentType, createElement } from "react";
 
 const registry = createRendererRegistry(tableRenderer, cardsRenderer);
@@ -317,3 +336,30 @@ export const pagedWithSearch: Parameters<typeof useUdcCollection>[0] = {
 };
 // @ts-expect-error the search text is a string
 export const notSearch: Parameters<typeof useUdcAllRows>[0] = { collection: "mail", search: 3 };
+
+// The platform seams (0.12.0, experimental): what `@jsudc/react-native` builds on.
+export const memoryStorage: UdcStorage = { get: () => null, set: () => {} };
+setUdcStorage(memoryStorage);
+setUdcStorage(null);
+setUdcCanHover(false);
+// @ts-expect-error a storage needs get and set
+setUdcStorage({ get: () => null });
+// The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
+export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
+export const webProps: Equal<Omit<RendererProps, "virtualize">, RendererPropsBase> = true;
+const nativeRenderer: RendererDefinitionBase<RendererPropsBase, { glyph: string }> = {
+  name: "cards",
+  component: () => null,
+  icon: { glyph: "grid" },
+  labelKey: "TAB_CARDS",
+  paging: true,
+  editMode: false,
+};
+export const nativeRegistry = headlessRegistry(nativeRenderer);
+export const nativeTab: string = headlessResolveTab(nativeRegistry, "", ["cards"], "table");
+export const glyph: string | undefined = nativeRegistry.cards?.icon.glyph;
+export const viewOpts: Parameters<typeof useDataViewState>[2] = { defaultRenderer: "cards" };
+// The i18n subpath.
+export const locale: Locale = LOCALES[0];
+export const t = makeT(locale, mergeMessages(TRANSLATIONS, { APP: { X: { en: "x" } } }));
+export const i18nUsed = [UdcI18nProvider, useI18n, schemaLabelTerms, tableSection, intlLocaleOf];

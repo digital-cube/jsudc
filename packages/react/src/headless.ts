@@ -26,15 +26,19 @@ export * from "./data-view/useDataViewState.js";
 export * from "./kanban/model.js";
 export * from "./kanban/persist.js";
 export * from "./kanban/useKanbanBoard.js";
+// Where preferences are kept (paging mode, tree expand, time zone, theme, locale): `localStorage`
+// unless a host replaces it, e.g. on React Native (experimental).
+export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";
 export * from "./lookup/label.js";
 export * from "./lookup/options.js";
 export * from "./lookup/useUdcLookup.js";
 export * from "./map/model.js";
-// Which renderer draws a tab (the registry holds components, but this module imports none).
+// Which renderer draws a tab (the registry holds components, but this module imports none). The
+// platform-neutral forms: generic in the renderer's props and icon, so no web type (no
+// lucide-react) is reached; the root entry has them typed with the web's `RendererDefinition`.
+export * from "./renderers/base.js";
 export * from "./renderers/context.js";
 export * from "./renderers/registry.js";
-export type * from "./renderers/types.js";
-export { isFolderRow } from "./renderers/types.js";
 // Row activation and keyboard movement over a list of rows.
 export * from "./rows/useRowActivation.js";
 export * from "./rows/useRowSelection.js";

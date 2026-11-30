@@ -23,7 +23,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { useUdcChanges } from "./changes.js";
+import { type UdcChangesResult, useUdcChanges } from "./changes.js";
 import { useUdcClient } from "./client.js";
 import { type ListKeyParams, type PagingMode, udcKeys } from "./keys.js";
 import { applyToListRows, isInfinite, type ListCache } from "./listCache.js";
@@ -104,6 +104,21 @@ export function pollInterval(ms: number | undefined): number | false {
   return typeof ms === "number" && ms > 0 ? ms : false;
 }
 
+/**
+ * The timer a list polls on: none while the change feed is live; else the shorter of the view's
+ * `refresh_interval_ms` and the feed's `fallbackPollMs` (each `false` when off).
+ */
+export function listPollInterval(
+  feed: Pick<UdcChangesResult, "live" | "fallbackPollMs">,
+  refreshMs: number | undefined,
+): number | false {
+  if (feed.live) return false;
+  const own = pollInterval(refreshMs);
+  const fallback = feed.fallbackPollMs;
+  if (own === false) return fallback;
+  return fallback === false ? own : Math.min(own, fallback);
+}
+
 /** The freshness of a list answer: `fetched_at` and `stale` when the source sent them. */
 export function freshnessOf(res: Pick<ListResponse, "fetched_at" | "stale"> | undefined): {
   fetchedAt: string | null;
@@ -143,7 +158,7 @@ export function useUdcCollection(args: UseUdcCollectionArgs): UdcCollectionResul
     capabilities: args.capabilities,
     enabled,
   });
-  const refetchInterval = feed.live ? false : pollInterval(args.refetchInterval);
+  const refetchInterval = listPollInterval(feed, args.refetchInterval);
   const searched = searchPart(args.search);
 
   const infiniteParams: ListKeyParams = { filter, sort, limit, mode: "infinite", ...searched };
@@ -370,7 +385,7 @@ export function useUdcAllRows(args: UseUdcAllRowsArgs): UdcAllRowsResult {
     },
     placeholderData: keepPreviousData,
     enabled: args.enabled ?? true,
-    refetchInterval: feed.live ? false : pollInterval(args.refetchInterval),
+    refetchInterval: listPollInterval(feed, args.refetchInterval),
   });
 
   const rows = query.data?.rows ?? [];

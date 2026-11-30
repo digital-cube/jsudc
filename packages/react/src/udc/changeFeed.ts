@@ -39,6 +39,16 @@ export interface UdcChangeFeedOptions {
   maxDelayMs?: number;
   /** Passed to `UdcClient.changes`: a silent stream is reopened after this long. */
   idleTimeoutMs?: number;
+  /**
+   * Polling while the feed is not live (connecting, reconnecting, refused): the lists of every
+   * subscribed collection (`capabilities.changes`) refetch this often, even when the view sets
+   * no `refresh_interval_ms` (the shorter of the two wins). For a platform whose `fetch` cannot
+   * stream a response body, where the feed never becomes live (React Native without
+   * `expo/fetch`). Default `0`: off, as before.
+   *
+   * @experimental may change until `@jsudc/react-native` ships.
+   */
+  fallbackPollMs?: number;
 }
 
 interface Subscriber {
@@ -74,7 +84,7 @@ const keyOf = (collections: Iterable<string>) => [...collections].sort().join("\
 export class UdcChangeFeed {
   readonly client: UdcClient;
   private readonly opts: Required<
-    Omit<UdcChangeFeedOptions, "minDelayMs" | "maxDelayMs" | "idleTimeoutMs">
+    Omit<UdcChangeFeedOptions, "minDelayMs" | "maxDelayMs" | "idleTimeoutMs" | "fallbackPollMs">
   > &
     Pick<UdcChangeFeedOptions, "minDelayMs" | "maxDelayMs" | "idleTimeoutMs">;
   private readonly subs = new Map<string, Set<Subscriber>>();
@@ -84,9 +94,16 @@ export class UdcChangeFeed {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly dirty = new Map<string, number | undefined>();
   private readonly listeners = new Set<() => void>();
+  /**
+   * `fallbackPollMs`: how often the lists of a subscribed collection refetch while the feed is
+   * not live; `0` for never. @experimental
+   */
+  readonly fallbackPollMs: number;
 
   constructor(client: UdcClient, options: UdcChangeFeedOptions = {}) {
     this.client = client;
+    const poll = options.fallbackPollMs;
+    this.fallbackPollMs = typeof poll === "number" && Number.isFinite(poll) && poll > 0 ? poll : 0;
     this.opts = {
       debounceMs: options.debounceMs ?? 200,
       batchMs: options.batchMs ?? 50,

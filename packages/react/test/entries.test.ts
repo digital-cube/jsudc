@@ -81,3 +81,51 @@ describe("the renderer subpaths", () => {
     }
   });
 });
+
+// React Native ticket 1 (spec §6.1.6, §6.1.10): the entries a host without a DOM builds on.
+describe("the platform-neutral entries: headless and i18n", () => {
+  const DOM_ONLY = ["react-dom", "radix-ui", "lucide-react"];
+  const NEUTRAL: Record<string, string> = {
+    "./headless": "headless.ts",
+    "./i18n": "i18n/index.ts",
+  };
+
+  for (const [subpath, src] of Object.entries(NEUTRAL)) {
+    it(`${subpath} reaches neither react-dom, radix-ui nor lucide-react, nor a stylesheet`, () => {
+      const g = moduleGraph(src);
+      expect([...g.packages.keys()].filter((p) => DOM_ONLY.includes(p))).toEqual([]);
+      expect(g.modules.filter((m) => m.endsWith(".css"))).toEqual([]);
+      expect([...g.packages.keys()].filter((p) => p.endsWith(".css"))).toEqual([]);
+    });
+
+    it(`${subpath}'s declarations import none of them either (LucideIcon left the graph)`, () => {
+      const g = moduleGraph(src, { types: true });
+      const found = Object.fromEntries([...g.packages].filter(([p]) => DOM_ONLY.includes(p)));
+      expect(found).toEqual({});
+    });
+  }
+
+  it("./i18n needs only react", () => {
+    expect([...moduleGraph("i18n/index.ts").packages.keys()]).toEqual(["react"]);
+    expect(moduleGraph("i18n/index.ts").modules.sort()).toEqual([
+      "i18n/i18n.tsx",
+      "i18n/index.ts",
+      "i18n/translations.ts",
+      "lib/storage.ts",
+    ]);
+  });
+
+  it("package.json exports ./i18n beside the source and the build entry", () => {
+    expect(pkg.exports).toHaveProperty(["./i18n"], {
+      types: "./dist/i18n.d.ts",
+      default: "./dist/i18n.js",
+    });
+  });
+
+  it("react-dom, radix-ui and lucide-react are optional peers", () => {
+    for (const peer of DOM_ONLY) {
+      expect(pkg.peerDependencies).toHaveProperty([peer]);
+      expect(pkg.peerDependenciesMeta).toHaveProperty([peer, "optional"], true);
+    }
+  });
+});

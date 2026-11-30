@@ -105,12 +105,32 @@ export function trailMarkers(
 export const AIRPLANE_PATH =
   "M12 1.5 L13.5 9 L22.5 13 L22.5 14.5 L13.5 13.5 L13 18.5 L16 20.5 L16 21.5 L12 20.5 L8 21.5 L8 20.5 L11 18.5 L10.5 13.5 L1.5 14.5 L1.5 13 L10.5 9 Z";
 
+/**
+ * An aeroplane marker as data, for a platform that draws its own SVG (React Native): the path
+ * in a `viewBox` box, nose up, turned `rotation` degrees clockwise about its centre and drawn
+ * `size` units square. `airplaneHtml` is the same glyph as Leaflet's HTML.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export interface AirplaneGlyph {
+  path: string;
+  viewBox: "0 0 24 24";
+  rotation: number;
+  size: number;
+}
+
+/** The aeroplane marker of a row: `airplaneHtml` without the HTML. @experimental */
+export function airplaneGlyph(rotation: number, size: number): AirplaneGlyph {
+  return { path: AIRPLANE_PATH, viewBox: "0 0 24 24", rotation, size };
+}
+
 /** The inner HTML of an aeroplane marker: turned by CSS, sized by `icon_size`. */
 export function airplaneHtml(rotation: number, size: number): string {
+  const g = airplaneGlyph(rotation, size);
   return (
-    `<div class="udc-map-plane-glyph" style="width:${size}px;height:${size}px;transform:rotate(${rotation}deg)">` +
-    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">` +
-    `<path d="${AIRPLANE_PATH}"/></svg></div>`
+    `<div class="udc-map-plane-glyph" style="width:${g.size}px;height:${g.size}px;transform:rotate(${g.rotation}deg)">` +
+    `<svg viewBox="${g.viewBox}" width="${g.size}" height="${g.size}" aria-hidden="true">` +
+    `<path d="${g.path}"/></svg></div>`
   );
 }
 
