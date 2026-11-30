@@ -74,9 +74,9 @@ export function composeFilter(input: ComposeInput): FilterNode | undefined {
 }
 
 /**
- * The builder edits a flat list of conditions, and-ed. A tree from a link
- * that is not of that shape (an `or`, a `not`, nesting) is kept as it is
- * and shown as one pill: `null` here.
+ * A tree as a flat list of and-ed conditions, `null` when it is not of that
+ * shape (an `or`, a `not`, nesting). The filter builder edits any tree now
+ * (`treeToDraft` in filterDraft.ts); this stays for hosts that read the list.
  */
 export function treeToConditions(tree: FilterNode | null): Condition[] | null {
   if (!tree) return [];

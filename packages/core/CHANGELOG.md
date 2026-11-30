@@ -7,6 +7,24 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A filter as text and back (TCK2EEND37): `parseFilterText(text, fields)`
+  gives the `FilterNode` a line such as
+  `has_attachments and (subject contains "invoice" or from ~ bank) and not label in (Newsletter)`
+  writes, or an error with its `code`, English `message`, `pos` / `end` and
+  what was expected; `formatFilterText(tree, fields)` writes a tree so that
+  `parse(format(tree))` is that tree. Keywords are English and
+  case-insensitive; `not` binds before `and`, `and` before `or`. A field is
+  written by its id (or a one-word label), an operator the field's `ops` lacks
+  is refused by name, an enum value must be one of its options.
+  `filterTextSuggestions(text, caret, fields)` lists the tokens valid at the
+  caret. No React in them: a host, a CLI or a test can use them.
+- `normalizeFilter(tree)`: the shape a filter builder sends. Empty groups are
+  dropped, a one-member group is its member, a group inside one of the same
+  connective is flattened, `not (not x)` is `x`; a lone condition at the top
+  is `{ and: [it] }`. `NEGATABLE_OPS` lists the ops a builder offers negated.
+
 ## [0.10.0] - 2026-11-29
 
 `@jsudc/core`, `@jsudc/server` and `@jsudc/react` now live in one repository,

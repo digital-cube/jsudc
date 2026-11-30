@@ -199,6 +199,31 @@
   ::selection {
     background: color-mix(in oklch, var(--primary) 25%, transparent);
   }
+  /* A host's element rules (`form { display: grid; max-width: 22rem }`, `label { display:
+     grid }`, `button { justify-self: start; padding: .4rem .9rem }`) do not reach the
+     library's forms, labels and controls: inside a root they start from their defaults, and
+     every layout the library needs is set by its own classes. A library class still wins. */
+  :is(.udc-data-view, .udc-scope) form {
+    display: block;
+  }
+  :is(.udc-data-view, .udc-scope) label {
+    display: inline;
+  }
+  :is(.udc-data-view, .udc-scope) :is(form, label, fieldset) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: normal;
+    justify-self: auto;
+    align-self: auto;
+  }
+  :is(.udc-data-view, .udc-scope) :is(button, input, select, textarea) {
+    max-width: none;
+    justify-self: auto;
+    align-self: auto;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 @layer components {
@@ -215,6 +240,127 @@
   }
   .udc-select-chevron:disabled {
     background-image: none;
+  }
+  /* The filter builder. Each group is a size container: when a row's own group is narrower
+     than about 470px (a phone, a side column, a deep group) the value moves to a second line
+     under field + operator, so no depth limit is needed to keep the controls readable. */
+  .udc-fb-panel {
+    container: udc-fb-panel / inline-size;
+  }
+  .udc-fb-pad {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .udc-fb-body {
+    max-height: min(60vh, 34rem);
+    container-type: inline-size;
+  }
+  .udc-fb-reads {
+    gap: 0.625rem;
+  }
+  .udc-fb-group {
+    container-type: inline-size;
+    padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+  }
+  .udc-fb-group:hover {
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 22%, transparent);
+  }
+  .udc-fb-group:has(.udc-fb-group:hover) {
+    box-shadow: none;
+  }
+  .udc-fb-row {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .udc-fb-row[data-kind="group"] {
+    grid-template-columns: 3rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .udc-fb-join {
+    text-align: right;
+  }
+  .udc-fb-row[data-kind="group"] > .udc-fb-join {
+    padding-top: 0.6rem;
+  }
+  .udc-fb-span2 {
+    grid-column: span 2;
+  }
+  .udc-fb-adders {
+    padding-left: 3.5rem;
+  }
+  @container (max-width: 470px) {
+    .udc-fb-row {
+      grid-template-columns: 2.1rem minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+    .udc-fb-row[data-kind="group"] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+    }
+    .udc-fb-row[data-kind="group"] > .udc-fb-join {
+      text-align: left;
+      padding: 0 0 0 2px;
+    }
+    .udc-fb-row > .udc-fb-value {
+      grid-column: 2 / 4;
+      grid-row: 2;
+    }
+    .udc-fb-row > .udc-fb-value[data-empty] {
+      display: none;
+    }
+    .udc-fb-row > .udc-fb-actions {
+      grid-column: 4;
+      grid-row: 1;
+    }
+    .udc-fb-row[data-bool] > .udc-fb-field {
+      grid-column: 2 / 4;
+    }
+    .udc-fb-adders {
+      padding-left: 2px;
+    }
+    .udc-fb-group-lead {
+      display: none;
+    }
+  }
+  /* Narrower still (a deep group on a phone): field, operator and value one under another. */
+  @container (max-width: 340px) {
+    .udc-fb-row {
+      grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    }
+    .udc-fb-row > .udc-fb-field,
+    .udc-fb-row[data-bool] > .udc-fb-field {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .udc-fb-row > .udc-fb-op {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .udc-fb-row > .udc-fb-value {
+      grid-column: 2;
+      grid-row: 3;
+    }
+    .udc-fb-row[data-bool] > .udc-fb-value {
+      grid-row: 2;
+    }
+    .udc-fb-row > .udc-fb-actions {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+  @container udc-fb-panel (max-width: 520px) {
+    .udc-fb-pad {
+      padding-left: 0.75rem;
+      padding-right: 0.75rem;
+    }
+    .udc-fb-group {
+      padding: 0.5rem 0.375rem 0.5rem 0.5rem;
+    }
+    .udc-fb-reads {
+      flex-direction: column;
+      gap: 2px;
+    }
   }
   .udc-skeleton {
     background: linear-gradient(

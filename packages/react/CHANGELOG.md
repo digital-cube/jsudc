@@ -9,6 +9,49 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The filter builder edits any `FilterNode` (TCK2EEND37). A group is a pair of
+  parentheses with one connective for all its members (*all* = `and`, *any* =
+  `or`) and a *match / do not match* switch (`{ not: … }`); the root is a group
+  too, and groups nest without a depth limit (`maxDepth` caps it). A condition
+  is negated through its operator: *does not contain*, *does not start with*,
+  *does not end with*, *is not between* are sent as `{ not: <condition> }`. A
+  row can *make a group* (the row in parentheses with the other connective)
+  and a group can *ungroup*. What Apply sends is in the normal form of
+  `normalizeFilter` (`@jsudc/core`): a flat and-ed list is still
+  `{ and: [...] }`, so 0.8.0 links open unchanged. The "Custom filter" pill is
+  gone: a tree from a link or a saved view opens as groups.
+- The builder's rows: a field is named by its label, never by an icon alone; a
+  yes/no field is one *Yes | No* switch with no operator; an enum or lookup
+  field is a multi-select of its labelled options (a search box when there are
+  many) instead of comma-separated text; a date or number field gets its own
+  input; an unfinished condition is marked, counted in the footer ("1
+  unfinished condition is left out") and left out of Apply. "Reads as" writes
+  the whole draft as one sentence with its parentheses and AND / OR / NOT;
+  pointing at a group lights its part.
+- The builder's text mode: a *Builder | Text* switch edits the same draft as
+  text (`parseFilterText` / `formatFilterText` of `@jsudc/core`), with what may
+  come next at the caret (Tab takes the first), errors with their position and
+  the offending part marked, and Ctrl/⌘+Enter to apply. While the text does not
+  read, Apply and Builder are disabled. `textMode={false}` hides it.
+- `FilterBuilder` takes `schema` (an enum's values, a lookup's target),
+  `maxDepth`, `countMatches` and `textMode`; all optional. `UdcDataView
+  filterMatchCount` turns on the footer's "4 of 12 rows match".
+- Pills: one per member of the root group; a group is one pill in its
+  parentheses (the whole text in the tooltip); a negated group or root is
+  styled apart and starts with "not"; an *any* root joins its pills with "or".
+
+### Fixed
+
+- The filter panel holds in any host: its form, labels, inputs and buttons set
+  their own display, width, max-width, gap, padding and `justify-self`, and the
+  scoped reset (`.udc-data-view`, `.udc-scope`) covers `form`, `label`,
+  `fieldset`, `button`, `input`, `select`, `textarea`. A host's
+  `form { display: grid; max-width: 22rem }` no longer squeezes the panel and
+  its selects to "e…". The panel is `min(720px, 100vw − 2rem)` wide; each
+  group is a size container, so in a narrow group the value moves under field +
+  operator, and narrower still the three stack; a long label wraps instead of
+  being cut.
+
 - German and Italian: `LOCALES` is `["en", "sr", "de", "it"]` and every term
   of the library's dictionary has `de` and `it`, so the pager, filters, menus,
   bulk bar, empty states and the other renderers' chrome follow a German or

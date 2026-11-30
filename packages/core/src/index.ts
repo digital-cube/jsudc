@@ -6,6 +6,7 @@ export * from "./eligibility.js";
 export * from "./envelope.js";
 export * from "./evaluate.js";
 export * from "./filter.js";
+export * from "./filter-text.js";
 export * from "./filterable.js";
 export * from "./host-action.js";
 export * from "./kanban.js";
