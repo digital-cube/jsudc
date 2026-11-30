@@ -11,15 +11,7 @@ import {
   type SchemaDoc,
 } from "@jsudc/core";
 import { ListFilter, Parentheses, Plus, Trash2, X } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -48,14 +40,14 @@ import {
   withOp,
   wrapInGroup,
 } from "./filterDraft.js";
+import { EnumPick, LookupPick, NodeWords } from "./filterParts.js";
 import {
-  EnumPick,
+  type FilterMatchCount,
   type FilterWords,
-  LookupPick,
-  NodeWords,
   opLabel,
   saysSomething,
-} from "./filterParts.js";
+  useFilterMatchCount,
+} from "./filterWords.js";
 
 export {
   conditionToDraft,
@@ -64,11 +56,7 @@ export {
   NULLARY_OPS,
 } from "./filterDraft.js";
 
-/** What the footer says the draft would leave: `count` of `total` rows (either may be unknown). */
-export interface FilterMatchCount {
-  count: number | null;
-  total: number | null;
-}
+export type { FilterMatchCount };
 
 export interface FilterBuilderProps {
   fields: readonly FilterableField[];
@@ -605,27 +593,12 @@ export function FilterBuilder({
   const unfinished = view === "builder" ? unfinishedCount(draft, fields) : 0;
 
   // "4 of 12 rows match": asked for the draft as Apply would send it, debounced.
-  const draftJson = JSON.stringify(draftToTree(draft, fields));
-  const [matches, setMatches] = useState<FilterMatchCount | null>(null);
-  const countRef = useRef(countMatches);
-  useLayoutEffect(() => {
-    countRef.current = countMatches;
-  });
   const counting = Boolean(countMatches);
-  useEffect(() => {
-    if (!open || !counting || broken) return;
-    const ctl = new AbortController();
-    const timer = setTimeout(() => {
-      countRef.current?.(JSON.parse(draftJson) as FilterNode | null, ctl.signal).then(
-        (m) => !ctl.signal.aborted && setMatches(m),
-        () => undefined,
-      );
-    }, 350);
-    return () => {
-      clearTimeout(timer);
-      ctl.abort();
-    };
-  }, [open, counting, broken, draftJson]);
+  const matches = useFilterMatchCount({
+    enabled: open && !broken,
+    draft: draftToTree(draft, fields),
+    countMatches,
+  });
 
   const fmt = (v: number) => new Intl.NumberFormat(intlLocale).format(v);
   const sentence = saysSomething(draft, words) ? (

@@ -32,20 +32,36 @@ import {
 import { RENDERERS } from "@jsudc/react/all";
 import { cardsRenderer } from "@jsudc/react/cards";
 import {
+  type ActionConfirm,
+  type ActionNotify,
   type BulkActionHandlers,
+  type DataViewModel,
+  type DataViewModelProps,
+  defaultChipLabel,
+  editorKind,
   eligibleRowActions,
+  type FilterWordToken,
+  filterHref,
+  filterWordTokens,
   createCellRegistry as headlessCells,
   createMemoryUrlStateAdapter as headlessMemory,
   prefixUrlStateAdapter as headlessPrefix,
   createRendererRegistry as headlessRegistry,
   resolveTab as headlessResolveTab,
+  iconNameOf,
   isRowMenuKey,
+  layoutColumnWidths,
+  pageWindow,
   type RendererDefinitionBase,
   type RendererPropsBase,
   rowActionDefs,
   setUdcCanHover,
   setUdcStorage,
+  treeToDraft,
+  type UdcLinks,
   type UdcStorage,
+  useActionExecutor,
+  type useDataViewModel,
   type useDataViewState,
   useRowActivation,
   useRowSelection,
@@ -363,3 +379,37 @@ export const viewOpts: Parameters<typeof useDataViewState>[2] = { defaultRendere
 export const locale: Locale = LOCALES[0];
 export const t = makeT(locale, mergeMessages(TRANSLATIONS, { APP: { X: { en: "x" } } }));
 export const i18nUsed = [UdcI18nProvider, useI18n, schemaLabelTerms, tableSection, intlLocaleOf];
+
+// The logic lifted into headless (React Native 2/19, experimental): helpers, the filter words,
+// the action executor and the data view's model, with no web type in their signatures.
+export const lifted = [editorKind, pageWindow, layoutColumnWidths, defaultChipLabel, iconNameOf];
+export const words: FilterWordToken[] = filterWordTokens(treeToDraft(null, []), {
+  words: { fields: [], name: (f: string) => f },
+  t: (_s: string, term: string) => term,
+  intlLocale: "en",
+  top: true,
+});
+export const links: UdcLinks = { href: () => null, navigate: () => {} };
+export const href: string | null = filterHref(links, "mail", { and: [] });
+export const askNever: ActionConfirm = async () => false;
+export const notifyNothing: ActionNotify = () => {};
+export const executor: typeof useActionExecutor = useActionExecutor;
+// The model's props are UdcDataView's, without the markup; a native entry type passes.
+export const modelProps: DataViewModelProps<RendererDefinitionBase<RendererPropsBase, string>> = {
+  collection: "mail",
+  filterMatchCount: true,
+};
+export const webModelProps: DataViewModelProps = { collection: "mail" } satisfies UdcDataViewProps;
+export type ModelResult = DataViewModel;
+export const modelOptions: Parameters<typeof useDataViewModel>[0] = {
+  collection: "mail",
+  t: (_s, term) => term,
+  tMaybe: () => null,
+  locale: "en",
+  intlLocale: "en",
+  hasIcon: () => false,
+  confirm: askNever,
+  notify: notifyNothing,
+};
+// @ts-expect-error the model needs the platform's words
+export const noWords: Parameters<typeof useDataViewModel>[0] = { collection: "mail" };

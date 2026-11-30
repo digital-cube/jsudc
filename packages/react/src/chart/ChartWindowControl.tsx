@@ -3,17 +3,13 @@ import { X } from "lucide-react";
 import { useId } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { presetLabel } from "./presetLabel.js";
 import type { ChartWindowState } from "./useChartWindow.js";
 import { wallOf } from "./window.js";
 
 const CUSTOM = "custom";
 
-/** `24h` → "24h" / "24 č", `7d` → "7d" / "7 d". */
-export function presetLabel(preset: string, t: ReturnType<typeof useI18n>["t"]): string {
-  const p = parseWindowPreset(preset);
-  if (!p) return preset;
-  return t("APP", p.unit === "h" ? "CHART_PRESET_H" : "CHART_PRESET_D", { n: p.n });
-}
+export { presetLabel };
 
 /**
  * The window of a chart, in the toolbar row: the presets, "Custom" with a

@@ -4,6 +4,7 @@
 // icon draws it too, without the library bundling every lucide icon.
 import type { LucideIcon } from "lucide-react";
 import { createContext, createElement, type ReactNode, useContext, useMemo } from "react";
+import { bareIconName, registeredByName } from "./names.js";
 
 /**
  * Icon name → component, as `UdcProvider icons={…}` takes it: `{ "user-x": UserX }`. A name
@@ -14,22 +15,14 @@ export type IconRegistry = Readonly<Record<string, LucideIcon>>;
 
 const EMPTY: IconRegistry = Object.freeze({});
 
-/** The bare name of `name`: `lucide:user-x` and `user-x` are both `user-x`. */
-export function bareIconName(name: string): string {
-  const value = name.trim();
-  return value.startsWith("lucide:") ? value.slice("lucide:".length) : value;
-}
+export { bareIconName };
 
 /** The registered component for `name` (own names only: `toString` is not an icon). */
 export function registeredIcon(
   icons: IconRegistry | undefined,
   name: string,
 ): LucideIcon | undefined {
-  if (!icons) return undefined;
-  const bare = bareIconName(name);
-  if (Object.hasOwn(icons, bare)) return icons[bare];
-  const prefixed = `lucide:${bare}`;
-  return Object.hasOwn(icons, prefixed) ? icons[prefixed] : undefined;
+  return registeredByName(icons, name);
 }
 
 /** `inner`'s names over `outer`'s, keys made bare; either alone when the other is empty. */

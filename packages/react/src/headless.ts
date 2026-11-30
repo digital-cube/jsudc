@@ -98,3 +98,63 @@ export * from "./udc/keys.js";
 export * from "./url-state/adapter.js";
 export * from "./url-state/adapters.js";
 export * from "./url-state/UrlState.js";
+
+// ---------------------------------------------------------------------------------------------
+// React Native 2/19 (spec 2026-11-30 §6.2): the logic the web components held, lifted out so a
+// host without a DOM draws on the same code. All of it @experimental: it may change until
+// @jsudc/react-native ships.
+
+// The action executor: a bulk or row action run with injected `confirm` and `notify`, and the
+// row actions a renderer gets over it.
+export * from "./actions/executor.js";
+// The calendar's prefill from the filter, the chart's preset label, a `busy` refusal's words,
+// the tree's optimistic moves.
+export * from "./calendar/prefill.js";
+export * from "./chart/presetLabel.js";
+// A chip's default label; a fetched copy's age and TTL; a file's URL.
+export * from "./data-view/chipLabel.js";
+// The data view's composition as data: everything `UdcDataView` computes before it draws, and
+// its frame flags resolved against their preset.
+export * from "./data-view/chrome.js";
+export * from "./data-view/files.js";
+// The filter builder: the draft model of pull request #10, as it is; the text mode's message.
+export * from "./data-view/filterDraft.js";
+export * from "./data-view/filterTextMessage.js";
+// The words of a draft as tokens (the "Reads as" sentence and the pills) and the debounced
+// "4 of 12 rows match" request.
+export * from "./data-view/filterWords.js";
+export * from "./data-view/freshness.js";
+export * from "./data-view/useDataViewModel.js";
+// Icon names: `lucide:<name>` → a name, and a registry looked up by name.
+export * from "./icons/names.js";
+// The translator the helpers and hooks below take (`useI18n().t` on the web).
+export type { Translate } from "./lib/translate.js";
+export * from "./lookup/linkModel.js";
+// Lookups without their JSX: the batch, a value's labels, links between collections.
+export {
+  type BatchEntry,
+  batchCovers,
+  type LookupBatch,
+  LookupBatchContext,
+  useLookupBatch,
+  useLookupBatchContext,
+} from "./lookup/lookupBatch.js";
+export * from "./lookup/lookupRows.js";
+// The schema editor's form helpers (each platform draws its own form over them).
+export * from "./schema-editor/fieldForm.js";
+// Column sizing against a pane: the arithmetic (not `usePaneWidth`, which measures a DOM node).
+export {
+  type ColumnSizing,
+  hiddenAtWidth,
+  isFillWidth,
+  type LayoutInput,
+  type LayoutOptions,
+  layoutColumnWidths,
+} from "./table/columnLayout.js";
+// Cell editing: which editor, what it shows, what it commits, a field's validation message.
+export * from "./table/editing.js";
+// The pager's page window; the sparkline's and the heading glyph's arithmetic.
+export * from "./table/pageWindow.js";
+export * from "./table/spark.js";
+export * from "./tree/moves.js";
+export * from "./udc/busyMessage.js";

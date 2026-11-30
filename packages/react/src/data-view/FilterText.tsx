@@ -2,25 +2,13 @@
 // read back with `parseFilterText`; under it, what may come next at the caret and, while the
 // text does not read, where and why.
 
-import {
-  type FilterTextError,
-  type FilterTextField,
-  type FilterTextResult,
-  filterTextSuggestions,
-} from "@jsudc/core";
+import { type FilterTextField, type FilterTextResult, filterTextSuggestions } from "@jsudc/core";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
+import { filterTextMessage } from "./filterTextMessage.js";
 
-type T = ReturnType<typeof useI18n>["t"];
-
-/** A parse error in the reader's language: the message, and what was found where one was expected. */
-export function filterTextMessage(t: T, e: FilterTextError): string {
-  const msg = t("APP", `FT_${e.code}`, e.params);
-  return e.code.startsWith("expected_") && e.params.found !== undefined
-    ? `${msg}${t("APP", "FT_FOUND", { found: e.params.found })}`
-    : msg;
-}
+export { filterTextMessage };
 
 const code =
   "udc:rounded-sm udc:bg-muted udc:px-1.5 udc:py-px udc:font-mono udc:text-[11.5px] udc:text-foreground";

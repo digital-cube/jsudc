@@ -1,13 +1,14 @@
 import { Building2, Circle, type LucideIcon, User, Users } from "lucide-react";
 import { LUCIDE_ICONS } from "./lucide.generated.js";
+import { iconNameOf } from "./names.js";
 import { type IconRegistry, registeredIcon } from "./registry.js";
 
 /** What an unknown name draws: a row never breaks over its icon. */
 export const FALLBACK_ICON: LucideIcon = Circle;
 
-/** The bare names the org tree's rows carry (before `lucide:` existed). */
-const BARE: Readonly<Record<string, LucideIcon>> = {
-  building: Building2,
+/** The legacy bare names' icons, by the lucide name `iconNameOf` gives them. */
+const LEGACY: Readonly<Record<string, LucideIcon>> = {
+  "building-2": Building2,
   users: Users,
   user: User,
 };
@@ -19,11 +20,11 @@ const BARE: Readonly<Record<string, LucideIcon>> = {
  * no name at all.
  */
 export function resolveIcon(name: unknown, icons?: IconRegistry): LucideIcon | null {
-  if (typeof name !== "string" || name.trim() === "") return null;
-  const value = name.trim();
-  const own = registeredIcon(icons, value);
+  const named = iconNameOf(name);
+  if (named === null || typeof name !== "string") return null;
+  const own = registeredIcon(icons, name.trim());
   if (own) return own;
-  if (value.startsWith("lucide:"))
-    return LUCIDE_ICONS[value.slice("lucide:".length)] ?? FALLBACK_ICON;
-  return BARE[value] ?? FALLBACK_ICON;
+  if (named === undefined) return FALLBACK_ICON;
+  // A `lucide:` name draws from the bundled map; a legacy bare name from its own few.
+  return (name.trim().startsWith("lucide:") ? LUCIDE_ICONS[named] : LEGACY[named]) ?? FALLBACK_ICON;
 }

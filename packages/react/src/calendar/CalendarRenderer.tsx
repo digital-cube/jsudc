@@ -2,9 +2,7 @@ import {
   type CalendarOptions,
   type CalendarPreset,
   type FilterNode,
-  isCondition,
   isVersionConflict,
-  type SchemaDoc,
 } from "@jsudc/core";
 import { ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,6 +30,7 @@ import {
   windowFilter,
   windowLabel,
 } from "./model.js";
+import { prefillFromFilter } from "./prefill.js";
 import { TimeGrid } from "./TimeGrid.js";
 import { useCalendarUrl } from "./useCalendarUrl.js";
 
@@ -45,30 +44,7 @@ function useNow(everyMs = 60_000): number {
   return now;
 }
 
-/**
- * Enum values the filter pins (a chip with values picked): what a new event
- * gets, so an appointment added under the "Ana" chip is Ana's.
- */
-export function prefillFromFilter(
-  filter: FilterNode | undefined,
-  schema: SchemaDoc,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  const walk = (node: FilterNode | undefined) => {
-    if (!node) return;
-    if (isCondition(node)) {
-      if (schema.fields[node.field]?.type !== "enum" || node.field in out) return;
-      if (node.op === "eq") out[node.field] = node.value;
-      else if (node.op === "in" && Array.isArray(node.value) && node.value.length > 0) {
-        out[node.field] = node.value[0];
-      }
-      return;
-    }
-    if ("and" in node) node.and.forEach(walk);
-  };
-  walk(filter);
-  return out;
-}
+export { prefillFromFilter };
 
 /** The `calendar` tab: the window of a preset, asked from the server, drawn in the header's zone. */
 export function CalendarRenderer(props: RendererProps) {

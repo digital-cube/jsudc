@@ -7,7 +7,6 @@ import {
   type Row,
   rowLinkCondition,
   type SortKey,
-  type UdcError,
 } from "@jsudc/core";
 import {
   type Column,
@@ -71,6 +70,7 @@ import {
   layoutColumnWidths,
   usePaneWidth,
 } from "./columnLayout.js";
+import { fieldProblem } from "./editing.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
 import { EmptyState, ErrorState } from "./states.js";
@@ -98,18 +98,7 @@ const ADD_COLUMN_WIDTH = 44;
 /** The checkbox column pinned at the start while the view selects. */
 const SELECT_COLUMN_WIDTH = 40;
 
-/** The message a `validation_error` carries for one field, else its overall message. */
-export function fieldProblem(err: UdcError, field: string): string {
-  const problems = err.details?.problems;
-  if (Array.isArray(problems)) {
-    const hit = problems.find(
-      (p): p is { field: string; message: string } =>
-        !!p && typeof p === "object" && (p as { field?: unknown }).field === field,
-    );
-    if (hit) return hit.message;
-  }
-  return err.message;
-}
+export { fieldProblem };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

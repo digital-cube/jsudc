@@ -3,14 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../i18n/i18n.js";
 import { useUdcClient } from "../udc/provider.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { blobUrl } from "./files.js";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
-/** The URL of one file of a filesystem collection (`GET /udc/files/blob`). */
-export function blobUrl(httpUrl: string, collection: string, path: string): string {
-  const q = new URLSearchParams({ collection, path });
-  return `${httpUrl}/udc/files/blob?${q}`;
-}
+export { blobUrl };
 
 /** A file of a filesystem collection: an image as an image, text as text, else why not. */
 export function FilePreview({

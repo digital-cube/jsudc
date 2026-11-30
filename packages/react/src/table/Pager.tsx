@@ -3,20 +3,9 @@ import type { ReactNode } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { pageWindow } from "./pageWindow.js";
 
-/** Page numbers to show: first, last, and a window around the current one; `null` is a gap. */
-export function pageWindow(page: number, pages: number, radius = 1): (number | null)[] {
-  const out: (number | null)[] = [];
-  for (let p = 1; p <= pages; p++) {
-    const keep = p === 1 || p === pages || Math.abs(p - page) <= radius;
-    // A gap of exactly one page shows that page rather than an ellipsis.
-    const bridge =
-      (p === 2 && page - radius === 3) || (p === pages - 1 && page + radius === pages - 2);
-    if (keep || bridge) out.push(p);
-    else if (out[out.length - 1] !== null) out.push(null);
-  }
-  return out;
-}
+export { pageWindow };
 
 /**
  * Page navigation. `total: null` is a source that does not count

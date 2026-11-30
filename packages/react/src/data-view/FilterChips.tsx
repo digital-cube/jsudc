@@ -2,9 +2,10 @@ import { type FilterChipConfig, lookupOf, type SchemaDoc } from "@jsudc/core";
 import { Check, ChevronDown, PlusCircle, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
-import { cn, humanize } from "../lib/utils.js";
+import { cn } from "../lib/utils.js";
 import { LookupSelectChip } from "../lookup/LookupSelectChip.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { defaultChipLabel } from "./chipLabel.js";
 import { type ChipState, type ChipValue, isEmptyChip } from "./urlState.js";
 
 type Label = (cfg: FilterChipConfig) => string;
@@ -377,6 +378,4 @@ function BoolChip({
   );
 }
 
-export function defaultChipLabel(cfg: FilterChipConfig): string {
-  return cfg.label ?? humanize(cfg.field);
-}
+export { defaultChipLabel };

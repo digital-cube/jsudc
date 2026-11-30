@@ -1,0 +1,679 @@
+// The data view's composition without its markup (React Native 2/19, @experimental): what
+// `UdcDataView` computes before it draws anything — describe and the live view, the URL state,
+// the composed filters, the paged list, the count, the selection, the row actions, the tabs.
+// The web's `UdcDataView` is its first consumer; a native data view draws the same model.
+// No i18n and no icon registry here (the headless graph has no `.tsx`): `t`, the locale and
+// `hasIcon` are arguments, as are `confirm` and `notify` for the row actions.
+
+import {
+  type ActionDef,
+  type FilterChipConfig,
+  type FilterNode,
+  type Row,
+  type SortKey,
+  sourceAnswersSearch,
+} from "@jsudc/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { BulkActionHandlers } from "../actions/bulk.js";
+import {
+  type ActionConfirm,
+  type ActionNotify,
+  type TranslateMaybe,
+  useRowActions,
+} from "../actions/executor.js";
+import { rowActionDefs, rowActionsDisplay, rowActionsMax } from "../actions/row.js";
+import { useChartWindow } from "../chart/useChartWindow.js";
+import { andWindow } from "../chart/window.js";
+import { humanize } from "../lib/storage.js";
+import type { Translate } from "../lib/translate.js";
+import type { FolderNav, RendererCount, RendererEntryBase } from "../renderers/base.js";
+import { useRendererRegistry } from "../renderers/context.js";
+import { rendererEntry, rendererTabs, resolveTab } from "../renderers/registry.js";
+import { rowActivationEnabled } from "../rows/useRowActivation.js";
+import { useRowSelection } from "../rows/useRowSelection.js";
+import { useUdcChanges } from "../udc/changes.js";
+import { useUdcClient } from "../udc/client.js";
+import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
+import type { PagingMode } from "../udc/keys.js";
+import { resolveChrome, type UdcDataViewChrome, type UdcDataViewChromePreset } from "./chrome.js";
+import { composeFilter } from "./compose.js";
+import type { CountMatches, FilterMatchCount } from "./filterWords.js";
+import { joinFolder, splitFolder } from "./folder.js";
+import { liveDescribe, liveSort, pruneTree, sourceSortable } from "./liveView.js";
+import { cycleSort } from "./urlState.js";
+import { DOC_TAB, SOURCE_TAB, useDataViewState } from "./useDataViewState.js";
+
+/** The entry members the model reads: whether the tab pages the list, offers the schema editor. */
+type ModelEntry = Pick<RendererEntryBase<never, unknown>, "paging" | "editMode" | "labelKey">;
+
+/**
+ * What a data view is given: the props of `UdcDataView` that are not markup.
+ * @experimental
+ */
+export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
+  collection: string;
+  /** The renderers this view draws its tabs with; the provider's registry when absent. */
+  renderers?: Readonly<Record<string, E>> | undefined;
+  /**
+   * A filter of the host's (the open folder of a mail client): ANDed into every
+   * list the view and its renderers load, counted in "of M", but not shown as a
+   * chip or pill, not written to the URL, not removed by "clear filters" and not
+   * "the user filtered" for the empty state.
+   */
+  filter?: FilterNode | undefined;
+  /** Which parts of the view's frame are drawn: everything by default. See `UdcDataViewChrome`. */
+  chrome?: UdcDataViewChromePreset | UdcDataViewChrome | undefined;
+  /** The paging mode to open in, instead of the view's `pagination`. */
+  pagingMode?: PagingMode | undefined;
+  /**
+   * The rows on a page in `pages` mode and the rows of each load in `infinite` mode, instead of
+   * the view's `page_size_default` (else 50). The count, the pager and "select all on page"
+   * follow it. A new value on a mounted view goes back to page 1, as a new filter does; the
+   * active row stays. Not written into the URL. See README "Long lists".
+   */
+  pageSize?: number | undefined;
+  /**
+   * The order the rows come in until the user picks one, instead of the view's `default_sort`
+   * (`[]`: none, even if the view has one). Sent as the list's `sort` while the URL state has no
+   * `sort`, shown in the headers, not written into the URL; it steps aside while a search
+   * answered by the source is typed. See README "Default sort".
+   */
+  defaultSort?: readonly SortKey[] | undefined;
+  /**
+   * A row was activated: Enter on it, or a plain click. With a `row_link` view
+   * a plain click then activates, and Cmd / Ctrl-click or the middle button
+   * follow the link. Passing this, `activeRowId` or `onActiveRowChange` turns
+   * on row activation: one tab stop for the rows, ArrowUp / ArrowDown, `j` /
+   * `k`, Home / End move the active row, Enter activates it.
+   */
+  onRowActivate?: ((row: Row) => void) | undefined;
+  /**
+   * The row drawn as active (`aria-selected`, `data-active`, `--selected`).
+   * Passed: controlled (`null` for none; follow `onActiveRowChange`). Left out
+   * while activation is on: the view keeps it itself.
+   */
+  activeRowId?: string | null | undefined;
+  /** The active row changed by the user: the keys (no Enter needed) or a click on another row. */
+  onActiveRowChange?: ((row: Row | null) => void) | undefined;
+  /**
+   * Row selection (checkboxes in the table and the cards, the bulk bar):
+   * `true` or `false` forces it on or off. Left out, it is on when the view
+   * says `multiselect: true` or declares `bulk_actions`.
+   */
+  selectable?: boolean | undefined;
+  /**
+   * Handlers of the view's `bulk_actions`, by `kind`, before the provider's
+   * (`UdcProvider actions`). An action without one goes to the server: see
+   * README "Selection and bulk actions".
+   */
+  actions?: BulkActionHandlers | undefined;
+  /**
+   * The filter builder's footer says how many rows the draft would leave ("4 of 12 rows
+   * match"), asked while the user edits (debounced) through the view's own list request: the
+   * draft composed with the search, the chips and the host's filter. Off by default: each
+   * edit costs two counted requests.
+   */
+  filterMatchCount?: boolean | undefined;
+}
+
+/**
+ * The platform's words and drawing for the model.
+ * @experimental
+ */
+export interface DataViewModelPlatform {
+  t: Translate;
+  tMaybe: TranslateMaybe;
+  /** The UI language (`useI18n().locale`): which README the Doc tab shows. */
+  locale: string;
+  /** The locale numbers are written in (`useI18n().intlLocale`). */
+  intlLocale: string;
+  /** Whether the platform draws an icon of this name. Keep it stable (a memo). */
+  hasIcon: (name: string) => boolean;
+  /** Asks before a row action whose def says `confirm`. */
+  confirm: ActionConfirm;
+  /** Reports a row action's outcome. */
+  notify: ActionNotify;
+}
+
+/** @experimental */
+export type UseDataViewModelOptions<E extends ModelEntry = RendererEntryBase> =
+  DataViewModelProps<E> & DataViewModelPlatform;
+
+/**
+ * One tab of the view: a renderer (`entry` when this platform registered it) or the Doc /
+ * Source page (`doc`).
+ * @experimental
+ */
+export interface DataViewTab<E> {
+  name: string;
+  entry: E | undefined;
+  doc: boolean;
+  /** The tab's words. */
+  label: string;
+  /** A renderer the view lists but this platform did not register: shown, not usable. */
+  disabled: boolean;
+  tooltip?: string | undefined;
+}
+
+/**
+ * The row count: `text` is what it says, `null` while a skeleton shows (`pending`) or when
+ * there is nothing to say (a failed first page).
+ * @experimental
+ */
+export interface DataViewCount {
+  shown: number;
+  total: number | null;
+  /** No count yet and it is on its way: a placeholder. */
+  pending: boolean;
+  text: string | null;
+}
+
+/** `a AND b AND …` of the parts that are set; `undefined` when none is. */
+function andAll(...parts: (FilterNode | undefined)[]): FilterNode | undefined {
+  const set = parts.filter((p): p is FilterNode => p !== undefined);
+  if (set.length <= 1) return set[0];
+  return { and: set };
+}
+
+/** A host's `pageSize` when it is a whole number of rows, at least 1; `undefined` otherwise. */
+function validPageSize(n: number | undefined): number | undefined {
+  return n !== undefined && Number.isInteger(n) && n >= 1 ? n : undefined;
+}
+
+/**
+ * Everything a data view computes before it draws: `UdcDataView`'s composition as data.
+ * @experimental
+ */
+export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
+  opts: UseDataViewModelOptions<E>,
+) {
+  const {
+    collection,
+    renderers,
+    filter: hostFilterProp,
+    chrome: chromeProp,
+    pagingMode,
+    pageSize,
+    defaultSort,
+    onRowActivate,
+    activeRowId: activeRowIdProp,
+    onActiveRowChange: onActiveRowChangeProp,
+    selectable,
+    actions,
+    filterMatchCount = false,
+    t,
+    tMaybe,
+    locale,
+    intlLocale,
+    hasIcon,
+    confirm,
+    notify,
+  } = opts;
+  const chrome = resolveChrome(chromeProp);
+  // Row activation: off unless the host passed one of its props. Uncontrolled, the view keeps
+  // the active row (across tab switches); the renderer always gets it controlled.
+  const activationOn = rowActivationEnabled({
+    onRowActivate,
+    activeRowId: activeRowIdProp,
+    onActiveRowChange: onActiveRowChangeProp,
+  });
+  const activeControlled = activeRowIdProp !== undefined;
+  const [ownActiveRowId, setOwnActiveRowId] = useState<string | null>(null);
+  const onActiveRowChange = useCallback(
+    (row: Row | null) => {
+      if (!activeControlled) setOwnActiveRowId(row ? row.__meta.id : null);
+      onActiveRowChangeProp?.(row);
+    },
+    [activeControlled, onActiveRowChangeProp],
+  );
+  const activation: {
+    onRowActivate?: ((row: Row) => void) | undefined;
+    activeRowId?: string | null | undefined;
+    onActiveRowChange?: (row: Row | null) => void;
+  } = activationOn
+    ? {
+        onRowActivate,
+        activeRowId: activeControlled ? activeRowIdProp : ownActiveRowId,
+        onActiveRowChange,
+      }
+    : {};
+  // A host passing a new but equal filter object each render keeps the same filter.
+  const hostKey = JSON.stringify(hostFilterProp ?? null);
+  const hostFilter = useMemo<FilterNode | undefined>(
+    () => (hostKey === "null" ? undefined : (JSON.parse(hostKey) as FilterNode)),
+    [hostKey],
+  );
+  const provided = useRendererRegistry<E>();
+  const registry = renderers ?? provided;
+  const describe = useUdcDescribe(collection);
+  // Soft-deleted fields leave the chips, search, cards and any sort or filter in the URL.
+  const live = useMemo(
+    () => (describe.data ? liveDescribe(describe.data) : undefined),
+    [describe.data],
+  );
+  const view = live?.view;
+  const schema = live?.schema;
+  // The README in the UI's language, else the English one.
+  const docs: Partial<Record<string, string>> | undefined = live?.docs;
+  const docText = docs?.[locale] ?? docs?.en;
+  const hasSource = live?.capabilities.source_yaml === true;
+  const docOn = Boolean(docText) && chrome.docTab;
+  const sourceOn = hasSource && chrome.sourceTab;
+  // A source that answers search itself (0.5.0) gets the text as `search`, not as `contains`.
+  const bySource = sourceAnswersSearch(live?.capabilities);
+  // A source that pages by cursor only cannot answer `page.offset`: it stays infinite, and
+  // neither the view's `pagination`, `?mode=`, a stored choice nor `pagingMode` change that.
+  const byOffset = live?.capabilities.paging?.includes("offset") ?? true;
+  const state = useDataViewState(collection, view, {
+    doc: docOn,
+    source: sourceOn,
+    renderers: registry,
+    ...(byOffset
+      ? {
+          ...(pagingMode ? { mode: pagingMode } : {}),
+          ...(chrome.pagingToggle ? {} : { fixedMode: true }),
+        }
+      : { mode: "infinite", fixedMode: true }),
+    defaultSort,
+    sourceSearch: bySource,
+  });
+  // The README and the source file are pages of their own: no rows, no toolbar.
+  const onSource = state.tab === SOURCE_TAB;
+  const onDoc = state.tab === DOC_TAB;
+  const onPage = onDoc || onSource;
+  // The collection's i18n section, as `tableSection` (i18n) names it: `companies` → `TBL_COMPANIES`.
+  const section = `TBL_${collection.toUpperCase()}`;
+
+  // A sort the source does not take (describe.sortable, 0.6.0) never goes out: from the URL, a
+  // default or an old link, it would turn the whole list into an error.
+  const sortable = useMemo(() => sourceSortable(live), [live]);
+  const sort = useMemo(
+    () => (schema ? liveSort(state.sort, schema, sortable) : state.sort),
+    [state.sort, schema, sortable],
+  );
+  const tree = useMemo(
+    () => (schema ? pruneTree(state.tree, schema) : state.tree),
+    [state.tree, schema],
+  );
+
+  // A folder listing: the open folder is a condition of the tree, shown as the breadcrumb
+  // instead of a filter pill; the builder and the pills edit the rest of the tree.
+  const folderOpts = view?.folder_options;
+  const { folder, rest: userTree } = useMemo(
+    () => (folderOpts ? splitFolder(tree, folderOpts.path_field) : { folder: null, rest: tree }),
+    [tree, folderOpts],
+  );
+  const { setTree } = state;
+  const setUserTree = useCallback(
+    (next: FilterNode | null) =>
+      setTree(folderOpts ? joinFolder(next, folderOpts.path_field, folder) : next),
+    [setTree, folderOpts, folder],
+  );
+  const [previewRow, setPreviewRow] = useState<Row | null>(null);
+  const folderNav = useMemo<FolderNav | undefined>(
+    () =>
+      folderOpts
+        ? {
+            options: folderOpts,
+            open: (path) => setTree(joinFolder(userTree, folderOpts.path_field, path || null)),
+            openFile: folderOpts.preview ? setPreviewRow : undefined,
+          }
+        : undefined,
+    [folderOpts, userTree, setTree],
+  );
+
+  const listSearch = bySource ? state.search.trim() || undefined : undefined;
+  const composedSearch = bySource ? "" : state.search;
+  const userFilter = useMemo(
+    () =>
+      composeFilter({
+        search: composedSearch,
+        searchConfig: view?.search,
+        chips: state.chips,
+        chipConfigs: view?.filters,
+        tree,
+      }),
+    [composedSearch, state.chips, tree, view?.search, view?.filters],
+  );
+  const userBaseFilter = useMemo(
+    () =>
+      composeFilter({
+        search: "",
+        searchConfig: view?.search,
+        chips: state.chips,
+        chipConfigs: view?.filters,
+        tree,
+      }),
+    [state.chips, tree, view?.search, view?.filters],
+  );
+
+  // A chart window applies on the chart tab (its default preset), and on every tab of the view
+  // once the URL picked one, so the table shows the rows the chart draws.
+  const win = useChartWindow(view);
+  const onChart = state.tab === "chart";
+  const chartWindow = win && !onPage && (onChart || win.explicit) ? win : undefined;
+  const windowCond = chartWindow?.cond;
+  // The host's filter is ANDed into every list, under whatever the user picked.
+  const unwindowedFilter = useMemo(() => andAll(hostFilter, userFilter), [hostFilter, userFilter]);
+  const filter = useMemo(
+    () => andWindow(unwindowedFilter, windowCond),
+    [unwindowedFilter, windowCond],
+  );
+  const baseFilter = useMemo(
+    () => andWindow(andAll(hostFilter, userBaseFilter), windowCond),
+    [hostFilter, userBaseFilter, windowCond],
+  );
+
+  // The builder's "4 of 12 rows match": the draft in place of the applied tree, composed as
+  // `filter` is; "of" is the same without any tree. Only when the host turns it on.
+  const client = useUdcClient();
+  const countMatchesFn = useCallback<CountMatches>(
+    async (draft: FilterNode | null, signal: AbortSignal): Promise<FilterMatchCount> => {
+      const compose = (d: FilterNode | null) =>
+        andWindow(
+          andAll(
+            hostFilter,
+            composeFilter({
+              search: composedSearch,
+              searchConfig: view?.search,
+              chips: state.chips,
+              chipConfigs: view?.filters,
+              tree: folderOpts ? joinFolder(d, folderOpts.path_field, folder) : d,
+            }),
+          ),
+          windowCond,
+        );
+      const count = (f: FilterNode | undefined) =>
+        client
+          .list(
+            {
+              collection,
+              ...(f ? { filter: f } : {}),
+              ...(listSearch === undefined ? {} : { search: listSearch }),
+              page: { limit: 1 },
+            },
+            { signal },
+          )
+          .then((r) => r.total ?? null);
+      const [c, all] = await Promise.all([count(compose(draft)), count(compose(null))]);
+      return { count: c, total: all };
+    },
+    [
+      client,
+      collection,
+      hostFilter,
+      composedSearch,
+      view?.search,
+      view?.filters,
+      state.chips,
+      windowCond,
+      listSearch,
+      folderOpts,
+      folder,
+    ],
+  );
+  const countMatches = filterMatchCount ? countMatchesFn : undefined;
+
+  const entry = onPage ? undefined : rendererEntry(registry, state.tab);
+  const paging = !onPage && (entry?.paging ?? true);
+  // A renderer without paging loads its own rows; the count it reports replaces the list's.
+  const [ownCount, setOwnCount] = useState<RendererCount | null>(null);
+
+  const limit = validPageSize(pageSize) ?? view?.page_size_default ?? 50;
+  // A new `pageSize` goes back to page 1: `?p=` is dropped, and until it is gone page 1 is the
+  // page, so the old page number is never asked for at the new size.
+  const [pagedAt, setPagedAt] = useState(pageSize);
+  const resizing = pagedAt !== pageSize;
+  const { setPage } = state;
+  useEffect(() => {
+    if (!resizing) return;
+    if (state.page !== 1) setPage(1);
+    else setPagedAt(pageSize);
+  }, [resizing, state.page, setPage, pageSize]);
+  const page = resizing ? 1 : state.page;
+  const data = useUdcCollection({
+    collection,
+    filter,
+    sort,
+    mode: state.mode,
+    pageLimit: limit,
+    page,
+    enabled: describe.isSuccess && paging,
+    capabilities: live?.capabilities,
+    refetchInterval: view?.refresh_interval_ms,
+    search: listSearch,
+  });
+  // The change feed's state for the indicator (the list hooks subscribe on their own).
+  const feed = useUdcChanges(collection, undefined, {
+    capabilities: live?.capabilities,
+    enabled: describe.isSuccess,
+  });
+
+  // Selection (0.5.0): off unless the view or the host asks. Cleared by a new collection or
+  // filter; kept across a sort, a refetch and more pages (the key holds neither).
+  const bulkDefs: readonly ActionDef[] = view?.bulk_actions ?? [];
+  const selectionOn =
+    selectable ?? (view?.multiselect === true || (view?.bulk_actions?.length ?? 0) > 0);
+  const selection = useRowSelection({
+    rows: data.rows,
+    total: data.total,
+    // A new source search is a new set of rows, as a new filter is.
+    resetKey: JSON.stringify(
+      listSearch === undefined
+        ? [collection, filter ?? null]
+        : [collection, filter ?? null, listSearch],
+    ),
+  });
+  const selecting = selectionOn && paging && Boolean(view);
+  const moreThanLoaded =
+    data.hasNextPage ||
+    (data.total !== null
+      ? data.total > data.rows.length
+      : state.mode === "pages" && data.rows.length >= limit);
+
+  // Row actions (0.5.0): `row_action_defs`, else the kinds of `row_actions`; none, nothing new.
+  const rowDefs = useMemo(() => (view ? rowActionDefs(view) : []), [view]);
+  const rowActions = useRowActions({
+    collection,
+    section,
+    defs: rowDefs,
+    display: view ? rowActionsDisplay(view) : "inline",
+    max: view ? rowActionsMax(view) : undefined,
+    capabilities: live?.capabilities,
+    handlers: actions,
+    selection: selecting ? selection : undefined,
+    t,
+    tMaybe,
+    intlLocale,
+    hasIcon,
+    confirm,
+    notify,
+  });
+
+  const fieldLabel = useCallback((field: string) => t(section, field), [t, section]);
+  const chipLabel = useCallback(
+    (cfg: FilterChipConfig) => tMaybe(section, cfg.field) ?? cfg.label ?? humanize(cfg.field),
+    [tMaybe, section],
+  );
+  const { setSearch, setSort } = state;
+  const onSearch = useCallback((q: string) => setSearch(q), [setSearch]);
+  const onSort = useCallback(
+    (field: string, multi: boolean) => setSort(cycleSort(sort, field, multi)),
+    [setSort, sort],
+  );
+
+  const title = t("COLLECTIONS", collection);
+  const description = tMaybe(section, "__DESCRIPTION");
+
+  // The window and the host's filter are not filters the user can clear: "clear filters" leaves them.
+  const filtered = userFilter !== undefined || listSearch !== undefined;
+  const fmt = (n: number) => new Intl.NumberFormat(intlLocale).format(n);
+  const shown = paging ? data.rows.length : (ownCount?.shown ?? 0);
+  const total = paging ? data.total : (ownCount?.total ?? null);
+  // A skeleton only until the first answer. A source that does not count (`total_count: false`,
+  // every list answers `total: null`) then shows what is loaded instead of a number it never gets.
+  const countPending = paging
+    ? data.isLoading
+    : ownCount === null || (ownCount.total === null && live?.capabilities.total_count !== false);
+  const pageFrom = (Math.max(1, page) - 1) * limit + 1;
+  const count: DataViewCount = {
+    shown,
+    total,
+    pending: total === null && countPending,
+    text:
+      total === null
+        ? countPending
+          ? null
+          : paging && data.error && shown === 0
+            ? null
+            : paging && state.mode === "pages" && shown > 0
+              ? t("APP", "SHOWING_RANGE_OPEN", {
+                  from: fmt(pageFrom),
+                  to: fmt(pageFrom + shown - 1),
+                })
+              : paging && moreThanLoaded
+                ? t("APP", "SHOWING_MORE", { shown: fmt(shown) })
+                : t("APP", "SHOWING_LOADED", { shown: fmt(shown) })
+        : ownCount?.unit === "nodes" && !paging
+          ? shown === total
+            ? t("APP", "TREE_NODES", { count: fmt(total) })
+            : t("APP", "TREE_NODES_OF", { shown: fmt(shown), total: fmt(total) })
+          : ownCount?.unit === "map" && !paging
+            ? t("APP", "MAP_ON_MAP", { shown: fmt(shown), total: fmt(total) })
+            : ownCount?.unit === "chart" && !paging
+              ? t("APP", "CHART_IN_WINDOW", { shown: fmt(shown), total: fmt(total) })
+              : t("APP", "SHOWING", { shown: fmt(shown), total: fmt(total) }),
+  };
+  const fetchedAt = paging ? data.fetchedAt : (ownCount?.fetchedAt ?? null);
+  const stale = paging ? data.stale : ownCount?.stale === true;
+  // Without the renderer tabs, a Doc or Source tab still needs a way back: the renderer in use.
+  const rendererNames = view
+    ? chrome.tabs
+      ? view.available_renderers
+      : [
+          onPage
+            ? resolveTab(registry, "", view.available_renderers, view.default_renderer ?? "table")
+            : state.tab,
+        ]
+    : [];
+  const tabs: DataViewTab<E>[] = view
+    ? [
+        ...(docOn ? [pageTab<E>(DOC_TAB, t)] : []),
+        ...rendererTabs(registry, rendererNames).map(
+          ({ name, entry: e }): DataViewTab<E> => ({
+            name,
+            entry: e,
+            doc: false,
+            label: e ? t("APP", e.labelKey) : (tMaybe("APP", `TAB_${name}`) ?? humanize(name)),
+            disabled: e === undefined,
+            ...(e ? {} : { tooltip: t("APP", "TAB_UNAVAILABLE", { name }) }),
+          }),
+        ),
+        ...(sourceOn ? [pageTab<E>(SOURCE_TAB, t)] : []),
+      ]
+    : [];
+  const showToggle = Boolean(view) && paging && chrome.pagingToggle && byOffset;
+  const showTabs = Boolean(view) && tabs.length > 1;
+  // The renderer scrolls back to the top on it. In pages mode another page is other rows, so it
+  // holds the page too; infinite mode keeps its place. Selection has a key of its own (above).
+  const resetKey = JSON.stringify([
+    filter ?? null,
+    sort,
+    state.mode,
+    ...(listSearch === undefined ? [] : [listSearch]),
+    ...(state.mode === "pages" ? [{ page }] : []),
+  ]);
+
+  return {
+    collection,
+    /** Every flag of `chrome`, resolved against its preset. */
+    chrome,
+    describe,
+    /** The described collection with soft-deleted fields left out (`liveDescribe`). */
+    live,
+    view,
+    schema,
+    /** The collection's i18n section (`TBL_<COLLECTION>`). */
+    section,
+    title,
+    description,
+    /** The README in the UI's language, else the English one. */
+    docText,
+    state,
+    onDoc,
+    onSource,
+    /** The Doc or the Source tab is open: no rows, no toolbar. */
+    onPage,
+    sort,
+    onSort,
+    onSearch,
+    /** The filter tree the builder and the pills edit (the open folder taken out). */
+    userTree,
+    setUserTree,
+    folder,
+    folderNav,
+    previewRow,
+    setPreviewRow,
+    /** The search text the source answers itself (`undefined` when it is composed instead). */
+    listSearch,
+    filter,
+    baseFilter,
+    unwindowedFilter,
+    chartWindow,
+    onChart,
+    /** For the filter builder's match count; `undefined` unless `filterMatchCount`. */
+    countMatches,
+    /** The open tab's renderer, when this platform registered it. */
+    entry,
+    /** The open tab reads the paged list. */
+    paging,
+    /** What a renderer without paging reports (`RendererProps.onCount`). */
+    onCount: setOwnCount,
+    limit,
+    page,
+    data,
+    feed,
+    bulkDefs,
+    selection,
+    /** The view selects now (and the open tab pages). */
+    selecting,
+    moreThanLoaded,
+    rowActions,
+    /** Row activation, as the renderer gets it (empty while off). */
+    activation,
+    fieldLabel,
+    chipLabel,
+    /** The user filtered: a search, a chip or a tree (not the host's filter nor the window). */
+    filtered,
+    clearFilters: state.clearFilters,
+    count,
+    fetchedAt,
+    stale,
+    tabs,
+    showTabs,
+    /** The pages / infinite toggle shows. */
+    showToggle,
+    byOffset,
+    resetKey,
+    /** The open tab offers the schema editor (each platform draws its own). */
+    schemaEditable: Boolean(entry?.editMode && live?.capabilities.schema_edit),
+  };
+}
+
+/**
+ * Everything `useDataViewModel` returns.
+ * @experimental
+ */
+export type DataViewModel<E extends ModelEntry = RendererEntryBase> = ReturnType<
+  typeof useDataViewModel<E>
+>;
+
+function pageTab<E>(name: string, t: Translate): DataViewTab<E> {
+  return {
+    name,
+    entry: undefined,
+    doc: true,
+    label: t("APP", name === SOURCE_TAB ? "TAB_SOURCE" : "TAB_DOC"),
+    disabled: false,
+  };
+}

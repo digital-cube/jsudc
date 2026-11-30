@@ -324,6 +324,40 @@ not covered by the stability promises above.
   `TRANSLATIONS` without the rest of the root; `<html lang>` is not written
   where there is no `document`.
 
+### Logic lifted out of the components (experimental)
+
+What the web components computed is in headless too, so a platform that draws
+its own components (React Native) reuses it rather than copying it; the web
+components import it back. Also **experimental** until `@jsudc/react-native`
+ships:
+
+- `useDataViewModel(props)`: everything `UdcDataView` computes before it
+  draws — describe and the live view, the state, the composed `filter` /
+  `baseFilter` / `unwindowedFilter`, `listSearch`, the paged `data`, the count
+  (`{ shown, total, pending, text }`), `resetKey`, `filtered` / `clearFilters`,
+  the folder navigation, the selection, the row actions, the resolved `chrome`,
+  the tabs and which are registered, `countMatches`. It takes the platform's
+  `t`, `tMaybe`, `locale`, `intlLocale`, `hasIcon(name)`, `confirm` and
+  `notify`; the schema editor is each platform's own (`schemaEditable`).
+- `useActionExecutor`: runs a bulk action on a selection (ids, or a filter with
+  `except_ids`) or a row action on a row, through the host's handler or the
+  server, asking with `confirm(request) => Promise<boolean>` and reporting with
+  `notify(notice)`; `useRowActions` is a renderer's `RowActions` over it.
+- The filter builder: the draft model (`treeToDraft`, `draftToTree`,
+  `opChoices`, `wrapInGroup`, `ungroup`, …), the words of a draft as tokens
+  (`filterWordTokens`: field, operator, value, connective, parenthesis, NOT,
+  each with its group), `opLabel`, `saysSomething`, `filterTextMessage`,
+  `useFilterMatchCount`, `defaultChipLabel`.
+- Cell editing (`editorKind`, `toEditorValue`, `fromEditorValue`, `sameValue`,
+  `fieldProblem`), `pageWindow`, `sparkValues` / `sparkGeometry` /
+  `headingDegrees`, `layoutColumnWidths` / `hiddenAtWidth` / `isFillWidth`,
+  `ageText` / `ttlText`, `blobUrl`, `prefillFromFilter`, `presetLabel`,
+  `busyMessage`, the tree's `withMoves`, the schema editor's `fieldForm`
+  helpers.
+- Lookups without JSX (`useLookupBatch`, `batchCovers`, `useLookupRows`,
+  `useLookupLabels`, `filterHref`, `UdcLinks`) and icon names (`iconNameOf`:
+  `lucide:<name>` → a name a platform maps to its own icon).
+
 Neither `@jsudc/react/headless` nor `@jsudc/react/i18n` reaches `react-dom`,
 `radix-ui`, `lucide-react` or a stylesheet, not even through a type import
 (`test/entries.test.ts`), and those three are optional peers.

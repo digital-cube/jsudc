@@ -1,5 +1,5 @@
-import { isBusy } from "@jsudc/core";
 import type { ToastInput } from "../ui-kit/types.js";
+import { busyMessage } from "./busyMessage.js";
 
 /**
  * The toast for a write the server refused with `busy` (@jsudc/core 0.7.0):
@@ -12,6 +12,5 @@ export function busyToast(
   err: unknown,
   t: (section: string, term: string) => string,
 ): ToastInput | null {
-  if (!isBusy(err)) return null;
-  return { variant: "warning", title: t("APP", "BUSY_TITLE"), description: t("APP", "BUSY_BODY") };
+  return busyMessage(err, t);
 }

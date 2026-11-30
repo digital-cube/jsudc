@@ -6,71 +6,16 @@ import { useUiKit } from "../ui-kit/context.js";
 
 export type CommitReason = "enter" | "tab" | "shift-tab" | "blur";
 
-export type EditorKind = "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "lookup";
+export {
+  type EditorKind,
+  type EditorRaw,
+  editorKind,
+  fromEditorValue,
+  sameValue,
+  toEditorValue,
+} from "./editing.js";
 
-/** What an editor commits: the input's text or checkbox state, or a picked lookup key (list). */
-export type EditorRaw = string | boolean | { picked: unknown };
-
-export function editorKind(def: FieldDef | undefined): EditorKind {
-  if (lookupOf(def)) return "lookup";
-  switch (def?.type) {
-    case "integer":
-    case "decimal":
-    case "year":
-    case "rating":
-      return "number";
-    case "bool":
-      return "checkbox";
-    case "date":
-      return "date";
-    case "datetime":
-      return "datetime";
-    case "enum":
-      return "select";
-    default:
-      return "text";
-  }
-}
-
-/** What the editor's input shows for a stored value. */
-export function toEditorValue(v: unknown, kind: EditorKind): string | boolean {
-  if (kind === "checkbox") return v === true;
-  if (v === null || v === undefined) return "";
-  if (kind === "datetime" && typeof v === "string") return v.slice(0, 16);
-  return String(v);
-}
-
-/**
- * The stored value for the editor's input, or `{error}` when the input
- * cannot be one (the server validates the rest: range, required, length).
- */
-export function fromEditorValue(
-  raw: EditorRaw,
-  kind: EditorKind,
-  def: FieldDef | undefined,
-): { value: unknown } | { error: string } {
-  if (typeof raw === "object") return { value: raw.picked };
-  if (kind === "checkbox") return { value: raw === true };
-  const s = String(raw);
-  if (s.trim() === "") return { value: null };
-  if (kind === "number") {
-    const n = Number(s);
-    if (!Number.isFinite(n)) return { error: "must be a number" };
-    if ((def?.type === "integer" || def?.type === "year") && !Number.isInteger(n)) {
-      return { error: "must be a whole number" };
-    }
-    return { value: n };
-  }
-  if (kind === "datetime") return { value: new Date(s).toISOString() };
-  return { value: s };
-}
-
-export function sameValue(a: unknown, b: unknown): boolean {
-  const norm = (v: unknown) => (v === undefined || v === "" ? null : v);
-  if (Array.isArray(a) || Array.isArray(b))
-    return JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
-  return norm(a) === norm(b);
-}
+import { type EditorRaw, editorKind, toEditorValue } from "./editing.js";
 
 /**
  * The input that replaces a cell while it is edited. Enter / blur commit,

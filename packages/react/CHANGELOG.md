@@ -49,6 +49,46 @@ nothing changes for a web host. Everything below is **experimental: it may chang
   live. `useUdcChanges` reports it as `fallbackPollMs`; `listPollInterval` (headless) is the
   rule.
 
+The logic the web components held, lifted into `@jsudc/react/headless` (React Native ticket 2,
+TCKHXQX3K3), so a native package reuses it instead of copying it. The web components import
+it back: nothing changes for a web host. Also **experimental** and marked `@experimental`:
+
+- Cell editing: `editorKind`, `toEditorValue`, `fromEditorValue`, `sameValue` (and the
+  `EditorKind` / `EditorRaw` types), `fieldProblem`; the pager's `pageWindow`;
+  `sparkValues`, `sparkGeometry`, `headingDegrees`; the column arithmetic
+  `layoutColumnWidths`, `hiddenAtWidth`, `isFillWidth` (not `usePaneWidth`).
+- The filter builder: `filterDraft.ts` as it is (`treeToDraft`, `draftToTree`, `opChoices`,
+  `wrapInGroup`, `ungroup`, `unfinishedCount`, …); the words of a draft as data,
+  `filterWordTokens(node, { words, t, intlLocale, top, all })`: the "Reads as" sentence and
+  the pills as tokens of a kind (`field`, `operator`, `value`, `connective`, `paren`, `not`)
+  with the group each is in and where a space goes, a lookup value with its keys; with
+  `opLabel`, `saysSomething`, `filterWordsText`; `filterTextMessage`;
+  `useFilterMatchCount` (the debounced "4 of 12 rows match" request) and `defaultChipLabel`.
+  The web's sentence and pills draw these tokens.
+- `ageText`, `ttlText`, `blobUrl`, `prefillFromFilter`, `presetLabel`, `busyMessage` (what
+  `busyToast` shows), the tree's `withMoves` and `Moved`; every helper of the schema
+  editor's `fieldForm.ts`.
+- Lookups without their JSX: `useLookupBatch`, `batchCovers`, `useLookupBatchContext`,
+  `LookupBatchContext`, `useLookupRows`, `useLookupLabels`, `filterHref` and the `UdcLinks`
+  type.
+- Icon names: `iconNameOf` (`lucide:<name>` and the legacy bare names to a name),
+  `bareIconName`, `registeredByName`; each platform maps the name to its own component.
+- `useDataViewModel(props)`: everything `UdcDataView` computes before it draws (describe and
+  the live view, the URL state, the composed `filter` / `baseFilter` / `unwindowedFilter`,
+  `listSearch`, the paged `data`, the count as `{ shown, total, pending, text }`, `resetKey`,
+  `filtered` and `clearFilters`, the folder navigation, the selection, the row actions, the
+  resolved `chrome`, the tabs with which are registered, `countMatches`). It takes `t`,
+  `tMaybe`, the locale, `hasIcon(name)`, `confirm` and `notify` as arguments; the schema
+  editor stays on the web (`schemaEditable` says whether the open tab offers it).
+  `UdcDataView` is its first consumer; `resolveChrome` and the chrome types moved with it.
+- The action executor, `useActionExecutor`: runs a bulk action on a selection (by ids, or by
+  filter with `except_ids`) or a row action on one row — the host's handler, `delete`, a
+  `set` patch or the server action — and reports through an injected
+  `confirm: (request) => Promise<boolean>` and `notify`. `useRowActions` builds a renderer's
+  `RowActions` over it, `rowActionHasIconBy` answers its icon split from `hasIcon(name)`.
+  `BulkBar` and `useRowActionRunner` call it with the kit's dialog and toast.
+- `Translate` / `TranslateMaybe`: the translator types these take (`useI18n().t`, `.tMaybe`).
+
 ### Changed
 
 - `react-dom`, `radix-ui` and `lucide-react` are optional peers (`peerDependenciesMeta`):
