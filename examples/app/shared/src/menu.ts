@@ -1,8 +1,19 @@
-import type { Row } from "@jsudc/core";
-import { i18nKey, storage } from "@jsudc/react";
+import {
+  type CollectionListing,
+  type Row,
+  SOURCE_GROUPS,
+  type SourceGroup,
+  sourceGroup,
+} from "@jsudc/core";
+import { getUdcStorage, i18nKey } from "@jsudc/react/headless";
+
+// A web-platform global both clients have (the browser; Expo on a phone), typed here: this
+// package compiles without the DOM library.
+declare const URLSearchParams: new (init?: string) => { get(name: string): string | null };
 
 /*
- * The sidebar's pure parts: the menu collection's flat rows (MENU_SCHEMA) as
+ * The menu's pure parts, shared by the web's sidebar and the phone's Browse tab
+ * (`@jsudc/shared/menu`): the menu collection's flat rows (MENU_SCHEMA) as
  * a tree, the label of a node, the leaf the current location activates and
  * the expand state kept in localStorage.
  */
@@ -131,9 +142,10 @@ export const MENU_EXPAND_KEY = "udc:menu:expanded";
 
 /** The ids the user has open; `null` before the first toggle (first visit). */
 export function loadMenuExpanded(): string[] | null {
-  const raw = storage.get(MENU_EXPAND_KEY);
-  if (!raw) return null;
   try {
+    // The storage in effect: localStorage on the web, the hydrated AsyncStorage on a phone.
+    const raw = getUdcStorage().get(MENU_EXPAND_KEY);
+    if (!raw) return null;
     const v: unknown = JSON.parse(raw);
     return Array.isArray(v) ? v.filter((i): i is string => typeof i === "string") : null;
   } catch {
@@ -142,7 +154,11 @@ export function loadMenuExpanded(): string[] | null {
 }
 
 export function saveMenuExpanded(ids: readonly string[]): void {
-  storage.set(MENU_EXPAND_KEY, JSON.stringify(ids));
+  try {
+    getUdcStorage().set(MENU_EXPAND_KEY, JSON.stringify(ids));
+  } catch {
+    // Not persisted; the state on screen still applies.
+  }
 }
 
 /** `open` with every id of `add` in it, in order, without duplicates; the same array when nothing is new. */
@@ -162,4 +178,33 @@ export function visibleItems(items: readonly MenuItem[], open: ReadonlySet<strin
   };
   walk(items);
   return out;
+}
+
+// the grouped list, when the server has no menu collection ---------------------------------
+
+/** The `APP` term that names a group. */
+export const GROUP_LABEL: Record<SourceGroup, string> = {
+  database: "GROUP_DATABASE",
+  files: "GROUP_FILES",
+  internet: "GROUP_INTERNET",
+};
+
+export interface SidebarGroup {
+  group: SourceGroup;
+  collections: CollectionListing[];
+}
+
+/**
+ * The collections by group (database, files, internet, in that order),
+ * each in server order; a group without collections is left out. A listing
+ * without `group` is placed by its `source_kind`, without either it is a
+ * database one.
+ */
+export function groupCollections(collections: readonly CollectionListing[]): SidebarGroup[] {
+  const groupOf = (c: CollectionListing): SourceGroup =>
+    c.group ?? sourceGroup(c.source_kind ?? "postgres_jsonb");
+  return SOURCE_GROUPS.map((group) => ({
+    group,
+    collections: collections.filter((c) => groupOf(c) === group),
+  })).filter((g) => g.collections.length > 0);
 }

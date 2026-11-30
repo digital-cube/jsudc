@@ -12,10 +12,10 @@ import {
 } from "@jsudc/react";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { Spinner, Toaster, TooltipProvider } from "@jsudc/react/ui";
+import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
-import { EXAMPLE_MESSAGES } from "./i18n/messages";
 import { EXAMPLE_ICONS } from "./icons";
 import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";

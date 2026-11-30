@@ -1,8 +1,8 @@
 import type { Row } from "@jsudc/core";
 import { type CellProps, cellComponent, UdcI18nProvider } from "@jsudc/react";
+import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { EXAMPLE_MESSAGES } from "../src/i18n/messages";
 import { EXAMPLE_CELLS, UnreadDotCell } from "../src/mail/cells";
 import {
   DEMO_USER_HEADER,

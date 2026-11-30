@@ -1,6 +1,7 @@
-import { type CollectionListing, SOURCE_GROUPS, type SourceGroup, sourceGroup } from "@jsudc/core";
+import type { SourceGroup } from "@jsudc/core";
 import { cn, type Locale, useI18n, useTheme, useUdcCollections } from "@jsudc/react";
 import { Button, Segmented, Skeleton, Tip } from "@jsudc/react/ui";
+import { GROUP_LABEL, groupCollections } from "@jsudc/shared/menu";
 import {
   Activity,
   Building2,
@@ -47,31 +48,8 @@ export const GROUP_ICONS: Record<SourceGroup, LucideIcon> = {
   internet: Globe,
 };
 
-const GROUP_LABEL: Record<SourceGroup, string> = {
-  database: "GROUP_DATABASE",
-  files: "GROUP_FILES",
-  internet: "GROUP_INTERNET",
-};
-
-export interface SidebarGroup {
-  group: SourceGroup;
-  collections: CollectionListing[];
-}
-
-/**
- * The collections by group (database, files, internet, in that order),
- * each in server order; a group without collections is left out. A listing
- * without `group` is placed by its `source_kind`, without either it is a
- * database one.
- */
-export function groupCollections(collections: readonly CollectionListing[]): SidebarGroup[] {
-  const groupOf = (c: CollectionListing): SourceGroup =>
-    c.group ?? sourceGroup(c.source_kind ?? "postgres_jsonb");
-  return SOURCE_GROUPS.map((group) => ({
-    group,
-    collections: collections.filter((c) => groupOf(c) === group),
-  })).filter((g) => g.collections.length > 0);
-}
+// The grouping is the shared menu model's (the phone's Browse tab draws the same groups).
+export { GROUP_LABEL, groupCollections, type SidebarGroup } from "@jsudc/shared/menu";
 
 export function AppShell() {
   useBrandFromUrl();

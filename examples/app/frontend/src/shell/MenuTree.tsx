@@ -1,9 +1,6 @@
 import type { CollectionListing } from "@jsudc/core";
 import { cn, resolveIcon, useI18n, useUdcAllRows } from "@jsudc/react";
 import { Skeleton } from "@jsudc/react/ui";
-import { ChevronRight } from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router";
 import {
   activeLeaf,
   buildMenu,
@@ -12,7 +9,10 @@ import {
   menuLabel,
   saveMenuExpanded,
   withOpen,
-} from "./menu";
+} from "@jsudc/shared/menu";
+import { ChevronRight } from "lucide-react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router";
 
 /** The collection the sidebar is drawn from; another deployment may name its own. */
 export const MENU_COLLECTION = import.meta.env.VITE_MENU_COLLECTION?.trim() || "menu";

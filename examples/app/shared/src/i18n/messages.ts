@@ -1,7 +1,8 @@
-import type { Messages } from "@jsudc/react";
+import type { Messages } from "@jsudc/react/i18n";
 
 /**
- * The example's strings, layered over the library's dictionary through
+ * The example's strings, one copy for both clients (the web app and the Expo app import it from
+ * `@jsudc/shared/messages`), layered over the library's dictionary through
  * `<UdcI18nProvider messages>`: the shell's own `APP` terms (name, menu,
  * language, theme and timezone pickers), `COLLECTIONS` (the sidebar names),
  * `ABOUT`, `MENU`, and per collection `TBL_<COLLECTION>` (field labels,
@@ -177,6 +178,121 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     EXAMPLES: { en: "Examples", sr: "Primeri" },
     MENU: { en: "Menu", sr: "Meni" },
     ABOUT: { en: "About", sr: "O aplikaciji" },
+  },
+  // The Expo app (mobile/): its tabs, Settings, the placeholders of later tickets, the device
+  // smoke test and the kit gallery.
+  MOBILE: {
+    TAB_BROWSE: { en: "Browse", sr: "Pregled", de: "Durchsuchen", it: "Sfoglia" },
+    TAB_MAIL: { en: "Mail", sr: "Pošta", de: "Mail", it: "Posta" },
+    TAB_SETTINGS: { en: "Settings", sr: "Podešavanja", de: "Einstellungen", it: "Impostazioni" },
+    LANGUAGE: { en: "Language", sr: "Jezik", de: "Sprache", it: "Lingua" },
+    THEME: { en: "Theme", sr: "Tema", de: "Design", it: "Tema" },
+    THEME_SYSTEM: { en: "System", sr: "Sistemska", de: "System", it: "Sistema" },
+    THEME_LIGHT: { en: "Light", sr: "Svetla", de: "Hell", it: "Chiaro" },
+    THEME_DARK: { en: "Dark", sr: "Tamna", de: "Dunkel", it: "Scuro" },
+    DEMO_USER: { en: "Demo user", sr: "Demo korisnik", de: "Demo-Benutzer", it: "Utente demo" },
+    BACKEND: { en: "Backend", sr: "Bekend", de: "Backend", it: "Backend" },
+    BACKEND_URL: {
+      en: "Backend URL",
+      sr: "Adresa bekenda",
+      de: "Backend-URL",
+      it: "URL del backend",
+    },
+    BACKEND_APPLY: { en: "Apply", sr: "Primeni", de: "Übernehmen", it: "Applica" },
+    BACKEND_RESET: { en: "Default", sr: "Podrazumevana", de: "Standard", it: "Predefinito" },
+    BACKEND_DEFAULT: {
+      en: "Default: {url}",
+      sr: "Podrazumevano: {url}",
+      de: "Standard: {url}",
+      it: "Predefinito: {url}",
+    },
+    DEVICE: { en: "Device", sr: "Uređaj", de: "Gerät", it: "Dispositivo" },
+    SMOKE: {
+      en: "Device smoke test",
+      sr: "Test uređaja",
+      de: "Geräte-Schnelltest",
+      it: "Test del dispositivo",
+    },
+    SMOKE_ALL_PASSED: {
+      en: "All {n} checks passed",
+      sr: "Svih {n} provera prošlo",
+      de: "Alle {n} Prüfungen bestanden",
+      it: "Tutti i {n} controlli superati",
+    },
+    SMOKE_FAILED: {
+      en: "{failed} of {n} checks failed",
+      sr: "{failed} od {n} provera palo",
+      de: "{failed} von {n} Prüfungen fehlgeschlagen",
+      it: "{failed} di {n} controlli falliti",
+    },
+    SMOKE_RUN_AGAIN: {
+      en: "Run again",
+      sr: "Pokreni ponovo",
+      de: "Erneut ausführen",
+      it: "Esegui di nuovo",
+    },
+    GALLERY: { en: "Kit gallery", sr: "Galerija kita", de: "Kit-Galerie", it: "Galleria del kit" },
+    GALLERY_HINT: {
+      en: "The primitives of @jsudc/react-native",
+      sr: "Primitivi paketa @jsudc/react-native",
+      de: "Die Bausteine von @jsudc/react-native",
+      it: "I componenti di @jsudc/react-native",
+    },
+    NO_MENU: {
+      en: "This server has no menu collection: its collections, by group.",
+      sr: "Server nema kolekciju menija: njegove kolekcije, po grupama.",
+      de: "Dieser Server hat keine Menü-Sammlung: seine Sammlungen nach Gruppe.",
+      it: "Questo server non ha una collezione menu: le sue collezioni, per gruppo.",
+    },
+    LOAD_FAILED: {
+      en: "Could not reach {url}",
+      sr: "Nije moguće doći do {url}",
+      de: "{url} ist nicht erreichbar",
+      it: "Impossibile raggiungere {url}",
+    },
+    RETRY: { en: "Try again", sr: "Pokušaj ponovo", de: "Erneut versuchen", it: "Riprova" },
+    NO_ROUTE: {
+      en: "No screen for {url} on the phone",
+      sr: "Za {url} nema ekrana na telefonu",
+      de: "Kein Bildschirm für {url} auf dem Telefon",
+      it: "Nessuna schermata per {url} sul telefono",
+    },
+    COLLECTION_TAB: {
+      en: "Tab: {tab}",
+      sr: "Kartica: {tab}",
+      de: "Tab: {tab}",
+      it: "Scheda: {tab}",
+    },
+    COLLECTION_DEFAULT_TAB: {
+      en: "Tab: the view's default",
+      sr: "Kartica: podrazumevana iz prikaza",
+      de: "Tab: der Standard der Ansicht",
+      it: "Scheda: quella predefinita della vista",
+    },
+    COLLECTION_SOON: {
+      en: "The data view of this collection comes with the next ticket (React Native 5/19).",
+      sr: "Prikaz podataka ove kolekcije stiže sa sledećim tiketom (React Native 5/19).",
+      de: "Die Datenansicht dieser Sammlung kommt mit dem nächsten Ticket (React Native 5/19).",
+      it: "La vista dati di questa collezione arriva con il prossimo ticket (React Native 5/19).",
+    },
+    MAIL_SOON: {
+      en: "The mailbox (folders, the message list, the message) comes with React Native 18/19.",
+      sr: "Poštansko sanduče (folderi, lista poruka, poruka) stiže sa React Native 18/19.",
+      de: "Das Postfach (Ordner, Nachrichtenliste, Nachricht) kommt mit React Native 18/19.",
+      it: "La casella di posta (cartelle, elenco dei messaggi, messaggio) arriva con React Native 18/19.",
+    },
+    SCREEN_SOON: {
+      en: "This screen comes with React Native 18/19.",
+      sr: "Ovaj ekran stiže sa React Native 18/19.",
+      de: "Dieser Bildschirm kommt mit React Native 18/19.",
+      it: "Questa schermata arriva con React Native 18/19.",
+    },
+    ABOUT_APP: {
+      en: "About this app",
+      sr: "O aplikaciji",
+      de: "Über diese App",
+      it: "Informazioni sull'app",
+    },
   },
   TBL_MAIL_MESSAGES: {
     __DESCRIPTION: {
