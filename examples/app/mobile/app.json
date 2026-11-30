@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "jsudc",
+    "slug": "jsudc-mobile",
+    "scheme": "jsudc",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "dev.jsudc.mobile",
+      "edgeToEdgeEnabled": true
+    },
+    "ios": {
+      "bundleIdentifier": "dev.jsudc.mobile",
+      "supportsTablet": true
+    },
+    "plugins": ["expo-router", "expo-dev-client"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

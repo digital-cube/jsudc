@@ -1,0 +1,25 @@
+# The device smoke test (spec 2026-11-30 §7.2): every web-platform global headless relies on,
+# exercised on the emulator. All green, or the flow fails with the red lines on screen.
+appId: dev.jsudc.mobile
+name: smoke
+tags: [device]
+---
+- runFlow: common/launch.yaml
+- runFlow: common/tab-settings.yaml
+- scrollUntilVisible:
+    element:
+      id: open-smoke
+    direction: DOWN
+- tapOn:
+    id: open-smoke
+- extendedWaitUntil:
+    visible:
+      id: smoke
+    timeout: 20000
+- takeScreenshot: smoke
+- assertVisible:
+    id: smoke-all-passed
+- assertNotVisible:
+    id: smoke-failed
+- assertNotVisible:
+    id: smoke-fail

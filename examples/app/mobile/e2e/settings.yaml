@@ -1,0 +1,49 @@
+# Settings: the demo user, language and theme switches, the backend URL, and the kit gallery,
+# with the screenshots the ticket carries (Settings light and dark, the gallery).
+appId: dev.jsudc.mobile
+name: settings
+tags: [settings]
+---
+- runFlow: common/launch.yaml
+- runFlow: common/tab-settings.yaml
+- assertVisible: { id: demo-user-ana, selected: true }
+- assertVisible: { id: locale-en, selected: true }
+- assertVisible: { id: backend-url }
+
+# Theme: light, then dark; each one a screenshot.
+- tapOn: { id: scheme-light }
+- assertVisible: { id: scheme-light, selected: true }
+- takeScreenshot: settings-light
+- tapOn: { id: scheme-dark }
+- assertVisible: { id: scheme-dark, selected: true }
+- takeScreenshot: settings-dark
+- tapOn: { id: scheme-light }
+
+# The demo user: a switch holds, and survives the round trip to Browse.
+- tapOn: { id: demo-user-marko }
+- runFlow: common/tab-browse.yaml
+- assertVisible: { id: menu-tree }
+- runFlow: common/tab-settings.yaml
+- assertVisible: { id: demo-user-marko, selected: true }
+- assertVisible: { id: demo-user-ana, selected: false }
+- tapOn: { id: demo-user-ana }
+
+# The kit gallery.
+- scrollUntilVisible:
+    element: { id: open-gallery }
+    direction: DOWN
+- tapOn: { id: open-gallery }
+- assertVisible: { id: gallery }
+- assertVisible: { id: kit-button }
+- takeScreenshot: gallery
+- scrollUntilVisible:
+    element: { id: kit-toast }
+    direction: DOWN
+- tapOn: { id: kit-toast }
+- assertVisible: "Saved"
+- scrollUntilVisible:
+    element: "Spinner · Skeleton"
+    direction: DOWN
+- takeScreenshot: gallery-bottom
+- back
+- tapOn: { id: scheme-system }

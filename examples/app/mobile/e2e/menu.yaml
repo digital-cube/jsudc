@@ -1,0 +1,128 @@
+# The phone's menu.cy.ts: Browse draws the menu collection.
+#
+# Covered: the seven roots with their icons, in order; COLLECTIONS lists the registry's
+# collections under DATABASE / FILES / INTERNET; a leaf opens its collection; a VIEWS leaf opens
+# its collection on its tab; switching to SR translates the labels; a restart keeps the expansion.
+# Not here: the lit active leaf and aria-current (the phone has no sidebar beside the page), the
+# keyboard titles, `/udc/menu` as data (the data view, React Native 5/19 and on).
+appId: dev.jsudc.mobile
+name: menu
+tags: [browse]
+---
+- runFlow: common/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: menu-tree
+    timeout: 30000
+
+# HOME / COLLECTIONS / VIEWS / DOCS / EXAMPLES / MENU / ABOUT, in that order, each with its icon.
+- assertVisible: { id: menu-HOME, text: "Home" }
+- assertVisible: { id: menu-COLLECTIONS, below: { id: menu-HOME } }
+- assertVisible: { id: menu-VIEWS, below: { id: menu-COLLECTIONS } }
+- assertVisible: { id: menu-DOCS, below: { id: menu-VIEWS } }
+- assertVisible: { id: menu-EXAMPLES, below: { id: menu-DOCS } }
+- assertVisible: { id: menu-MENU, below: { id: menu-EXAMPLES } }
+- assertVisible: { id: menu-ABOUT, text: "About", below: { id: menu-MENU } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-HOME } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-COLLECTIONS } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-VIEWS } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-DOCS } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-EXAMPLES } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-MENU } }
+- assertVisible: { id: menu-icon, childOf: { id: menu-ABOUT } }
+- takeScreenshot: browse-roots
+
+# COLLECTIONS lists the registry's collections under DATABASE / FILES / INTERNET.
+- assertNotVisible: { id: menu-DATABASE }
+- tapOn: { id: menu-COLLECTIONS }
+- assertVisible: { id: menu-DATABASE, text: "Database" }
+- assertVisible: { id: menu-FILES, below: { id: menu-DATABASE } }
+- assertVisible: { id: menu-INTERNET, below: { id: menu-FILES } }
+- tapOn: { id: menu-DATABASE }
+- assertVisible: { id: nav-appointments, below: { id: menu-DATABASE } }
+- assertVisible: { id: nav-companies, below: { id: nav-appointments } }
+- takeScreenshot: browse-collections
+- scrollUntilVisible:
+    element: { id: nav-tickets }
+    direction: DOWN
+- assertVisible: { id: nav-tickets, text: "Tickets" }
+- scrollUntilVisible:
+    element: { id: menu-DATABASE }
+    direction: UP
+- tapOn: { id: menu-DATABASE }
+- tapOn: { id: menu-FILES }
+- assertVisible: { id: nav-files, below: { id: menu-FILES }, above: { id: menu-INTERNET } }
+- assertVisible: { id: nav-menu, below: { id: menu-FILES }, above: { id: menu-INTERNET } }
+- tapOn: { id: menu-INTERNET }
+- scrollUntilVisible:
+    element: { id: nav-quakes }
+    direction: DOWN
+- assertVisible: { id: nav-quakes, text: "Earthquakes", below: { id: menu-INTERNET } }
+- scrollUntilVisible:
+    element: { id: nav-repos }
+    direction: DOWN
+- assertVisible: { id: nav-repos, below: { id: menu-INTERNET } }
+- takeScreenshot: browse-groups
+
+# A collection leaf opens the collection screen (a placeholder until the data view).
+- scrollUntilVisible:
+    element: { id: menu-DATABASE }
+    direction: UP
+- tapOn: { id: menu-DATABASE }
+- tapOn: { id: nav-companies }
+- assertVisible: { id: collection-companies }
+- assertVisible: "/udc/companies"
+- back
+- assertVisible: { id: menu-tree }
+
+# Tickets under VIEWS opens the tickets on the kanban tab.
+- scrollUntilVisible:
+    element: { id: menu-VIEWS }
+    direction: DOWN
+- tapOn: { id: menu-VIEWS }
+- scrollUntilVisible:
+    element: { id: menu-TICKETS_KANBAN }
+    direction: DOWN
+- tapOn: { id: menu-TICKETS_KANBAN, text: "Tickets board" }
+- assertVisible: { id: collection-tickets }
+- assertVisible: "Tab: kanban"
+- back
+
+# Switching to SR translates the labels.
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-sr }
+- runFlow: common/tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-HOME }
+    direction: UP
+- assertVisible: { id: menu-HOME, text: "Početna" }
+- assertVisible: { id: menu-COLLECTIONS, text: "Kolekcije" }
+- assertVisible: { id: menu-DATABASE, text: "Baza" }
+- assertVisible: { id: nav-companies, text: "Preduzeća" }
+- scrollUntilVisible:
+    element: { id: menu-VIEWS }
+    direction: DOWN
+- assertVisible: { id: menu-VIEWS, text: "Prikazi" }
+- scrollUntilVisible:
+    element: { id: menu-ABOUT }
+    direction: DOWN
+- assertVisible: { id: menu-ABOUT, text: "O aplikaciji" }
+- takeScreenshot: browse-sr
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-en }
+- runFlow: common/tab-browse.yaml
+
+# A restart keeps the expansion (udc:menu:expanded) and the language.
+- runFlow: common/relaunch.yaml
+- extendedWaitUntil:
+    visible: { id: menu-tree }
+    timeout: 30000
+- assertVisible: { id: menu-DATABASE }
+- assertVisible: { id: menu-HOME, text: "Home" }
+- scrollUntilVisible:
+    element: { id: menu-TICKETS_KANBAN }
+    direction: DOWN
+- assertVisible: { id: menu-TICKETS_KANBAN }
+- scrollUntilVisible:
+    element: { id: nav-quakes }
+    direction: DOWN

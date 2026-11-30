@@ -1,0 +1,13 @@
+# The Browse tab, and its screen on show: a tap that lands while an overlay closes is tried again.
+appId: dev.jsudc.mobile
+---
+- tapOn: { id: tab-browse }
+- runFlow:
+    when:
+      notVisible: { id: browse }
+    commands:
+      - waitForAnimationToEnd
+      - tapOn: { id: tab-browse }
+- extendedWaitUntil:
+    visible: { id: browse }
+    timeout: 15000

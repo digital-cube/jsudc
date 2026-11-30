@@ -1,0 +1,13 @@
+# The Settings tab, and its screen on show: a tap that lands while an overlay closes is tried again.
+appId: dev.jsudc.mobile
+---
+- tapOn: { id: tab-settings }
+- runFlow:
+    when:
+      notVisible: { id: settings }
+    commands:
+      - waitForAnimationToEnd
+      - tapOn: { id: tab-settings }
+- extendedWaitUntil:
+    visible: { id: settings }
+    timeout: 15000

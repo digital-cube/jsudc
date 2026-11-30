@@ -1,0 +1,15 @@
+# What may sit over the app on the emulator: System UI's "isn't responding" dialog (a software
+# GPU is slow) and the dev client's menu, which it opens on a first launch.
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      visible: "System UI isn't responding"
+    commands:
+      - tapOn: "Wait"
+- runFlow:
+    when:
+      visible: "Toggle performance monitor"
+    commands:
+      - back
+      - waitForAnimationToEnd

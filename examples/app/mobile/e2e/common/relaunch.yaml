@@ -1,0 +1,14 @@
+# The app stopped and started again, keeping its data: what a restart keeps.
+appId: dev.jsudc.mobile
+---
+- stopApp
+- openLink:
+    link: "jsudc://expo-development-client/?url=${METRO_URL}&disableOnboarding=1"
+- runFlow:
+    file: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: tab-browse
+    timeout: 240000
+- runFlow:
+    file: dismiss.yaml

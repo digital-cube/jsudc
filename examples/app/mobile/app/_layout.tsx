@@ -1,0 +1,111 @@
+import { createUdcQueryClient, setUdcStorage } from "@jsudc/react/headless";
+import {
+  createAsyncStorageUdcStorage,
+  createNativeUdcClient,
+  UdcProvider,
+  useI18n,
+  useUdcTheme,
+} from "@jsudc/react-native";
+import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { EXAMPLE_ICONS } from "../src/icons";
+import { demoUserHeaders, initSession, subscribeSession, useBackendUrl } from "../src/session";
+
+/*
+ * The root: the preferences (AsyncStorage) are read before anything else, then the session (demo
+ * user, backend URL), then the providers of @jsudc/react-native with the example's dictionary
+ * and icons, and the stack: the tabs, the collection screen, the smoke test, the kit gallery.
+ */
+
+const storage = createAsyncStorageUdcStorage();
+
+export default function RootLayout() {
+  const [ready, setReady] = useState(storage.hydrated);
+  useEffect(() => {
+    if (ready) return;
+    void storage.hydrate().then(() => {
+      setUdcStorage(storage);
+      initSession();
+      setReady(true);
+    });
+  }, [ready]);
+  if (!ready) return null;
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <Providers>
+          <Navigation />
+        </Providers>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function Providers({ children }: { children: ReactNode }) {
+  const backendUrl = useBackendUrl();
+  // A new origin is a new client; the headers function reads the demo user per request.
+  const client = useMemo(
+    () => createNativeUdcClient({ httpUrl: backendUrl, headers: demoUserHeaders }),
+    [backendUrl],
+  );
+  const [queryClient] = useState(() => createUdcQueryClient());
+  // Another user, or another backend: every cached answer was someone else's.
+  useEffect(() => subscribeSession(() => void queryClient.resetQueries()), [queryClient]);
+  return (
+    <UdcProvider
+      client={client}
+      storage={storage}
+      queryClient={queryClient}
+      icons={EXAMPLE_ICONS}
+      i18n={{ messages: EXAMPLE_MESSAGES }}
+    >
+      {children}
+    </UdcProvider>
+  );
+}
+
+function Navigation() {
+  const theme = useUdcTheme();
+  const { t } = useI18n();
+  const c = theme.colors;
+  const navTheme = useMemo(() => {
+    const base = theme.dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: theme.dark,
+      colors: {
+        ...base.colors,
+        primary: c.primary,
+        background: c.background,
+        card: c.surface,
+        text: c.foreground,
+        border: c.border,
+        notification: c.semDanger,
+      },
+    };
+  }, [theme, c]);
+  return (
+    <ThemeProvider value={navTheme}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.surface },
+          headerTintColor: c.foreground,
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="udc/[collection]" options={{ title: "" }} />
+        <Stack.Screen name="smoke" options={{ title: t("MOBILE", "SMOKE") }} />
+        <Stack.Screen name="gallery" options={{ title: t("MOBILE", "GALLERY") }} />
+        <Stack.Screen name="examples" options={{ title: t("MENU", "EXAMPLES") }} />
+        <Stack.Screen name="about" options={{ title: t("MENU", "ABOUT") }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}

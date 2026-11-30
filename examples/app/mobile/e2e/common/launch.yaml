@@ -1,0 +1,24 @@
+# The app from a clean state, on the Metro the run started: the dev client opens the bundle at
+# ${METRO_URL} (adb reverse makes it localhost on the device). The first bundle can take minutes.
+appId: dev.jsudc.mobile
+---
+# The deep link launches the app itself: sent right after a cold `launchApp`, it reaches the dev
+# launcher before it is ready and is dropped.
+- stopApp
+- clearState
+- openLink:
+    link: "jsudc://expo-development-client/?url=${METRO_URL}&disableOnboarding=1"
+- runFlow:
+    file: dismiss.yaml
+# On the first launch after a cleared state the dev client opens its menu over the app once the
+# bundle has loaded; it hides the tab bar from Maestro until it is closed.
+- extendedWaitUntil:
+    visible: "Toggle performance monitor"
+    timeout: 240000
+    optional: true
+- runFlow:
+    file: dismiss.yaml
+- extendedWaitUntil:
+    visible:
+      id: tab-browse
+    timeout: 60000

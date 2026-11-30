@@ -144,14 +144,16 @@ repository; that history is in its git log and in each library's repository.
 ## Layout
 
 ```
-shared/              @jsudc/shared: the mailbox's host actions (defineHostAction), imported by both sides
+shared/              @jsudc/shared: the mailbox's host actions (defineHostAction), imported by both sides;
+                     the clients' dictionary (/messages) and the menu model (/menu)
 backend/             the example server: the demo collections (backend/collections), their eight
                      jsonb tables and the three mailbox tables (src/db/schema.ts), drizzle
                      migrations (drizzle/), the generators (scripts/), the seed CLI, the
                      mailbox's context, scope, sources and host actions (src/mail)
 frontend/            the example app (React 19 + Vite): the shell (menu, pickers, about page),
-                     routes, the /mail screen (src/mail) and the demo dictionary (src/i18n),
-                     around @jsudc/react
+                     routes and the /mail screen (src/mail), around @jsudc/react
+mobile/              the Expo app (@jsudc/mobile) over @jsudc/react-native: Browse, Mail, Settings,
+                     its emulator scripts and Maestro flows (npm run e2e:mobile); see mobile/README.md
 scripts/e2e.mjs      the Cypress run, end to end
 deploy/              the stage dev stack on examples.stage.jsudc.dev (nginx vhost, systemd unit, deploy.sh)
 docs/                design, plans and the two-minute demo script (docs/demo.md)
@@ -316,9 +318,10 @@ Only POSTs under `/udc` are proxied (`GET /udc/<collection>` is an app route),
 plus two GETs: the file preview `/udc/files/blob` and the change feed `/udc/changes`.
 
 `frontend/src/`: `main.tsx`, `App.tsx` (providers and routes), `shell/` (AppShell,
-MenuTree, TimezonePicker, AboutPage) and `i18n/messages.ts`, the example's strings
-(`COLLECTIONS`, `ABOUT`, `MENU`, `TBL_<collection>`, the shell's own `APP` terms),
-passed to `<UdcI18nProvider messages>`. Vite and `tsc` resolve `@jsudc/core` and
+MenuTree, TimezonePicker, AboutPage). The example's strings (`COLLECTIONS`, `ABOUT`,
+`MENU`, `TBL_<collection>`, the shell's own `APP` terms) and the menu model live in
+`shared/src` (`@jsudc/shared/messages`, `@jsudc/shared/menu`), one copy for the web and
+the Expo app (`mobile/`); the strings are passed to `<UdcI18nProvider messages>`. Vite and `tsc` resolve `@jsudc/core` and
 `@jsudc/react` to their installed `dist` (see above); `src/index.css` runs Tailwind over
 the shell and the library's `dist` with `@jsudc/react/tokens.css`.
 

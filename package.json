@@ -11,6 +11,7 @@
     "examples/app/shared",
     "examples/app/backend",
     "examples/app/frontend",
+    "examples/app/mobile",
     "website"
   ],
   "scripts": {
@@ -28,10 +29,14 @@
     "dev": "concurrently -k -n backend,web -c blue,magenta \"npm run dev -w @jsudc/backend\" \"npm run dev -w @jsudc/frontend\"",
     "dev:backend": "npm run dev -w @jsudc/backend",
     "dev:web": "npm run dev -w @jsudc/frontend",
+    "dev:mobile": "npm run dev -w @jsudc/mobile",
+    "android": "npm run android -w @jsudc/mobile",
+    "ios": "npm run ios -w @jsudc/mobile",
     "dev:website": "npm run dev -w jsudc-website",
     "db:setup": "npm run db:create -w @jsudc/backend && npm run db:migrate -w @jsudc/backend && npm run db:migrate:test -w @jsudc/backend",
     "seed": "npm run seed -w @jsudc/backend --",
-    "e2e": "node examples/app/scripts/e2e.mjs"
+    "e2e": "node examples/app/scripts/e2e.mjs",
+    "e2e:mobile": "node examples/app/mobile/scripts/e2e.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",

@@ -1,0 +1,10 @@
+# Maestro, the phone's end-to-end proof (spec 2026-11-30 §9.5). `npm run e2e:mobile` runs this
+# folder against a reseeded test backend; each flow saves its screenshots under the run's output.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - smoke
+    - menu
+    - settings
