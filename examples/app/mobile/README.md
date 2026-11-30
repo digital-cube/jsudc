@@ -13,8 +13,11 @@ What is here today (React Native 4/19):
   collection on the server, the collections by group. A leaf's `url` maps to a route:
   `/udc/<c>?tab=…` opens the collection screen with those parameters, `/mail` the Mail tab,
   `/examples` and `/about` their screens, `/` the first collection.
-- **Collection** (`/udc/[collection]`): a placeholder naming the collection and its tab, until
-  the data view (ticket 5).
+- **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with the
+  renderers that exist so far (cards; the others arrive one ticket each), the route's other
+  parameters as its `initialParams`, and `defaultRenderer` cards under 600 dp when the view's
+  default is the table. The example's own cell (`unread_dot`, `src/cells.tsx`) is registered
+  through `UdcProvider cells`.
 - **Mail**: a placeholder (ticket 18).
 - **Settings**: demo user (Ana / Marko / Jelena / Nobody, sent as `x-demo-user`; a switch resets
   the queries), language (en, sr, de, it), theme (system / light / dark), backend URL, the
@@ -29,7 +32,7 @@ The dictionary is the web's, one copy: `@jsudc/shared/messages`.
 app/                 Expo Router screens: (tabs)/ Browse, Mail, Settings; udc/[collection];
                      smoke, gallery, examples, about
 src/                 session (demo user, backend URL), routes (menu url → route), browse/, ui
-e2e/                 Maestro flows (smoke, menu, settings) and common/ subflows
+e2e/                 Maestro flows (smoke, menu, settings, cards), common/ subflows, scripts/ (backend totals)
 scripts/android.sh   the emulator and the APK: avd, boot, stop, status, build, install, open,
                      reverse, screenshot
 scripts/e2e.mjs      npm run e2e:mobile
@@ -132,6 +135,7 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `smoke.yaml` | the device smoke test is all green |
 | `menu.yaml` | the phone's `menu.cy.ts`: the seven roots with icons in order, COLLECTIONS by group, a leaf opens its collection, a VIEWS leaf its tab, SR labels, a restart keeps the expansion |
 | `settings.yaml` | demo user, theme light / dark, the kit gallery and a toast |
+| `cards.yaml` | the phone's `cards.cy.ts` and the shell parts of `table.cy.ts`: 50 cards with the title and the five meta fields; search narrows the cards and the count is the server's (`scripts/total.js` asks the backend, as the web asks `/udc/list`); chip `active = false` and its ×; the employees range chip; the sort sheet; pages mode with the pager and page 3, back to infinite and scrolling loads more; SR and German chrome; dark mode over a restart; repos (avatars, topic badges), boards and flights (metric, sparkline) as cards; `/` opens the first collection |
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.

@@ -2,16 +2,19 @@ import { createUdcQueryClient, setUdcStorage } from "@jsudc/react/headless";
 import {
   createAsyncStorageUdcStorage,
   createNativeUdcClient,
+  createRendererRegistry,
   UdcProvider,
   useI18n,
   useUdcTheme,
 } from "@jsudc/react-native";
+import { cardsRenderer } from "@jsudc/react-native/cards";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { EXAMPLE_CELLS } from "../src/cells";
 import { EXAMPLE_ICONS } from "../src/icons";
 import { demoUserHeaders, initSession, subscribeSession, useBackendUrl } from "../src/session";
 
@@ -22,6 +25,9 @@ import { demoUserHeaders, initSession, subscribeSession, useBackendUrl } from ".
  */
 
 const storage = createAsyncStorageUdcStorage();
+
+/** The renderers of the collection screen; each arrives with its ticket (table, kanban, …). */
+const RENDERERS = createRendererRegistry(cardsRenderer);
 
 export default function RootLayout() {
   const [ready, setReady] = useState(storage.hydrated);
@@ -60,6 +66,8 @@ function Providers({ children }: { children: ReactNode }) {
       client={client}
       storage={storage}
       queryClient={queryClient}
+      renderers={RENDERERS}
+      cells={EXAMPLE_CELLS}
       icons={EXAMPLE_ICONS}
       i18n={{ messages: EXAMPLE_MESSAGES }}
     >

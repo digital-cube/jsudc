@@ -17,7 +17,14 @@
  * environment, else backend/.env, else the backend's default.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -245,6 +252,9 @@ async function main() {
         join(OUT, "maestro"),
         "-e",
         `METRO_URL=${encodeURIComponent(metroUrl)}`,
+        // The flows' scripts ask the backend for the totals a count must show.
+        "-e",
+        `BACKEND_URL=${backendUrl}`,
       ],
       {
         cwd: work,

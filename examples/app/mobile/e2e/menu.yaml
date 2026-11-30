@@ -4,7 +4,7 @@
 # collections under DATABASE / FILES / INTERNET; a leaf opens its collection; a VIEWS leaf opens
 # its collection on its tab; switching to SR translates the labels; a restart keeps the expansion.
 # Not here: the lit active leaf and aria-current (the phone has no sidebar beside the page), the
-# keyboard titles, `/udc/menu` as data (the data view, React Native 5/19 and on).
+# keyboard titles, `/udc/menu` as data (its tree renderer, React Native 13/19).
 appId: dev.jsudc.mobile
 name: menu
 tags: [browse]
@@ -64,14 +64,16 @@ tags: [browse]
 - assertVisible: { id: nav-repos, below: { id: menu-INTERNET } }
 - takeScreenshot: browse-groups
 
-# A collection leaf opens the collection screen (a placeholder until the data view).
+# A collection leaf opens the collection's data view.
 - scrollUntilVisible:
     element: { id: menu-DATABASE }
     direction: UP
 - tapOn: { id: menu-DATABASE }
 - tapOn: { id: nav-companies }
 - assertVisible: { id: collection-companies }
-- assertVisible: "/udc/companies"
+- extendedWaitUntil:
+    visible: { id: row-count }
+    timeout: 30000
 - back
 - assertVisible: { id: menu-tree }
 
@@ -85,7 +87,10 @@ tags: [browse]
     direction: DOWN
 - tapOn: { id: menu-TICKETS_KANBAN, text: "Tickets board" }
 - assertVisible: { id: collection-tickets }
-- assertVisible: "Tab: kanban"
+# The kanban tab, as the menu asks (drawn disabled until the kanban renderer, React Native 11/19).
+- extendedWaitUntil:
+    visible: { id: tab-kanban }
+    timeout: 30000
 - back
 
 # Switching to SR translates the labels.

@@ -1,0 +1,47 @@
+# Browse → COLLECTIONS → ${GROUP} → ${NAME}: the collection screen of NAME, its data view loaded.
+# Groups are opened only when their first entry is not found by scrolling (a group off the screen
+# is not a closed group).
+appId: dev.jsudc.mobile
+---
+# From another collection's screen: back to the tabs first.
+- runFlow:
+    when:
+      visible: { id: data-view }
+    commands:
+      - back
+- runFlow: tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-COLLECTIONS }
+    direction: UP
+# DATABASE is COLLECTIONS' first child: not right under it, COLLECTIONS is closed.
+- runFlow:
+    when:
+      notVisible: { id: menu-DATABASE }
+    commands:
+      - tapOn: { id: menu-COLLECTIONS }
+- scrollUntilVisible:
+    element: { id: "menu-${GROUP}" }
+    direction: DOWN
+- scrollUntilVisible:
+    element: { id: "nav-${NAME}" }
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      notVisible: { id: "nav-${NAME}" }
+    commands:
+      - scrollUntilVisible:
+          element: { id: "menu-${GROUP}" }
+          direction: UP
+      - tapOn: { id: "menu-${GROUP}" }
+      - scrollUntilVisible:
+          element: { id: "nav-${NAME}" }
+          direction: DOWN
+- tapOn: { id: "nav-${NAME}" }
+- extendedWaitUntil:
+    visible: { id: "collection-${NAME}" }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: row-count }
+    timeout: 30000

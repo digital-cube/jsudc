@@ -257,24 +257,6 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       de: "Kein Bildschirm für {url} auf dem Telefon",
       it: "Nessuna schermata per {url} sul telefono",
     },
-    COLLECTION_TAB: {
-      en: "Tab: {tab}",
-      sr: "Kartica: {tab}",
-      de: "Tab: {tab}",
-      it: "Scheda: {tab}",
-    },
-    COLLECTION_DEFAULT_TAB: {
-      en: "Tab: the view's default",
-      sr: "Kartica: podrazumevana iz prikaza",
-      de: "Tab: der Standard der Ansicht",
-      it: "Scheda: quella predefinita della vista",
-    },
-    COLLECTION_SOON: {
-      en: "The data view of this collection comes with the next ticket (React Native 5/19).",
-      sr: "Prikaz podataka ove kolekcije stiže sa sledećim tiketom (React Native 5/19).",
-      de: "Die Datenansicht dieser Sammlung kommt mit dem nächsten Ticket (React Native 5/19).",
-      it: "La vista dati di questa collezione arriva con il prossimo ticket (React Native 5/19).",
-    },
     MAIL_SOON: {
       en: "The mailbox (folders, the message list, the message) comes with React Native 18/19.",
       sr: "Poštansko sanduče (folderi, lista poruka, poruka) stiže sa React Native 18/19.",

@@ -1,0 +1,243 @@
+# The phone's cards.cy.ts and the shell parts of table.cy.ts: the data view with the cards
+# renderer (React Native 5/19). Counts are checked against the backend's own totals
+# (scripts/total.js), as the web's specs check them against /udc/list.
+#
+# Covered: 50 cards with the title and the five meta fields (cards.cy "renders 50 cards"); search
+# narrows the cards and the count matches (table.cy "search narrows", cards.cy "keeps the search");
+# chip active = false filters and its × clears it; the employees range chip; pages mode shows the
+# pager and page 3, back to infinite scrolling loads more (table.cy, cards.cy "pager … infinite");
+# the locale switch to SR and to German changes the chrome; dark mode persists; `/` opens the first
+# collection; repos (avatar cards, topic badges), boards, flights (metric, sparkline) as cards.
+# Not here: the table's own titles (headers, header sort, pinned columns: React Native 6/19), the
+# filter builder (8/19), switching table ↔ cards (no table yet), the paging toggle's place (the
+# phone keeps it in the "⋯" menu), keyboard titles.
+appId: dev.jsudc.mobile
+name: cards
+tags: [data-view, cards]
+---
+- runFlow: common/launch.yaml
+
+# 50 cards: the title as the table shows it (titlecased), the subtitle, the five meta fields.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- runScript:
+    file: scripts/total.js
+    env: { COLLECTION: companies, FILTER: "" }
+- assertVisible: "Showing 50 of ${output.total}"
+- assertVisible: { id: data-view-title }
+- assertVisible: { id: tab-cards, selected: true }
+- assertVisible: { id: card }
+- assertVisible: { id: card-title }
+- assertVisible: { id: card-subtitle }
+- assertVisible: { id: card-avatar }
+- assertVisible: { id: card-meta-city }
+- assertVisible: { id: card-meta-industry }
+- assertVisible: { id: card-meta-employees }
+- assertVisible: { id: card-meta-revenue_eur }
+- assertVisible: { id: card-meta-active }
+- assertNotVisible: { id: card-meta-website }
+- assertVisible: { id: "bool-(true|false)" }
+- takeScreenshot: companies-cards
+
+# Search narrows the cards; the count is the server's total for the same filter.
+- runScript:
+    file: scripts/total.js
+    env:
+      COLLECTION: companies
+      FILTER: '{"or":[{"field":"name","op":"contains","value":"Beograd","case_insensitive":true},{"field":"pib","op":"contains","value":"Beograd","case_insensitive":true},{"field":"mb","op":"contains","value":"Beograd","case_insensitive":true},{"field":"city","op":"contains","value":"Beograd","case_insensitive":true}]}'
+- tapOn: { id: search-input }
+- inputText: "Beograd"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- assertVisible: { text: "Beograd", below: { id: card-avatar } }
+- takeScreenshot: companies-search
+- tapOn: { id: search-input }
+- eraseText: 20
+- hideKeyboard
+
+# Chip active = false: the filter sheet, Any / Yes / No; the count is the server's; no card is active.
+- runScript:
+    file: scripts/total.js
+    env: { COLLECTION: companies, FILTER: '{"field":"active","op":"eq","value":false}' }
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+- tapOn: { id: filters-chip }
+- assertVisible: { id: filter-sheet }
+- tapOn: { id: chip-bool-active-false }
+- extendedWaitUntil:
+    visible: "Show ${output.total} results"
+    timeout: 10000
+- takeScreenshot: filter-sheet
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- assertVisible: { id: chip-active, text: "Active: No" }
+- assertNotVisible: { id: bool-true }
+- assertVisible: { id: bool-false }
+- takeScreenshot: chip-active-false
+- tapOn: { id: chip-active-remove }
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+- assertNotVisible: { id: chip-active }
+
+# The employees range chip: two bounds in the sheet, the count is the server's.
+- runScript:
+    file: scripts/total.js
+    env:
+      COLLECTION: companies
+      FILTER: '{"field":"employees","op":"between","value":[100,200]}'
+- tapOn: { id: filters-chip }
+- scrollUntilVisible:
+    element: { id: chip-min-employees }
+    direction: DOWN
+- tapOn: { id: chip-min-employees }
+- inputText: "100"
+- hideKeyboard
+- tapOn: { id: chip-max-employees }
+- inputText: "200"
+- hideKeyboard
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- assertVisible: { id: chip-employees, text: "Employees: 100–200" }
+- takeScreenshot: chip-employees
+- tapOn: { id: chip-employees-remove }
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+
+# Sort from the sheet: employees descending.
+- tapOn: { id: sort-chip }
+- assertVisible: { id: sort-sheet }
+- tapOn: { id: sort-field-employees }
+- tapOn: { id: sort-field-employees }
+- assertVisible: { id: sort-dir-employees-desc }
+- takeScreenshot: sort-sheet
+- back
+- extendedWaitUntil:
+    notVisible: { id: sort-sheet }
+    timeout: 5000
+- assertVisible: { id: sort-chip, text: "Employees ↓" }
+- tapOn: { id: sort-chip }
+- tapOn: { id: sort-clear }
+
+# Pages mode from the "⋯" menu: the pager, page 3; back to infinite, scrolling loads more.
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-pages }
+- assertVisible: { id: pager }
+- assertVisible: { id: pager-status, text: "Page 1 of 4" }
+- tapOn: { id: pager-page-3 }
+- extendedWaitUntil:
+    visible: { id: pager-status, text: "Page 3 of 4" }
+    timeout: 15000
+- assertVisible: "Showing 50 of 200"
+- takeScreenshot: companies-pages
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-infinite }
+- assertNotVisible: { id: pager }
+- assertVisible: "Showing 50 of 200"
+# Fast swipes to the end of the first 50 cards; the next page loads near the end.
+- repeat:
+    times: 40
+    while:
+      notVisible: "Showing 100 of 200"
+    commands:
+      - swipe: { start: "50%, 80%", end: "50%, 15%", duration: 150 }
+- assertVisible: "Showing 100 of 200"
+- back
+
+# The locale switch: SR, then German, changes the chrome.
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-sr }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- extendedWaitUntil:
+    visible: "Prikazano \\d+ od 200"
+    timeout: 15000
+- assertVisible: { id: filters-chip, text: "Filteri" }
+- takeScreenshot: companies-sr
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-de }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- extendedWaitUntil:
+    visible: "\\d+ von 200 angezeigt"
+    timeout: 15000
+- assertVisible: { id: filters-chip, text: "Filter" }
+- tapOn: { id: sort-chip }
+- assertVisible: "Sortieren nach"
+- back
+- extendedWaitUntil:
+    notVisible: { id: sort-sheet }
+    timeout: 5000
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-en }
+
+# Dark mode persists: chosen in Settings, kept over a restart.
+- tapOn: { id: scheme-dark }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- takeScreenshot: companies-dark
+- runFlow: common/relaunch.yaml
+- runFlow: common/tab-settings.yaml
+- assertVisible: { id: scheme-dark, selected: true }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- takeScreenshot: companies-dark-after-restart
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: scheme-light }
+
+# Repositories: avatar cards and topic badges.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: INTERNET, NAME: repos }
+- assertVisible: { id: card-image-avatar }
+- assertVisible: { id: card-meta-topics }
+- assertVisible: { id: "badge-accent" }
+- takeScreenshot: repos-cards
+
+# Boards.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: boards }
+- assertVisible: { id: card-title }
+- assertVisible: { id: card-meta-description }
+- takeScreenshot: boards-cards
+
+# Flights: the metric and the sparkline.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: INTERNET, NAME: flights }
+- assertVisible: { id: card-metric }
+- assertVisible: { id: card-metric-value }
+- assertVisible: { id: card-sparkline }
+- takeScreenshot: flights-cards
+- back
+
+# `/` (the menu's Home) opens the first collection.
+- runScript:
+    file: scripts/first-collection.js
+- runFlow: common/tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-HOME }
+    direction: UP
+- tapOn: { id: menu-HOME }
+- extendedWaitUntil:
+    visible: { id: "collection-${output.first}" }
+    timeout: 30000
+- assertVisible: { id: data-view }
+- takeScreenshot: home-first-collection
