@@ -25,6 +25,7 @@ import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
 import { ErrorState, NoRendererState } from "../table/states.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
 import { useUdcChanges } from "../udc/changes.js";
+import { useUdcClient } from "../udc/client.js";
 import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
 import type { PagingMode } from "../udc/keys.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -35,7 +36,7 @@ import { BulkBar } from "./BulkBar.js";
 import { composeFilter } from "./compose.js";
 import { DocTab } from "./DocTab.js";
 import { FilePreview } from "./FilePreview.js";
-import { FilterBuilder, FilterPills } from "./FilterBuilder.js";
+import { FilterBuilder, type FilterMatchCount, FilterPills } from "./FilterBuilder.js";
 import { FilterChips } from "./FilterChips.js";
 import { FolderBar } from "./FolderBar.js";
 import { Freshness } from "./Freshness.js";
@@ -146,6 +147,13 @@ export interface UdcDataViewProps {
    * "Long lists".
    */
   virtualize?: TableVirtualizeProp | undefined;
+  /**
+   * The filter builder's footer says how many rows the draft would leave ("4 of 12 rows
+   * match"), asked while the user edits (debounced) through the view's own list request: the
+   * draft composed with the search, the chips and the host's filter. Off by default: each
+   * edit costs two counted requests.
+   */
+  filterMatchCount?: boolean | undefined;
 }
 
 /**
@@ -272,6 +280,7 @@ function DataViewBody({
   actions,
   liveIndicator = true,
   virtualize,
+  filterMatchCount = false,
 }: UdcDataViewProps) {
   const chrome = resolveChrome(chromeProp);
   // Row activation: off unless the host passed one of its props. Uncontrolled, the view keeps
@@ -428,6 +437,55 @@ function DataViewBody({
   const baseFilter = useMemo(
     () => andWindow(andAll(hostFilter, userBaseFilter), windowCond),
     [hostFilter, userBaseFilter, windowCond],
+  );
+
+  // The builder's "4 of 12 rows match": the draft in place of the applied tree, composed as
+  // `filter` is; "of" is the same without any tree. Only when the host turns it on.
+  const client = useUdcClient();
+  const countMatches = useCallback(
+    async (draft: FilterNode | null, signal: AbortSignal): Promise<FilterMatchCount> => {
+      const compose = (t: FilterNode | null) =>
+        andWindow(
+          andAll(
+            hostFilter,
+            composeFilter({
+              search: composedSearch,
+              searchConfig: view?.search,
+              chips: state.chips,
+              chipConfigs: view?.filters,
+              tree: folderOpts ? joinFolder(t, folderOpts.path_field, folder) : t,
+            }),
+          ),
+          windowCond,
+        );
+      const count = (f: FilterNode | undefined) =>
+        client
+          .list(
+            {
+              collection,
+              ...(f ? { filter: f } : {}),
+              ...(listSearch === undefined ? {} : { search: listSearch }),
+              page: { limit: 1 },
+            },
+            { signal },
+          )
+          .then((r) => r.total ?? null);
+      const [c, all] = await Promise.all([count(compose(draft)), count(compose(null))]);
+      return { count: c, total: all };
+    },
+    [
+      client,
+      collection,
+      hostFilter,
+      composedSearch,
+      view?.search,
+      view?.filters,
+      state.chips,
+      windowCond,
+      listSearch,
+      folderOpts,
+      folder,
+    ],
   );
 
   const entry = onPage ? undefined : rendererEntry(registry, state.tab);
@@ -715,6 +773,8 @@ function DataViewBody({
                       tree={userTree}
                       onChange={setUserTree}
                       fieldLabel={fieldLabel}
+                      schema={schema}
+                      {...(filterMatchCount ? { countMatches } : {})}
                     />
                   ) : null}
                 </div>

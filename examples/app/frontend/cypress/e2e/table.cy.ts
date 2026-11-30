@@ -98,6 +98,11 @@ describe("companies table", () => {
     serverTotal(expected).then((total) => {
       cy.openCompanies();
       cy.get('[data-testid="fb-open"]').click();
+      // Since 0.11.0 an empty filter opens as an empty group ("No conditions yet"),
+      // not with one blank row: the first condition is added like any other.
+      cy.get('[data-testid="fb-panel"]').should("contain.text", "No conditions yet");
+      cy.get('[data-testid="fb-row-0"]').should("not.exist");
+      cy.get('[data-testid="fb-add"]').click();
       cy.get('[data-testid="fb-field-0"]').click();
       cy.contains('[role="option"]', "Employees").click();
       cy.get('[data-testid="fb-op-0"]').click();
