@@ -3,6 +3,17 @@
 // `@jsudc/react/headless` and `@jsudc/react/i18n`, never `react-dom` (test/imports.test.ts walks
 // it). Everything here is @experimental until the package ships.
 
+// Cells: one native `CellValue` for every surface, and the cell registry (headless') a host
+// fills with native components.
+export {
+  type CellComponent,
+  type CellDefinition,
+  type CellProps,
+  type CellRegistry,
+  createCellRegistry,
+  UdcCellsProvider,
+  useCellRegistry,
+} from "@jsudc/react/headless";
 // i18n: the web's provider and dictionary (`@jsudc/react/i18n`) and the kit's own words.
 export {
   intlLocaleOf,
@@ -15,6 +26,42 @@ export {
   UdcI18nProvider,
   useI18n,
 } from "@jsudc/react/i18n";
+export { Badges, CellValue, type CellValueProps } from "./cells/CellValue.js";
+export {
+  Blank,
+  HeadingGlyph,
+  SPARKLINE_SIZE,
+  Sparkline,
+  type SparklineProps,
+} from "./cells/Sparkline.js";
+export { cellTone, toneFill } from "./cells/tone.js";
+// The data view (React Native 5/19): the shell over headless' `useDataViewModel`.
+export {
+  appliedChips,
+  boundOf,
+  chipSummary,
+  sortableColumns,
+  sortSummary,
+  withChip,
+} from "./data-view/chips.js";
+export {
+  type DraftCount,
+  FilterSheet,
+  type FilterSheetProps,
+  useDraftCount,
+} from "./data-view/FilterSheet.js";
+export { Pager, type PagerProps } from "./data-view/Pager.js";
+export { SEARCH_DEBOUNCE_MS } from "./data-view/SearchField.js";
+export { SortSheet, type SortSheetProps } from "./data-view/SortSheet.js";
+export { EmptyState, ErrorState, ListSkeleton, NoRendererState } from "./data-view/states.js";
+export {
+  resolveChrome,
+  UdcDataView,
+  type UdcDataViewChrome,
+  type UdcDataViewChromePreset,
+  type UdcDataViewProps,
+  type UdcInitialParams,
+} from "./data-view/UdcDataView.js";
 export { NATIVE_MESSAGES, NATIVE_SECTION, NATIVE_TERMS, type NativeTerm } from "./i18n/messages.js";
 // Icons and renderers.
 export { FALLBACK_ICON, LUCIDE_ICONS } from "./icons/lucide.js";

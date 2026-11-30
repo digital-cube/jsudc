@@ -1,5 +1,13 @@
 import { CheckIcon, MinusIcon, SearchIcon, XIcon } from "lucide-react-native";
-import { Pressable, Switch as RNSwitch, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Pressable,
+  Switch as RNSwitch,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { slopTo44, toneColors } from "./styles.js";
@@ -192,49 +200,53 @@ export function Checkbox({
   );
 }
 
-/** One choice of a few, side by side (paging mode, scheme). */
+/** One choice of a few, side by side (paging mode, scheme, renderer tabs). */
 export function Segmented<T extends string>({
   value,
   options,
   onChange,
   label,
   testID,
+  onDisabledPress,
+  scrollable = false,
 }: SegmentedProps<T>) {
   const theme = useUdcTheme();
   const c = theme.colors;
-  return (
+  const group = (
     <View
       testID={testID}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[styles.segmented, { backgroundColor: c.muted, borderRadius: theme.radius }]}
+      style={[
+        styles.segmented,
+        { backgroundColor: c.muted, borderRadius: theme.radius },
+        scrollable ? styles.segmentedScroll : null,
+      ]}
     >
       {options.map((o) => {
         const on = o.value === value;
+        const off = o.disabled === true;
         const Icon = o.icon;
+        const color = on ? c.foreground : c.mutedForeground;
         return (
           <Pressable
             key={o.value}
             testID={testID && `${testID}-${o.value}`}
             accessibilityRole="radio"
             accessibilityLabel={o.label}
-            accessibilityState={{ checked: on, selected: on }}
-            onPress={() => onChange(o.value)}
+            accessibilityState={{ checked: on, selected: on, disabled: off }}
+            onPress={() => (off ? onDisabledPress?.(o.value) : onChange(o.value))}
             style={[
               styles.segment,
+              scrollable ? styles.segmentScroll : null,
               on && { backgroundColor: c.surface, borderRadius: Math.max(theme.radius - 2, 0) },
+              off ? styles.segmentOff : null,
             ]}
           >
-            {Icon ? <Icon size={16} color={on ? c.foreground : c.mutedForeground} /> : null}
+            {Icon ? <Icon size={16} color={color} /> : null}
             <Text
               numberOfLines={1}
-              style={[
-                styles.segmentLabel,
-                {
-                  color: on ? c.foreground : c.mutedForeground,
-                  fontFamily: fontFamilyOf(theme, "sans"),
-                },
-              ]}
+              style={[styles.segmentLabel, { color, fontFamily: fontFamilyOf(theme, "sans") }]}
             >
               {o.label}
             </Text>
@@ -242,6 +254,16 @@ export function Segmented<T extends string>({
         );
       })}
     </View>
+  );
+  if (!scrollable) return group;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.segmentedScrollBox}
+    >
+      {group}
+    </ScrollView>
   );
 }
 
@@ -359,6 +381,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   segmentLabel: { fontSize: 14, fontWeight: "500" },
+  segmentedScroll: { alignSelf: "flex-start" },
+  segmentedScrollBox: { flexGrow: 1 },
+  segmentScroll: { flex: 0, flexGrow: 1, minWidth: 88 },
+  segmentOff: { opacity: 0.45 },
   chip: {
     flexDirection: "row",
     alignItems: "center",

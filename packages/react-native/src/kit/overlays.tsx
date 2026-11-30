@@ -71,7 +71,9 @@ export function Sheet({
       {...(Platform.OS === "ios" ? { presentationStyle: "overFullScreen" as const } : {})}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // A Modal is a window of its own: Android does not resize it for the keyboard, so the
+        // sheet lifts itself on both platforms.
+        behavior="padding"
         style={styles.sheetRoot}
       >
         <Pressable

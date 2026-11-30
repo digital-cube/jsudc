@@ -1,0 +1,315 @@
+// UdcDataView (spec 2026-11-30 §5.1, §7.5, §8.1) over a fake backend: the header and the "⋯"
+// menu, the tabs, the debounced search, the quick-filter sheet (select, range, bool) and its
+// chips, the sort sheet, both paging modes and the remembered choice, the count, the states, the
+// memory URL state with `initialParams` and `defaultRenderer`, and the chrome flags.
+import { UdcError, UNAUTHENTICATED_REASON } from "@jsudc/core";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { cardColumns, cardsRenderer } from "../../src/cards";
+import { UdcDataView } from "../../src/data-view/UdcDataView";
+import { createRendererRegistry } from "../../src/renderers/types";
+import { darkTheme, lightTheme } from "../../src/theme/themes.generated";
+import { companies, describeCompanies, lists, memoryStorage, renderWith } from "./harness";
+
+const count = () => screen.getByTestId("row-count").props.children as string;
+const cardsShown = () => (screen.getByTestId("cards-scroll").props.data as unknown[]).length;
+const lastList = (calls: Parameters<typeof lists>[0]) => lists(calls).at(-1) ?? {};
+
+async function ready() {
+  await screen.findByText("Showing 50 of 120");
+}
+
+describe("UdcDataView: frame and tabs", () => {
+  it("draws the title, the tabs (an unregistered renderer disabled, its reason on tap) and 50 cards", async () => {
+    await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    expect(screen.getByTestId("data-view-title")).toBeTruthy();
+    expect(screen.getByText(/^companies$/i)).toBeTruthy();
+    expect(screen.getByTestId("tab-cards").props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    const table = screen.getByTestId("tab-table");
+    expect(table.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
+    await fireEvent.press(table);
+    expect(await screen.findByText("The table view is not available yet")).toBeTruthy();
+    expect(screen.getByTestId("tab-cards").props.accessibilityState.checked).toBe(true);
+    expect(cardsShown()).toBe(50);
+  });
+
+  it("chrome: embedded draws no header and no tabs; toolbar: false drops search, chips and count", async () => {
+    await renderWith(<UdcDataView collection="companies" chrome="embedded" />);
+    await ready();
+    expect(screen.queryByTestId("data-view-title")).toBeNull();
+    expect(screen.queryByTestId("tab")).toBeNull();
+    expect(screen.getByTestId("search-input")).toBeTruthy();
+    await renderWith(<UdcDataView collection="companies" chrome={{ toolbar: false }} />);
+    await screen.findByTestId("cards-scroll");
+    expect(screen.queryByTestId("search-input")).toBeNull();
+    expect(screen.queryByTestId("filters-chip")).toBeNull();
+    expect(screen.queryByTestId("row-count")).toBeNull();
+  });
+
+  it("defaultRenderer opens a view whose default is another tab on it; initialParams seed the state", async () => {
+    const reg = createRendererRegistry(cardsRenderer, {
+      ...cardsRenderer,
+      name: "table",
+      labelKey: "TAB_TABLE",
+    });
+    const describe = describeCompanies({ default_renderer: "table" });
+    await renderWith(<UdcDataView collection="companies" defaultRenderer="cards" />, {
+      describe,
+      renderers: reg,
+    });
+    await ready();
+    expect(screen.getByTestId("tab-cards").props.accessibilityState.checked).toBe(true);
+    const r = await renderWith(
+      <UdcDataView collection="companies" initialParams={{ tab: "table", q: "Beograd" }} />,
+      { describe, renderers: reg },
+    );
+    await screen.findByText("Showing 40 of 40");
+    expect(screen.getByTestId("tab-table").props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId("search-input").props.value).toBe("Beograd");
+    expect(JSON.stringify(lastList(r.backend.calls).filter)).toContain("Beograd");
+  });
+
+  it("follows the theme: the dark background in the dark scheme", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { scheme: "dark" });
+    await ready();
+    const bg = StyleSheet.flatten(screen.getByTestId("data-view").props.style).backgroundColor;
+    expect(bg).toBe(darkTheme.colors.background);
+    expect(bg).not.toBe(lightTheme.colors.background);
+  });
+
+  it("speaks the locale: Serbian and German chrome", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { locale: "sr" });
+    await screen.findByText("Prikazano 50 od 120");
+    await renderWith(<UdcDataView collection="companies" />, { locale: "de" });
+    await screen.findByText("50 von 120 angezeigt");
+    expect(screen.getByTestId("filters-chip")).toBeTruthy();
+    expect(screen.getByText("Filter")).toBeTruthy();
+  });
+});
+
+describe("UdcDataView: search", () => {
+  it("sends the text 300 ms after the last keystroke, and the count follows", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    const before = lists(r.backend.calls).length;
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Beo");
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Beograd");
+    expect(lists(r.backend.calls)).toHaveLength(before);
+    await screen.findByText("Showing 40 of 40", {}, { timeout: 2000 });
+    const searched = lists(r.backend.calls).slice(before);
+    expect(searched).toHaveLength(1);
+    expect(JSON.stringify(searched[0]?.filter)).toContain('"value":"Beograd"');
+    expect(cardsShown()).toBe(40);
+  });
+});
+
+describe("UdcDataView: the quick-filter sheet", () => {
+  it("bool: Active = No filters, shows the chip, and its × clears it", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    await fireEvent.press(screen.getByTestId("filters-chip"));
+    expect(screen.getByTestId("filter-sheet")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("chip-bool-active-false"));
+    // The apply button counts the draft.
+    await screen.findByText("Show 30 results", {}, { timeout: 2000 });
+    await fireEvent.press(screen.getByTestId("chip-apply"));
+    await screen.findByText("Showing 30 of 30");
+    expect(lastList(r.backend.calls).filter).toEqual({ field: "active", op: "eq", value: false });
+    expect(screen.getByTestId("chip-active")).toBeTruthy();
+    expect(screen.getByText("Active: No")).toBeTruthy();
+    expect(screen.getByText("Filters · 1")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("chip-active-remove"));
+    await screen.findByText("Showing 50 of 120");
+    expect(screen.queryByTestId("chip-active")).toBeNull();
+  });
+
+  it("select: a city from the checklist; range: employees between two bounds", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    await fireEvent.press(screen.getByTestId("filters-chip"));
+    await fireEvent.press(screen.getByTestId("filter-toggle-city"));
+    await fireEvent.press(screen.getByTestId("chip-option-Beograd"));
+    await fireEvent.changeText(screen.getByTestId("chip-min-employees"), "100");
+    await fireEvent.changeText(screen.getByTestId("chip-max-employees"), "500");
+    await fireEvent.press(screen.getByTestId("chip-apply"));
+    await waitFor(() => expect(screen.getByTestId("chip-employees")).toBeTruthy());
+    const filter = JSON.stringify(lastList(r.backend.calls).filter);
+    expect(filter).toContain('"field":"city","op":"in","value":["Beograd"]');
+    expect(filter).toContain('"field":"employees"');
+    expect(screen.getByText("City: Beograd")).toBeTruthy();
+    expect(screen.getByText("Employees: 100–500")).toBeTruthy();
+    // Clear in the sheet, then apply: no chips.
+    await fireEvent.press(screen.getByTestId("chip-city"));
+    await fireEvent.press(screen.getByTestId("chip-clear-all"));
+    await fireEvent.press(screen.getByTestId("chip-apply"));
+    await screen.findByText("Showing 50 of 120");
+    expect(screen.queryByTestId("chip-city")).toBeNull();
+  });
+
+  it("a filter that leaves nothing: the filtered empty state, whose Clear filters brings the rows back", async () => {
+    await renderWith(
+      <UdcDataView collection="companies" initialParams={{ q: "nothing-matches" }} />,
+    );
+    await screen.findByTestId("empty-filtered");
+    await fireEvent.press(screen.getByTestId("empty-clear-filters"));
+    await ready();
+    expect(screen.getByTestId("search-input").props.value).toBe("");
+  });
+});
+
+describe("UdcDataView: sort", () => {
+  it("a field sorts alone and cycles; + adds a second key; No sort clears", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    await fireEvent.press(screen.getByTestId("sort-chip"));
+    await fireEvent.press(screen.getByTestId("sort-field-employees"));
+    await waitFor(() =>
+      expect(lastList(r.backend.calls).sort).toEqual([{ field: "employees", dir: "asc" }]),
+    );
+    await fireEvent.press(screen.getByTestId("sort-field-employees"));
+    await waitFor(() =>
+      expect(lastList(r.backend.calls).sort).toEqual([{ field: "employees", dir: "desc" }]),
+    );
+    expect(screen.getByTestId("sort-dir-employees-desc")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("sort-then-city"));
+    await waitFor(() =>
+      expect(lastList(r.backend.calls).sort).toEqual([
+        { field: "employees", dir: "desc" },
+        { field: "city", dir: "asc" },
+      ]),
+    );
+    expect(screen.getByText(/^employees ↓ \+1$/i)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("sort-clear"));
+    await waitFor(() => expect(lastList(r.backend.calls).sort ?? []).toEqual([]));
+  });
+});
+
+describe("UdcDataView: paging", () => {
+  it("pages mode from the ⋯ menu: the pager, page 3, the choice remembered per collection", async () => {
+    const storage = memoryStorage();
+    const r = await renderWith(<UdcDataView collection="companies" />, { storage });
+    await ready();
+    expect(screen.queryByTestId("pager")).toBeNull();
+    await fireEvent.press(screen.getByTestId("view-menu-button"));
+    await fireEvent.press(screen.getByTestId("view-menu-pages"));
+    await screen.findByTestId("pager");
+    expect(storage.data.get("udc:paging:companies")).toBe("pages");
+    expect(screen.getByTestId("pager-status").props.children).toBe("Page 1 of 3");
+    await fireEvent.press(screen.getByTestId("pager-page-3"));
+    await waitFor(() =>
+      expect(screen.getByTestId("pager-status").props.children).toBe("Page 3 of 3"),
+    );
+    await waitFor(() => expect(cardsShown()).toBe(20));
+    expect(lastList(r.backend.calls).page).toMatchObject({ offset: 100, limit: 50 });
+    expect(count()).toBe("Showing 20 of 120");
+
+    // A new view of the collection opens in pages mode.
+    await renderWith(<UdcDataView collection="companies" />, { storage });
+    await screen.findByTestId("pager");
+  });
+
+  it("infinite mode loads the next page at the end of the list and says when all are in", async () => {
+    await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    const list = screen.getByTestId("cards-scroll");
+    await act(async () => {
+      list.props.onEndReached();
+    });
+    await waitFor(() => expect(cardsShown()).toBe(100));
+    expect(count()).toBe("Showing 100 of 120");
+    await act(async () => {
+      screen.getByTestId("cards-scroll").props.onEndReached();
+    });
+    await waitFor(() => expect(cardsShown()).toBe(120));
+    expect(screen.getByText("All 120 rows loaded")).toBeTruthy();
+  });
+
+  it("pull to refresh refetches the list", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    const before = lists(r.backend.calls).length;
+    await act(async () => {
+      screen.getByTestId("cards-scroll").props.refreshControl.props.onRefresh();
+    });
+    await waitFor(() => expect(lists(r.backend.calls).length).toBeGreaterThan(before));
+  });
+
+  it("a cursor-only source stays infinite: no paging mode in the menu", async () => {
+    const describe = describeCompanies({ pagination: "pages" });
+    (describe.capabilities as { paging?: string[] }).paging = ["cursor"];
+    await renderWith(<UdcDataView collection="companies" />, { describe });
+    await ready();
+    await fireEvent.press(screen.getByTestId("view-menu-button"));
+    expect(screen.queryByTestId("view-menu-pages")).toBeNull();
+    expect(screen.getByTestId("view-menu-clear-filters")).toBeTruthy();
+    expect(screen.queryByTestId("pager")).toBeNull();
+  });
+});
+
+describe("UdcDataView: states", () => {
+  it("skeleton cards while the first page loads", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { delayMs: 200 });
+    await screen.findAllByTestId("skeleton-card");
+    await ready();
+    expect(screen.queryByTestId("skeleton-card")).toBeNull();
+  });
+
+  it("an empty collection: the plain empty state", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { rows: [] });
+    await screen.findByTestId("empty");
+    expect(screen.queryByTestId("empty-clear-filters")).toBeNull();
+  });
+
+  it("a failed list: the message and Retry", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { fail: new Error("boom") });
+    await screen.findByTestId("load-error");
+    expect(screen.getByText("boom")).toBeTruthy();
+    expect(screen.getByTestId("retry")).toBeTruthy();
+  });
+
+  it("signed out: the session state, no Retry", async () => {
+    await renderWith(<UdcDataView collection="companies" />, {
+      fail: new UdcError("forbidden", "sign in", { reason: UNAUTHENTICATED_REASON }),
+    });
+    await screen.findByTestId("signed-out");
+    expect(screen.queryByTestId("retry")).toBeNull();
+  });
+
+  it("no renderer registered for the tab", async () => {
+    await renderWith(<UdcDataView collection="companies" />, {
+      renderers: createRendererRegistry(),
+    });
+    await screen.findByTestId("no-renderer");
+  });
+});
+
+describe("the cards", () => {
+  it("one column under 600 dp, then as many as the size's minimum width allows", () => {
+    expect(cardColumns(375, "medium")).toBe(1);
+    expect(cardColumns(599, "small")).toBe(1);
+    expect(cardColumns(800, "medium")).toBe(2);
+    expect(cardColumns(800, "small")).toBe(3);
+    expect(cardColumns(1200, "large")).toBe(3);
+    expect(cardColumns(620, "large")).toBe(1);
+  });
+
+  it("title through the column's transform, the subtitle, the initials, the meta fields, the sparkline and the row_color edge", async () => {
+    await renderWith(<UdcDataView collection="companies" />, { rows: companies(3) });
+    await screen.findByText("Showing 3 of 3");
+    const titles = screen.getAllByTestId("card-title").map((t) => t.props.children);
+    expect(titles).toEqual(["Company 001", "Company 002", "Company 003"]);
+    expect(screen.getAllByTestId("card-subtitle")[0]?.props.children).toContain("100000000");
+    expect(screen.getAllByText("C0").length).toBe(3);
+    expect(screen.getAllByTestId("card-meta-city")).toHaveLength(3);
+    expect(screen.getAllByTestId("card-meta-employees")).toHaveLength(3);
+    expect(screen.getAllByTestId("card-meta-active")).toHaveLength(3);
+    expect(screen.getAllByTestId("card-sparkline")).toHaveLength(3);
+    // c1 is inactive: the muted edge; the others have none.
+    expect(screen.getAllByTestId("card-accent-muted")).toHaveLength(1);
+    expect(screen.getAllByTestId("bool-false")).toHaveLength(1);
+    expect(screen.getAllByTestId("bool-true")).toHaveLength(2);
+  });
+});

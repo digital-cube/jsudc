@@ -36,6 +36,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./cards": {
+      "types": "./dist/cards/index.d.ts",
+      "default": "./dist/cards/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

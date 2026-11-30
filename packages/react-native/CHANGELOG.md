@@ -8,15 +8,37 @@ release that ships it.
 
 ## [Unreleased]
 
-### Changed
-
-- The device smoke test, run on the Android emulator (React Native 4/19, TCK9C7M75T): Hermes has
-  no `Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`. Those two checks now
-  exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing
-  check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
-  emulator (Android 35, Hermes).
-
 ### Added
+
+The data view and the cards (React Native 5/19, TCKYPTR7UQ). **Experimental: it may change until
+`@jsudc/react-native` ships.**
+
+- `UdcDataView`: the web's props over headless' `useDataViewModel`, plus `defaultRenderer` (the tab
+  to open on when the state has none) and `initialParams` (the view's own URL state starts with
+  them). Each view keeps a memory URL-state store of its own unless the host passes `urlState` or
+  mounts a `UdcUrlStateProvider`. The header (title, description, the "⋯" menu with the paging mode
+  and Clear filters), the renderer tabs as a segmented control (an unregistered renderer drawn
+  disabled, its reason on a tap), the search with a 300 ms debounce (client-side and
+  source-answered), the chips row, the quick-filter sheet (`FilterSheet`: `select` with listed
+  options, `range` with two sliders and two number fields, `bool` Any / Yes / No; the apply button
+  counts the draft when the source counts), the sort chip and `SortSheet` (a second key from the
+  sheet), `infinite` paging with pull-to-refresh and `pages` with the `Pager`, the mode remembered
+  per collection, cursor-only sources kept infinite, the count footer with the web's units, and the
+  states (`EmptyState`, `ErrorState` with Retry or signed out, `NoRendererState`, skeletons). The
+  `chrome` flags as on the web.
+- `CellValue`: one native cell for every surface: `text`, `number_format`, `bool` (`badge`,
+  `check_x`), `date`, `datetime`, `number`, `bytes`, `badge`, `icon`, `sparkline`, `heading_glyph`;
+  blank as "—"; `string_array`; the transforms; a column's `color` / `bg` / `align` and the row's
+  `row_color` (`rowTone`); a registered cell by the column's `render` (`createCellRegistry`,
+  `UdcCellsProvider`, re-exported from headless). A lookup draws its raw key until the lookups.
+  `Badges`, `Sparkline`, `HeadingGlyph`, `toneFill`, `cellTone`.
+- `@jsudc/react-native/cards`: `cardsRenderer` (and `CardsRenderer`, `cardColumns`): one column
+  under 600 dp, then as many as fit the web's minimum card widths; an image or initials avatar, the
+  title, the subtitle, the meta fields, the metric, the sparkline and the `row_color` edge; both
+  paging modes.
+- The kit's `Segmented` takes `disabled` options with `onDisabledPress`, and `scrollable`.
+- The kit's words gain the data view's (`MORE`, `FILTERS`, `SORT`, `SORT_TITLE`, …) in the four
+  locales; `useKitT` fills `{placeholders}`.
 
 The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers stand on.
 Everything is **experimental: it may change until `@jsudc/react-native` ships.**
@@ -50,3 +72,11 @@ Everything is **experimental: it may change until `@jsudc/react-native` ships.**
 - README with the parity table (every row `not yet`).
 
 [Unreleased]: https://github.com/digital-cube/jsudc/commits/HEAD/packages/react-native
+
+### Changed
+
+- The device smoke test, run on the Android emulator (React Native 4/19, TCK9C7M75T): Hermes has
+  no `Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`. Those two checks now
+  exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing
+  check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
+  emulator (Android 35, Hermes).

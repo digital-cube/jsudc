@@ -86,6 +86,8 @@ export interface SegmentedOption<T extends string = string> {
   value: T;
   label: string;
   icon?: NativeIcon;
+  /** Drawn dimmed and not chosen by a tap (a tab without a registered renderer). */
+  disabled?: boolean;
 }
 
 export interface SegmentedProps<T extends string = string> extends Base {
@@ -94,6 +96,10 @@ export interface SegmentedProps<T extends string = string> extends Base {
   onChange: (value: T) => void;
   /** The group's accessibility label. */
   label: string;
+  /** A tap on a disabled option (to say why it is disabled). */
+  onDisabledPress?: (value: T) => void;
+  /** Scroll sideways instead of squeezing the options (more than four). */
+  scrollable?: boolean;
 }
 
 export interface ChipProps extends Base {

@@ -26,6 +26,27 @@ export const NATIVE_TERMS = {
   DECREASE: term("Decrease", "Smanji", "Verringern", "Diminuisci"),
   INCREASE: term("Increase", "Povećaj", "Erhöhen", "Aumenta"),
   NO_DATE: term("No date", "Bez datuma", "Kein Datum", "Nessuna data"),
+  // The data view (React Native 5/19).
+  MORE: term("More", "Još", "Mehr", "Altro"),
+  RENDERER: term("View", "Prikaz", "Ansicht", "Vista"),
+  FILTERS: term("Filters", "Filteri", "Filter", "Filtri"),
+  SORT: term("Sort", "Sortiranje", "Sortieren", "Ordina"),
+  SORT_TITLE: term("Sort by", "Sortiraj po", "Sortieren nach", "Ordina per"),
+  SORT_THEN: term("Then by", "Zatim po", "Dann nach", "Poi per"),
+  SORT_HINT: term(
+    "Tap a field to sort by it alone; + adds it as the next key.",
+    "Dodir na polje sortira samo po njemu; + ga dodaje kao sledeći ključ.",
+    "Tippen sortiert nur danach; + fügt es als nächsten Schlüssel hinzu.",
+    "Tocca un campo per ordinare solo per esso; + lo aggiunge come chiave successiva.",
+  ),
+  SORT_CLEAR: term("No sort", "Bez sortiranja", "Keine Sortierung", "Nessun ordinamento"),
+  SHOW_RESULTS: term(
+    "Show {count} results",
+    "Prikaži {count} rezultata",
+    "{count} Ergebnisse anzeigen",
+    "Mostra {count} risultati",
+  ),
+  SHOW: term("Show results", "Prikaži rezultate", "Ergebnisse anzeigen", "Mostra risultati"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

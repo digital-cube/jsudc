@@ -7,8 +7,8 @@ action plans all come from `@jsudc/react/headless`).
 
 > **Status: in development, not published.** The package is `private: true` until the release
 > that ships it, and everything in it is **experimental**: it may change until then. What exists
-> today is the foundation the renderers stand on: the provider, storage, theme, i18n, the native
-> kit, icons and the renderer registry. The data view and the renderers arrive one by one; the
+> today: the provider, storage, theme, i18n, the native kit, icons, the renderer registry,
+> `CellValue`, the data view and the cards renderer. The other renderers arrive one by one; the
 > [parity table](#parity-with-jsudcreact) says where each feature stands.
 
 It reaches `@jsudc/react` only through `@jsudc/react/headless` and `@jsudc/react/i18n`, and never
@@ -123,6 +123,52 @@ bundled set (the same names as `@jsudc/react`'s), else a circle. `createRenderer
 takes native `RendererDefinition`s: `name`, `component` (taking `RendererProps`, the web's without
 `virtualize`), `icon` (taking `size` and `color`), `labelKey`, `paging`, `editMode`, `toolbar?`.
 
+### The data view
+
+```tsx
+import { createRendererRegistry, UdcDataView, UdcProvider } from "@jsudc/react-native";
+import { cardsRenderer } from "@jsudc/react-native/cards";
+
+const renderers = createRendererRegistry(cardsRenderer);
+
+<UdcProvider client={client} renderers={renderers}>
+  <UdcDataView
+    collection="companies"
+    defaultRenderer={width < 600 ? "cards" : undefined}
+    initialParams={{ q: "Beograd" }}
+  />
+</UdcProvider>;
+```
+
+`UdcDataView` takes the web's props (`collection`, `renderers`, `filter`, `chrome`, `pagingMode`,
+`pageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
+`onRowActivate`, `activeRowId`, `onActiveRowChange`, `selectable`, `actions`, `liveIndicator`,
+`filterMatchCount`) over the same model (`useDataViewModel` of `@jsudc/react/headless`), plus:
+
+| Prop | |
+|---|---|
+| `defaultRenderer` | The tab to open on when the state has none, instead of the view's `default_renderer` (cards on a phone). Ignored when the view does not offer it or it is not registered. |
+| `initialParams` | The view's own URL state starts with these parameters: the web's keys (`tab q cf f sort mode p board …`), e.g. a menu link's `?tab=kanban&board=…`. |
+
+Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
+host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it
+draws the header (title, description, and the "⋯" menu: the paging mode and Clear filters), the
+renderer tabs, the search field (300 ms debounce), the chips row (the applied quick filters with
+×, "Filters", the sort chip), the renderer and the footer (the count, the pager in `pages` mode).
+"Filters" opens the filter sheet (one control per `filters[]` entry; the apply button says how many
+rows the draft leaves when the source counts), the sort chip the sort sheet. The states: skeletons,
+empty (plain, or filtered with "Clear filters"), an error with Retry, signed out, no renderer.
+
+`CellValue` draws one value wherever the package shows one (the cards now; the table, the record
+sheet, the map card, the calendar detail later): every render kind, the transforms, a column's
+`color` / `bg` / `align` and the row's `row_color` (`rowTone`). A column whose `render` names a
+cell of `createCellRegistry` (with native components; `UdcProvider cells`, `UdcDataView cells`) is
+drawn by it.
+
+The cards (`@jsudc/react-native/cards`): one column under 600 dp, then as many as the web's minimum
+card width for `card_options.size` allows; an image or initials avatar, the title, the subtitle,
+the meta fields, the metric, the sparkline and the `row_color` edge.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -140,8 +186,9 @@ and those two checks run the library's path, noting the fallback in `detail`.
 
 `npm test -w @jsudc/react-native` runs both runners: **Vitest** for the modules without a component
 (theme generation and the drift test, storage, the smoke test, the registry, the import walk, the
-icon names) and **Jest with `jest-expo` and React Native Testing Library** for components (every kit
-primitive in light and dark, the provider and the platform wiring).
+icon names, the chips' and the sort sheet's helpers) and **Jest with `jest-expo` and React Native
+Testing Library** for components (every kit primitive in light and dark, the provider and the
+platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards).
 
 ## Parity with `@jsudc/react`
 
@@ -150,35 +197,35 @@ or `not yet`. A feature's ticket updates its rows.
 
 | Area | Feature | Native |
 |---|---|---|
-| Data view | Tabs | not yet |
+| Data view | Tabs | differs: a segmented control that scrolls sideways past four tabs; an unregistered renderer is drawn disabled and says why on a tap (the web's tooltip) |
 | Data view | Doc and Source tabs | not yet |
-| Data view | Search (client and source-answered) | not yet |
-| Data view | Filter chips (`select`, `range`, `bool`, lookup options) | not yet |
+| Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
+| Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft; lookup options not yet |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | not yet |
-| Data view | Sort, multi-sort, default sort | not yet |
-| Data view | Paging modes, page size, cursor-only | not yet |
-| Data view | Count | not yet |
-| Data view | Empty, loading and error states | not yet |
+| Data view | Sort, multi-sort, default sort | differs: the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click); the table's header tap not yet |
+| Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
+| Data view | Count | done (the footer, the web's units) |
+| Data view | Empty, loading and error states | done |
 | Data view | Freshness, stale, polling | not yet |
 | Data view | Live updates | not yet |
-| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | not yet |
-| Data view | Sessions (signed-out state) | not yet |
-| Data view | i18n (en, sr, de, it) | not yet |
+| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarEnd` ends the chips row; the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it |
+| Data view | Sessions (signed-out state) | done |
+| Data view | i18n (en, sr, de, it) | done |
 | Data view | Time zones | not yet |
-| Data view | Custom cells | not yet |
-| Data view | Theming, light and dark | not yet |
-| Cells | `text`, `number`, `number_format` | not yet |
-| Cells | `bool` (`badge`, `check_x`) | not yet |
-| Cells | `date`, `datetime` | not yet |
-| Cells | `bytes` | not yet |
-| Cells | `badge` (`map`, `default`) | not yet |
-| Cells | `icon` | not yet |
-| Cells | `sparkline` | not yet |
-| Cells | `heading_glyph` | not yet |
-| Cells | Lookups: link or chips | not yet |
-| Cells | `string_array`, blank values | not yet |
-| Cells | Transforms (`titlecase`, `truncate`, `date_format`) | not yet |
-| Cells | Column `color`, `bg`, `align`; `row_color` | not yet |
+| Data view | Custom cells | done (`createCellRegistry` with native components, `UdcProvider cells`, `UdcDataView cells`) |
+| Data view | Theming, light and dark | done |
+| Cells | `text`, `number`, `number_format` | done |
+| Cells | `bool` (`badge`, `check_x`) | done |
+| Cells | `date`, `datetime` | done |
+| Cells | `bytes` | done |
+| Cells | `badge` (`map`, `default`) | done |
+| Cells | `icon` | done |
+| Cells | `sparkline` | differs: min – max · last is the accessibility label (no tooltip) |
+| Cells | `heading_glyph` | differs: the degrees are the accessibility label (no tooltip) |
+| Cells | Lookups: link or chips | not yet (drawn as the raw key) |
+| Cells | `string_array`, blank values | done |
+| Cells | Transforms (`titlecase`, `truncate`, `date_format`) | done |
+| Cells | Column `color`, `bg`, `align`; `row_color` | done (`CellValue rowTone`; the cards' edge) |
 | Editing | Field editors (the record sheet) | not yet |
 | Editing | Lookup editor | not yet |
 | Selection | Selection, range, "all that match" | not yet |
@@ -189,7 +236,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Actions | `row_link` | not yet |
 | Lookups | Drill-down between collections | not yet |
 | Renderers | Table | not yet |
-| Renderers | Cards | not yet |
+| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; cards are not tappable yet (no selection, row menu or folders) |
 | Renderers | Kanban | not yet |
 | Renderers | Calendar | not yet |
 | Renderers | Tree | not yet |
