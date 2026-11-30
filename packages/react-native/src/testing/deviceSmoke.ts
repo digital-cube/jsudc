@@ -3,7 +3,12 @@
 // hidden screen and its first Maestro flow asserts every line passes; Node passes it too
 // (test/deviceSmoke.test.ts). What fails on a device gets a fallback in headless.
 import type { FilterNode } from "@jsudc/core";
-import { decodeFilterParam, encodeFilterParam } from "@jsudc/react/headless";
+import {
+  allZones,
+  decodeFilterParam,
+  encodeFilterParam,
+  formatDateRange,
+} from "@jsudc/react/headless";
 
 // The globals under test, typed here: the package compiles without the DOM library, and React
 // Native's types do not declare them (Expo installs them at runtime).
@@ -15,16 +20,23 @@ declare const TextDecoder: new (
 declare function btoa(data: string): string;
 declare function atob(data: string): string;
 
-/** One check: its name, whether it passed, and what was seen when it did not. */
+/**
+ * One check: its name, whether it passed, and what was seen when it did not, or how it passed
+ * (`detail` on a pass: headless' fallback answered, the runtime has no such method).
+ */
 export interface SmokeCheck {
   name: string;
   ok: boolean;
   detail?: string;
 }
 
-function check(name: string, run: () => true | string): SmokeCheck {
+/** A pass with a note on how. */
+const passed = (note: string) => ({ note });
+
+function check(name: string, run: () => true | string | { note: string }): SmokeCheck {
   try {
     const r = run();
+    if (typeof r === "object") return { name, ok: true, detail: r.note };
     return r === true ? { name, ok: true } : { name, ok: false, detail: r };
   } catch (error) {
     return {
@@ -113,15 +125,20 @@ export function runDeviceSmokeTest(): SmokeCheck[] {
       const get = (t: string) => parts.find((p) => p.type === t)?.value;
       return eq([get("year"), get("month"), get("day")], ["2026", "11", "30"]);
     }),
-    check("Intl.DateTimeFormat formatRange", () => {
-      const f = new Intl.DateTimeFormat("en-GB", {
+    // Hermes has no formatRange (found on the Android emulator, React Native 4/19): headless'
+    // `formatDateRange` falls back to the parts there. The check is what the library draws.
+    check("date range (formatRange or headless' fallback)", () => {
+      const f = new Intl.DateTimeFormat("en-US", {
         timeZone: "UTC",
         day: "numeric",
         month: "short",
+        year: "numeric",
       });
-      const end = new Date(instant.getTime() + 2 * 86_400_000);
-      const s = f.formatRange(instant, end);
-      return /30/.test(s) && /2/.test(s) && s !== f.format(instant) ? true : `got ${s}`;
+      const end = new Date(instant.getTime() + 3 * 86_400_000);
+      const s = formatDateRange(f, instant, end).replace(/\s+/g, " ");
+      if (s !== "Nov 30 – Dec 3, 2026") return `got ${s}`;
+      const native = typeof (f as { formatRange?: unknown }).formatRange === "function";
+      return native ? true : passed("no Intl formatRange: headless' fallback");
     }),
     check("Intl.DateTimeFormat dateStyle", () => {
       const s = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" }).format(
@@ -129,11 +146,15 @@ export function runDeviceSmokeTest(): SmokeCheck[] {
       );
       return eq(s, "30.11.2026");
     }),
-    check("Intl.supportedValuesOf", () => {
-      const zones = Intl.supportedValuesOf("timeZone");
-      return zones.length > 100 && zones.includes("Europe/Belgrade")
+    // Hermes has no Intl.supportedValuesOf either: headless' `allZones` has the IANA list.
+    check("time zones (supportedValuesOf or headless' list)", () => {
+      const zones = allZones();
+      if (zones.length <= 100 || !zones.includes("Europe/Belgrade")) return `${zones.length} zones`;
+      const native =
+        typeof (Intl as { supportedValuesOf?: unknown }).supportedValuesOf === "function";
+      return native
         ? true
-        : `${zones.length} zones`;
+        : passed(`no Intl.supportedValuesOf: headless' list, ${zones.length} zones`);
     }),
     check("RegExp /\\p{L}/u", () => {
       const re = /^\p{L}+$/u;

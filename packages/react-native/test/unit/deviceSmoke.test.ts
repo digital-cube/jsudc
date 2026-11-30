@@ -13,9 +13,9 @@ describe("runDeviceSmokeTest", () => {
       "filter codec round trip",
       "Intl.DateTimeFormat timeZone",
       "Intl.DateTimeFormat formatToParts",
-      "Intl.DateTimeFormat formatRange",
+      "date range (formatRange or headless' fallback)",
       "Intl.DateTimeFormat dateStyle",
-      "Intl.supportedValuesOf",
+      "time zones (supportedValuesOf or headless' list)",
       "RegExp /\\p{L}/u",
     ]);
   });
@@ -30,6 +30,25 @@ describe("runDeviceSmokeTest", () => {
       expect(line?.detail).toMatch(/btoa/);
     } finally {
       globalThis.btoa = saved;
+    }
+  });
+
+  it("passes on a runtime like Hermes, without formatRange or supportedValuesOf, noting the fallback", () => {
+    const proto = Intl.DateTimeFormat.prototype as { formatRange?: unknown };
+    const intl = Intl as { supportedValuesOf?: unknown };
+    const range = proto.formatRange;
+    const zones = intl.supportedValuesOf;
+    delete proto.formatRange;
+    delete intl.supportedValuesOf;
+    try {
+      const checks = runDeviceSmokeTest();
+      expect(checks.filter((c) => !c.ok)).toEqual([]);
+      const note = (prefix: string) => checks.find((c) => c.name.startsWith(prefix))?.detail;
+      expect(note("date range")).toMatch(/fallback/);
+      expect(note("time zones")).toMatch(/headless' list, \d+ zones/);
+    } finally {
+      proto.formatRange = range;
+      intl.supportedValuesOf = zones;
     }
   });
 });

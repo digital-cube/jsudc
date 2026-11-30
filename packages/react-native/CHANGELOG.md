@@ -8,6 +8,14 @@ release that ships it.
 
 ## [Unreleased]
 
+### Changed
+
+- The device smoke test, run on the Android emulator (React Native 4/19, TCK9C7M75T): Hermes has
+  no `Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`. Those two checks now
+  exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing
+  check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
+  emulator (Android 35, Hermes).
+
 ### Added
 
 The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers stand on.

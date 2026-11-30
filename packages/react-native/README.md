@@ -129,7 +129,12 @@ takes native `RendererDefinition`s: `name`, `component` (taking `RendererProps`,
 mutation, `TextEncoder` / `TextDecoder` with `fatal`, `btoa` / `atob`, the filter codec round trip,
 `Intl.DateTimeFormat` with `timeZone`, `formatToParts`, `formatRange` and `dateStyle`,
 `Intl.supportedValuesOf`, `/\p{L}/u`) and returns one `{ name, ok, detail? }` per check. The mobile
-example runs it on the device.
+example runs it on the device (Settings → Device smoke test; the Maestro flow `smoke.yaml`).
+
+On the Android emulator (Android 35, Hermes) all ten pass. Hermes has no
+`Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`: headless falls back where they
+are missing (`formatDateRange` builds the range from `formatToParts`, `allZones` has the IANA list),
+and those two checks run the library's path, noting the fallback in `detail`.
 
 ## Tests
 
