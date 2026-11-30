@@ -17,8 +17,9 @@ permissions:
 
 jobs:
   check:
-    # Lint, typecheck, build and every workspace's tests: core, react, the example's
-    # frontend, and the Postgres suites of @jsudc/server and the example's backend.
+    # Lint, typecheck, build and every workspace's tests: core, react, react-native (Vitest
+    # and Jest with jest-expo), the example's frontend, and the Postgres suites of
+    # @jsudc/server and the example's backend.
     name: lint, typecheck, build, test (postgres 16)
     runs-on: ubuntu-latest
     services:
@@ -52,7 +53,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # `npm ci` also runs the root `prepare`, which builds the three packages' dist.
+      # `npm ci` also runs the root `prepare`, which builds the four packages' dist.
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -64,17 +65,19 @@ jobs:
       # Not the root `npm test`: that one runs every workspace on one TEST_DATABASE_URL, and
       # the server's fixture table `companies` and the backend's migrated `companies` cannot
       # share a database. @jsudc/server ran above; these are all the others with tests.
-      - name: Test core, react, the example's backend and frontend
+      - name: Test core, react, react-native, the example's backend and frontend
         run: >-
           npm test
           -w @jsudc/core
           -w @jsudc/react
+          -w @jsudc/react-native
           -w @jsudc/backend
           -w @jsudc/frontend
       # The published .d.ts of @jsudc/react as a host sees them (NodeNext and Bundler).
       - run: npm run check:types -w @jsudc/react
-      # What each tarball would hold: dist, README and LICENSE.
-      - run: npm pack --dry-run -w @jsudc/core -w @jsudc/server -w @jsudc/react
+      # What each tarball would hold: dist, README and LICENSE (react-native is private until
+      # its release, but packs the same way).
+      - run: npm pack --dry-run -w @jsudc/core -w @jsudc/server -w @jsudc/react -w @jsudc/react-native
 
   server-c-utf8:
     # The server's Postgres suites again on a C.UTF-8 database, the collation of
