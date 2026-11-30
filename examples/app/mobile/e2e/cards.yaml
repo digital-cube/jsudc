@@ -222,6 +222,11 @@ tags: [data-view, cards]
 - runFlow:
     file: common/open-collection.yaml
     env: { GROUP: INTERNET, NAME: flights }
+# The menu opens flights on its map (not registered yet, 14/19): the first usable tab is the table.
+- tapOn: { id: tab-cards }
+- extendedWaitUntil:
+    visible: { id: card-metric }
+    timeout: 15000
 - assertVisible: { id: card-metric }
 - assertVisible: { id: card-metric-value }
 - assertVisible: { id: card-sparkline }
