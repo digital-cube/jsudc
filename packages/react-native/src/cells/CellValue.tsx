@@ -2,7 +2,7 @@
 // (the cards' meta fields now; the table, the record sheet, the map card and the calendar detail
 // later). The kinds, formats, transforms and tones are headless' (`renderKind`, `displayText`,
 // `badgeTone`, the formatters); only the drawing is native.
-import type { ColumnConfig, FieldDef, Row } from "@jsudc/core";
+import { type ColumnConfig, type FieldDef, lookupOf, type Row } from "@jsudc/core";
 import {
   badgeTone,
   cellComponent,
@@ -20,6 +20,7 @@ import { CheckIcon, XIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useResolveIcon } from "../icons/registry.js";
+import { LookupValue } from "../lookup/LookupValue.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { Blank, HeadingGlyph, Sparkline } from "./Sparkline.js";
 import { cellTone, toneFill } from "./tone.js";
@@ -41,6 +42,8 @@ export interface CellValueProps {
   editable?: boolean | undefined;
   /** The row's tone (`resolveRowColor`): the colour of a column without `color` / `bg`. */
   rowTone?: RowTone | null | undefined;
+  /** A lookup shows its target's `extra_fields` as a second line (a sheet has the room). */
+  lookupExtras?: boolean | undefined;
   testID?: string | undefined;
 }
 
@@ -51,7 +54,8 @@ const NUMERIC: ReadonlySet<RenderKind> = new Set(["number_format", "number", "by
  * (`text`, `number_format`, `bool` as `badge` or `check_x`, `date`, `datetime`, `number`,
  * `bytes`, `badge`, `icon`, `sparkline`, `heading_glyph`), with the column's transforms, its
  * `color`, `bg` and `align` (the row's `row_color` where the column has none). A blank value is
- * "—". A lookup draws its raw key for now (the label arrives with the lookups).
+ * "—". A lookup is its target's label (from the renderer's batch), a tappable link with the host's
+ * `links`; a `lookup_array` is chips coloured by `lookup.color_field`.
  *
  * @experimental may change until `@jsudc/react-native` ships.
  */
@@ -108,6 +112,17 @@ export function CellValue(props: CellValueProps): ReactNode {
     );
   }
   if (isBlank(value) || (Array.isArray(value) && value.length === 0)) return frame(<Blank />);
+  if (def && lookupOf(def)) {
+    return frame(
+      <LookupValue
+        def={def}
+        value={value}
+        field={column.field}
+        extras={props.lookupExtras}
+        color={tone.color ? fg : undefined}
+      />,
+    );
+  }
   if (kind === "badge") return frame(<Badges value={value} column={column} />);
   if (kind === "sparkline") {
     const o = column.render_options;

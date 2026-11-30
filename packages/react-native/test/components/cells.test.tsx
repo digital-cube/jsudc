@@ -1,9 +1,16 @@
 // CellValue (spec 2026-11-30 §8.2): every render kind, blank values, string arrays, the
 // transforms, a column's `color` / `bg` / `align`, the row's `row_color`, a registered cell and a
-// lookup's raw key — in the light and the dark theme.
+// lookup's key, then its label — in the light and the dark theme.
 import type { ColumnConfig, FieldDef, Row } from "@jsudc/core";
-import { type CellProps, createCellRegistry, UdcCellsProvider } from "@jsudc/react/headless";
+import { UdcClient } from "@jsudc/core/client";
+import {
+  type CellProps,
+  createCellRegistry,
+  UdcCellsProvider,
+  UdcClientContext,
+} from "@jsudc/react/headless";
 import { UdcI18nProvider } from "@jsudc/react/i18n";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { StyleSheet, Text } from "react-native";
@@ -22,14 +29,40 @@ async function cell(
   theme: UdcTheme = lightTheme,
 ) {
   const ui: ReactElement = (
-    <UdcThemeProvider theme={theme}>
-      <UdcI18nProvider locale="en" htmlLang={false}>
-        <CellValue value={value} column={column} def={def} testID="cell" {...extra} />
-      </UdcI18nProvider>
-    </UdcThemeProvider>
+    <QueryClientProvider client={queries()}>
+      <UdcClientContext.Provider value={lookupClient}>
+        <UdcThemeProvider theme={theme}>
+          <UdcI18nProvider locale="en" htmlLang={false}>
+            <CellValue value={value} column={column} def={def} testID="cell" {...extra} />
+          </UdcI18nProvider>
+        </UdcThemeProvider>
+      </UdcClientContext.Provider>
+    </QueryClientProvider>
   );
   return render(ui);
 }
+
+const queries = () =>
+  new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+  });
+
+/** A lookup target answering after 50 ms: `org-7` is "Ana". */
+const lookupClient = new UdcClient({
+  httpUrl: "http://udc.test",
+  fetch: (async () => {
+    await new Promise((r) => setTimeout(r, 50));
+    const row = { __meta: { id: "org-7", version: 1 }, id: "org-7", name: "Ana" };
+    return new Response(
+      JSON.stringify({
+        kind: "udc.list.ok",
+        id: "",
+        payload: { rows: [row], next_cursor: null, total: 1 },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as unknown as typeof fetch,
+});
 
 function style(testID: string): Record<string, unknown> {
   return StyleSheet.flatten(screen.getByTestId(testID).props.style as never) ?? {};
@@ -170,12 +203,16 @@ describe.each([
     expect(style("cell").justifyContent).toBe("center");
   });
 
-  it("a lookup draws its raw key until the lookups arrive", async () => {
+  it("a lookup draws its key until the label arrives, then the label", async () => {
     await draw("org-7", { field: "owner" }, {
       type: "lookup",
       lookup: { collection: "org", label_field: "name" },
     } as FieldDef);
     expect(screen.getByText("org-7")).toBeTruthy();
+    expect(screen.getByTestId("lookup-link").props["data-resolved"]).toBe(false);
+    expect(await screen.findByText("Ana")).toBeTruthy();
+    expect(screen.getByTestId("lookup-link").props["data-resolved"]).toBe(true);
+    expect(screen.queryByText("org-7")).toBeNull();
   });
 });
 

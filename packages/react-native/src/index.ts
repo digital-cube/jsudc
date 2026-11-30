@@ -49,7 +49,13 @@ export {
   FilterSheet,
   type FilterSheetProps,
   useDraftCount,
+  useLookupChipSummary,
 } from "./data-view/FilterSheet.js";
+export {
+  FRESHNESS_TICK_MS,
+  FreshnessPill,
+  LiveDot,
+} from "./data-view/Live.js";
 export { Pager, type PagerProps } from "./data-view/Pager.js";
 export { SEARCH_DEBOUNCE_MS } from "./data-view/SearchField.js";
 export { SortSheet, type SortSheetProps } from "./data-view/SortSheet.js";
@@ -79,6 +85,8 @@ export { defaultNativeUiKit } from "./kit/default.js";
 export { type ToastApi, UdcToastProvider, useToast } from "./kit/feedback.js";
 export type * from "./kit/types.js";
 export { MIN_TOUCH } from "./kit/types.js";
+// Lookups and links (React Native 7/19): a lookup value, and what a tap on a row does.
+export { LookupValue, type LookupValueProps, lookupHref } from "./lookup/LookupValue.js";
 export {
   type AppStateLike,
   bindChangeFeedToAppState,
@@ -102,6 +110,7 @@ export {
   type RendererProps,
   type RendererRegistry,
 } from "./renderers/types.js";
+export { rowLinkHref, useRowTap } from "./rows/rowTap.js";
 // Storage.
 export { createAsyncStorageUdcStorage } from "./storage/asyncStorage.js";
 export {

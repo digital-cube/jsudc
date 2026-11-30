@@ -44,6 +44,10 @@
       "types": "./dist/table/index.d.ts",
       "default": "./dist/table/index.js"
     },
+    "./expo-router": {
+      "types": "./dist/expo-router/index.d.ts",
+      "default": "./dist/expo-router/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -71,6 +75,7 @@
     "@shopify/flash-list": "^2.3.2",
     "@tanstack/react-query": "^5.104.4",
     "expo": "^58.0.0",
+    "expo-router": "^58.0.0",
     "lucide-react-native": "^1.84.0",
     "react": "^19.3.0",
     "react-native": "^0.88.0",
@@ -93,6 +98,9 @@
     },
     "expo": {
       "optional": true
+    },
+    "expo-router": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -110,6 +118,7 @@
     "@types/node": "^24",
     "@types/react": "^19.3.0",
     "expo": "~58.1.0",
+    "expo-router": "~58.0.33",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
     "lucide-react-native": "^1.84.0",

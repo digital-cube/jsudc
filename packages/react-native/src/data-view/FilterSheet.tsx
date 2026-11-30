@@ -2,9 +2,26 @@
 // `select` a checklist (a search field above eight options), `range` two sliders over `min` /
 // `max` / `step` and two number fields, `bool` Any / Yes / No. The sheet edits a draft; "Clear"
 // empties it, the apply button applies it and says how many rows it would leave when the source
-// counts. Lookup options in a `select` chip are the lookups' ticket (7).
-import type { FilterChipConfig, FilterNode } from "@jsudc/core";
-import { type ChipState, type ChipValue, useUdcClient } from "@jsudc/react/headless";
+// counts. A `select` over a lookup field lists the target's rows by label (and their
+// `extra_fields` as a second line), stored by key; a target of more than 50 rows is searched by
+// label on the server.
+import {
+  type FilterChipConfig,
+  type FilterNode,
+  type LookupDef,
+  lookupOf,
+  type SchemaDoc,
+} from "@jsudc/core";
+import {
+  type ChipState,
+  type ChipValue,
+  LOOKUP_OPTIONS_LIMIT,
+  lookupExtras,
+  lookupLabel,
+  useLookupOptions,
+  useUdcClient,
+  useUdcLookup,
+} from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react-native";
@@ -33,6 +50,8 @@ export interface FilterSheetProps {
   focus?: string | null | undefined;
   /** Count the rows a draft would leave (the apply button says it); absent: no count. */
   count?: DraftCount | undefined;
+  /** The collection's schema: a `select` on a lookup field lists the target's rows. */
+  schema?: Pick<SchemaDoc, "fields"> | undefined;
 }
 
 /**
@@ -185,23 +204,28 @@ export function FilterSheet(props: FilterSheetProps) {
         const value = v && v.kind === cfg.kind ? v : undefined;
         if (cfg.kind === "select") {
           const isOpen = expanded.has(cfg.field);
-          return (
+          const lookup = lookupOf(props.schema?.fields[cfg.field]);
+          const common = {
+            cfg,
+            label: label(cfg),
+            selected: value?.kind === "select" ? value.values : [],
+            open: isOpen,
+            onToggleOpen: () =>
+              setExpanded((s) => {
+                const next = new Set(s);
+                if (next.has(cfg.field)) next.delete(cfg.field);
+                else next.add(cfg.field);
+                return next;
+              }),
+            onChange: (values: string[]) => set(cfg.field, { kind: "select", values }),
+          };
+          return lookup ? (
+            <LookupSelectSection key={cfg.field} {...common} lookup={lookup} />
+          ) : (
             <SelectSection
               key={cfg.field}
-              cfg={cfg}
-              label={label(cfg)}
+              {...common}
               summary={chipSummary(value, fmt, { yes: t("APP", "YES"), no: t("APP", "NO") })}
-              selected={value?.kind === "select" ? value.values : []}
-              open={isOpen}
-              onToggleOpen={() =>
-                setExpanded((s) => {
-                  const next = new Set(s);
-                  if (next.has(cfg.field)) next.delete(cfg.field);
-                  else next.add(cfg.field);
-                  return next;
-                })
-              }
-              onChange={(values) => set(cfg.field, { kind: "select", values })}
             />
           );
         }
@@ -263,37 +287,20 @@ function SelectSection({
 }) {
   const { Checkbox, TextField } = useNativeUiKit();
   const { t } = useI18n();
-  const theme = useUdcTheme();
-  const c = theme.colors;
   const [needle, setNeedle] = useState("");
   const all = cfg.options ?? [];
   const shown = selectOptions(cfg, needle);
   const toggle = (o: string) =>
     onChange(selected.includes(o) ? selected.filter((s) => s !== o) : [...selected, o]);
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
     <View testID={`filter-section-${cfg.field}`} style={styles.section}>
-      <Pressable
-        testID={`filter-toggle-${cfg.field}`}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        onPress={onToggleOpen}
-        style={[styles.selectHead, { borderColor: c.border, borderRadius: theme.radius }]}
-      >
-        <View style={styles.selectHeadText}>
-          <Text style={[styles.sectionLabel, { color: c.mutedForeground, marginBottom: 0 }]}>
-            {label}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={[styles.selectValue, { color: summary ? c.foreground : c.mutedForeground }]}
-          >
-            {summary ?? t("APP", "ANY")}
-          </Text>
-        </View>
-        <Chevron size={18} color={c.mutedForeground} />
-      </Pressable>
+      <SelectHead
+        field={cfg.field}
+        label={label}
+        summary={summary}
+        open={open}
+        onToggleOpen={onToggleOpen}
+      />
       {open ? (
         <View style={styles.options}>
           {all.length > OPTIONS_SEARCH_AFTER ? (
@@ -316,6 +323,182 @@ function SelectSection({
               onChange={() => toggle(o)}
             />
           ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A select section's head: the label, what is chosen ("Any" when nothing), the chevron. */
+function SelectHead({
+  field,
+  label,
+  summary,
+  open,
+  onToggleOpen,
+}: {
+  field: string;
+  label: string;
+  summary: string | null;
+  open: boolean;
+  onToggleOpen: () => void;
+}) {
+  const { t } = useI18n();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <Pressable
+      testID={`filter-toggle-${field}`}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      onPress={onToggleOpen}
+      style={[styles.selectHead, { borderColor: c.border, borderRadius: theme.radius }]}
+    >
+      <View style={styles.selectHeadText}>
+        <Text style={[styles.sectionLabel, { color: c.mutedForeground, marginBottom: 0 }]}>
+          {label}
+        </Text>
+        <Text
+          testID={`filter-summary-${field}`}
+          numberOfLines={1}
+          style={[styles.selectValue, { color: summary ? c.foreground : c.mutedForeground }]}
+        >
+          {summary ?? t("APP", "ANY")}
+        </Text>
+      </View>
+      <Chevron size={18} color={c.mutedForeground} />
+    </Pressable>
+  );
+}
+
+/** How long the server search of a lookup section waits for the typing to stop, ms. */
+const LOOKUP_SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * What a lookup chip says after its label: the names of the chosen keys (`Ana`, `Ana +2`), the
+ * key itself until its name arrives; `null` when nothing is chosen.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function useLookupChipSummary(
+  lookup: LookupDef | undefined,
+  keys: readonly string[],
+): string | null {
+  const picked = useUdcLookup(lookup ?? { collection: "", label_field: "" }, keys, {
+    enabled: lookup !== undefined && keys.length > 0,
+  });
+  if (keys.length === 0) return null;
+  const name = (k: string) => (lookup ? lookupLabel(picked.row(k), lookup) : undefined) ?? k;
+  const first = name(keys[0] as string);
+  return keys.length === 1 ? first : `${first} +${keys.length - 1}`;
+}
+
+/**
+ * A `select` over a lookup field: the target's rows by `label_field`, stored by key, each with
+ * its `extra_fields` as a second line. Up to `LOOKUP_OPTIONS_LIMIT` rows are listed as they are;
+ * a larger target gets a search field that asks the server (`contains` on `label_field`).
+ */
+function LookupSelectSection({
+  cfg,
+  lookup,
+  label,
+  selected,
+  open,
+  onToggleOpen,
+  onChange,
+}: {
+  cfg: FilterChipConfig;
+  lookup: LookupDef;
+  label: string;
+  selected: readonly string[];
+  open: boolean;
+  onToggleOpen: () => void;
+  onChange: (values: string[]) => void;
+}) {
+  const { Checkbox, TextField, Spinner } = useNativeUiKit();
+  const { t } = useI18n();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const [typed, setTyped] = useState("");
+  const [needle, setNeedle] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setNeedle(typed.trim()), LOOKUP_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const all = useLookupOptions(lookup, "", { enabled: open });
+  const searchable = (all.total ?? 0) > LOOKUP_OPTIONS_LIMIT;
+  const found = useLookupOptions(lookup, needle, {
+    enabled: open && searchable && needle !== "",
+  });
+  const shown = searchable && needle ? found : all;
+  const summary = useLookupChipSummary(lookup, selected);
+  const toggle = (k: string) =>
+    onChange(selected.includes(k) ? selected.filter((s) => s !== k) : [...selected, k]);
+  return (
+    <View testID={`filter-section-${cfg.field}`} style={styles.section}>
+      <SelectHead
+        field={cfg.field}
+        label={label}
+        summary={summary}
+        open={open}
+        onToggleOpen={onToggleOpen}
+      />
+      {open ? (
+        <View testID={`chip-panel-${cfg.field}`} style={styles.options}>
+          {searchable ? (
+            <TextField
+              testID={`chip-search-${cfg.field}`}
+              search
+              clearable
+              value={typed}
+              onChangeText={setTyped}
+              placeholder={t("APP", "LOOKUP_SEARCH")}
+              accessibilityLabel={t("APP", "LOOKUP_SEARCH")}
+            />
+          ) : null}
+          {shown.isLoading ? (
+            <View style={styles.optionsSpinner}>
+              <Spinner />
+            </View>
+          ) : (
+            shown.options.map((o) => {
+              const extras = lookupExtras(o.row, lookup)?.split("\n").join(" · ");
+              return (
+                <View key={o.key}>
+                  <Checkbox
+                    testID={`chip-option-${o.key}`}
+                    label={o.label}
+                    checked={selected.includes(o.key)}
+                    onChange={() => toggle(o.key)}
+                  />
+                  {extras ? (
+                    <Text
+                      testID={`chip-option-extras-${o.key}`}
+                      numberOfLines={1}
+                      style={[styles.optionExtras, { color: c.mutedForeground }]}
+                    >
+                      {extras}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+          {!shown.isLoading && shown.options.length === 0 ? (
+            <Text style={[styles.optionNote, { color: c.mutedForeground }]}>
+              {t("APP", "LOOKUP_NO_MATCH")}
+            </Text>
+          ) : null}
+          {searchable && !needle ? (
+            <Text
+              testID={`chip-more-${cfg.field}`}
+              style={[styles.optionNote, { color: c.mutedForeground }]}
+            >
+              {t("APP", "LOOKUP_MORE", { n: (all.total ?? 0) - all.options.length })}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -445,6 +628,9 @@ const styles = StyleSheet.create({
   selectHeadText: { flex: 1, paddingVertical: 6 },
   selectValue: { fontSize: 15 },
   options: { marginTop: 6, gap: 2 },
+  optionsSpinner: { height: 48, alignItems: "center", justifyContent: "center" },
+  optionExtras: { fontSize: 12, marginLeft: 36, marginTop: -6, marginBottom: 4 },
+  optionNote: { fontSize: 12, paddingVertical: 8 },
   sliders: { gap: 4, marginBottom: 8 },
   rangeFields: { flexDirection: "row", alignItems: "center", gap: 8 },
   rangeField: { flex: 1 },

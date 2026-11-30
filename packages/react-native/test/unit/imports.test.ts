@@ -73,6 +73,14 @@ describe("the package's imports", () => {
     expect(bad).toEqual([]);
   });
 
+  it("depend on no navigation library: expo-router is the /expo-router subpath's alone", () => {
+    expect([...bare.keys()].filter((s) => /expo-router|@react-navigation/.test(s))).toEqual([]);
+    const sub = walk(resolve(SRC, "expo-router/index.tsx"), resolveTs);
+    const named = [...sub.bare.keys()].sort();
+    expect(named).toContain("expo-router");
+    expect(named.filter((s) => s.startsWith("@jsudc/react"))).toEqual(["@jsudc/react/headless"]);
+  });
+
   it("do not touch window, document or localStorage", () => {
     const hits: string[] = [];
     for (const file of files) {

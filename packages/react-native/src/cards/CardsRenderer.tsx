@@ -4,8 +4,9 @@
 // Slots, initials, avatar tones and the metric's text are headless' card model; every value is
 // drawn by `CellValue`, so a card shows it as the table does. Both paging modes: `infinite`
 // loads the next page near the end and refreshes on a pull; `pages` shows the page the data view's
-// pager picked. Cards are not tappable yet (the record sheet and row actions come later).
-import type { DescribeResponse, Row } from "@jsudc/core";
+// pager picked. Lookups read their labels from one batch per field for the cards loaded; a card
+// is tappable when a tap rule claims it (`useRowTap`: `onRowActivate`, a `row_link` drill-down).
+import { type DescribeResponse, lookupOf, type Row } from "@jsudc/core";
 import {
   avatarTone,
   CARD_MIN_WIDTH,
@@ -14,10 +15,13 @@ import {
   displayText,
   initials,
   isBlank,
+  LookupBatchContext,
   metricText,
   type RowTone,
   renderKind,
   resolveRowColor,
+  useLookupBatch,
+  useLookupLabels,
   useTimezone,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
@@ -26,6 +30,7 @@ import {
   FlatList,
   Image,
   type LayoutChangeEvent,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -38,6 +43,7 @@ import { toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
+import { useRowTap } from "../rows/rowTap.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
 /** Under this width the cards are one column, dp (the spec's phone breakpoint). */
@@ -71,6 +77,16 @@ export function CardsRenderer(props: RendererProps) {
   const { t, intlLocale } = useI18n();
   const theme = useUdcTheme();
   const slots = useMemo(() => cardSlots(view), [view]);
+  const tap = useRowTap(props);
+  // One lookup batch per field a card shows, for the cards loaded.
+  const lookupFields = useMemo(
+    () =>
+      [slots.title, slots.subtitle, ...slots.meta]
+        .filter((c): c is NonNullable<typeof c> => c !== undefined && c !== null)
+        .map((c) => c.field),
+    [slots],
+  );
+  const lookups = useLookupBatch(data.rows, describe.schema, lookupFields);
   // The window's width until the pane is measured (the first layout refines it).
   const window = useWindowDimensions();
   const [width, setWidth] = useState(window.width);
@@ -101,80 +117,85 @@ export function CardsRenderer(props: RendererProps) {
   };
 
   return (
-    <View testID="cards" style={styles.root} onLayout={onLayout}>
-      {showError && data.error ? (
-        <ErrorState error={data.error} onRetry={() => void data.refetch()} />
-      ) : showEmpty ? (
-        <EmptyState
-          collection={collection}
-          filtered={props.filtered}
-          onClear={props.onClearFilters}
-        />
-      ) : (
-        <FlatList
-          ref={list}
-          testID="cards-scroll"
-          // A new column count is a new list (FlatList cannot change `numColumns` in place).
-          key={`cols-${cols}`}
-          data={items}
-          numColumns={cols}
-          keyExtractor={(item) => (typeof item === "number" ? `skeleton-${item}` : item.__meta.id)}
-          contentContainerStyle={styles.content}
-          {...(cols > 1 ? { columnWrapperStyle: styles.columns } : {})}
-          renderItem={({ item }) =>
-            typeof item === "number" ? (
-              <SkeletonCard width={cardWidth} meta={slots.meta.length} seed={item} />
-            ) : (
-              <Card
-                row={item}
-                slots={slots}
-                describe={describe}
-                collection={collection}
-                width={cardWidth}
-                tone={resolveRowColor(item, view.row_color)}
-              />
-            )
-          }
-          onEndReachedThreshold={0.6}
-          onEndReached={() => {
-            if (mode === "infinite" && data.hasNextPage && !data.isFetchingNextPage) {
-              void data.fetchNextPage();
+    <LookupBatchContext.Provider value={lookups}>
+      <View testID="cards" style={styles.root} onLayout={onLayout}>
+        {showError && data.error ? (
+          <ErrorState error={data.error} onRetry={() => void data.refetch()} />
+        ) : showEmpty ? (
+          <EmptyState
+            collection={collection}
+            filtered={props.filtered}
+            onClear={props.onClearFilters}
+          />
+        ) : (
+          <FlatList
+            ref={list}
+            testID="cards-scroll"
+            // A new column count is a new list (FlatList cannot change `numColumns` in place).
+            key={`cols-${cols}`}
+            data={items}
+            numColumns={cols}
+            keyExtractor={(item) =>
+              typeof item === "number" ? `skeleton-${item}` : item.__meta.id
             }
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={pulled && data.isFetching && !data.isFetchingNextPage}
-              onRefresh={() => {
-                setPulled(true);
-                void data.refetch();
-              }}
-              colors={[theme.colors.primary]}
-              tintColor={theme.colors.primary}
-            />
-          }
-          ListFooterComponent={
-            mode === "infinite" && data.rows.length > 0 ? (
-              <View testID="infinite-footer" style={styles.infinite}>
-                {data.isFetchingNextPage ? (
-                  <>
-                    <Spinner />
+            contentContainerStyle={styles.content}
+            {...(cols > 1 ? { columnWrapperStyle: styles.columns } : {})}
+            renderItem={({ item }) =>
+              typeof item === "number" ? (
+                <SkeletonCard width={cardWidth} meta={slots.meta.length} seed={item} />
+              ) : (
+                <Card
+                  row={item}
+                  slots={slots}
+                  describe={describe}
+                  collection={collection}
+                  width={cardWidth}
+                  tone={resolveRowColor(item, view.row_color)}
+                  tap={tap}
+                />
+              )
+            }
+            onEndReachedThreshold={0.6}
+            onEndReached={() => {
+              if (mode === "infinite" && data.hasNextPage && !data.isFetchingNextPage) {
+                void data.fetchNextPage();
+              }
+            }}
+            refreshControl={
+              <RefreshControl
+                refreshing={pulled && data.isFetching && !data.isFetchingNextPage}
+                onRefresh={() => {
+                  setPulled(true);
+                  void data.refetch();
+                }}
+                colors={[theme.colors.primary]}
+                tintColor={theme.colors.primary}
+              />
+            }
+            ListFooterComponent={
+              mode === "infinite" && data.rows.length > 0 ? (
+                <View testID="infinite-footer" style={styles.infinite}>
+                  {data.isFetchingNextPage ? (
+                    <>
+                      <Spinner />
+                      <Text style={[styles.infiniteText, { color: theme.colors.mutedForeground }]}>
+                        {t("APP", "LOADING_MORE")}
+                      </Text>
+                    </>
+                  ) : data.hasNextPage ? null : (
                     <Text style={[styles.infiniteText, { color: theme.colors.mutedForeground }]}>
-                      {t("APP", "LOADING_MORE")}
+                      {t("APP", "ALL_LOADED", {
+                        total: new Intl.NumberFormat(intlLocale).format(total),
+                      })}
                     </Text>
-                  </>
-                ) : data.hasNextPage ? null : (
-                  <Text style={[styles.infiniteText, { color: theme.colors.mutedForeground }]}>
-                    {t("APP", "ALL_LOADED", {
-                      total: new Intl.NumberFormat(intlLocale).format(total),
-                    })}
-                  </Text>
-                )}
-              </View>
-            ) : undefined
-          }
-        />
-      )}
-    </View>
+                  )}
+                </View>
+              ) : undefined
+            }
+          />
+        )}
+      </View>
+    </LookupBatchContext.Provider>
   );
 }
 
@@ -185,6 +206,7 @@ function Card({
   collection,
   width,
   tone,
+  tap,
 }: {
   row: Row;
   slots: CardSlots;
@@ -192,6 +214,7 @@ function Card({
   collection: string;
   width: number;
   tone: RowTone | null;
+  tap: ((row: Row) => void) | null;
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
@@ -199,9 +222,24 @@ function Card({
   const { timeZone } = useTimezone();
   const { schema } = describe;
   const section = `TBL_${collection.toUpperCase()}`;
+  // A title or subtitle that is a lookup reads as its target's label.
+  const titleLabels = useLookupLabels(
+    schema.fields[slots.title.field],
+    row[slots.title.field],
+    slots.title.field,
+  );
+  const subtitleField = slots.subtitle?.field;
+  const subtitleLabels = useLookupLabels(
+    subtitleField ? schema.fields[subtitleField] : undefined,
+    subtitleField ? row[subtitleField] : undefined,
+    subtitleField,
+  );
   const text = (col: CardSlots["title"]) => {
     const v = row[col.field];
     if (isBlank(v)) return "";
+    if (lookupOf(schema.fields[col.field])) {
+      return (col.field === slots.title.field ? titleLabels : subtitleLabels).join(", ");
+    }
     return displayText(
       v,
       col,
@@ -225,19 +263,17 @@ function Card({
     ? Math.max(40, Math.min(slots.sparkline.width, width - 32))
     : 0;
 
-  return (
-    <View
-      testID="card"
-      style={[
-        styles.card,
-        {
-          width,
-          backgroundColor: c.surface,
-          borderColor: c.border,
-          borderRadius: theme.radius * 1.5,
-        },
-      ]}
-    >
+  const cardStyle = [
+    styles.card,
+    {
+      width,
+      backgroundColor: c.surface,
+      borderColor: c.border,
+      borderRadius: theme.radius * 1.5,
+    },
+  ];
+  const content = (
+    <>
       {edge && edge !== "default" ? (
         <View
           testID={`card-accent-${edge}`}
@@ -342,7 +378,24 @@ function Card({
           />
         </View>
       ) : null}
-    </View>
+    </>
+  );
+  if (!tap) {
+    return (
+      <View testID="card" style={cardStyle}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID="card"
+      accessibilityRole="button"
+      onPress={() => tap(row)}
+      style={({ pressed }) => [cardStyle, pressed ? { backgroundColor: c.hover } : null]}
+    >
+      {content}
+    </Pressable>
   );
 }
 

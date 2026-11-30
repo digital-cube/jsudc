@@ -47,6 +47,15 @@ export const NATIVE_TERMS = {
     "Mostra {count} risultati",
   ),
   SHOW: term("Show results", "Prikaži rezultate", "Ergebnisse anzeigen", "Mostra risultati"),
+  // Live updates and freshness (React Native 7/19).
+  FEED_DOWN: term("offline", "van veze", "offline", "offline"),
+  FEED_DOWN_HINT: term(
+    "The server refused live updates; rows refresh on the timer",
+    "Server je odbio ažuriranja uživo; redovi se osvežavaju periodično",
+    "Der Server hat Live-Updates abgelehnt; die Zeilen werden periodisch aktualisiert",
+    "Il server ha rifiutato gli aggiornamenti live; le righe si aggiornano periodicamente",
+  ),
+  FRESHNESS: term("Freshness", "Svežina podataka", "Aktualität", "Aggiornamento"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

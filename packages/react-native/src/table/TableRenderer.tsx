@@ -6,13 +6,17 @@
 // edge shadow shows. Widths, `hide_below` and the pinned share are `tableLayout` against the
 // measured pane. Every value is drawn by `CellValue`; a sortable header cycles asc → desc → none
 // on a tap (`onSort`, headless' `cycleSort`), multi-sort stays in the sort sheet. Both paging
-// modes, skeleton rows, the empty and error states of the shell. Rows are not tappable yet.
+// modes, skeleton rows, the empty and error states of the shell. Lookup cells read their labels
+// from one batch per lookup column for the rows loaded (`useLookupBatch`). A row is tappable when
+// a tap rule claims it (`useRowTap`: `onRowActivate`, a `row_link` drill-down).
 import type { Row, SortKey } from "@jsudc/core";
 import {
   columnSortable,
+  LookupBatchContext,
   type RowTone,
   resolveRowColor,
   sourceSortable,
+  useLookupBatch,
 } from "@jsudc/react/headless";
 import { tableSection, useI18n } from "@jsudc/react/i18n";
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from "@shopify/flash-list";
@@ -35,6 +39,7 @@ import { cellTone, toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
+import { useRowTap } from "../rows/rowTap.js";
 import type { UdcTheme } from "../theme/css.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { type TableColumn, type TableLayout, tableLayout } from "./layout.js";
@@ -61,6 +66,8 @@ interface RowContext {
   rowColor: RendererProps["describe"]["view"]["row_color"];
   theme: UdcTheme;
   contentWidth: number;
+  /** What a tap on a row does; `null`: the rows are not pressable. */
+  tap: ((row: Row) => void) | null;
 }
 
 /**
@@ -81,6 +88,13 @@ export function TableRenderer(props: RendererProps) {
   const scrollX = useRef(new Animated.Value(0)).current;
 
   const layout = useMemo(() => tableLayout(describe, paneWidth), [describe, paneWidth]);
+  const tap = useRowTap(props);
+  // One lookup batch per lookup column for the rows loaded, not one call per cell.
+  const lookupFields = useMemo(
+    () => describe.view.columns.map((c) => c.field),
+    [describe.view.columns],
+  );
+  const lookups = useLookupBatch(data.rows, describe.schema, lookupFields);
   const contentWidth = Math.max(layout.totalWidth, paneWidth);
   const maxScroll = Math.max(0, layout.totalWidth - paneWidth);
   const { leftX, rightX, leftShadow, rightShadow } = useMemo(() => {
@@ -145,8 +159,19 @@ export function TableRenderer(props: RendererProps) {
       rowColor: describe.view.row_color,
       theme,
       contentWidth,
+      tap,
     }),
-    [layout, rowHeight, leftX, rightX, collection, describe.view.row_color, theme, contentWidth],
+    [
+      layout,
+      rowHeight,
+      leftX,
+      rightX,
+      collection,
+      describe.view.row_color,
+      theme,
+      contentWidth,
+      tap,
+    ],
   );
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Item>) =>
@@ -184,98 +209,100 @@ export function TableRenderer(props: RendererProps) {
 
   const muted = theme.colors.mutedForeground;
   return (
-    <View
-      testID="table"
-      style={[styles.root, { backgroundColor: theme.colors.surface }]}
-      onLayout={onLayout}
-    >
-      <Animated.ScrollView
-        testID="table-hscroll"
-        horizontal
-        bounces={false}
-        overScrollMode="never"
-        directionalLockEnabled
-        scrollEventThrottle={16}
-        onScroll={onScrollX}
-        showsHorizontalScrollIndicator={maxScroll > 0}
+    <LookupBatchContext.Provider value={lookups}>
+      <View
+        testID="table"
+        style={[styles.root, { backgroundColor: theme.colors.surface }]}
+        onLayout={onLayout}
       >
-        <View style={[styles.content, { width: contentWidth }]}>
-          <HeaderRow
-            ctx={ctx}
-            sort={sort}
-            onSort={props.onSort}
-            sortable={sourceSortable(describe)}
-          />
-          <FlashList
-            ref={list}
-            testID="table-scroll"
-            style={styles.body}
-            data={items}
-            keyExtractor={(item) =>
-              typeof item === "number" ? `skeleton-${item}` : item.__meta.id
-            }
-            renderItem={renderItem}
-            // Skeleton rows are not recycled into data rows, nor the other way round.
-            getItemType={(item) => (typeof item === "number" ? "skeleton" : "row")}
-            // Rows drawn ahead of a fling: about a screen and a half each way.
-            drawDistance={Math.round(window.height * 1.5)}
-            // A refetch replaces the rows; the list does not hold a scroll anchor in them.
-            maintainVisibleContentPosition={{ disabled: true }}
-            onEndReachedThreshold={0.8}
-            onEndReached={() => {
-              if (mode === "infinite" && data.hasNextPage && !data.isFetchingNextPage) {
-                void data.fetchNextPage();
+        <Animated.ScrollView
+          testID="table-hscroll"
+          horizontal
+          bounces={false}
+          overScrollMode="never"
+          directionalLockEnabled
+          scrollEventThrottle={16}
+          onScroll={onScrollX}
+          showsHorizontalScrollIndicator={maxScroll > 0}
+        >
+          <View style={[styles.content, { width: contentWidth }]}>
+            <HeaderRow
+              ctx={ctx}
+              sort={sort}
+              onSort={props.onSort}
+              sortable={sourceSortable(describe)}
+            />
+            <FlashList
+              ref={list}
+              testID="table-scroll"
+              style={styles.body}
+              data={items}
+              keyExtractor={(item) =>
+                typeof item === "number" ? `skeleton-${item}` : item.__meta.id
               }
-            }}
-            refreshControl={
-              <RefreshControl
-                refreshing={pulled && data.isFetching && !data.isFetchingNextPage}
-                onRefresh={() => {
-                  setPulled(true);
-                  void data.refetch();
-                }}
-                colors={[theme.colors.primary]}
-                tintColor={theme.colors.primary}
-              />
-            }
-            ListFooterComponent={
-              mode === "infinite" && data.rows.length > 0 ? (
-                // The width of the pane and held in it, so the text stays centred while the
-                // table is scrolled sideways.
-                <Animated.View
-                  testID="infinite-footer"
-                  style={[
-                    styles.infinite,
-                    { width: paneWidth, transform: [{ translateX: leftX }] },
-                  ]}
-                >
-                  {data.isFetchingNextPage ? (
-                    <>
-                      <Spinner />
+              renderItem={renderItem}
+              // Skeleton rows are not recycled into data rows, nor the other way round.
+              getItemType={(item) => (typeof item === "number" ? "skeleton" : "row")}
+              // Rows drawn ahead of a fling: about a screen and a half each way.
+              drawDistance={Math.round(window.height * 1.5)}
+              // A refetch replaces the rows; the list does not hold a scroll anchor in them.
+              maintainVisibleContentPosition={{ disabled: true }}
+              onEndReachedThreshold={0.8}
+              onEndReached={() => {
+                if (mode === "infinite" && data.hasNextPage && !data.isFetchingNextPage) {
+                  void data.fetchNextPage();
+                }
+              }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={pulled && data.isFetching && !data.isFetchingNextPage}
+                  onRefresh={() => {
+                    setPulled(true);
+                    void data.refetch();
+                  }}
+                  colors={[theme.colors.primary]}
+                  tintColor={theme.colors.primary}
+                />
+              }
+              ListFooterComponent={
+                mode === "infinite" && data.rows.length > 0 ? (
+                  // The width of the pane and held in it, so the text stays centred while the
+                  // table is scrolled sideways.
+                  <Animated.View
+                    testID="infinite-footer"
+                    style={[
+                      styles.infinite,
+                      { width: paneWidth, transform: [{ translateX: leftX }] },
+                    ]}
+                  >
+                    {data.isFetchingNextPage ? (
+                      <>
+                        <Spinner />
+                        <Text style={[styles.infiniteText, { color: muted }]}>
+                          {t("APP", "LOADING_MORE")}
+                        </Text>
+                      </>
+                    ) : data.hasNextPage ? null : (
                       <Text style={[styles.infiniteText, { color: muted }]}>
-                        {t("APP", "LOADING_MORE")}
+                        {t("APP", "ALL_LOADED", {
+                          total: new Intl.NumberFormat(intlLocale).format(total),
+                        })}
                       </Text>
-                    </>
-                  ) : data.hasNextPage ? null : (
-                    <Text style={[styles.infiniteText, { color: muted }]}>
-                      {t("APP", "ALL_LOADED", {
-                        total: new Intl.NumberFormat(intlLocale).format(total),
-                      })}
-                    </Text>
-                  )}
-                </Animated.View>
-              ) : undefined
-            }
-          />
-        </View>
-      </Animated.ScrollView>
-      {layout.leftWidth > 0 && maxScroll > 0 ? (
-        <EdgeShadow side="left" at={layout.leftWidth} opacity={leftShadow} theme={theme} />
-      ) : null}
-      {layout.rightWidth > 0 && maxScroll > 0 ? (
-        <EdgeShadow side="right" at={layout.rightWidth} opacity={rightShadow} theme={theme} />
-      ) : null}
-    </View>
+                    )}
+                  </Animated.View>
+                ) : undefined
+              }
+            />
+          </View>
+        </Animated.ScrollView>
+        {layout.leftWidth > 0 && maxScroll > 0 ? (
+          <EdgeShadow side="left" at={layout.leftWidth} opacity={leftShadow} theme={theme} />
+        ) : null}
+        {layout.rightWidth > 0 && maxScroll > 0 ? (
+          <EdgeShadow side="right" at={layout.rightWidth} opacity={rightShadow} theme={theme} />
+        ) : null}
+      </View>
+    </LookupBatchContext.Provider>
   );
 }
 
@@ -419,21 +446,38 @@ const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContex
   const cell = (col: TableColumn) => (
     <BodyCell key={col.id} row={row} col={col} tone={tone} ctx={ctx} />
   );
+  const style = [
+    styles.row,
+    {
+      height: ctx.rowHeight,
+      width: ctx.contentWidth,
+      backgroundColor: theme.colors.surface,
+      borderBottomColor: theme.colors.border,
+    },
+  ];
+  const { tap } = ctx;
+  if (!tap) {
+    return (
+      <View testID="row" style={style}>
+        <Groups ctx={ctx} cell={cell} background={theme.colors.surface} />
+      </View>
+    );
+  }
   return (
-    <View
+    <Pressable
       testID="row"
-      style={[
-        styles.row,
-        {
-          height: ctx.rowHeight,
-          width: ctx.contentWidth,
-          backgroundColor: theme.colors.surface,
-          borderBottomColor: theme.colors.border,
-        },
-      ]}
+      accessibilityRole="button"
+      onPress={() => tap(row)}
+      style={({ pressed }) => [style, pressed ? { backgroundColor: theme.colors.hover } : null]}
     >
-      <Groups ctx={ctx} cell={cell} background={theme.colors.surface} />
-    </View>
+      {({ pressed }) => (
+        <Groups
+          ctx={ctx}
+          cell={cell}
+          background={pressed ? theme.colors.hover : theme.colors.surface}
+        />
+      )}
+    </Pressable>
   );
 });
 

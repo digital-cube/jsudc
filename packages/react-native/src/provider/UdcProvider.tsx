@@ -1,12 +1,14 @@
 // The native root provider (spec 2026-11-30 §7.2): the web's props with native types, plus
 // `theme`, `scheme`, `storage` and `i18n`. Under it: the hydrated storage, the theme, the
-// translations, the kit and its toasts, the client, the change feed and the registries.
+// translations, the display time zone (`TimezoneProvider`, kept in the storage), the kit and its
+// toasts, the client, the change feed and the registries.
 import type { UdcClient } from "@jsudc/core/client";
 import {
   type BulkActionHandlers,
   type CellRegistry,
   setUdcCanHover,
   setUdcStorage,
+  TimezoneProvider,
   UdcActionsProvider,
   UdcCellsProvider,
   UdcChangeFeed,
@@ -143,6 +145,9 @@ function Ready({
   if (renderers) inner = <UdcRenderersProvider renderers={renderers}>{inner}</UdcRenderersProvider>;
   if (queryClient) inner = <QueryClientProvider client={queryClient}>{inner}</QueryClientProvider>;
   inner = <UdcToastProvider>{inner}</UdcToastProvider>;
+  // The zone every date and time is drawn in: the device's until the user picks one, kept in
+  // the storage under the web's key (`udc-tz`).
+  inner = <TimezoneProvider>{inner}</TimezoneProvider>;
   if (kit) inner = <NativeUiKitProvider kit={kit}>{inner}</NativeUiKitProvider>;
   if (i18n !== false) inner = <NativeI18n {...i18n}>{inner}</NativeI18n>;
   return (

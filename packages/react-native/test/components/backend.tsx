@@ -1,0 +1,206 @@
+// A fake UDC backend over several collections (a collection and its lookup targets), with the
+// change feed: `/udc/changes` answers a stream (a `ready` event, then whatever `emit` sends), a
+// body-less 200 (a `fetch` that cannot stream, as React Native's own), or a refusal.
+import {
+  type DescribeResponse,
+  evaluateFilter,
+  type FilterNode,
+  type Row,
+  SchemaDocSchema,
+  type SortKey,
+  ViewConfigSchema,
+} from "@jsudc/core";
+import { UdcClient } from "@jsudc/core/client";
+import type { UdcLinks } from "@jsudc/react/headless";
+import { QueryClient } from "@tanstack/react-query";
+import { render } from "@testing-library/react-native";
+import type { ReactNode } from "react";
+import { cardsRenderer } from "../../src/cards";
+import { UdcProvider, type UdcProviderProps } from "../../src/provider/UdcProvider";
+import { createRendererRegistry } from "../../src/renderers/types";
+import { tableRenderer } from "../../src/table";
+import { type Call, memoryStorage } from "./harness";
+
+export interface FakeCollection {
+  describe: DescribeResponse;
+  rows: Row[];
+  /** Extra fields of every list answer (`fetched_at`, `stale`). */
+  listExtra?: Record<string, unknown>;
+}
+
+export type ChangesMode = "stream" | "no-stream" | "refused";
+
+const CAPS = {
+  mutate: false,
+  subscribe: false,
+  total_count: true,
+  schema_edit: false,
+  config_edit: false,
+  reindex: false,
+  tree_reparent: false,
+  source_yaml: false,
+  supported_filter_ops: [],
+};
+
+/** A describe answer from a schema's fields and a view; `changes: true` when `live`. */
+export function describeOf(
+  collection: string,
+  fields: Record<string, unknown>,
+  view: Record<string, unknown>,
+  extra: { live?: boolean; source?: Record<string, unknown> } = {},
+): DescribeResponse {
+  return {
+    collection,
+    capabilities: { ...CAPS, ...(extra.live ? { changes: true } : {}) },
+    schema: SchemaDocSchema.parse({ version: "v1", fields }),
+    view: ViewConfigSchema.parse({
+      available_renderers: ["table", "cards"],
+      default_renderer: "table",
+      pagination: "infinite",
+      page_size_default: 50,
+      ...view,
+    }),
+    filterable: { fields: [] },
+    ...(extra.source ? { source: extra.source } : {}),
+  } as unknown as DescribeResponse;
+}
+
+function sortRows(rows: Row[], sort: SortKey[] | undefined): Row[] {
+  if (!sort?.length) return rows;
+  return [...rows].sort((a, b) => {
+    for (const k of sort) {
+      const x = a[k.field] as number | string;
+      const y = b[k.field] as number | string;
+      if (x === y) continue;
+      const lt = x < y ? -1 : 1;
+      return (k.dir ?? "asc") === "desc" ? -lt : lt;
+    }
+    return 0;
+  });
+}
+
+const json = (action: string, ok: boolean, payload: unknown, status = 200) =>
+  new Response(JSON.stringify({ kind: `udc.${action}.${ok ? "ok" : "err"}`, id: "", payload }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+export function fakeServer(
+  collections: Record<string, FakeCollection>,
+  { changes = "no-stream" as ChangesMode } = {},
+) {
+  const calls: Call[] = [];
+  const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
+  const encoder = new TextEncoder();
+  const fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const action = (url.split("/udc/")[1] ?? "").split("?")[0] ?? "";
+    if (action === "changes") {
+      calls.push({ action, body: {} });
+      if (changes === "refused") {
+        return json("changes", false, { code: "forbidden", message: "no" }, 403);
+      }
+      if (changes === "no-stream") return new Response(null, { status: 200 });
+      let ctl!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          ctl = c;
+          streams.add(c);
+          c.enqueue(encoder.encode('event: ready\ndata: {"collections":[]}\n\n'));
+        },
+        cancel() {
+          streams.delete(ctl);
+        },
+      });
+      init?.signal?.addEventListener("abort", () => {
+        streams.delete(ctl);
+        try {
+          ctl.close();
+        } catch {
+          // Already closed.
+        }
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+    const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    calls.push({ action, body });
+    const target = collections[String(body.collection)];
+    if (!target) return json(action, false, { code: "not_found", message: "no such collection" });
+    if (action === "describe") return json(action, true, target.describe);
+    if (action === "list") {
+      const filter = body.filter as FilterNode | undefined;
+      const matched = sortRows(
+        target.rows.filter((r) => evaluateFilter(filter, r)),
+        body.sort as SortKey[] | undefined,
+      );
+      const page = (body.page ?? {}) as { limit?: number; offset?: number; cursor?: string };
+      const limit = page.limit ?? 50;
+      const offset = page.offset ?? (page.cursor ? Number(page.cursor) : 0);
+      const next = offset + limit < matched.length ? String(offset + limit) : null;
+      return json(action, true, {
+        rows: matched.slice(offset, offset + limit),
+        next_cursor: next,
+        total: matched.length,
+        ...(target.listExtra ?? {}),
+      });
+    }
+    throw new Error(`no fake for ${action}`);
+  });
+  /** Push a change event down every open stream. */
+  const emit = (collection: string, op = "update") => {
+    const data = `event: change\ndata: ${JSON.stringify({ collection, op })}\n\n`;
+    for (const c of streams) c.enqueue(encoder.encode(data));
+  };
+  return { fetch: fetch as unknown as typeof globalThis.fetch, calls, emit, streams };
+}
+
+export const BOTH = createRendererRegistry(tableRenderer, cardsRenderer);
+
+/** Links that record where they were asked to go. */
+export function recordingLinks(known: (c: string) => boolean = () => true) {
+  const went: string[] = [];
+  const links: UdcLinks = {
+    href: (collection, search) => {
+      if (!known(collection)) return null;
+      const qs = search.toString();
+      return `/udc/${collection}${qs ? `?${qs}` : ""}`;
+    },
+    navigate: (href) => {
+      went.push(href);
+    },
+  };
+  return { links, went };
+}
+
+export async function renderServer(
+  ui: ReactNode,
+  server: ReturnType<typeof fakeServer>,
+  props: Partial<Omit<UdcProviderProps, "client" | "children">> = {},
+) {
+  const client = new UdcClient({ httpUrl: "http://udc.test", fetch: server.fetch });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+  });
+  const storage = props.storage ?? memoryStorage();
+  const utils = await render(
+    <UdcProvider
+      client={client}
+      queryClient={queryClient}
+      renderers={BOTH}
+      scheme="light"
+      {...props}
+      storage={storage}
+    >
+      {ui}
+    </UdcProvider>,
+  );
+  return { ...utils, queryClient, storage };
+}
+
+/** The `f` parameter of an href, decoded (base64url JSON, as `encodeFilterParam` writes it). */
+export function decodeF(href: string): unknown {
+  const raw = new URLSearchParams(href.split("?")[1] ?? "").get("f");
+  if (!raw) return null;
+  const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+}

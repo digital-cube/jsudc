@@ -4,14 +4,17 @@
 // the renderer tabs, the search, the chips row (the applied quick filters, "Filters", the sort
 // chip), the renderer, and the footer (the count; the pager in `pages` mode).
 //
-// Not here yet, each in its own ticket: the live dot and the freshness pill (7), the filter
-// builder and its pills (8), the bulk bar (10), the chart window control (15), folders, the Doc
+// The header carries the live dot (the change feed's state), the chips row the freshness pill of
+// a fetched source (React Native 7/19).
+//
+// Not here yet, each in its own ticket: the filter builder and its pills (8), the bulk bar (10), the chart window control (15), folders, the Doc
 // and Source tabs (16), the Fields screen (17).
-import type { FilterChipConfig, FilterNode } from "@jsudc/core";
+import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
   type CellRegistry,
   type ChipState,
+  type ChipValue,
   composeFilter,
   createMemoryUrlStateAdapter,
   type DataViewModelProps,
@@ -44,7 +47,8 @@ import type { MenuItem } from "../kit/types.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
-import { type DraftCount, FilterSheet } from "./FilterSheet.js";
+import { type DraftCount, FilterSheet, useLookupChipSummary } from "./FilterSheet.js";
+import { FreshnessPill, LiveDot } from "./Live.js";
 import { Pager } from "./Pager.js";
 import { SearchField } from "./SearchField.js";
 import { SortSheet } from "./SortSheet.js";
@@ -77,7 +81,7 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   urlPrefix?: string | undefined;
   /** Cell components a column's `render` may name, for this view, over the provider's. */
   cells?: CellRegistry | undefined;
-  /** The live dot (arrives with the live updates, React Native 7/19). Default `true`. */
+  /** The live dot in the header: live / reconnecting / offline. Default `true`. */
   liveIndicator?: boolean | undefined;
   /**
    * The renderer to open in when the state has no `tab`, instead of the view's
@@ -177,6 +181,7 @@ function DataViewBody(props: UdcDataViewProps) {
     },
   });
   const { view, live, state, entry, data, count } = m;
+  const liveDot = props.liveIndicator === false ? null : <LiveDot status={m.feed.status} />;
   const [sheet, setSheet] = useState<null | "filters" | "sort">(null);
   const [focusChip, setFocusChip] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -255,6 +260,7 @@ function DataViewBody(props: UdcDataViewProps) {
               </Text>
             ) : null}
           </View>
+          {liveDot}
           {menuButton}
         </View>
       ) : null}
@@ -280,10 +286,18 @@ function DataViewBody(props: UdcDataViewProps) {
               }}
             />
           </View>
-          {m.chrome.header ? null : menuButton}
+          {m.chrome.header ? null : (
+            <>
+              {liveDot}
+              {menuButton}
+            </>
+          )}
         </View>
       ) : m.chrome.header ? null : (
-        <View style={styles.menuOnly}>{menuButton}</View>
+        <View style={styles.menuOnly}>
+          {liveDot}
+          {menuButton}
+        </View>
       )}
       {entry?.toolbar && live && !m.onPage ? (
         <View style={styles.rendererToolbar}>
@@ -321,11 +335,15 @@ function DataViewBody(props: UdcDataViewProps) {
               >
                 {chipsOn
                   ? applied.map(({ cfg, value }) => (
-                      <Chip
+                      <AppliedChip
                         key={cfg.field}
-                        testID={`chip-${cfg.field}`}
-                        label={`${m.chipLabel(cfg)}: ${chipSummary(value, fmt, yesNo)}`}
-                        selected
+                        cfg={cfg}
+                        value={value}
+                        lookup={
+                          cfg.kind === "select" ? lookupOf(m.schema?.fields[cfg.field]) : undefined
+                        }
+                        label={m.chipLabel(cfg)}
+                        summary={chipSummary(value, fmt, yesNo)}
                         onPress={() => {
                           setFocusChip(cfg.field);
                           setSheet("filters");
@@ -354,6 +372,9 @@ function DataViewBody(props: UdcDataViewProps) {
                     selected={sortText !== null}
                     onPress={() => setSheet("sort")}
                   />
+                ) : null}
+                {m.chrome.freshness ? (
+                  <FreshnessPill fetchedAt={m.fetchedAt} stale={m.stale} source={live?.source} />
                 ) : null}
                 {toolbarEnd != null && toolbarEnd !== false ? (
                   <View testID="toolbar-end" style={styles.slot}>
@@ -443,6 +464,7 @@ function DataViewBody(props: UdcDataViewProps) {
           label={m.chipLabel}
           focus={focusChip}
           count={draftCount}
+          schema={m.schema}
         />
       ) : null}
       {sortCols.length > 0 ? (
@@ -464,6 +486,40 @@ function DataViewBody(props: UdcDataViewProps) {
         items={menuItems}
       />
     </View>
+  );
+}
+
+/** An applied quick filter in the chips row; a lookup chip names the rows it keeps by label. */
+function AppliedChip({
+  cfg,
+  value,
+  lookup,
+  label,
+  summary,
+  onPress,
+  onRemove,
+  removeLabel,
+}: {
+  cfg: FilterChipConfig;
+  value: ChipValue;
+  lookup: LookupDef | undefined;
+  label: string;
+  summary: string | null;
+  onPress: () => void;
+  onRemove: () => void;
+  removeLabel: string;
+}) {
+  const { Chip } = useNativeUiKit();
+  const names = useLookupChipSummary(lookup, value.kind === "select" ? value.values : []);
+  return (
+    <Chip
+      testID={`chip-${cfg.field}`}
+      label={`${label}: ${lookup ? names : summary}`}
+      selected
+      onPress={onPress}
+      onRemove={onRemove}
+      removeLabel={removeLabel}
+    />
   );
 }
 
@@ -525,7 +581,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   tabsInner: { flex: 1 },
-  menuOnly: { alignItems: "flex-end", paddingHorizontal: 4 },
+  menuOnly: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
   rendererToolbar: { paddingHorizontal: 12, paddingTop: 8 },
   toolbar: { paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   toolbarSkeleton: { gap: 8 },
