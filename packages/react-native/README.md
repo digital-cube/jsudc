@@ -26,6 +26,8 @@ npm install @jsudc/react-native @jsudc/react @jsudc/core @tanstack/react-query \
 # optional: the network state, the date picker, the slider
 npx expo install @react-native-community/netinfo @react-native-community/datetimepicker \
   @react-native-community/slider
+# the table (@jsudc/react-native/table)
+npx expo install @shopify/flash-list
 ```
 
 | Peer | Why |
@@ -33,6 +35,7 @@ npx expo install @react-native-community/netinfo @react-native-community/datetim
 | `react`, `react-native`, `@jsudc/core`, `@jsudc/react`, `@tanstack/react-query` | the runtime and the shared layer |
 | `react-native-svg`, `lucide-react-native` | icons (views name `lucide:<name>`) |
 | `react-native-gesture-handler`, `react-native-reanimated` | row swipes, sheets and drags (the renderers) |
+| `@shopify/flash-list` (optional) | the table's rows (`@jsudc/react-native/table` imports it) |
 | `@react-native-async-storage/async-storage` | the preferences, hydrated before the first render |
 | `expo` (optional) | `expo/fetch`, a `fetch` whose body streams: the live change feed |
 | `@react-native-community/netinfo` (optional) | TanStack Query's online state |
@@ -46,10 +49,12 @@ Bare React Native without Expo modules needs polyfills for `TextEncoder` / `Text
 ```tsx
 import { QueryClient } from "@tanstack/react-query";
 import { createNativeUdcClient, createRendererRegistry, UdcProvider } from "@jsudc/react-native";
+import { cardsRenderer } from "@jsudc/react-native/cards";
+import { tableRenderer } from "@jsudc/react-native/table";
 
 const client = createNativeUdcClient({ httpUrl: "https://api.example.com" });
 const queryClient = new QueryClient();
-const renderers = createRendererRegistry(/* cardsRenderer, tableRenderer, … as they ship */);
+const renderers = createRendererRegistry(tableRenderer, cardsRenderer /* , … as they ship */);
 
 export default function App() {
   return (
@@ -159,8 +164,8 @@ renderer tabs, the search field (300 ms debounce), the chips row (the applied qu
 rows the draft leaves when the source counts), the sort chip the sort sheet. The states: skeletons,
 empty (plain, or filtered with "Clear filters"), an error with Retry, signed out, no renderer.
 
-`CellValue` draws one value wherever the package shows one (the cards now; the table, the record
-sheet, the map card, the calendar detail later): every render kind, the transforms, a column's
+`CellValue` draws one value wherever the package shows one (the cards and the table now; the
+record sheet, the map card, the calendar detail later): every render kind, the transforms, a column's
 `color` / `bg` / `align` and the row's `row_color` (`rowTone`). A column whose `render` names a
 cell of `createCellRegistry` (with native components; `UdcProvider cells`, `UdcDataView cells`) is
 drawn by it.
@@ -168,6 +173,18 @@ drawn by it.
 The cards (`@jsudc/react-native/cards`): one column under 600 dp, then as many as the web's minimum
 card width for `card_options.size` allows; an image or initials avatar, the title, the subtitle,
 the meta fields, the metric, the sparkline and the `row_color` edge.
+
+The table (`@jsudc/react-native/table`): one recycling `FlashList` of fixed-height rows
+(`row_height`, read as dp; 44 by default) inside one horizontal scroll view, so the header and the
+body move sideways together. The pinned columns stay while the rest scrolls under them, with an
+edge shadow once something is under them. The widths are the web's (`width`, `fill`, `grow`,
+`min_width`, `hide_below`, `default_column_width`, `hidden`) against the measured pane, with
+`tableLayout` (headless' `layoutColumnWidths` and `hiddenAtWidth`). On a narrow pane the pinned
+columns together take at most 60 % of it (`PIN_SHARE`): the widest gives way first, down to 88 dp
+(`PIN_FLOOR`), and a pinned column that still does not fit scrolls with the rest. A tap on a
+sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position);
+the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
+(`defaultRenderer`), with the table one tab away.
 
 ### Device smoke test
 
@@ -202,7 +219,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft; lookup options not yet |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | not yet |
-| Data view | Sort, multi-sort, default sort | differs: the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click); the table's header tap not yet |
+| Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |
 | Data view | Empty, loading and error states | done |
@@ -235,7 +252,13 @@ or `not yet`. A feature's ticket updates its rows.
 | Actions | Row activation | not yet |
 | Actions | `row_link` | not yet |
 | Lookups | Drill-down between collections | not yet |
-| Renderers | Table | not yet |
+| Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
+| Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
+| Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
+| Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); the required marker as on the web |
+| Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
+| Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
+| Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | not yet (the record sheet, row actions, selection and the schema editor) |
 | Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; cards are not tappable yet (no selection, row menu or folders) |
 | Renderers | Kanban | not yet |
 | Renderers | Calendar | not yet |

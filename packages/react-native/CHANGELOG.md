@@ -10,6 +10,30 @@ release that ships it.
 
 ### Added
 
+The table (React Native 6/19, TCK2FD6NWP). **Experimental: it may change until
+`@jsudc/react-native` ships.**
+
+- `@jsudc/react-native/table`: `tableRenderer` (and `TableRenderer`). One recycling `FlashList`
+  (`@shopify/flash-list` 2, a new optional peer the `/table` subpath imports) of fixed-height rows
+  inside one horizontal scroll view: the header and the body
+  scroll sideways together, and the pinned-left and pinned-right columns are held in place by the
+  scroll offset on the native driver, with an edge shadow once something is scrolled under them.
+  Cells through `CellValue` (a column's `bg` fills the cell, as on the web). A tap on a sortable
+  header (`columnSortable`: the source sorts on it, not `json`, not `sortable: false`) cycles asc
+  → desc → none; the arrow shows the direction, and the key's position when several are sorted.
+  Both paging modes with pull-to-refresh, skeleton rows under the header, the shell's empty and
+  error states.
+- `tableLayout`: the view's columns against the measured pane: `width`, `fill`, `grow`,
+  `min_width`, `hide_below`, `default_column_width`, `hidden`, soft-deleted fields, `row_height` (px
+  read as dp; `DEFAULT_ROW_HEIGHT` 44). `fitPinned`: on a narrow pane the pinned columns take at
+  most `PIN_SHARE` (60 %) of it, the widest giving way first down to `PIN_FLOOR` (88 dp); a pinned
+  column that still does not fit scrolls with the rest.
+- Long lists: the table started on React Native's `FlatList` as the spec asks, and moved to
+  FlashList after the 5,000-row Newsletters folder blanked the whole list during fast flings on the
+  Android emulator (one capture in four, in a production bundle too, also with a 21-screen window);
+  with FlashList no capture of 24 was blank. Frame times stayed what the emulator's software GPU
+  allows for any list (p50 about 35 ms, the cards' `FlatList` the same).
+
 The data view and the cards (React Native 5/19, TCKYPTR7UQ). **Experimental: it may change until
 `@jsudc/react-native` ships.**
 

@@ -5,7 +5,7 @@ module.exports = {
   preset: "jest-expo",
   rootDir: __dirname,
   testMatch: ["<rootDir>/test/components/**/*.test.tsx"],
-  setupFiles: ["<rootDir>/test/components/setup.cjs"],
+  setupFiles: ["<rootDir>/test/components/setup.cjs", "@shopify/flash-list/jestSetup"],
   // The sources import `./x.js` (NodeNext); the file is `./x.ts(x)`.
   // lucide-react-native's `react-native` condition is an .mjs file Jest would not transform: its
   // CommonJS build instead.
@@ -16,6 +16,6 @@ module.exports = {
   // jest-expo's list, plus the ESM packages this one imports. @jsudc/* resolve to the
   // workspaces' dist (outside node_modules), which Babel transforms anyway.
   transformIgnorePatterns: [
-    "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|expo-modules-core|@react-native-async-storage|lucide-react-native|react-native-svg|@jsudc)(/|$))",
+    "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|expo-modules-core|@react-native-async-storage|lucide-react-native|react-native-svg|@shopify/flash-list|@jsudc)(/|$))",
   ],
 };
