@@ -52,6 +52,21 @@ export {
   useLookupChipSummary,
 } from "./data-view/FilterSheet.js";
 export {
+  FilterBuilderScreen,
+  type FilterBuilderScreenProps,
+} from "./data-view/filter/FilterBuilderScreen.js";
+export { FilterPills, type FilterPillsProps } from "./data-view/filter/FilterPills.js";
+export {
+  groupInner,
+  groupPadding,
+  insertSuggestion,
+  MIN_CONTROL_WIDTH,
+  negatedRoot,
+  rootMemberCount,
+  rootMembers,
+  withoutRootMember,
+} from "./data-view/filter/model.js";
+export {
   FRESHNESS_TICK_MS,
   FreshnessPill,
   LiveDot,

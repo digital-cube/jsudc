@@ -56,6 +56,14 @@ export const NATIVE_TERMS = {
     "Il server ha rifiutato gli aggiornamenti live; le righe si aggiornano periodicamente",
   ),
   FRESHNESS: term("Freshness", "Svežina podataka", "Aktualität", "Aggiornamento"),
+  // The filter builder (React Native 8/19).
+  ADVANCED_FILTER: term("Advanced", "Napredno", "Erweitert", "Avanzato"),
+  ADVANCED_FILTER_HINT: term(
+    "Groups, negation, the filter as text",
+    "Grupe, negacija, filter kao tekst",
+    "Gruppen, Verneinung, der Filter als Text",
+    "Gruppi, negazione, il filtro come testo",
+  ),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

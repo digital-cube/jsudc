@@ -7,8 +7,12 @@
 // The header carries the live dot (the change feed's state), the chips row the freshness pill of
 // a fetched source (React Native 7/19).
 //
-// Not here yet, each in its own ticket: the filter builder and its pills (8), the bulk bar (10), the chart window control (15), folders, the Doc
-// and Source tabs (16), the Fields screen (17).
+// The filter tree (React Native 8/19): its pills in the chips row, the Filters chip counting the
+// quick filters and the root's members, and the builder screen, opened by "Advanced" in the
+// filter sheet (or by the Filters chip when the view has no quick filters).
+//
+// Not here yet, each in its own ticket: the bulk bar (10), the chart window control (15), folders,
+// the Doc and Source tabs (16), the Fields screen (17).
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
@@ -48,6 +52,9 @@ import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
 import { type DraftCount, FilterSheet, useLookupChipSummary } from "./FilterSheet.js";
+import { FilterBuilderScreen } from "./filter/FilterBuilderScreen.js";
+import { FilterPills } from "./filter/FilterPills.js";
+import { rootMemberCount } from "./filter/model.js";
 import { FreshnessPill, LiveDot } from "./Live.js";
 import { Pager } from "./Pager.js";
 import { SearchField } from "./SearchField.js";
@@ -182,7 +189,7 @@ function DataViewBody(props: UdcDataViewProps) {
   });
   const { view, live, state, entry, data, count } = m;
   const liveDot = props.liveIndicator === false ? null : <LiveDot status={m.feed.status} />;
-  const [sheet, setSheet] = useState<null | "filters" | "sort">(null);
+  const [sheet, setSheet] = useState<null | "filters" | "sort" | "builder">(null);
   const [focusChip, setFocusChip] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const draftCount = useDraftFilter(props.filter, m);
@@ -233,6 +240,10 @@ function DataViewBody(props: UdcDataViewProps) {
 
   const toolbarOn = m.chrome.toolbar && !m.onPage;
   const chipsOn = m.chrome.chips && filters.length > 0;
+  const builderFields = live?.filterable.fields ?? [];
+  const builderOn = m.chrome.filterBuilder && builderFields.length > 0;
+  const treeCount = rootMemberCount(m.userTree);
+  const filterCount = (chipsOn ? applied.length : 0) + treeCount;
   const showPager =
     m.paging &&
     state.mode === "pages" &&
@@ -353,14 +364,26 @@ function DataViewBody(props: UdcDataViewProps) {
                       />
                     ))
                   : null}
-                {chipsOn ? (
+                {live && m.userTree ? (
+                  <FilterPills
+                    fields={builderFields}
+                    tree={m.userTree}
+                    onChange={m.setUserTree}
+                    fieldLabel={m.fieldLabel}
+                    schema={m.schema}
+                    onReveal={(text) => toast.show({ message: text, tone: "muted" })}
+                    {...(builderOn ? { onPress: () => setSheet("builder") } : {})}
+                  />
+                ) : null}
+                {chipsOn || builderOn ? (
                   <Chip
                     testID="filters-chip"
                     icon={ListFilterIcon}
-                    label={applied.length ? `${kt("FILTERS")} · ${applied.length}` : kt("FILTERS")}
+                    label={filterCount ? `${kt("FILTERS")} · ${filterCount}` : kt("FILTERS")}
+                    selected={treeCount > 0}
                     onPress={() => {
                       setFocusChip(null);
-                      setSheet("filters");
+                      setSheet(chipsOn ? "filters" : "builder");
                     }}
                   />
                 ) : null}
@@ -465,6 +488,19 @@ function DataViewBody(props: UdcDataViewProps) {
           focus={focusChip}
           count={draftCount}
           schema={m.schema}
+          {...(builderOn ? { onAdvanced: () => setSheet("builder") } : {})}
+        />
+      ) : null}
+      {view && builderOn ? (
+        <FilterBuilderScreen
+          open={sheet === "builder"}
+          onClose={() => setSheet(null)}
+          fields={builderFields}
+          tree={m.userTree}
+          onApply={m.setUserTree}
+          fieldLabel={m.fieldLabel}
+          schema={m.schema}
+          countMatches={m.countMatches}
         />
       ) : null}
       {sortCols.length > 0 ? (

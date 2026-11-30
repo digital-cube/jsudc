@@ -52,6 +52,8 @@ export interface FilterSheetProps {
   count?: DraftCount | undefined;
   /** The collection's schema: a `select` on a lookup field lists the target's rows. */
   schema?: Pick<SchemaDoc, "fields"> | undefined;
+  /** "Advanced": the sheet closes for the filter builder (absent: no such row). */
+  onAdvanced?: (() => void) | undefined;
 }
 
 /**
@@ -199,6 +201,15 @@ export function FilterSheet(props: FilterSheetProps) {
         </View>
       }
     >
+      {props.onAdvanced ? (
+        <AdvancedRow
+          onPress={() => {
+            const go = props.onAdvanced;
+            onClose();
+            go?.();
+          }}
+        />
+      ) : null}
       {configs.map((cfg) => {
         const v = draft[cfg.field];
         const value = v && v.kind === cfg.kind ? v : undefined;
@@ -251,6 +262,40 @@ export function FilterSheet(props: FilterSheetProps) {
         );
       })}
     </Sheet>
+  );
+}
+
+/** The row that leaves the sheet for the filter builder (groups, negation, text). */
+function AdvancedRow({ onPress }: { onPress: () => void }) {
+  const kt = useKitT();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      testID="filter-advanced"
+      accessibilityRole="button"
+      accessibilityLabel={kt("ADVANCED_FILTER")}
+      accessibilityHint={kt("ADVANCED_FILTER_HINT")}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.selectHead,
+        {
+          borderColor: c.border,
+          borderRadius: theme.radius,
+          backgroundColor: pressed ? c.hover : "transparent",
+        },
+      ]}
+    >
+      <View style={styles.selectHeadText}>
+        <Text style={[styles.selectValue, { color: c.primary, fontWeight: "600" }]}>
+          {kt("ADVANCED_FILTER")}
+        </Text>
+        <Text style={[styles.optionNote, { color: c.mutedForeground, paddingVertical: 0 }]}>
+          {kt("ADVANCED_FILTER_HINT")}
+        </Text>
+      </View>
+      <ChevronRightIcon size={18} color={c.mutedForeground} />
+    </Pressable>
   );
 }
 
