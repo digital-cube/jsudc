@@ -1,0 +1,255 @@
+# The phone's table.cy.ts: the table renderer (React Native 6/19). Counts and the top value come
+# from the backend (scripts/total.js, scripts/top.js), as the web's specs ask /udc/list.
+#
+# Covered: the view's columns with translated headers, 50 rows and the server's count (table.cy
+# "renders the view's columns"); a header tap sorts by employees asc, then desc with the maximum
+# first (table.cy "sorts by employees"); search and the active = false chip narrow the table as
+# they narrow the cards, and switching tabs keeps them (table.cy "search narrows", "chip active =
+# false"); the SR locale changes the headers (table.cy "locale switch to sr"); the pinned columns
+# hold while the rest scrolls sideways; flights, files, metrics, menu and mail_messages as tables;
+# the 5,000-row Newsletters folder and the metrics table scrolled fast (recorded).
+# Not here: the filter builder (8/19), pages mode and infinite loading (cards.yaml covers the
+# shell's paging, the same for every tab), German/Italian chrome and dark mode (cards.yaml), "/"
+# (cards.yaml), keyboard titles.
+appId: dev.jsudc.mobile
+name: table
+tags: [data-view, table]
+---
+- runFlow: common/launch.yaml
+
+# Companies: on a phone the view opens on its cards; the Table tab is one tap away.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- assertVisible: { id: tab-cards, selected: true }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: table-header }
+    timeout: 15000
+- assertVisible: "Showing 50 of 200"
+- assertVisible: { id: th-pib }
+- assertVisible: { id: sort-name, text: "Name" }
+- assertVisible: { id: sort-mb, text: "Reg\\. no\\." }
+- assertVisible: { id: row }
+- assertVisible: { id: cell-pib }
+- assertVisible: { id: cell-name }
+- takeScreenshot: companies-table
+
+# The pinned columns hold while the rest scrolls sideways (recorded).
+- startRecording: table-pinned-scroll
+- swipe: { start: "85%, 55%", end: "15%, 55%", duration: 600 }
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: sort-active }
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertVisible: { id: th-pib }
+- assertVisible: { id: th-name }
+- assertVisible: { id: sort-active }
+- assertVisible: { id: "bool-(true|false)" }
+- takeScreenshot: companies-table-scrolled
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "15%, 55%", end: "95%, 55%", duration: 150 }
+- assertVisible: { id: sort-mb }
+- stopRecording
+
+# Sort by employees from its header: asc, then desc with the maximum first.
+- runScript:
+    file: scripts/top.js
+    env: { COLLECTION: companies, FIELD: employees }
+# Two slow drags (no fling) of 280 dp each bring employees into the strip right of the pinned
+# pair (Pixel 7, 411 dp: the pinned columns take 246 dp). Maestro cannot tell a header under the
+# pinned group from one beside it, so the column is placed rather than searched for.
+- swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+- swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+- assertVisible: { id: sort-employees }
+- tapOn: { id: sort-employees }
+- extendedWaitUntil:
+    visible: { id: sort-asc-employees }
+    timeout: 10000
+- assertVisible: { id: sort-chip, text: "Employees ↑" }
+- tapOn: { id: sort-employees }
+- extendedWaitUntil:
+    visible: { id: sort-desc-employees }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "${output.top}"
+    timeout: 10000
+- takeScreenshot: companies-sort-desc
+- tapOn: { id: sort-employees }
+- extendedWaitUntil:
+    notVisible: { id: sort-desc-employees }
+    timeout: 10000
+
+# Search narrows the table as it narrows the cards; the tab keeps it.
+- runScript:
+    file: scripts/total.js
+    env:
+      COLLECTION: companies
+      FILTER: '{"or":[{"field":"name","op":"contains","value":"Beograd","case_insensitive":true},{"field":"pib","op":"contains","value":"Beograd","case_insensitive":true},{"field":"mb","op":"contains","value":"Beograd","case_insensitive":true},{"field":"city","op":"contains","value":"Beograd","case_insensitive":true}]}'
+- tapOn: { id: search-input }
+- inputText: "Beograd"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- takeScreenshot: companies-table-search
+- tapOn: { id: tab-cards }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- assertVisible: { id: card }
+- tapOn: { id: tab-table }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- assertVisible: { id: search-input, text: "Beograd" }
+- tapOn: { id: search-input }
+- eraseText: 20
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+
+# Chip active = false narrows the table; the tab keeps it.
+- runScript:
+    file: scripts/total.js
+    env: { COLLECTION: companies, FILTER: '{"field":"active","op":"eq","value":false}' }
+- tapOn: { id: filters-chip }
+- tapOn: { id: chip-bool-active-false }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: sort-active }
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertNotVisible: { id: bool-true }
+- assertVisible: { id: bool-false }
+- takeScreenshot: companies-table-chip
+- tapOn: { id: tab-cards }
+- assertVisible: { id: chip-active, text: "Active: No" }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- tapOn: { id: tab-table }
+- assertVisible: { id: chip-active, text: "Active: No" }
+- tapOn: { id: chip-active-remove }
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+- back
+
+# The SR locale changes the headers.
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-sr }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: sort-name, text: "Naziv" }
+    timeout: 15000
+- assertVisible: "Prikazano \\d+ od 200"
+- assertVisible: { id: sort-mb, text: "Matični broj" }
+- takeScreenshot: companies-table-sr
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-en }
+
+# Flights: sparklines, the heading glyph, a suffix (the map is a later ticket: its tab is empty).
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: INTERNET, NAME: flights }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 20000
+- assertVisible: { id: sparkline }
+- assertVisible: "[\\d,]+ m"
+- repeat:
+    times: 12
+    while:
+      notVisible: { id: heading-glyph }
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- takeScreenshot: flights-table
+
+# Files: bytes and the kind badges.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: FILES, NAME: files }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 20000
+- assertVisible: { id: "badge-(info|muted)" }
+- repeat:
+    times: 4
+    while:
+      notVisible: "[\\d.,]+ (B|KB|MB)"
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- assertVisible: "[\\d.,]+ (B|KB|MB)"
+- takeScreenshot: files-table
+
+# Metrics: row_height 34, the host badge map; the 8,600-row table scrolled fast (recorded).
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: metrics }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 20000
+- assertVisible: { id: "badge-(info|accent|warning)" }
+- takeScreenshot: metrics-table
+- startRecording: metrics-long-scroll
+- repeat:
+    times: 30
+    commands:
+      - swipe: { start: "50%, 85%", end: "50%, 30%", duration: 120 }
+- assertVisible: { id: row }
+- stopRecording
+- takeScreenshot: metrics-table-after-scroll
+
+# Menu: the icon cell.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: FILES, NAME: menu }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: icon-value }
+    timeout: 20000
+- takeScreenshot: menu-table
+
+# mail_messages: the hidden columns stay hidden, the unread_dot cell.
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: mail_messages }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 20000
+- assertVisible: { id: "(unread|read)-dot" }
+- assertVisible: { id: th-sender_name }
+- assertNotVisible: { id: th-sender_email }
+- assertNotVisible: { id: th-preview }
+- assertNotVisible: { id: th-body }
+- takeScreenshot: mail-table
+- back
+
+# The 5,000-row Newsletters folder (a link with the folder as the filter), scrolled fast.
+- openLink: "jsudc://udc/mail_messages?tab=table&f=eyJmaWVsZCI6ImZvbGRlcl9uYW1lIiwib3AiOiJlcSIsInZhbHVlIjoiTmV3c2xldHRlcnMifQ"
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 30000
+- assertVisible: { id: tab-table, selected: true }
+- takeScreenshot: newsletters-table
+- startRecording: newsletters-long-scroll
+- repeat:
+    times: 60
+    commands:
+      - swipe: { start: "50%, 85%", end: "50%, 30%", duration: 120 }
+- assertVisible: { id: row }
+- stopRecording
+- takeScreenshot: newsletters-after-scroll

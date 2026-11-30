@@ -14,7 +14,7 @@ What is here today (React Native 4/19):
   `/udc/<c>?tab=…` opens the collection screen with those parameters, `/mail` the Mail tab,
   `/examples` and `/about` their screens, `/` the first collection.
 - **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with the
-  renderers that exist so far (cards; the others arrive one ticket each), the route's other
+  renderers that exist so far (table and cards; the others arrive one ticket each), the route's other
   parameters as its `initialParams`, and `defaultRenderer` cards under 600 dp when the view's
   default is the table. The example's own cell (`unread_dot`, `src/cells.tsx`) is registered
   through `UdcProvider cells`.
@@ -136,6 +136,7 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `menu.yaml` | the phone's `menu.cy.ts`: the seven roots with icons in order, COLLECTIONS by group, a leaf opens its collection, a VIEWS leaf its tab, SR labels, a restart keeps the expansion |
 | `settings.yaml` | demo user, theme light / dark, the kit gallery and a toast |
 | `cards.yaml` | the phone's `cards.cy.ts` and the shell parts of `table.cy.ts`: 50 cards with the title and the five meta fields; search narrows the cards and the count is the server's (`scripts/total.js` asks the backend, as the web asks `/udc/list`); chip `active = false` and its ×; the employees range chip; the sort sheet; pages mode with the pager and page 3, back to infinite and scrolling loads more; SR and German chrome; dark mode over a restart; repos (avatars, topic badges), boards and flights (metric, sparkline) as cards; `/` opens the first collection |
+| `table.yaml` | the phone's `table.cy.ts`: the Table tab one tap from the cards, the view's columns with translated headers and the server's count; the pinned columns holding while the rest scrolls sideways (recorded); employees sorted from its header asc, then desc with the maximum first (`scripts/top.js`); search and chip `active = false` narrow the table as the cards and the tab keeps them; SR headers; flights (sparkline, heading glyph, suffix), files (bytes, badges), metrics (34 dp rows, the badge map), menu (the icon cell), mail_messages (hidden columns, `unread_dot`) as tables; the metrics table and the 5,000-row Newsletters folder scrolled fast (recorded) |
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.

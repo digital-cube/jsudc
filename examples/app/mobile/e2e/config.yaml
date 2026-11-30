@@ -9,3 +9,4 @@ executionOrder:
     - menu
     - settings
     - cards
+    - table

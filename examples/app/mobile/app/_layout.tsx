@@ -8,6 +8,7 @@ import {
   useUdcTheme,
 } from "@jsudc/react-native";
 import { cardsRenderer } from "@jsudc/react-native/cards";
+import { tableRenderer } from "@jsudc/react-native/table";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -26,8 +27,8 @@ import { demoUserHeaders, initSession, subscribeSession, useBackendUrl } from ".
 
 const storage = createAsyncStorageUdcStorage();
 
-/** The renderers of the collection screen; each arrives with its ticket (table, kanban, …). */
-const RENDERERS = createRendererRegistry(cardsRenderer);
+/** The renderers of the collection screen; each arrives with its ticket (kanban, calendar, …). */
+const RENDERERS = createRendererRegistry(tableRenderer, cardsRenderer);
 
 export default function RootLayout() {
   const [ready, setReady] = useState(storage.hydrated);
