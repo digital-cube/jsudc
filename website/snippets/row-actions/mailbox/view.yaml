@@ -1,0 +1,17 @@
+# collections/messages/view.yaml: the mail-list pattern
+columns:
+  - { field: from, width: 200 }
+  - { field: subject, width: fill }
+  - { field: received_at, width: 120 }
+row_actions_display: hover # needs @jsudc/core 0.8.1 on the server and in the client
+row_actions_max: 3 # buttons in the bar; the rest go to its ⋮ dropdown (default 4)
+row_action_defs:
+  - { kind: archive, label: Archive, icon: "lucide:archive" }
+  - { kind: delete, label: Delete, icon: "lucide:trash-2", variant: destructive }
+  - kind: mark_read
+    label: Mark read
+    icon: "lucide:mail-open"
+    set: { read: true }
+    when: { field: read, op: eq, value: false }
+  - { kind: snooze, label: Snooze, icon: "lucide:clock" }
+  - { kind: move, label: Move to…, icon: "lucide:folder-input", placement: menu } # always in ⋮

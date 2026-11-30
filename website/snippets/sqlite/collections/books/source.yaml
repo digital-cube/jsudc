@@ -1,0 +1,6 @@
+kind: sqlite_table
+options:
+  database: books # the name the server registers the file under (default: main)
+  table: book # default: the collection's name
+  id_type: integer # an INTEGER PRIMARY KEY; uuid (the default) and text are the others
+  version_column: version

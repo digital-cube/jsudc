@@ -2,7 +2,7 @@
 title: Live updates
 description: The change feed — the server tells every client that may see a changed row, over one Server-Sent Events stream, and the views refetch; notify, the scope rule, a bus across processes, polling as the fallback. New in 0.5.0.
 sidebar:
-  order: 14
+  order: 16
 ---
 
 import { Code } from "@astrojs/starlight/components";
@@ -10,6 +10,8 @@ import appTsx from "../../../../snippets/live-updates/app.tsx?raw";
 import busTs from "../../../../snippets/live-updates/bus.ts?raw";
 import scriptTs from "../../../../snippets/live-updates/script.ts?raw";
 import serverTs from "../../../../snippets/live-updates/server.ts?raw";
+import closeFeedTs from "../../../../snippets/live-updates/close-feed.ts?raw";
+import switchUserTsx from "../../../../snippets/live-updates/switch-user.tsx?raw";
 
 Before 0.5.0 a view refreshed on a timer, its `refresh_interval_ms`, or not at all. New in 0.5.0:
 the **change feed**. The host tells jsudc when rows changed, and every connected client that may
@@ -87,7 +89,31 @@ bus. jsudc ships one over Postgres `LISTEN` / `NOTIFY`; anything else (Redis pub
 The Postgres bus keeps one dedicated connection per process and reopens it with backoff when it
 drops; notices sent while it is down are lost to that process (its clients refetch on reconnect).
 A payload over NOTIFY's 8000-byte limit goes out without ids. A `ChangeNotice` carries the values
-the scope rule tests, so keep the channel server-side.
+the scope rule tests, so keep the channel server-side. (`createPostgresChangeBus` is imported from
+`@jsudc/server/postgres` since 0.7.0.)
+
+## Writes nobody announced: a SQLite file
+
+A program that is not this server (a customer's tool, the `sqlite3` shell, a sync job) can write a
+SQLite file a `sqlite_table` collection is served from. Open the file with `watch` (0.8.0) and the
+server polls its `data_version`; when another connection committed, every stream of this process
+subscribed to one of the file's collections gets one `update` without ids, scoped streams too, and
+the views refetch under their own scope. `ChangeFeed.externalChange(collection)` sends the same
+event by hand, for a source of your own that learns of outside writes some other way (it
+implements `Source.onExternalWrite`, and the dispatcher wires it). See
+[SQLite](/concepts/sqlite/#writes-by-other-processes-watch).
+
+## Closing a feed
+
+`ChangeFeed.close()` (0.8.0) ends every open stream subscribed to that feed, drops later notices,
+refuses a new subscription and stops polling the files it watched. `GET /udc/changes` then answers
+404, so a client stops reconnecting. Closing one feed leaves every other feed of the process
+serving: a process with several `udcPlugin` instances, one per vault, closes one vault this way
+while the others keep their streams (`ChangeSubscriber.end` is how the route ends its response;
+`ChangeFeed.closed` says it happened). Before 0.8.0 a closed feed left its streams hanging on
+heartbeats.
+
+<Code code={closeFeedTs} lang="ts" title="vaults.ts (excerpt)" />
 
 ## In React: the provider switch
 
@@ -115,6 +141,24 @@ Pass `changes` to `UdcProvider` and the views refetch when the server says their
 
 `changes` also takes options (`debounceMs`, `batchMs`, `removeDeleted`, and the reconnect delays).
 `changes={false}` on an inner provider turns it off below.
+
+### When the user behind the client changes
+
+New in `@jsudc/react` 0.5.1. The server scopes a stream once, when it opens, and keeps that scope
+for the stream's life. With `headers` as a function whose answer changes (a demo user switcher, an
+account switcher, impersonation), a switch leaves the collections on screen as they were, so
+nothing would reopen the stream: the new user would hear the old user's events. Tell the provider
+who the stream is for with **`changes={{ identity }}`**:
+
+<Code code={switchUserTsx} lang="tsx" title="App.tsx" />
+
+When `identity` changes (compared with `Object.is`: an id, not a new object per render) the
+provider calls **`reconnect()`** on its feed: the stream closes at once and reopens for the same
+collections with the headers read again; meanwhile the views say "reconnecting" and poll, and once
+it is open what was fetched before the switch is refetched. Nothing below the provider remounts.
+`useUdcChangeFeed()?.reconnect()` does the same from code of your own, and also asks again for a
+stream the server refused. `UdcChangeFeedContext` is exported, so a host can provide a
+`UdcChangeFeed` of its own.
 
 ## Polling is the fallback
 

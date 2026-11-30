@@ -1,5 +1,6 @@
 import type { SchemaDoc, ViewConfig } from "@jsudc/core";
-import { type CollectionRegistry, type Db, PostgresTableSource } from "@jsudc/server";
+import type { CollectionRegistry } from "@jsudc/server";
+import { type Db, PostgresTableSource } from "@jsudc/server/postgres";
 
 declare const db: Db;
 declare const registry: CollectionRegistry;

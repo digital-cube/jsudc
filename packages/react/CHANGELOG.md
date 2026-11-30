@@ -25,6 +25,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - `UdcI18nProvider htmlLang`: `htmlLang={false}` leaves `<html lang>` to the
   host. Until now the provider wrote it on every render, with no way out.
 
+- `UdcDataView pageSize`: the host chooses how many rows a page holds in
+  pages mode, and how many each load asks for in infinite mode. It wins over
+  the view's `page_size_default`, which stays the fallback (else 50). Until now
+  only `page_size_default` paged, the same for every user of a collection, so a
+  mail client's per-user "100 / 200 per page" could not be drawn. The count
+  ("1–200 of N"), the pager, "more than loaded" and "select the page" follow
+  it; each size keeps its own cache entry (the list key carries `limit`). A new
+  `pageSize` on a mounted view goes back to page 1, as a new filter does: `?p=`
+  is dropped, the old page number is not asked for at the new size, and the
+  active row stays. Not written into the URL (README "Embedding a view").
+
 - `UdcProvider icons`: the host registers icons by name,
   `icons={{ "user-x": UserX }}` (an `IconRegistry`, name → lucide-react
   component), for an `icon: lucide:<name>` the library does not bundle. Until
@@ -62,6 +73,15 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `page: { limit, offset }` and the source refused. These are now ignored for
   such a source; a source that does not declare `capabilities.paging` pages as
   before.
+
+- `UdcDataView`, pages mode: another page opens at its first row. Until now
+  the table and the cards scrolled back to the top only for a new filter,
+  sort, mode or search, so a user who scrolled to the end of page 1 and
+  pressed › (or a page number) saw page 2 still scrolled to its end, its first
+  rows above the viewport. The renderers' `resetKey` now holds the page in
+  pages mode, so every renderer that scrolls back on it (a host's own
+  included) does so on a page change too. Infinite mode keeps its place, and
+  the selection, which has its own key, still lasts across pages.
 
 ## [0.10.0] - 2026-11-29
 

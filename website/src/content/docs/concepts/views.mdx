@@ -2,7 +2,7 @@
 title: Views and renderers
 description: view.yaml decides what the data view offers; seven renderers and a schema editor draw the same rows, filters and URL state.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 import { Code } from "@astrojs/starlight/components";
@@ -10,6 +10,7 @@ import LiveExample from "../../../components/LiveExample.astro";
 import activationRendererTsx from "../../../../snippets/views/activation-renderer.tsx?raw";
 import cellsTsx from "../../../../snippets/views/cells.tsx?raw";
 import mailboxTsx from "../../../../snippets/views/mailbox.tsx?raw";
+import renderersTs from "../../../../snippets/views/renderers.ts?raw";
 
 A collection's `view.yaml` is its **view**: which renderers it offers, which one opens, and how
 each draws the rows. The data view (`UdcDataView` in `@jsudc/react`) draws one tab per name in
@@ -32,7 +33,7 @@ calendar_options: { start_field: starts_at, end_field: ends_at, title_field: tit
 
 | Renderer   | Draws                                                                            | Reads                                                         | Example collection |
 | ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------ |
-| `table`    | a grid: pinned columns, inline edit, sort by header, infinite or paged           | [`columns`, `row_color`](/reference/renderers/table/)         | `companies`        |
+| `table`    | a grid: pinned columns, inline edit, sort by header, infinite or paged, widths that follow the pane | [`columns`, `columns_mode`, `row_color`](/reference/renderers/table/) | `companies`        |
 | `cards`    | a grid of cards: title, subtitle, image or avatar, meta fields, a metric         | [`card_options`](/reference/renderers/cards/)                 | `repos`            |
 | `kanban`   | a board: columns from another collection, drag and drop, quick add               | [`kanban_options`](/reference/renderers/kanban/)              | `tickets`          |
 | `calendar` | day, work week, week and month over a start and an end field, drag to move       | [`calendar_options`](/reference/renderers/calendar/)          | `appointments`     |
@@ -55,6 +56,8 @@ and so does a block that names a field the schema does not have.
 - `filters`: the chips above the view (`select`, `range`, `bool`);
 - `filterable`: the fields and operators of the filter builder;
 - `page_size_default`, `pagination` (`infinite` or `pages`);
+- `default_sort`: the order the rows come in until the user picks one, see
+  [Table columns and order](/concepts/table-columns/);
 - `refresh_interval_ms`: poll the rows, for live data (suspended while the
   [change feed](/concepts/live-updates/) carries the collection);
 - `row_link`: a click on a row opens another collection filtered by one of the row's values, see
@@ -62,8 +65,13 @@ and so does a block that names a field the schema does not have.
 
 - `multiselect`, `bulk_actions`: select rows and act on them, see
   [Selection and bulk actions](/concepts/selection/);
-- `row_action_defs`, `row_actions`, `row_actions_display`: the actions of one row, see
-  [Row actions](/concepts/row-actions/).
+- `row_action_defs`, `row_actions`, `row_actions_display`, `row_actions_max`: the actions of one
+  row, as buttons, a menu or a bar on hover, see [Row actions](/concepts/row-actions/).
+
+Which fields are table columns (`hidden`, `columns_mode`), which headers sort (`sortable`, the
+source's `describe.sortable`) and how wide each column is in the pane it is drawn in (`width:
+fill`, `grow`, `min_width`, `hide_below`) are the table's: see
+[Table columns and order](/concepts/table-columns/).
 
 The table's infinite mode mounts only the rows near the viewport once many are loaded: see
 [Long lists](/concepts/long-lists/).
@@ -75,13 +83,7 @@ Every key: [view.yaml reference](/reference/view-yaml/).
 In React a host registers the renderers it shows, each from its own subpath, so a host without a
 map installs no Leaflet:
 
-```tsx
-import { createRendererRegistry } from "@jsudc/react";
-import { kanbanRenderer } from "@jsudc/react/kanban";
-import { tableRenderer } from "@jsudc/react/table";
-
-const renderers = createRendererRegistry(tableRenderer, kanbanRenderer);
-```
+<Code code={renderersTs} lang="ts" />
 
 A tab whose renderer is not registered is drawn disabled. A renderer of your own is one more
 definition (`{ name, component, icon, labelKey, … }`); a later definition of a name replaces an

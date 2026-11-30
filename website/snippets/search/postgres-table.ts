@@ -1,4 +1,5 @@
-import { loadRegistry, makeSource, PostgresTableSource } from "@jsudc/server";
+import { loadRegistry } from "@jsudc/server";
+import { makeSource, PostgresTableSource } from "@jsudc/server/postgres";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 

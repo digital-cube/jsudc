@@ -63,7 +63,8 @@ keep `schema.json`, `view.yaml` and `seed.json`.
 
 <Steps>
 
-1. Install the server with its Postgres peers:
+1. Install the server with its Postgres peers (`pg` is optional for `@jsudc/server` and needed
+   by `@jsudc/server/postgres`, which both files import):
 
    ```sh
    npm install @jsudc/server @jsudc/core fastify zod drizzle-orm pg
@@ -78,8 +79,9 @@ keep `schema.json`, `view.yaml` and `seed.json`.
    # books: 3 rows, schema revision 1 created
    ```
 
-3. Serve them. The only differences from the memory server are the connection and
-   `ensureUdcSchema`, which creates the UDC tables when they are missing:
+3. Serve them. The differences from the memory server are the connection, `ensureUdcSchema`,
+   which creates the UDC tables when they are missing, and `makeSource` from
+   `@jsudc/server/postgres`, which makes the Postgres kinds too:
 
    <Code code={fullStackServer} lang="ts" title="server.ts" />
 

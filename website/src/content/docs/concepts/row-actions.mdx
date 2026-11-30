@@ -1,12 +1,13 @@
 ---
 title: Row actions
-description: row_action_defs, row_actions and row_actions_display — the actions one row offers, as icon buttons or a menu, each only where its when holds. New in 0.5.0.
+description: row_action_defs, row_actions and row_actions_display — the actions one row offers, as icon buttons, a menu or a bar shown on hover, each only where its when holds. New in 0.5.0; the hover bar, row_actions_max and placement in 0.8.1.
 sidebar:
-  order: 12
+  order: 14
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import inboxTsx from "../../../../snippets/row-actions/inbox.tsx?raw";
+import mailboxYaml from "../../../../snippets/row-actions/mailbox/view.yaml?raw";
 
 New in 0.5.0: each row offers the actions its view declares for one row, as icon buttons at the
 end of the row or in a "more" menu, each only where its `when` holds for that row. They run
@@ -36,6 +37,9 @@ of whose actions apply shows nothing.
   action, with the `when`-gated ones counted as alternatives, so it does not jump as rows change.
 - **`menu`**: one "more" button per row opening a dropdown, and the same menu on right-click
   anywhere on the row.
+- **`hover`** (new in 0.8.1, [below](#the-hover-bar-row_actions_display-hover)): no column at
+  all; a bar of round icon buttons over the row's trailing cells while the row is hovered or
+  focused, the mail-list pattern.
 
 The cards draw the same actions as a "more" menu on each card, whatever the display. Kanban, tree,
 calendar, map and chart draw no row actions.
@@ -48,6 +52,44 @@ the focus goes back to the row.
 **A click on an action is the action's**: it neither activates the row (`onRowActivate`), nor
 follows its `row_link`, nor toggles its selection. A click anywhere else on the row does what it
 did.
+
+## The hover bar: `row_actions_display: hover`
+
+New in 0.8.1. A mail list shows its rows edge to edge and the actions only on the row under the
+pointer. With `hover` the table gets **no action column**: its columns are laid out exactly as
+the same view's without row actions. While a row is hovered, holds the focus, has its menu open
+or runs an action, a compact bar of round icon buttons appears over its trailing cells, stuck to
+the pane's right edge (above right-pinned columns), on the row's own background (hovered,
+selected or its `row_color` tone) with a fade at its left edge.
+
+<Code code={mailboxYaml} lang="yaml" title="collections/messages/view.yaml" />
+
+- **Which actions are buttons.** Every eligible action that has an `icon` and is not
+  `placement: menu`, in the order of `row_action_defs`, up to **`row_actions_max`** (a positive
+  integer, default 4). The rest, and every action without an icon, go to a round ⋮ dropdown at
+  the bar's end; there is no ⋮ when nothing is left over. In the view above an unread message
+  shows Archive, Delete and Mark read, with Snooze and "Move to…" in ⋮; a read one shows Archive,
+  Delete and Snooze.
+- **`placement`** on an `ActionDef` (`bar`, the default, or `menu`) is read for row actions in
+  the `hover` display only: `inline`, `menu` and `bulk_actions` ignore it.
+- **Each button** is 32 px, round, with a hover and focus highlight, a tooltip and an
+  `aria-label`; a `destructive` action keeps the danger colours. A hidden bar takes no pointer
+  but stays in the Tab order, so the keyboard reaches it.
+- **Right-click** on the row and the menu key open every eligible action, as in `menu`.
+- **On a device that cannot hover** (`@media (hover: none)`: a phone, a tablet) the view draws
+  exactly as `menu`. The cards draw their "more" menu as before.
+
+:::caution[Both sides need @jsudc/core 0.8.1]
+`row_actions_display` is a strict enum. A core older than 0.8.1, on the server or in the client,
+refuses a view that says `hover` when it loads, with no fallback: update both before a view uses
+it. `row_actions_max` and `placement` pass an older core untouched.
+:::
+
+**Headless.** `splitRowActions(eligible, { hasIcon, max })` answers `{ bar, overflow }`;
+`rowActionsMax(view)`, `rowActionPlacement(def)` and `DEFAULT_ROW_ACTIONS_MAX` read the keys;
+`useCanHover()` and `effectiveRowActionsDisplay(display, canHover)` give the display actually
+drawn. A renderer of your own gets `RowActions.split(row)` next to `eligible(row)`, and
+`RowActionsControls` takes `display="hover"`.
 
 ## Running one
 
@@ -94,7 +136,7 @@ clicking the row itself still opens the message.
 **In a renderer of your own**, `RendererProps.rowActions` (a `RowActions`) carries `display`,
 `defs`, `eligible(row)`, `label(def)`, `run(def, row)` and `runningOn(id)`; `RowActionsControls`
 with `useRowMenu()` draws the built-in buttons and menu. The headless parts (`rowActionDefs(view)`,
-`rowActionsDisplay(view)`, `eligibleRowActions(defs, row)`, `isRowMenuKey(e)`) are in
-`@jsudc/react/headless`.
+`rowActionsDisplay(view)`, `eligibleRowActions(defs, row)`, `isRowMenuKey(e)`, and the hover
+bar's helpers above) are in `@jsudc/react/headless`.
 
 Every key: [view.yaml reference](/reference/view-yaml/).

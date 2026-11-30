@@ -1,14 +1,15 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches, toolbar slots, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0.
 sidebar:
-  order: 10
+  order: 12
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import inboxPaneTsx from "../../../../snippets/embedding/inbox-pane.tsx?raw";
 import mailTsx from "../../../../snippets/embedding/mail.tsx?raw";
 import messageListTsx from "../../../../snippets/embedding/message-list.tsx?raw";
+import rowsOnlyTsx from "../../../../snippets/embedding/rows-only.tsx?raw";
 
 Until 0.3 a `UdcDataView` was a page: a title, tabs, a toolbar, the rows in a card, and the query
 string to itself. From `@jsudc/react` 0.4.0 it can be one pane of a host's screen: the message
@@ -62,6 +63,8 @@ not see, the server holds them to with a [row scope](/concepts/request-context/)
 | `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                     |
 | `sourceTab`    | the Source pseudo-tab (the source file)                                                                                          |
 | `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                |
+| `toolbar`      | the whole toolbar (0.6.0); `false` takes every control below with it, and the renderer's toolbar controls, the live indicator, the chart window control and `toolbarStart` / `toolbarEnd` |
+| `search`, `chips`, `filterBuilder`, `freshness`, `count` | one control of the toolbar each (0.6.0): the search box, the filter chips, the filter builder, the freshness pill, the row count |
 
 `chrome="embedded"` leaves the toolbar and the rows only; `chrome={{ preset: "embedded", tabs:
 true }}` adds the tabs back, as in the example. The parts keep their stable classes
@@ -69,6 +72,22 @@ true }}` adds the tabs back, as in the example. The parts keep their stable clas
 
 `toolbarStart` and `toolbarEnd` take any React node: a Compose button before the search, a Sync
 button after the count.
+
+**The rows alone** (0.6.0). A host whose screen has a toolbar of its own (a mail client's search
+field, its own filters) turns the data view's off: `chrome={{ preset: "embedded", toolbar: false
+}}` renders no toolbar element at all. The filter pills and the bulk bar still show when they are in
+use. The toolbar flags are on in both presets, so a view that does not set them renders as before;
+`resolveChrome` returns them, each control `false` when `toolbar` is.
+
+<Code code={rowsOnlyTsx} lang="tsx" title="MessageRows.tsx" />
+
+**An empty state of its own** (0.6.0). `EMPTY_TITLE`, `EMPTY_PLAIN` (no rows) and `EMPTY_BODY` (no
+row matches the user's filters) are looked up in the collection's section `TBL_<COLLECTION>` of
+the messages first, then in `APP`, in every renderer (table, cards, kanban, tree, calendar, map,
+chart), as `SEARCH_PLACEHOLDER` already was. So an empty folder above says "No messages here."
+while every other view keeps "This collection has no rows yet."; a term the section leaves out
+comes from `APP`. `EmptyState` takes an optional `collection` for the same lookup in a renderer of
+the host's.
 
 ## URL state: a prefix, or in memory
 
@@ -115,7 +134,7 @@ renderer against its published declarations on every build.)
 | `sort`, `onSort(field, multi)`       | `SortKey[]`, function                      | the sort and the header click that cycles it                                                                      |
 | `mode`, `page`, `limit`, `onPage(n)` | `"pages" \| "infinite"`, numbers, function | the paging mode, the 1-based page, the page size, go to a page                                                    |
 | `filtered`, `onClearFilters()`       | `boolean`, function                        | did the user filter (the host's `filter` does not count), and "clear filters" for the empty state                 |
-| `resetKey`                           | `string`                                   | changes whenever the rows mean something else: scroll back to the top on it                                       |
+| `resetKey`                           | `string`                                   | changes whenever the rows mean something else (in pages mode, another page too): scroll back to the top on it     |
 | `onCount(count \| null)`             | function                                   | a renderer with `paging: false` reports what the toolbar's "Showing N of M" says                                  |
 | `onSchemaAction`                     | function (optional)                        | set when the schema may be edited and the renderer has `editMode`                                                 |
 | `folder`                             | `FolderNav \| undefined` (optional)        | set when the view has `folder_options`                                                                            |

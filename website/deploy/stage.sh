@@ -187,7 +187,9 @@ main() {
     step "build: releases/$sha already has $sha for $SITE_URL, not rebuilding"
   else
     # The whole workspace is installed (one lock); the site needs no Cypress binary.
-    step "npm ci (repository root)"
+    # npm ci also runs the root `prepare`, which builds packages/*/dist: the site's
+    # Reference is generated from that packages/core, so the build must come after it.
+    step "npm ci (repository root, builds packages/*/dist)"
     (cd "$SRC" && CYPRESS_INSTALL_BINARY=0 timeout 900 npm ci --no-audit --no-fund --loglevel=error)
     step "npm run build in $APP/ (SITE_URL=$SITE_URL EXAMPLE_URL=$EXAMPLE_URL)"
     (cd "$SRC/$APP" && SITE_URL="$SITE_URL" EXAMPLE_URL="$EXAMPLE_URL" timeout 900 npm run build)

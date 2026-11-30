@@ -211,3 +211,48 @@ jobs:
             examples/app/frontend/cypress/screenshots
           if-no-files-found: ignore
           retention-days: 7
+
+  website:
+    # website/ (jsudc.dev): astro check, the build (starlight-links-validator fails it on a
+    # broken internal link) and check:snippets. Lint is the root `npm run lint` of the first
+    # job. The site depends on @jsudc/core with the workspace's range, so its Reference is
+    # generated from packages/core of this checkout, which `npm ci` builds (the root
+    # `prepare`) before any step below runs. gen-packages reads the npm registry and the
+    # packages' CHANGELOG.md on GitHub, so check and build need the network.
+    name: website (check, build, snippets)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jsudc
+          POSTGRES_PASSWORD: jsudc
+          POSTGRES_DB: snippets
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jsudc -d snippets"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Also runs the root `prepare`: packages/{core,server,react}/dist, which gen-reference reads.
+      - run: npm ci
+      - run: npm run check:website
+      - run: npm run build:website
+      # Every snippet compiled against this repository's packages (npm pack of
+      # packages/{core,server,react}), the quick starts run (the full-stack one on this
+      # Postgres): a pull request that changes an API the docs show fails here, before a
+      # release. `SNIPPETS_FROM=npm` (the default) checks what readers install from npm.
+      - name: check:snippets (against this checkout's packages)
+        run: npm run check:snippets
+        env:
+          SNIPPETS_FROM: local
+          SNIPPETS_DATABASE_URL: postgresql://jsudc:jsudc@localhost:5432/snippets

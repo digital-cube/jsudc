@@ -72,7 +72,7 @@ export interface CardRendererProps extends RowActivationProps {
   onPage: (page: number) => void;
   filtered: boolean;
   onClearFilters: () => void;
-  /** Changes whenever the cards are a different query; scrolls back to the top. */
+  /** Changes whenever the cards are a different query or (pages mode) page; scrolls back to the top. */
   resetKey: string;
   /** A folder listing: a folder card opens the folder, a file card its preview. */
   folder?: FolderNav | undefined;

@@ -4,12 +4,12 @@ import {
   compileFilter,
   compileSort,
   cursorPredicate,
-  type Db,
   decodeCursor,
   type FieldResolver,
   orderBy,
   sortKeyColumns,
 } from "@jsudc/server";
+import type { Db } from "@jsudc/server/postgres";
 import { sql } from "drizzle-orm";
 
 declare const db: Db;

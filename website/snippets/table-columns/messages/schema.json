@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "core_fields": [],
+  "fields": {
+    "from": { "type": "string" },
+    "subject": { "type": "string" },
+    "snippet": { "type": "string" },
+    "received_at": { "type": "datetime" },
+    "unread": { "type": "bool" },
+    "body_html": { "type": "string" },
+    "thread_id": { "type": "string" }
+  },
+  "field_order": ["from", "subject", "snippet", "received_at", "unread", "body_html", "thread_id"]
+}

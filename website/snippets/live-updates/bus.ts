@@ -1,9 +1,5 @@
-import {
-  type ChangeBus,
-  type ChangeNotice,
-  createChangeFeed,
-  createPostgresChangeBus,
-} from "@jsudc/server";
+import { type ChangeBus, type ChangeNotice, createChangeFeed } from "@jsudc/server";
+import { createPostgresChangeBus } from "@jsudc/server/postgres";
 
 // Every process LISTENs on one channel; a change made through one reaches the streams of all.
 export const changes = createChangeFeed({

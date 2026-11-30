@@ -2,10 +2,12 @@
 title: Filters
 description: The filter DSL — a condition or an and / or / not group, fourteen operators — and how the same JSON travels from the URL to SQL.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 import LiveExample from "../../../components/LiveExample.astro";
+import { Code } from "@astrojs/starlight/components";
+import filtersBuilders from "../../../../snippets/filters/builders.ts?raw";
 
 A filter is one JSON value. It is either a **condition** on one field:
 
@@ -52,13 +54,7 @@ null tests. A condition on `id`, in a collection without an `id` field, means th
 
 `@jsudc/core` exports a builder per operator, which return exactly the JSON above:
 
-```ts
-import { evaluateFilter, filter } from "@jsudc/core";
-
-const f = filter.and(filter.eq("city", "Beograd"), filter.between("employees", 100, 200));
-
-evaluateFilter(f, { city: "Beograd", employees: 150 }); // true
-```
+<Code code={filtersBuilders} lang="ts" />
 
 `evaluateFilter` runs a filter in memory with the semantics of the server's SQL compiler: the
 memory, filesystem and http_api sources use it, and a test or an optimistic update can too.

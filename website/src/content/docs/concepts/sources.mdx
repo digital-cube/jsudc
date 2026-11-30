@@ -1,6 +1,6 @@
 ---
 title: Sources
-description: Where a collection's rows come from — postgres_jsonb, postgres_table, memory, filesystem, http_api and yaml_menu — and what each can do.
+description: Where a collection's rows come from — postgres_jsonb, postgres_table, sqlite_table, memory, filesystem, http_api and yaml_menu — what each can do, and which entry of @jsudc/server serves it.
 sidebar:
   order: 2
 ---
@@ -18,11 +18,35 @@ table from an HTTP API, except by what the source says it can do.
 | `kind`                     | Rows                                                                                     | Writes                                      |
 | -------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `postgres_jsonb` (default) | a table, every field in one `data jsonb` column; `options.table` overrides the name      | mutate, schema edits, reindex, reparent     |
-| `postgres_table`           | an ordinary relational table with typed columns, or a `FROM` with joins                   | mutate (plain columns)                      |
+| `postgres_table`           | an ordinary relational table with typed columns, or a `FROM` with joins                   | mutate (plain columns), reindex             |
+| `sqlite_table`             | one table of a SQLite file with typed columns ([SQLite](/concepts/sqlite/))               | mutate (plain columns), reindex             |
 | `memory`                   | `seed.json`, kept in the process                                                         | mutate, reindex, reparent (lost on restart) |
 | `filesystem`               | the entries of one directory under `options.root`                                        | read-only                                   |
 | `http_api`                 | one upstream call mapped into rows, cached for `cache_ttl_ms`                             | read-only                                   |
 | `yaml_menu`                | a YAML tree (`options.file`) flattened into rows                                         | read-only                                   |
+
+## Which entry serves which kind
+
+Since 0.7.0 `@jsudc/server` has two entries, and its root imports no database driver:
+
+- **`@jsudc/server`**: the dispatcher, the plugin, the registry, the scope, the change feed, the
+  SQL compiler, and the `memory`, `filesystem`, `http_api`, `yaml_menu` and `sqlite_table`
+  sources. Its `makeSource` makes those kinds and refuses a Postgres one with an error that
+  names the other entry.
+- **`@jsudc/server/postgres`**: everything that needs `pg` or a Postgres database: `connect`,
+  `ensureUdcSchema` and the migrations, the schema revision store, `seedCollection`, the
+  `LISTEN` / `NOTIFY` bus, `PostgresJsonbSource`, `PostgresTableSource`, `OnMutateHook`, and a
+  `makeSource` that makes every kind (it takes `db`).
+
+`pg` is an optional peer: a host without Postgres collections does not install it. The SQLite
+drivers are `@jsudc/server/sqlite` (`node:sqlite`, built into Node 24) and
+`@jsudc/server/better-sqlite3`; `@jsudc/server/testing` is the [test kit](/concepts/testing/).
+
+:::note[Upgrading a Postgres host from 0.6]
+Change the imports of the Postgres names above from `@jsudc/server` to `@jsudc/server/postgres`,
+one line each; names, signatures and behaviour are the same. `makeSource` with a `db` comes from
+the subpath too (`PostgresSourceDeps` is `SourceDeps` plus `db`).
+:::
 
 ## Capabilities
 
@@ -60,7 +84,7 @@ behave as on `postgres_jsonb`, because it is the same compiler resolving each fi
 instead of `data->>'field'`. Number, date, datetime and bool columns compare as their own type;
 text compares and sorts by code point (`COLLATE "C"`), so the answers agree with the filter
 evaluator in the browser. The schema is the collection's `schema.json`: no revisions, no schema
-edits, no reindex, no tree reparent. A NULL column is left out of the row, as a field missing from
+edits, no tree reparent. `reindex` is served since 0.8.0 (below). A NULL column is left out of the row, as a field missing from
 `data` is (`keepNulls: true` serves `null`).
 
 From `source.yaml` a collection names only identifiers (lowercase snake_case): the table, the id
@@ -122,7 +146,12 @@ CREATE TABLE attachment (id serial PRIMARY KEY, message_id uuid REFERENCES messa
   accepted and not checked: no optimistic locking, the last write wins.
 - **`total_count: false`** (`totalCount: false` in code): no `count(*)` next to the page, `total`
   is `null` and `capabilities.total_count` is `false`. For a table too large to count on every
-  page.
+  page. The data view (from `@jsudc/react` 0.5.1) shows what is known instead of a skeleton that
+  never ends: "Showing 50+" while infinite mode has more to load, "Showing 12" once it has all,
+  "Showing 51–100" in pages mode. The pager draws without a total too: the range of the page, the
+  pages seen so far and the next one while the page is full, "Page N" instead of "Page N of M",
+  no last page; and infinite mode over a source that pages by offset asks for the next page
+  while a page comes back full.
 - **Writing.** `mutate` inserts, updates (a partial patch) and deletes rows of `table`, so
   `capabilities.mutate` is `true`. A `from` with joins writes only when it names `writeTable` (and
   `writeAlias`, its alias in the `from`); without it, and with `readOnly: true`, `mutate` answers
@@ -136,6 +165,16 @@ CREATE TABLE attachment (id serial PRIMARY KEY, message_id uuid REFERENCES messa
 - **`search`** (new in 0.5.0): `match(q)` and an optional `rank(q)`, SQL written in code over a
   `tsvector`; the collection then answers the search box itself and orders a search by relevance.
   See [Search answered by the source](/concepts/search/#on-postgres_table-a-tsvector).
+- **`defaultSort`** (new in 0.6.0): the order of a `list` with no `sort`, instead of the id alone;
+  `sortable: false` fields are left out of `describe.sortable`. See
+  [Table columns and order](/concepts/table-columns/#headers-that-sort-describesortable-and-sortable-false).
+- **`reindex`** (new in 0.8.0, `capabilities.reindex: true` when the source writes): a kanban
+  board over a relational table no longer answers `unsupported_op` once a drop finds two
+  neighbours with adjacent orders. The rows of the scope, inside the base `where` and the row
+  scope, are locked in the write table and renumbered `gap`, `2*gap`, … in their current order
+  (NULLs last, ties by id) in one transaction, each version bumped. The order and scope fields
+  must be writable columns of the write table; it works over a `from` with joins and a
+  `writeTable`, and the change feed names the renumbered rows.
 
 ### `onMutate`: a host's own write
 
@@ -183,8 +222,9 @@ no transaction added; with it, each of its mutations runs in one.
 
 ### A source of your own over SQL
 
-The compiler behind both Postgres sources is exported from `@jsudc/server`, so a host that writes
-a source of its own over SQL does not re-implement the filter DSL. A `FieldResolver` says where
+The compiler behind the Postgres and SQLite sources is exported from `@jsudc/server` (the root
+entry, no driver), so a host that writes a source of its own over SQL does not re-implement the
+filter DSL. A `FieldResolver` says where
 each allowlisted field lives; the compiler does the rest: the allowlist, typed parameters,
 three-valued logic, NULLS LAST, the keyset predicate.
 
@@ -201,6 +241,12 @@ three-valued logic, NULLS LAST, the keyset predicate.
 | `escapeLike(text)`                                                    | a LIKE pattern that matches literally                                                      |
 | `jsonbResolver`                                                       | `postgres_jsonb`'s resolver, the default of every `resolve?`                               |
 | `columnResolver({ fields, id, idType, arrayForms })`                  | the resolver over typed columns that `PostgresTableSource` uses                            |
+
+Since 0.7.0 the compiler has a **dialect**: `compileFilter`, `compileSort`, `orderBy`,
+`cursorPredicate`, `sortKeyColumns` and `idParam` compile the same filter, sort and keyset cursor
+for Postgres (`postgresDialect`, the default, byte for byte the SQL of before) or SQLite
+(`sqliteDialect`, which a resolver carries as its `dialect`). `sqliteColumnResolver` and
+`sqliteQuery` (a compiled `SQL` as `?` text and parameters) are the SQLite side's pieces.
 
 Such a source receives the request's row scope in its `SourceContext`; compiling `sctx.rowScope`
 with the same `compileFilter` and setting `enforcesRowScope = true` puts the scope in its own
