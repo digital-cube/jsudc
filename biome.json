@@ -11,6 +11,7 @@
       "!**/dist",
       "!**/coverage",
       "!**/test/fixtures",
+      "!**/e2e/fixtures",
       "!examples/app/docs",
       "!**/.astro",
       "!**/*.astro",
