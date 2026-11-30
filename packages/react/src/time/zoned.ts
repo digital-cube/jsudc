@@ -5,6 +5,8 @@
  * A civil day ({y, m, d}) has no zone; adding days to it is plain UTC maths.
  */
 
+import { IANA_ZONES } from "./zoneList.js";
+
 export interface CivilDay {
   y: number;
   /** 1–12 */
@@ -229,10 +231,20 @@ export function isValidZone(zone: unknown): zone is string {
   }
 }
 
-/** Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included. */
+let listedZones: string[] | null = null;
+
+/**
+ * Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included. A runtime without it
+ * (Hermes, React Native's engine) gets the built-in IANA list, kept to the zones it can format.
+ */
 export function allZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-  const zones = intl.supportedValuesOf?.("timeZone") ?? [];
+  let zones: string[];
+  if (typeof intl.supportedValuesOf === "function") zones = intl.supportedValuesOf("timeZone");
+  else {
+    listedZones ??= IANA_ZONES.split(" ").filter(isValidZone);
+    zones = listedZones;
+  }
   return zones.includes("UTC") ? zones : ["UTC", ...zones];
 }
 

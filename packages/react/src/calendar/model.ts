@@ -1,4 +1,5 @@
 import type { CalendarOptions, CalendarPreset, FilterNode, Row, SchemaDoc } from "@jsudc/core";
+import { formatDateRange } from "../lib/intlRange.js";
 import {
   addDays,
   addMonths,
@@ -139,7 +140,7 @@ export function windowLabel(win: CalendarWindow, intlLocale: string): string {
     timeZone: "UTC",
   });
   const noon = (d: CivilDay) => new Date(Date.UTC(d.y, d.m - 1, d.d, 12));
-  return fmt.formatRange(noon(first), noon(last));
+  return formatDateRange(fmt, noon(first), noon(last));
 }
 
 // --- events -----------------------------------------------------------------------------

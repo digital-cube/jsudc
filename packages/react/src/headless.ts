@@ -26,6 +26,8 @@ export * from "./data-view/useDataViewState.js";
 export * from "./kanban/model.js";
 export * from "./kanban/persist.js";
 export * from "./kanban/useKanbanBoard.js";
+// A date range: `formatRange` where the runtime has it, a fallback where it does not (Hermes).
+export { formatDateRange, formatRangeFallback, RANGE_SEPARATOR } from "./lib/intlRange.js";
 // Where preferences are kept (paging mode, tree expand, time zone, theme, locale): `localStorage`
 // unless a host replaces it, e.g. on React Native (experimental).
 export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";
