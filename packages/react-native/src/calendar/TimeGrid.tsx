@@ -1,0 +1,806 @@
+// The time grid (day, work week, week, two weeks) on a phone (spec 2026-11-30 §5.4): hour rows of
+// `hour_height_px` dp, the hours outside `business_hours` shaded, the now line, the all-day row,
+// events in overlap lanes (`layoutLanes`), opened at `scroll_to_hour`. One day fills the pane;
+// more show as many columns of at least 96 dp as fit and scroll sideways through the rest, the
+// day headers and the all-day row moving with them.
+//
+// Moves. A long-press lifts an event (it is selected: its two handles show) and, without letting
+// go, moves it, across days too; a handle of the selected event resizes it. The grid then takes
+// the touch (the responder system, as the kanban's board: the scroll views stop under the finger)
+// and draws the event where `dragResult` puts it — snapped to `snap_minutes`, never shorter than
+// `min_event_minutes` — and the drop hands that to the renderer. A tap on empty time opens the
+// new-event sheet; a tap on an event its detail.
+import type { CalendarOptions } from "@jsudc/core";
+import {
+  addDays,
+  type CalendarEvent,
+  type CalendarWindow,
+  type CivilDay,
+  type DragKind,
+  dayKey,
+  dayOf,
+  eventsOnDay,
+  formatDay,
+  formatTime,
+  isAllDay,
+  isoInZone,
+  layoutLanes,
+  minuteOfDay,
+  sameDay,
+  startOfDay,
+  verticalSpan,
+  zonedFormat,
+} from "@jsudc/react/headless";
+import { useI18n } from "@jsudc/react/i18n";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useKitT } from "../i18n/useKitT.js";
+import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import {
+  blockFrame,
+  type DragStart,
+  GUTTER,
+  gestureResult,
+  gridColumns,
+  laneFrame,
+  openingScroll,
+  swipeStep,
+  tapMinutes,
+} from "./model.js";
+import { useSwipe } from "./swipe.js";
+
+/** The handles' height on a selected event, dp; their touch area reaches further. */
+const HANDLE = 14;
+const HANDLE_SLOP = 14;
+/** The tint of an event's fill over the surface. */
+const TINT = 0.16;
+
+interface Drag extends DragStart {
+  id: string;
+  x0: number;
+  y0: number;
+}
+
+export interface TimeGridProps {
+  win: CalendarWindow;
+  events: CalendarEvent[];
+  opts: CalendarOptions;
+  timeZone: string;
+  today: CivilDay;
+  now: number;
+  readOnly: boolean;
+  creatable: boolean;
+  onMove: (ev: CalendarEvent, start: number, end: number) => void;
+  onOpen: (ev: CalendarEvent) => void;
+  onCreate: (day: CivilDay, minutes: number) => void;
+  onDay: (day: CivilDay) => void;
+  onStep: (dir: 1 | -1) => void;
+}
+
+/**
+ * Day / work week / week / two weeks: a column per day, an hour row per hour of the zone's clock.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function TimeGrid(props: TimeGridProps) {
+  const { win, opts, timeZone, today, now, readOnly, creatable } = props;
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const { t, intlLocale } = useI18n();
+  const kt = useKitT();
+  const hh = opts.hour_height_px;
+  const n = win.days.length;
+  const window = useWindowDimensions();
+  const [pane, setPane] = useState(window.width);
+  const cols = gridColumns(pane, n);
+  const { colWidth, visible, total } = cols;
+  const scrolls = n > visible;
+
+  // --- sideways: the columns, and the headers and the all-day row with them ---------------------
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const hScroll = useRef<ScrollViewInstance>(null);
+  const windowKey = `${win.preset}:${dayKey(win.days[0] ?? win.anchor)}`;
+  // Open on the anchor's column (today, or the day the address names).
+  const anchorCol = Math.max(
+    0,
+    win.days.findIndex((d) => sameDay(d, win.anchor)),
+  );
+  const firstX = Math.min(anchorCol, n - visible) * colWidth;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per window and width
+  useEffect(() => {
+    scrollX.setValue(firstX);
+    hScroll.current?.scrollTo({ x: firstX, y: 0, animated: false });
+  }, [windowKey, colWidth]);
+  const shift = Animated.multiply(scrollX, -1);
+
+  // --- down: open where the day starts to matter; keep the place across windows ----------------
+  const vScroll = useRef<ScrollViewInstance>(null);
+  const opening = useRef(openingScroll(opts, hh)).current;
+  useEffect(() => {
+    vScroll.current?.scrollTo({ x: 0, y: opening, animated: false });
+  }, [opening]);
+
+  // --- drag ----------------------------------------------------------------------------------
+  const [selected, setSelected] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const [preview, setPreview] = useState<{ id: string; start: number; end: number } | null>(null);
+  const previewRef = useRef<{ id: string; start: number; end: number } | null>(null);
+  /** The grid took the touch (a drag, not a long-press let go). */
+  const granted = useRef(false);
+  /** A sideways swipe on a one-day grid: the touch's start, then whether it is one. */
+  const touch = useRef({ x: 0, y: 0, swipe: false });
+
+  const shown = useMemo(
+    () =>
+      preview
+        ? props.events.map((e) => (e.id === preview.id ? { ...e, ...preview } : e))
+        : props.events,
+    [props.events, preview],
+  );
+  const allDay = shown.filter((e) => isAllDay(e, timeZone));
+  const timed = shown.filter((e) => !isAllDay(e, timeZone));
+
+  const live = useRef(props);
+  live.current = props;
+
+  const lift = (ev: CalendarEvent, kind: DragKind, e: GestureResponderEvent) => {
+    if (readOnly) return;
+    const col = win.days.findIndex((d) => sameDay(d, dayOf(ev.start, timeZone)));
+    const d: Drag = {
+      id: ev.id,
+      kind,
+      col: Math.max(0, col),
+      x0: e.nativeEvent.pageX,
+      y0: e.nativeEvent.pageY,
+    };
+    granted.current = false;
+    dragRef.current = d;
+    previewRef.current = null;
+    setDrag(d);
+    setSelected(ev.id);
+  };
+
+  const follow = (pageX: number, pageY: number) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const ev = live.current.events.find((x) => x.id === d.id);
+    if (!ev) return;
+    const next = gestureResult(
+      ev,
+      d,
+      pageX - d.x0,
+      pageY - d.y0,
+      { hourHeight: hh, colWidth, columns: n },
+      opts,
+      timeZone,
+    );
+    const p = previewRef.current;
+    if (p && p.start === next.start && p.end === next.end) return;
+    const moved = { id: d.id, ...next };
+    previewRef.current = moved;
+    setPreview(moved);
+  };
+
+  const endDrag = () => {
+    dragRef.current = null;
+    previewRef.current = null;
+    granted.current = false;
+    setDrag(null);
+    setPreview(null);
+  };
+
+  const drop = () => {
+    const d = dragRef.current;
+    const p = previewRef.current;
+    const was = granted.current;
+    endDrag();
+    if (!d || !p || !was) return;
+    const ev = live.current.events.find((x) => x.id === d.id);
+    if (ev && (p.start !== ev.start || p.end !== ev.end)) live.current.onMove(ev, p.start, p.end);
+  };
+
+  /** The finger left the pressed event or handle before the grid took the touch: no drag. */
+  const pressOut = () => {
+    if (dragRef.current && !granted.current) endDrag();
+  };
+
+  // --- create --------------------------------------------------------------------------------
+  const onEmpty = (day: CivilDay, e: GestureResponderEvent) => {
+    if (selected) return setSelected(null);
+    if (!creatable || readOnly) return;
+    props.onCreate(day, tapMinutes(e.nativeEvent.locationY, hh, opts.snap_minutes));
+  };
+
+  const swipe = useSwipe(props.onStep);
+  const hourLabel = (h: number) =>
+    zonedFormat(intlLocale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
+      Date.UTC(2000, 0, 1, h),
+    );
+  const [bizFrom, bizTo] = opts.business_hours;
+  const timeLabel = (ev: CalendarEvent) =>
+    `${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`;
+
+  const onPane = (e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0 && w !== pane) setPane(w);
+  };
+
+  return (
+    <View testID="cal-timegrid" style={styles.root} onLayout={onPane}>
+      {/* Day headers: a tap opens that day; a swipe steps the window. */}
+      <View
+        style={[styles.strip, { borderBottomColor: c.border, backgroundColor: c.surface }]}
+        {...swipe.panHandlers}
+      >
+        <View style={{ width: GUTTER }} />
+        <View style={styles.clip}>
+          <Animated.View style={[styles.row, { width: total, transform: [{ translateX: shift }] }]}>
+            {win.days.map((day) => {
+              const isToday = sameDay(day, today);
+              const weekday = formatDay(day, intlLocale, { weekday: "short" });
+              return (
+                <Pressable
+                  key={dayKey(day)}
+                  testID={`cal-day-header:${dayKey(day)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatDay(day, intlLocale, {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}
+                  onPress={() => props.onDay(day)}
+                  style={({ pressed }) => [
+                    styles.dayHeader,
+                    {
+                      width: colWidth,
+                      borderLeftColor: c.border,
+                      backgroundColor: pressed ? c.hover : "transparent",
+                    },
+                  ]}
+                >
+                  <Text style={[styles.weekday, { color: c.mutedForeground, fontFamily: sans }]}>
+                    {weekday.toUpperCase()}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dayNumber,
+                      isToday ? { backgroundColor: c.primary, borderRadius: 999 } : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayNumberText,
+                        { color: isToday ? c.primaryForeground : c.foreground, fontFamily: sans },
+                      ]}
+                    >
+                      {day.d}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </Animated.View>
+        </View>
+      </View>
+
+      {allDay.length > 0 ? (
+        <AllDayRow
+          win={win}
+          events={allDay}
+          timeZone={timeZone}
+          colWidth={colWidth}
+          total={total}
+          shift={shift}
+          label={t("APP", "CAL_ALL_DAY")}
+          onOpen={props.onOpen}
+        />
+      ) : null}
+
+      <View
+        testID="cal-grid"
+        style={styles.flex}
+        onTouchStart={(e) => {
+          touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, swipe: false };
+        }}
+        onMoveShouldSetResponderCapture={() => dragRef.current !== null}
+        // A one-day grid does not scroll sideways: a sideways swipe on it steps the day.
+        onMoveShouldSetResponder={(e) => {
+          if (dragRef.current || scrolls) return false;
+          const dx = e.nativeEvent.pageX - touch.current.x;
+          const dy = e.nativeEvent.pageY - touch.current.y;
+          return Math.abs(dx) > 12 && Math.abs(dx) > 2 * Math.abs(dy);
+        }}
+        onResponderGrant={(e) => {
+          if (dragRef.current) {
+            granted.current = true;
+            follow(e.nativeEvent.pageX, e.nativeEvent.pageY);
+          } else {
+            touch.current.swipe = true;
+          }
+          // Blocks the native scroll views under the finger while the drag lasts.
+          return true;
+        }}
+        onResponderMove={(e) => {
+          if (dragRef.current) follow(e.nativeEvent.pageX, e.nativeEvent.pageY);
+        }}
+        onResponderRelease={(e) => {
+          if (touch.current.swipe) {
+            touch.current.swipe = false;
+            const step = swipeStep(
+              e.nativeEvent.pageX - touch.current.x,
+              e.nativeEvent.pageY - touch.current.y,
+            );
+            if (step !== 0) props.onStep(step);
+            return;
+          }
+          drop();
+        }}
+        onResponderTerminate={() => {
+          touch.current.swipe = false;
+          endDrag();
+        }}
+        onResponderTerminationRequest={() => false}
+      >
+        <ScrollView
+          ref={vScroll}
+          testID="cal-scroll"
+          contentOffset={{ x: 0, y: opening }}
+          scrollEnabled={drag === null}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[styles.row, { height: 24 * hh }]}>
+            <View style={{ width: GUTTER, height: 24 * hh }}>
+              {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
+                <Text
+                  key={h}
+                  testID="cal-hour-label"
+                  style={[
+                    styles.hourLabel,
+                    { top: h * hh - 7, color: c.mutedForeground, fontFamily: sans },
+                  ]}
+                >
+                  {hourLabel(h)}
+                </Text>
+              ))}
+            </View>
+            <Animated.ScrollView
+              key={windowKey}
+              ref={hScroll}
+              testID="cal-columns-scroll"
+              horizontal
+              style={styles.flex}
+              contentOffset={{ x: firstX, y: 0 }}
+              scrollEnabled={drag === null && scrolls}
+              snapToInterval={colWidth}
+              decelerationRate="fast"
+              showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+                useNativeDriver: true,
+              })}
+            >
+              <View style={{ width: total, height: 24 * hh }}>
+                {/* Hour lines across every column. */}
+                {Array.from({ length: 24 }, (_, h) => (
+                  <View
+                    // biome-ignore lint/suspicious/noArrayIndexKey: one line per hour
+                    key={h}
+                    pointerEvents="none"
+                    style={[styles.hourLine, { top: h * hh, backgroundColor: c.border }]}
+                  />
+                ))}
+                {win.days.map((day, i) => {
+                  const dayEvents = eventsOnDay(timed, day, timeZone);
+                  const lanes = layoutLanes(dayEvents);
+                  const from = startOfDay(day, timeZone);
+                  const nowHere =
+                    opts.show_now_line &&
+                    now >= from &&
+                    now < startOfDay(addDays(day, 1), timeZone);
+                  return (
+                    <View
+                      key={dayKey(day)}
+                      testID={`cal-day-column:${dayKey(day)}`}
+                      style={[
+                        styles.column,
+                        { left: i * colWidth, width: colWidth, borderLeftColor: c.border },
+                      ]}
+                    >
+                      {/* Outside business hours: shaded. */}
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.shade,
+                          { top: 0, height: bizFrom * hh, backgroundColor: c.muted },
+                        ]}
+                      />
+                      <View
+                        pointerEvents="none"
+                        style={[
+                          styles.shade,
+                          { bottom: 0, height: (24 - bizTo) * hh, backgroundColor: c.muted },
+                        ]}
+                      />
+                      <Pressable
+                        testID={`cal-empty:${dayKey(day)}`}
+                        accessibilityLabel={formatDay(day, intlLocale, {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                        })}
+                        style={StyleSheet.absoluteFill}
+                        onPress={(e) => onEmpty(day, e)}
+                      />
+                      {dayEvents.map((ev) => {
+                        const lane = lanes.get(ev.id) ?? { lane: 0, lanes: 1 };
+                        return (
+                          <EventBlock
+                            key={ev.id}
+                            ev={ev}
+                            frame={{
+                              ...blockFrame(verticalSpan(ev, day, timeZone), hh),
+                              ...laneFrame(lane, colWidth),
+                            }}
+                            timeLabel={timeLabel(ev)}
+                            startIso={isoInZone(ev.start, timeZone)}
+                            readOnly={readOnly}
+                            selected={selected === ev.id}
+                            dragging={drag?.id === ev.id && preview !== null}
+                            hint={readOnly ? undefined : kt("CAL_DRAG_HINT")}
+                            resizeLabels={[kt("CAL_RESIZE_START"), kt("CAL_RESIZE_END")]}
+                            onPress={() => {
+                              setSelected(null);
+                              props.onOpen(ev);
+                            }}
+                            onLongPress={(e) => lift(ev, "move", e)}
+                            onPressOut={pressOut}
+                            onHandle={(kind, e) => lift(ev, kind, e)}
+                            onHandleOut={pressOut}
+                          />
+                        );
+                      })}
+                      {nowHere ? (
+                        <View
+                          testID="cal-now-line"
+                          pointerEvents="none"
+                          style={[
+                            styles.nowLine,
+                            {
+                              top: (minuteOfDay(now, timeZone) / 60) * hh,
+                              backgroundColor: c.semDanger,
+                            },
+                          ]}
+                        >
+                          <View style={[styles.nowDot, { backgroundColor: c.semDanger }]} />
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </Animated.ScrollView>
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+interface EventBlockProps {
+  ev: CalendarEvent;
+  frame: { top: number; height: number; left: number; width: number };
+  timeLabel: string;
+  startIso: string;
+  readOnly: boolean;
+  selected: boolean;
+  dragging: boolean;
+  hint: string | undefined;
+  resizeLabels: [string, string];
+  onPress: () => void;
+  onLongPress: (e: GestureResponderEvent) => void;
+  onPressOut: () => void;
+  onHandle: (kind: DragKind, e: GestureResponderEvent) => void;
+  onHandleOut: () => void;
+}
+
+/** One timed event: title and time; the selected one shows a handle at each end. */
+function EventBlock({
+  ev,
+  frame,
+  timeLabel,
+  startIso,
+  readOnly,
+  selected,
+  dragging,
+  hint,
+  resizeLabels,
+  onPress,
+  onLongPress,
+  onPressOut,
+  onHandle,
+  onHandleOut,
+}: EventBlockProps) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const color = ev.color ?? c.primary;
+  const short = frame.height < 36;
+  const handles = selected && !readOnly;
+  return (
+    <View
+      testID={`cal-event-frame:${ev.id}`}
+      style={[
+        styles.event,
+        {
+          top: frame.top,
+          height: frame.height,
+          left: frame.left,
+          width: frame.width,
+          zIndex: selected || dragging ? 3 : 1,
+        },
+      ]}
+    >
+      <Pressable
+        testID={`cal-event:${ev.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${ev.title}, ${timeLabel}`}
+        {...(hint ? { accessibilityHint: hint } : {})}
+        accessibilityState={{ selected }}
+        delayLongPress={350}
+        onPress={onPress}
+        onLongPress={readOnly ? undefined : onLongPress}
+        onPressOut={onPressOut}
+        // What a test reads, as the web's data attributes.
+        {...{ dataSet: { start: startIso, color: ev.color ?? "" } }}
+        style={[
+          styles.eventBody,
+          {
+            backgroundColor: c.surface,
+            borderLeftColor: color,
+            borderRadius: theme.radius,
+            borderColor: selected ? color : c.surface,
+            elevation: dragging ? 6 : selected ? 3 : 0,
+            opacity: dragging ? 0.92 : 1,
+          },
+        ]}
+      >
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: TINT }]}
+        />
+        {short ? (
+          // One line: the title first, the time after it (it is the part a narrow column cuts).
+          <Text
+            numberOfLines={1}
+            style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
+          >
+            {ev.title}{" "}
+            <Text
+              testID="cal-event-time"
+              style={[styles.eventTime, { color: c.mutedForeground, fontWeight: "400" }]}
+            >
+              {timeLabel}
+            </Text>
+          </Text>
+        ) : (
+          <View>
+            <Text
+              numberOfLines={2}
+              style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
+            >
+              {ev.title}
+            </Text>
+            <Text
+              testID="cal-event-time"
+              numberOfLines={1}
+              style={[styles.eventTime, { color: c.mutedForeground, fontFamily: sans }]}
+            >
+              {timeLabel}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+      {handles
+        ? (["resize-start", "resize-end"] as const).map((kind, i) => (
+            <View
+              key={kind}
+              testID={`cal-${kind}`}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={resizeLabels[i]}
+              hitSlop={{ top: HANDLE_SLOP, bottom: HANDLE_SLOP, left: 4, right: 4 }}
+              onStartShouldSetResponder={() => true}
+              onResponderGrant={(e) => {
+                onHandle(kind, e);
+                return true;
+              }}
+              onResponderRelease={onHandleOut}
+              onResponderTerminationRequest={() => true}
+              style={[
+                styles.handle,
+                kind === "resize-start" ? { top: -HANDLE / 2 } : { bottom: -HANDLE / 2 },
+              ]}
+            >
+              <View
+                style={[styles.handleDot, { backgroundColor: c.surface, borderColor: color }]}
+              />
+            </View>
+          ))
+        : null}
+    </View>
+  );
+}
+
+/** Events a day or longer, as bars across the day columns they cover. */
+function AllDayRow({
+  win,
+  events,
+  timeZone,
+  colWidth,
+  total,
+  shift,
+  label,
+  onOpen,
+}: {
+  win: CalendarWindow;
+  events: CalendarEvent[];
+  timeZone: string;
+  colWidth: number;
+  total: number;
+  shift: ReturnType<typeof Animated.multiply>;
+  label: string;
+  onOpen: (ev: CalendarEvent) => void;
+}) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const n = win.days.length;
+  const colOf = (instant: number) => {
+    const i = win.days.findIndex((d) => instant < startOfDay(addDays(d, 1), timeZone));
+    return i < 0 ? n - 1 : i;
+  };
+  // Greedy rows: a bar takes the first row where it does not overlap.
+  const rows: number[][] = [];
+  const placed = events.map((ev) => {
+    const a = ev.start < win.from ? 0 : colOf(ev.start);
+    const b = ev.end > win.to ? n - 1 : colOf(ev.end - 1);
+    let r = rows.findIndex((cols) => cols.every((x) => x < a || x > b));
+    if (r < 0) r = rows.push([]) - 1;
+    for (let x = a; x <= b; x++) rows[r]?.push(x);
+    return { ev, a, b, r };
+  });
+  const BAR = 22;
+  return (
+    <View
+      testID="cal-all-day"
+      style={[styles.strip, { borderBottomColor: c.border, backgroundColor: c.surface }]}
+    >
+      <Text
+        style={[styles.allDayLabel, { width: GUTTER, color: c.mutedForeground, fontFamily: sans }]}
+      >
+        {label}
+      </Text>
+      <View style={[styles.clip, { height: rows.length * (BAR + 2) + 6 }]}>
+        <Animated.View style={{ width: total, transform: [{ translateX: shift }] }}>
+          {placed.map(({ ev, a, b, r }) => {
+            const color = ev.color ?? c.primary;
+            return (
+              <Pressable
+                key={ev.id}
+                testID={`cal-all-day-event:${ev.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={ev.title}
+                onPress={() => onOpen(ev)}
+                style={[
+                  styles.allDayBar,
+                  {
+                    top: 3 + r * (BAR + 2),
+                    left: a * colWidth + 2,
+                    width: (b - a + 1) * colWidth - 4,
+                    height: BAR,
+                    borderLeftColor: color,
+                    backgroundColor: c.surface,
+                    borderRadius: theme.radius * 0.75,
+                  },
+                ]}
+              >
+                <View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.2 }]}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.allDayText, { color: c.foreground, fontFamily: sans }]}
+                >
+                  {ev.title}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  flex: { flex: 1 },
+  row: { flexDirection: "row" },
+  strip: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
+  clip: { flex: 1, overflow: "hidden" },
+  dayHeader: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+    gap: 2,
+    minHeight: 48,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+  },
+  weekday: { fontSize: 11, fontWeight: "500" },
+  dayNumber: { minWidth: 26, height: 26, alignItems: "center", justifyContent: "center" },
+  dayNumberText: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  hourLabel: {
+    position: "absolute",
+    right: 6,
+    fontSize: 10.5,
+    fontVariant: ["tabular-nums"],
+  },
+  hourLine: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  column: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+  },
+  shade: { position: "absolute", left: 0, right: 0, opacity: 0.55 },
+  event: { position: "absolute" },
+  eventBody: {
+    flex: 1,
+    overflow: "hidden",
+    borderLeftWidth: 3,
+    borderWidth: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  eventTitle: { fontSize: 11.5, fontWeight: "600", flexShrink: 1 },
+  eventTime: { fontSize: 10.5, fontVariant: ["tabular-nums"] },
+  handle: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: HANDLE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  handleDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  nowLine: { position: "absolute", left: 0, right: 0, height: 2, zIndex: 5 },
+  nowDot: { position: "absolute", top: -3, left: -4, width: 8, height: 8, borderRadius: 4 },
+  allDayLabel: {
+    fontSize: 10,
+    textAlign: "right",
+    paddingRight: 6,
+    paddingTop: 6,
+  },
+  allDayBar: {
+    position: "absolute",
+    borderLeftWidth: 3,
+    overflow: "hidden",
+    justifyContent: "center",
+    paddingHorizontal: 5,
+  },
+  allDayText: { fontSize: 11, fontWeight: "500" },
+});

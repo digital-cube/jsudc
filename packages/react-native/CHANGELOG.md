@@ -10,6 +10,43 @@ release that ships it.
 
 ### Added
 
+The calendar renderer, `@jsudc/react-native/calendar` (React Native 12/19, TCKCPC7ETN).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `calendarRenderer` (`paging: false`, it loads the window's rows) with the board switcher as its
+  `toolbar` on a kanban collection (`tickets`: the calendar shows the board in `board`). The model
+  is headless' and the web's: `useCalendarUrl`, `computeWindow`, `windowFilter`, `windowLabel`,
+  `toEvents`, `eventsOnDay`, `verticalSpan`, `layoutLanes`, `dragResult`, `moveToDay`,
+  `movePatch`, `newEventRow`, `canCreate`, `prefillFromFilter`, every instant in the display zone.
+- The toolbar: the view's `available_presets` as a segmented control, Today, previous and next
+  (also a sideways swipe), the range title, the zone label, which opens `ZonePicker` (the device's
+  zone, the common zones, then all, with their offsets, named as they read so "new york" finds
+  `America/New_York`; stored under `udc-tz`).
+- `TimeGrid`: hour rows of `hour_height_px` dp, `business_hours` shaded, the now line, the all-day
+  row, overlap lanes, `scroll_to_hour`. Day fills the pane; more days show as many columns of at
+  least 96 dp as fit and scroll sideways (snapping) through the rest, the day headers and the
+  all-day row moving with them; a day header opens that day.
+- `MonthView`: the weeks of the month, a dot per event in its colour (up to three, then the
+  count), the selected day's agenda under the grid (its times, its colour, the title and the
+  detail's next fields); a tap selects a day, a second tap opens it.
+- Move and resize: a long-press lifts an event and moves it, across days; the lifted event stays
+  selected with a handle at each end that resizes it; both snap to `snap_minutes` and keep
+  `min_event_minutes` (`gestureResult`: a finger's travel through `dragDelta` to `dragResult`). The
+  grid takes the touch through the responder system, as the kanban's board. Optimistic; a conflict
+  is the web's toast, and the event snaps back to the server's value.
+- `EventDetailSheet`: the time, `detail.fields` drawn with the record sheet's `RecordFields`, the
+  editable ones saved through `useRecordEditor`; "Move…" (`MoveSheet`, the no-drag path: the date,
+  the start and the end, each the platform's picker or a step of `snap_minutes`, written with
+  `movePatch` against the version the sheet opened on); Delete with a confirmation when
+  `detail.delete`.
+- `NewEventSheet`: a tap on empty time asks for the title at that time (snapped down), the active
+  enum chip prefilling it (shown in the sheet); only when `canCreate`.
+- What a flow cannot see: the calendar's accessible summary, "N events in K colours"; every event,
+  day column, month day and agenda row has a `testID`.
+- The arithmetic is exported for a host renderer: `gridColumns`, `laneFrame`, `blockFrame`,
+  `dragDelta`, `gestureResult`, `tapMinutes`, `openingScroll`, `monthMarks`, `swipeStep`, and the
+  "Move…" draft's `draftOnDay`, `draftStartAt`, `draftEndAt`, `draftShift`, `draftStretch`.
+
 The kanban renderer, `@jsudc/react-native/kanban` (React Native 11/19, TCKF59QTKC).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 

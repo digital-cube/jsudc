@@ -292,6 +292,28 @@ card's "⋮" menu (and the card's accessibility action) does the same without a 
 the foot of each column; "+ Add bucket" after the last; the column menu renames, moves left or
 right and deletes an empty column. `permissions.read_only` turns all of it off.
 
+### The calendar
+
+`@jsudc/react-native/calendar` draws a view's `calendar_options` as the web does, on a phone:
+
+```tsx
+import { calendarRenderer } from "@jsudc/react-native/calendar";
+
+const renderers = createRendererRegistry(calendarRenderer, tableRenderer);
+```
+
+The view's presets are a segmented control; Today, the arrows and a sideways swipe (on the toolbar,
+the day headers, a one-day grid and the month) step the window; the title is the web's range and
+the zone label opens a zone picker. Day is one column; the work week, the week and two weeks show
+as many day columns of at least 96 dp as fit and scroll sideways through the rest. The month has a
+dot per event (up to three, then the count) and the selected day's agenda under it; a second tap
+on a day opens it. Long-press an event to lift it and move it, across days too; the lifted event
+stays selected with a handle at each end that resizes it; both snap to `snap_minutes`. A tap on an
+event opens its detail sheet (`detail.fields`, the editable ones editable; "Move…" with the
+platform's pickers and steps of `snap_minutes`, the path without a drag; Delete when
+`detail.delete`); a tap on empty time opens the new-event sheet. On a kanban collection the board
+switcher stays in the toolbar.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -312,7 +334,8 @@ and those two checks run the library's path, noting the fallback in `detail`.
 icon names, the chips' and the sort sheet's helpers) and **Jest with `jest-expo` and React Native
 Testing Library** for components (every kit primitive in light and dark, the provider and the
 platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards,
-the kanban: its gesture-to-plan wiring with the responder events of a real drag).
+the kanban: its gesture-to-plan wiring with the responder events of a real drag; the calendar: its
+gesture-to-`dragResult` wiring, the lanes at a phone's width, the sheets, the zone).
 
 ## Parity with `@jsudc/react`
 
@@ -385,7 +408,26 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Kanban: board switcher, `board`, a drill-down onto one board | differs: a button and a picker sheet under the tabs (the web's select in the toolbar) |
 | Renderers | Kanban: search, chips and the filter tree narrow the cards; the count | done (the footer counts the cards shown against the board's) |
 | Renderers | Kanban: the loading bar and the all-rows cap notice (`AllRowsStatus`) | done (exported from the root for the renderers after it) |
-| Renderers | Calendar | not yet |
+| Renderers | Calendar: `start_field`, `end_field`, `title_field` | done (`toEvents`; an end missing or before the start makes it an hour long) |
+| Renderers | Calendar: `available_presets`, `default_preset` | differs: a segmented control under the tabs (scrolls past four); `preset` and `date` in the view's URL state (`useCalendarUrl`) |
+| Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz` |
+| Renderers | Calendar: `workweek_days`, `week_starts_on` | done |
+| Renderers | Calendar: time grid columns | differs: one day fills the pane; more days show as many columns of at least 96 dp as fit and scroll sideways through the rest, snapping to a column, the headers and the all-day row moving with them (the web fits every column) |
+| Renderers | Calendar: `hour_height_px` | done (read as dp) |
+| Renderers | Calendar: `business_hours` | done (shaded outside) |
+| Renderers | Calendar: `show_now_line` | done |
+| Renderers | Calendar: `scroll_to_hour` | done (the grid opens there, else at the first business hour) |
+| Renderers | Calendar: overlap lanes, the all-day row | done (`layoutLanes`; lanes 1 dp apart) |
+| Renderers | Calendar: `color_field`, `color_map` | done (through `resolveToken`, so a token colours by the theme); the colours are also told as the calendar's accessible summary, "N events in K colours" |
+| Renderers | Calendar: `month_max_chips_per_day` | differs: a phone's month draws a dot per event in its colour, up to three, then the count (no chips and no "+N more" popover); the selected day's agenda lists every event under the grid |
+| Renderers | Calendar: month day | differs: a tap selects the day (its agenda); a second tap opens its day view (the web: the day number opens it) |
+| Renderers | Calendar: move and resize by drag | differs: a long-press lifts an event and moves it, across the window's days; the lifted event stays selected, with a handle at each end that resizes it (a mouse drag of the body or an edge on the web; no Escape); no scroll while a finger holds an event at the grid's edge. `dragResult`, the optimistic draw, the conflict toast and the snap back to the server's value are the web's. A month cell is not a drop target: "Move…" changes the day |
+| Renderers | Calendar: `snap_minutes`, `min_event_minutes` | done (a drag and the "Move…" steps) |
+| Renderers | Calendar: the no-drag move | differs: "Move…" in the detail sheet: the date, the start (the length kept) and the end, each the platform's picker or a step of `snap_minutes`; the write expects the version the sheet opened on (the web's keyboard has no move) |
+| Renderers | Calendar: new event on empty time | differs: a tap opens a sheet with the title at the tapped time, snapped down (the web's inline form); the active enum chip prefills it and is shown (`prefillFromFilter`); only when `canCreate` |
+| Renderers | Calendar: `detail.fields`, `detail.delete` | differs: a bottom sheet (the web's popover) drawn with the record sheet's `RecordFields`; the editable ones save with Save (the web saves each on Enter); Delete asks in a dialog |
+| Renderers | Calendar: a kanban collection's board (`board`, the switcher) | done (the board switcher is the calendar's toolbar) |
+| Renderers | Calendar: search, chips, the filter tree, the count, `AllRowsStatus` | done |
 | Renderers | Tree | not yet |
 | Renderers | Map | not yet |
 | Renderers | Chart | not yet |

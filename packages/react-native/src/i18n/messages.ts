@@ -104,6 +104,42 @@ export const NATIVE_TERMS = {
     "Tieni premuto per trascinare; anche il menu della scheda la sposta",
   ),
   SAVE: term("Save", "Sačuvaj", "Speichern", "Salva"),
+  // The calendar (React Native 12/19).
+  CAL_MOVE: term("Move…", "Pomeri…", "Verschieben…", "Sposta…"),
+  CAL_MOVE_TITLE: term("Move event", "Pomeri događaj", "Termin verschieben", "Sposta evento"),
+  CAL_MOVE_SAVE: term("Move", "Pomeri", "Verschieben", "Sposta"),
+  CAL_DATE: term("Date", "Datum", "Datum", "Data"),
+  CAL_STARTS: term("Starts", "Počinje", "Beginnt", "Inizia"),
+  CAL_ENDS: term("Ends", "Završava se", "Endet", "Finisce"),
+  CAL_PREV_DAY: term("Previous day", "Prethodni dan", "Vorheriger Tag", "Giorno precedente"),
+  CAL_NEXT_DAY: term("Next day", "Sledeći dan", "Nächster Tag", "Giorno successivo"),
+  CAL_EARLIER: term("{n} min earlier", "{n} min ranije", "{n} Min. früher", "{n} min prima"),
+  CAL_LATER: term("{n} min later", "{n} min kasnije", "{n} Min. später", "{n} min dopo"),
+  CAL_NEW: term("New event", "Novi događaj", "Neuer Termin", "Nuovo evento"),
+  CAL_TITLE: term("Title", "Naslov", "Titel", "Titolo"),
+  CAL_ADD: term("Add", "Dodaj", "Hinzufügen", "Aggiungi"),
+  CAL_NO_EVENTS: term("No events", "Nema događaja", "Keine Termine", "Nessun evento"),
+  CAL_ZONE: term("Time zone", "Vremenska zona", "Zeitzone", "Fuso orario"),
+  CAL_ZONE_DEVICE: term(
+    "Device ({zone})",
+    "Uređaj ({zone})",
+    "Gerät ({zone})",
+    "Dispositivo ({zone})",
+  ),
+  CAL_SUMMARY: term(
+    "{count} events in {colours} colours",
+    "{count} događaja u {colours} boja",
+    "{count} Termine in {colours} Farben",
+    "{count} eventi in {colours} colori",
+  ),
+  CAL_DRAG_HINT: term(
+    "Long-press to move; drag a handle to resize",
+    "Dugo pritisnite za pomeranje; povucite ručicu za promenu trajanja",
+    "Lange drücken zum Verschieben; einen Griff ziehen für die Dauer",
+    "Tieni premuto per spostare; trascina una maniglia per la durata",
+  ),
+  CAL_RESIZE_START: term("Change start", "Promeni početak", "Beginn ändern", "Cambia inizio"),
+  CAL_RESIZE_END: term("Change end", "Promeni kraj", "Ende ändern", "Cambia fine"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

@@ -48,6 +48,10 @@
       "types": "./dist/kanban/index.d.ts",
       "default": "./dist/kanban/index.js"
     },
+    "./calendar": {
+      "types": "./dist/calendar/index.d.ts",
+      "default": "./dist/calendar/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"

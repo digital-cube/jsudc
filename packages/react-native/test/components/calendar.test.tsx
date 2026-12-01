@@ -1,0 +1,940 @@
+// The calendar renderer (spec 2026-11-30 §5.4, §8.4; React Native 12/19) over the fake server, the
+// phone's calendar.cy.ts (seed day 2026-10-27, Europe/Belgrade): the work week opens with the
+// window's count; previous, next and Today move the window and its `between`; the month's dots and
+// count, the agenda, a second tap opening the day; the gesture-to-`dragResult` wiring (a
+// long-press lifts an event, the grid takes the touch, a move an hour down, a move a day over, a
+// resize by the end handle, a long-press let go); optimistic, and a conflict snaps back to the
+// server's value with a toast; the detail sheet edits the room; "Move…" moves and resizes without a
+// drag; delete; the doctor chip leaves one colour; a new event at the tapped time, prefilled from
+// the chip; the zone switch; the lanes at a phone's width; the tickets calendar on its board.
+import type { Row } from "@jsudc/core";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { UdcDataView } from "../../src";
+import { calendarRenderer } from "../../src/calendar";
+import { kanbanRenderer } from "../../src/kanban";
+import { createRendererRegistry } from "../../src/renderers/types";
+import { tableRenderer } from "../../src/table";
+import { describeOf, fakeServer, type MutateHook, renderServer } from "./backend";
+import { memoryStorage } from "./harness";
+
+const RENDERERS = createRendererRegistry(calendarRenderer, tableRenderer, kanbanRenderer);
+const BG = "Europe/Belgrade";
+const HOUR = 64;
+const ANA = "#2563eb";
+const BOJAN = "#16a34a";
+
+const appt = (
+  id: string,
+  start: string,
+  end: string,
+  title: string,
+  doctor = "Ana Vuković",
+  extra: Record<string, unknown> = {},
+): Row => ({
+  __meta: { id, version: 1 },
+  title,
+  start,
+  end,
+  doctor,
+  patient: `Patient ${id}`,
+  room: "A1",
+  status: "scheduled",
+  ...extra,
+});
+
+// 2026-10-27 is a Tuesday; Belgrade is on +01:00 from 2026-10-25.
+const ROWS = (): Row[] => [
+  appt("a1", "2026-10-27T08:00:00+01:00", "2026-10-27T08:30:00+01:00", "Pregled — J. Nikolić"),
+  appt("a2", "2026-10-27T08:15:00+01:00", "2026-10-27T09:00:00+01:00", "Kontrola", "Bojan Simić"),
+  appt(
+    "a3",
+    "2026-10-27T11:00:00+01:00",
+    "2026-10-27T11:30:00+01:00",
+    "Konsultacija",
+    "Bojan Simić",
+  ),
+  appt("a4", "2026-10-27T15:00:00+01:00", "2026-10-27T16:00:00+01:00", "Ultrazvuk"),
+  appt("a5", "2026-10-26T13:00:00+01:00", "2026-10-26T14:00:00+01:00", "Monday visit"),
+  appt("a6", "2026-10-28T10:00:00+01:00", "2026-10-28T11:00:00+01:00", "Wednesday", "Bojan Simić"),
+  appt("a7", "2026-10-29T00:00:00+01:00", "2026-10-30T00:00:00+01:00", "Conference"),
+  appt("a8", "2026-11-03T09:00:00+01:00", "2026-11-03T10:00:00+01:00", "Next week"),
+  appt("a9", "2026-10-21T09:00:00+02:00", "2026-10-21T10:00:00+02:00", "Week before"),
+];
+/** The rows of the work week of 2026-10-27 (Mon 26 – Fri 30). */
+const WEEK_IDS = ["a1", "a2", "a3", "a4", "a5", "a6", "a7"];
+
+const CALENDAR = {
+  start_field: "start",
+  end_field: "end",
+  title_field: "title",
+  color_field: "doctor",
+  color_map: { "Ana Vuković": ANA, "Bojan Simić": BOJAN },
+  default_preset: "workweek",
+  available_presets: ["day", "workweek", "week", "month"],
+  workweek_days: 5,
+  week_starts_on: "monday",
+  business_hours: [8, 20],
+  hour_height_px: HOUR,
+  scroll_to_hour: 7.5,
+  snap_minutes: 15,
+  min_event_minutes: 15,
+  detail: {
+    fields: ["title", "doctor", "patient", { field: "room", editable: true }],
+    delete: true,
+  },
+};
+
+function server(
+  opts: { calendar?: Record<string, unknown>; mutate?: boolean; onMutate?: MutateHook } = {},
+) {
+  const rows = ROWS();
+  const s = fakeServer(
+    {
+      appointments: {
+        rows,
+        describe: describeOf(
+          "appointments",
+          {
+            title: { type: "string", required: true },
+            doctor: { type: "enum", values: ["Ana Vuković", "Bojan Simić"], required: true },
+            patient: { type: "string" },
+            room: { type: "enum", values: ["A1", "A2", "B2"] },
+            start: { type: "datetime", required: true },
+            end: { type: "datetime", required: true },
+            status: { type: "enum", values: ["scheduled", "done"] },
+          },
+          {
+            available_renderers: ["calendar", "table"],
+            default_renderer: "calendar",
+            columns: [
+              { field: "start" },
+              { field: "title" },
+              { field: "doctor" },
+              { field: "room" },
+            ],
+            calendar_options: { ...CALENDAR, ...opts.calendar },
+            filters: [
+              {
+                field: "doctor",
+                kind: "select",
+                label: "Doctor",
+                options: ["Ana Vuković", "Bojan Simić"],
+              },
+            ],
+          },
+          { mutate: opts.mutate ?? true },
+        ),
+      },
+    },
+    opts.onMutate ? { onMutate: opts.onMutate } : {},
+  );
+  return { ...s, rows };
+}
+type Server = ReturnType<typeof server>;
+
+async function open(
+  s: Server,
+  {
+    params = { date: "2026-10-27" },
+    zone = BG,
+    filter,
+    count = WEEK_IDS.length,
+  }: {
+    params?: Record<string, string>;
+    zone?: string;
+    filter?: Parameters<typeof UdcDataView>[0]["filter"];
+    count?: number | null;
+  } = {},
+) {
+  const storage = memoryStorage({ "udc-tz": zone });
+  const r = await renderServer(
+    <UdcDataView
+      collection="appointments"
+      initialParams={params}
+      {...(filter ? { filter } : {})}
+    />,
+    s,
+    { renderers: RENDERERS, storage },
+  );
+  if (count !== null) await screen.findByText(`Showing ${count} of ${count}`);
+  return r;
+}
+
+const root = () => screen.getByTestId("calendar");
+const data = () => root().props.dataSet as Record<string, string>;
+const eventIds = () =>
+  screen.queryAllByTestId(/^cal-event:/).map((e) => String(e.props.testID).slice(10));
+const event = (id: string) => screen.getByTestId(`cal-event:${id}`);
+const frame = (id: string) =>
+  StyleSheet.flatten(screen.getByTestId(`cal-event-frame:${id}`).props.style);
+const lists = (s: Server) =>
+  s.calls.filter((c) => c.action === "list").map((c) => c.body as Record<string, unknown>);
+const mutates = (s: Server) => s.calls.filter((c) => c.action === "mutate").map((c) => c.body);
+const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
+  await act(async () => {
+    fireEvent.press(el);
+  });
+};
+
+/** The pane a phone gives the grid: 412 dp → 3 columns of 120 dp (412 − 52 = 360). */
+async function lay(width = 412) {
+  await act(async () => {
+    fireEvent(screen.getByTestId("cal-timegrid"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width, height: 700 } },
+    });
+  });
+}
+
+const at = (x: number, y: number, locationY = 10) => ({
+  nativeEvent: { pageX: x, pageY: y, locationX: 10, locationY },
+});
+
+/** A long-press on an event, then the finger through `points`, then let go: a real drag's events. */
+async function drag(id: string, points: [number, number][], release = true) {
+  const grid = screen.getByTestId("cal-grid");
+  const [x0, y0] = points[0] ?? [0, 0];
+  await act(async () => {
+    fireEvent(event(id), "longPress", at(x0, y0));
+  });
+  // The first move: the grid asks for the touch in the capture phase and takes it.
+  expect(grid.props.onMoveShouldSetResponderCapture()).toBe(true);
+  await act(async () => {
+    fireEvent(grid, "responderGrant", at(x0, y0));
+    fireEvent(event(id), "pressOut", at(x0, y0));
+  });
+  for (const [x, y] of points.slice(1)) {
+    await act(async () => {
+      fireEvent(grid, "responderMove", at(x, y));
+    });
+  }
+  if (release) {
+    await act(async () => {
+      fireEvent(grid, "responderRelease", at(0, 0));
+    });
+  }
+}
+
+/** A handle of the selected event pressed and dragged by `dy`. */
+async function resize(kind: "resize-start" | "resize-end", dy: number) {
+  const grid = screen.getByTestId("cal-grid");
+  const handle = screen.getByTestId(`cal-${kind}`);
+  await act(async () => {
+    expect(handle.props.onStartShouldSetResponder()).toBe(true);
+    fireEvent(handle, "responderGrant", at(100, 400));
+  });
+  expect(grid.props.onMoveShouldSetResponderCapture()).toBe(true);
+  await act(async () => {
+    fireEvent(grid, "responderGrant", at(100, 400));
+  });
+  await act(async () => {
+    fireEvent(grid, "responderMove", at(100, 400 + dy));
+  });
+  await act(async () => {
+    fireEvent(grid, "responderRelease", at(100, 400 + dy));
+  });
+}
+
+describe("the calendar", () => {
+  it("opens on the work week of 2026-10-27 with the window's count, in the zone", async () => {
+    const s = server();
+    await open(s);
+    expect(data()).toMatchObject({
+      preset: "workweek",
+      date: "2026-10-27",
+      from: "2026-10-26T00:00:00.000+01:00",
+      to: "2026-10-30T23:59:59.999+01:00",
+      tz: BG,
+    });
+    expect(screen.getAllByTestId(/^cal-day-column:/)).toHaveLength(5);
+    // The all-day Conference is a bar, the rest blocks.
+    expect(eventIds().sort()).toEqual(WEEK_IDS.filter((id) => id !== "a7"));
+    expect(screen.getByTestId("cal-all-day-event:a7")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-label")).toHaveTextContent("Oct 26 – 30, 2026");
+    expect(screen.getByTestId("cal-zone-label")).toHaveTextContent("Belgrade · UTC+1");
+    expect(screen.getByTestId("cal-preset-workweek").props.accessibilityState.selected).toBe(true);
+    // No paging on the calendar tab.
+    expect(screen.queryByTestId("pager")).toBeNull();
+    expect(lists(s).at(-1)?.filter).toEqual({
+      field: "start",
+      op: "between",
+      value: ["2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00"],
+    });
+    expect(lists(s).at(-1)?.sort).toEqual([{ field: "start" }]);
+  });
+
+  it("previous, next and Today move the window and the between of the request", async () => {
+    const s = server();
+    await open(s);
+    await press(screen.getByTestId("cal-next"));
+    await waitFor(() =>
+      expect(lists(s).at(-1)?.filter).toEqual({
+        field: "start",
+        op: "between",
+        value: ["2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"],
+      }),
+    );
+    expect(data().date).toBe("2026-11-03");
+    await screen.findByText("Showing 1 of 1");
+    await press(screen.getByTestId("cal-prev"));
+    await press(screen.getByTestId("cal-prev"));
+    // A week before the DST change: Belgrade was on +02:00.
+    await waitFor(() => expect(data().from).toBe("2026-10-19T00:00:00.000+02:00"));
+    expect(data().to).toBe("2026-10-23T23:59:59.999+02:00");
+    await screen.findByText("Showing 1 of 1");
+    await press(screen.getByTestId("cal-today"));
+    expect(data().date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("the presets: day is one column filling the pane, week seven, two weeks fourteen", async () => {
+    const s = server({
+      calendar: { available_presets: ["day", "workweek", "week", "biweekly", "month"] },
+    });
+    await open(s);
+    await press(screen.getByTestId("cal-preset-day"));
+    await screen.findByText("Showing 4 of 4");
+    await lay(412);
+    expect(screen.getAllByTestId(/^cal-day-column:/)).toHaveLength(1);
+    expect(
+      StyleSheet.flatten(screen.getByTestId("cal-day-column:2026-10-27").props.style).width,
+    ).toBe(360);
+    expect(screen.getByTestId("cal-columns-scroll").props.scrollEnabled).toBe(false);
+    expect(screen.getByTestId("cal-label")).toHaveTextContent("Tue, Oct 27, 2026");
+    await press(screen.getByTestId("cal-preset-week"));
+    await waitFor(() => expect(screen.getAllByTestId(/^cal-day-column:/)).toHaveLength(7));
+    expect(data().to).toBe("2026-11-01T23:59:59.999+01:00");
+    await press(screen.getByTestId("cal-preset-biweekly"));
+    await waitFor(() => expect(screen.getAllByTestId(/^cal-day-column:/)).toHaveLength(14));
+  });
+
+  it("at a phone's width: three columns of 120 dp that scroll sideways, the lanes side by side", async () => {
+    await open(server());
+    await lay(412);
+    const scroll = screen.getByTestId("cal-columns-scroll");
+    expect(scroll.props.scrollEnabled).toBe(true);
+    expect(scroll.props.snapToInterval).toBe(120);
+    expect(
+      StyleSheet.flatten(screen.getByTestId("cal-day-column:2026-10-28").props.style),
+    ).toMatchObject({
+      left: 240,
+      width: 120,
+    });
+    // Opens on the anchor's column: Tuesday is the second of five, so one column in.
+    expect(scroll.props.contentOffset).toEqual({ x: 120, y: 0 });
+    // a1 (08:00–08:30) and a2 (08:15–09:00) overlap: two lanes of 60 dp, 1 dp in from each side.
+    expect(frame("a1")).toMatchObject({ left: 1, width: 58, top: 8 * HOUR, height: HOUR / 2 });
+    expect(frame("a2")).toMatchObject({ left: 61, width: 58, top: 8.25 * HOUR });
+    // a3 does not overlap: the whole column.
+    expect(frame("a3")).toMatchObject({ left: 1, width: 118 });
+    // The hours outside business hours are shaded; the grid opens at 07:30.
+    expect(screen.getByTestId("cal-scroll").props.contentOffset).toEqual({
+      x: 0,
+      y: 7.5 * HOUR - 8,
+    });
+    // A wider pane fits all five.
+    await lay(800);
+    expect(screen.getByTestId("cal-columns-scroll").props.scrollEnabled).toBe(false);
+  });
+
+  it("the month: a dot per event in its colour, then the count; the agenda; a second tap opens the day", async () => {
+    const s = server();
+    await open(s, { params: { date: "2026-10-27", preset: "month" }, count: 8 });
+    expect(screen.getAllByTestId(/^cal-month-day:/)).toHaveLength(35);
+    // Four on the 27th: the count, no dots.
+    const d27 = screen.getByTestId("cal-month-marks:2026-10-27");
+    expect(within(d27).getByTestId("cal-month-count")).toHaveTextContent("4");
+    expect(within(d27).queryAllByTestId("cal-month-dot")).toHaveLength(0);
+    // One on the 28th: Bojan's colour.
+    const d28 = within(screen.getByTestId("cal-month-marks:2026-10-28")).getAllByTestId(
+      "cal-month-dot",
+    );
+    expect(d28).toHaveLength(1);
+    expect(StyleSheet.flatten(d28[0]?.props.style).backgroundColor).toBe(BOJAN);
+    // The anchor's day is selected: its agenda, in order.
+    expect(screen.getByTestId("cal-agenda-day")).toHaveTextContent("TUESDAY, OCTOBER 27");
+    const agenda = screen.getAllByTestId(/^cal-agenda-event:/).map((e) => e.props.testID);
+    expect(agenda).toEqual([
+      "cal-agenda-event:a1",
+      "cal-agenda-event:a2",
+      "cal-agenda-event:a3",
+      "cal-agenda-event:a4",
+    ]);
+    expect(screen.getByTestId("cal-agenda-event:a1")).toHaveTextContent(/Ana Vuković · Patient a1/);
+    // A tap selects the 28th; a second tap opens its day.
+    await press(screen.getByTestId("cal-month-day:2026-10-28"));
+    expect(screen.getAllByTestId(/^cal-agenda-event:/)).toHaveLength(1);
+    expect(data().preset).toBe("month");
+    await press(screen.getByTestId("cal-month-day:2026-10-28"));
+    await waitFor(() => expect(data().preset).toBe("day"));
+    expect(data().date).toBe("2026-10-28");
+    // An agenda row opens the detail.
+  });
+
+  it("an agenda row opens the event's detail", async () => {
+    await open(server(), { params: { date: "2026-10-27", preset: "month" }, count: 8 });
+    await press(screen.getByTestId("cal-agenda-event:a3"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-detail-when")).toHaveTextContent(
+      "Tue, Oct 27, 11:00 AM – 11:30 AM",
+    );
+  });
+});
+
+describe("move and resize", () => {
+  it("a long-press lifts the event; an hour down moves it, optimistic, and the move persists", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const s = server();
+    const realFetch = s.fetch;
+    // Holds the mutate until the test lets it go: the event is drawn where it was dropped.
+    (s as { fetch: typeof fetch }).fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      if (String(input).endsWith("/mutate")) await gate;
+      return realFetch(input, init);
+    }) as typeof fetch;
+    await open(s);
+    await lay();
+    expect(event("a1").props.dataSet.start).toBe("2026-10-27T08:00:00+01:00");
+    await drag("a1", [
+      [100, 300],
+      [100, 300 + HOUR / 2],
+      [100, 300 + HOUR],
+    ]);
+    // Drawn at 09:00 before the server answers.
+    expect(event("a1").props.dataSet.start).toBe("2026-10-27T09:00:00+01:00");
+    expect(event("a1").props.accessibilityLabel).toBe("Pregled — J. Nikolić, 9:00 AM – 9:30 AM");
+    await act(async () => release());
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "update",
+          id: "a1",
+          row: { start: "2026-10-27T09:00:00+01:00", end: "2026-10-27T09:30:00+01:00" },
+          expected_version: 1,
+        },
+      ]),
+    );
+    await waitFor(() =>
+      expect(s.rows.find((r) => r.__meta.id === "a1")).toMatchObject({
+        start: "2026-10-27T09:00:00+01:00",
+        end: "2026-10-27T09:30:00+01:00",
+      }),
+    );
+    expect(event("a1").props.dataSet.start).toBe("2026-10-27T09:00:00+01:00");
+  });
+
+  it("a move snaps to snap_minutes and goes across days, a column a day", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    // 120 dp right is the next day; 20 dp down is 18.75 minutes → 15.
+    await drag("a1", [
+      [100, 300],
+      [160, 310],
+      [220, 320],
+    ]);
+    await waitFor(() =>
+      expect(mutates(s)[0]?.row).toEqual({
+        start: "2026-10-28T08:15:00+01:00",
+        end: "2026-10-28T08:45:00+01:00",
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("cal-day-column:2026-10-28")).getByTestId("cal-event:a1"),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it("a move never leaves the window: far right lands on its last day", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    await drag("a1", [
+      [100, 300],
+      [100 + 120 * 9, 300],
+    ]);
+    await waitFor(() =>
+      expect(String((mutates(s)[0]?.row as { start?: string } | undefined)?.start)).toMatch(
+        /^2026-10-30T08:00/,
+      ),
+    );
+  });
+
+  it("the end handle of the selected event resizes it; the start stays", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    // A long-press let go selects it: its handles show, nothing is written.
+    await act(async () => {
+      fireEvent(event("a1"), "longPress", at(100, 300));
+    });
+    await act(async () => {
+      fireEvent(event("a1"), "pressOut", at(100, 300));
+    });
+    expect(screen.getByTestId("cal-event:a1").props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId("cal-resize-end")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-grid").props.onMoveShouldSetResponderCapture()).toBe(false);
+    expect(mutates(s)).toEqual([]);
+    await resize("resize-end", HOUR / 2);
+    await waitFor(() =>
+      expect(mutates(s)[0]?.row).toEqual({
+        start: "2026-10-27T08:00:00+01:00",
+        end: "2026-10-27T09:00:00+01:00",
+      }),
+    );
+  });
+
+  it("the start handle moves the start; neither handle goes under min_event_minutes", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    await act(async () => {
+      fireEvent(event("a1"), "longPress", at(100, 300));
+      fireEvent(event("a1"), "pressOut", at(100, 300));
+    });
+    // Two hours down on a 30-minute event's start: it stops 15 minutes before the end.
+    await resize("resize-start", 2 * HOUR);
+    await waitFor(() =>
+      expect(mutates(s)[0]?.row).toEqual({
+        start: "2026-10-27T08:15:00+01:00",
+        end: "2026-10-27T08:30:00+01:00",
+      }),
+    );
+  });
+
+  it("a drop where it was lifted sends nothing; a tap on empty time lets the selection go", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    await drag("a1", [
+      [100, 300],
+      [104, 303],
+    ]);
+    expect(mutates(s)).toEqual([]);
+    expect(event("a1").props.accessibilityState.selected).toBe(true);
+    await press(screen.getByTestId("cal-empty:2026-10-27"));
+    expect(event("a1").props.accessibilityState.selected).toBe(false);
+    // That tap did not open the new-event sheet.
+    expect(screen.queryByTestId("cal-new")).toBeNull();
+  });
+
+  it("a conflicting edit: the toast, and the event snaps back to the server's value", async () => {
+    const s = server();
+    await open(s);
+    await lay();
+    // Someone else moved it to 10:00 while this screen still has version 1.
+    const at1 = s.rows.findIndex((r) => r.__meta.id === "a1");
+    s.rows[at1] = {
+      ...(s.rows[at1] as Row),
+      start: "2026-10-27T10:00:00+01:00",
+      end: "2026-10-27T10:30:00+01:00",
+      __meta: { id: "a1", version: 2 },
+    };
+    await drag("a1", [
+      [100, 300],
+      [100, 300 + HOUR],
+    ]);
+    expect(
+      await screen.findByText(
+        "Someone else changed this event. It is back where the server has it now.",
+      ),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(event("a1").props.dataSet.start).toBe("2026-10-27T10:00:00+01:00"));
+    expect(s.rows[at1]?.start).toBe("2026-10-27T10:00:00+01:00");
+  });
+
+  it("read-only: a long-press lifts nothing, no handles, no Move… or Delete", async () => {
+    const s = server({ mutate: false });
+    await open(s);
+    await lay();
+    await act(async () => {
+      fireEvent(event("a1"), "longPress", at(100, 300));
+    });
+    expect(screen.queryByTestId("cal-resize-end")).toBeNull();
+    expect(screen.getByTestId("cal-grid").props.onMoveShouldSetResponderCapture()).toBe(false);
+    await press(event("a1"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+    expect(screen.queryByTestId("cal-move")).toBeNull();
+    expect(screen.queryByTestId("cal-delete")).toBeNull();
+    expect(screen.queryByTestId("editor-room")).toBeNull();
+    // Nor does a tap on empty time add anything.
+    await press(screen.getByTestId("cal-detail-close"));
+    await press(screen.getByTestId("cal-empty:2026-10-27"));
+    expect(screen.queryByTestId("cal-new")).toBeNull();
+  });
+});
+
+describe("the sheets", () => {
+  it("the detail sheet: detail.fields; the room edits and saves with expected_version", async () => {
+    const s = server();
+    await open(s);
+    await press(event("a1"));
+    const sheet = await screen.findByTestId("cal-detail");
+    expect(within(sheet).getByTestId("cal-detail-when")).toHaveTextContent(
+      "Tue, Oct 27, 8:00 AM – 8:30 AM",
+    );
+    expect(within(sheet).getByTestId("record-field-doctor")).toHaveTextContent(/Ana Vuković/);
+    expect(within(sheet).getByTestId("record-field-patient")).toHaveTextContent(/Patient a1/);
+    // Only the room edits.
+    expect(within(sheet).queryByTestId("editor-doctor")).toBeNull();
+    await press(within(sheet).getByTestId("editor-room"));
+    await press(await screen.findByTestId("editor-room-picker-option-B2"));
+    await press(screen.getByTestId("cal-detail-save"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "update",
+          id: "a1",
+          row: { room: "B2" },
+          expected_version: 1,
+        },
+      ]),
+    );
+    await waitFor(() => expect(screen.getByTestId("editor-room")).toHaveTextContent("B2"));
+    expect(s.rows.find((r) => r.__meta.id === "a1")?.room).toBe("B2");
+  });
+
+  it("Move…: steps of snap_minutes move it an hour later, the length kept, through movePatch", async () => {
+    const s = server();
+    await open(s);
+    await press(event("a1"));
+    await press(await screen.findByTestId("cal-move"));
+    expect(await screen.findByTestId("cal-move-sheet")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-move-save").props.accessibilityState.disabled).toBe(true);
+    for (let i = 0; i < 4; i++) await press(screen.getByTestId("cal-move-start-more"));
+    expect(screen.getByTestId("cal-move-when")).toHaveTextContent("Tue, Oct 27, 9:00 AM – 9:30 AM");
+    await press(screen.getByTestId("cal-move-save"));
+    await waitFor(() =>
+      expect(mutates(s)[0]?.row).toEqual({
+        start: "2026-10-27T09:00:00+01:00",
+        end: "2026-10-27T09:30:00+01:00",
+      }),
+    );
+    expect(screen.queryByTestId("cal-move-sheet")).toBeNull();
+  });
+
+  it("Move…: the end steps resize it, never under min_event_minutes; the day steps move the date", async () => {
+    const s = server();
+    await open(s);
+    await press(event("a1"));
+    await press(await screen.findByTestId("cal-move"));
+    // Down to the minimum and no further: 08:00–08:15.
+    for (let i = 0; i < 4; i++) await press(screen.getByTestId("cal-move-end-less"));
+    expect(screen.getByTestId("cal-move-when")).toHaveTextContent(/8:00 AM – 8:15 AM$/);
+    for (let i = 0; i < 3; i++) await press(screen.getByTestId("cal-move-end-more"));
+    await press(screen.getByTestId("cal-move-day-more"));
+    expect(screen.getByTestId("cal-move-when")).toHaveTextContent("Wed, Oct 28, 8:00 AM – 9:00 AM");
+    await press(screen.getByTestId("cal-move-save"));
+    await waitFor(() =>
+      expect(mutates(s)[0]?.row).toEqual({
+        start: "2026-10-28T08:00:00+01:00",
+        end: "2026-10-28T09:00:00+01:00",
+      }),
+    );
+  });
+
+  it("Move…: a change made elsewhere while the sheet is open is a conflict, not overwritten", async () => {
+    const s = server();
+    await open(s);
+    await press(event("a1"));
+    await press(await screen.findByTestId("cal-move"));
+    // Someone else moves it to 10:00, and this screen hears of it (the change feed, a refetch).
+    const at1 = s.rows.findIndex((r) => r.__meta.id === "a1");
+    s.rows[at1] = {
+      ...(s.rows[at1] as Row),
+      start: "2026-10-27T10:00:00+01:00",
+      end: "2026-10-27T10:30:00+01:00",
+      __meta: { id: "a1", version: 2 },
+    };
+    await press(screen.getByTestId("cal-next"));
+    await press(screen.getByTestId("cal-prev"));
+    await waitFor(() => expect(event("a1").props.dataSet.start).toBe("2026-10-27T10:00:00+01:00"));
+    for (let i = 0; i < 4; i++) await press(screen.getByTestId("cal-move-start-more"));
+    await press(screen.getByTestId("cal-move-save"));
+    await waitFor(() => expect(mutates(s)[0]).toMatchObject({ expected_version: 1 }));
+    expect(
+      await screen.findByText(
+        "Someone else changed this event. It is back where the server has it now.",
+      ),
+    ).toBeOnTheScreen();
+    await waitFor(() => expect(event("a1").props.dataSet.start).toBe("2026-10-27T10:00:00+01:00"));
+    expect(s.rows[at1]?.start).toBe("2026-10-27T10:00:00+01:00");
+  });
+
+  it("Move… cancelled goes back to the detail", async () => {
+    await open(server());
+    await press(event("a1"));
+    await press(await screen.findByTestId("cal-move"));
+    await press(screen.getByTestId("cal-move-cancel"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+  });
+
+  it("delete asks first, then removes the event", async () => {
+    const s = server();
+    await open(s);
+    await press(event("a1"));
+    await press(await screen.findByTestId("cal-delete"));
+    expect(screen.getByTestId("cal-delete-dialog")).toBeOnTheScreen();
+    expect(mutates(s)).toEqual([]);
+    await press(screen.getByTestId("cal-delete-dialog-confirm"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        { collection: "appointments", op: "delete", id: "a1", expected_version: 1 },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByTestId("cal-event:a1")).toBeNull());
+    expect(screen.queryByTestId("cal-detail")).toBeNull();
+  });
+
+  it("no Delete without detail.delete", async () => {
+    await open(server({ calendar: { detail: { fields: ["title"] } } }));
+    await press(event("a1"));
+    await screen.findByTestId("cal-detail");
+    expect(screen.queryByTestId("cal-delete")).toBeNull();
+    expect(screen.getByTestId("cal-move")).toBeOnTheScreen();
+  });
+
+  it("a tap on empty time: the new-event sheet at the snapped time; Add inserts newEventRow's row", async () => {
+    const s = server();
+    await open(s);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("cal-empty:2026-10-27"), at(0, 0, 14.6 * HOUR));
+    });
+    expect(await screen.findByTestId("cal-new")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-new-when")).toHaveTextContent("Tue, Oct 27, 2:30 PM");
+    expect(screen.getByTestId("cal-new-save").props.accessibilityState.disabled).toBe(true);
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("cal-new-title"), "Walk-in");
+    });
+    await press(screen.getByTestId("cal-new-save"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "insert",
+          row: {
+            title: "Walk-in",
+            start: "2026-10-27T14:30:00+01:00",
+            end: "2026-10-27T15:30:00+01:00",
+            // A required enum without a chip: its first value, as on the web.
+            doctor: "Ana Vuković",
+          },
+        },
+      ]),
+    );
+  });
+});
+
+describe("filters, zones and boards", () => {
+  it("the doctor chip leaves one colour, and a new event is that doctor's", async () => {
+    const s = server();
+    const filter = { field: "doctor", op: "in" as const, value: ["Bojan Simić"] };
+    await open(s, { filter, count: 3 });
+    expect(eventIds().sort()).toEqual(["a2", "a3", "a6"]);
+    for (const id of eventIds()) expect(event(id).props.dataSet.color).toBe(BOJAN);
+    expect(screen.getByTestId("cal-summary").props.accessibilityLabel).toBe(
+      "3 events in 1 colours",
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("cal-empty:2026-10-29"), at(0, 0, 9 * HOUR));
+    });
+    expect(screen.getByTestId("cal-new-prefill-doctor")).toHaveTextContent("Doctor: Bojan Simić");
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("cal-new-title"), "Follow-up");
+    });
+    await press(screen.getByTestId("cal-new-save"));
+    await waitFor(() => expect(mutates(s)[0]?.row).toMatchObject({ doctor: "Bojan Simić" }));
+  });
+
+  it("without the chip the grid has several colours", async () => {
+    await open(server());
+    expect(screen.getByTestId("cal-summary").props.accessibilityLabel).toBe(
+      "7 events in 2 colours",
+    );
+    expect(event("a1").props.dataSet.color).toBe(ANA);
+    expect(StyleSheet.flatten(event("a2").props.style).borderLeftColor).toBe(BOJAN);
+  });
+
+  it("the zone label opens the picker: New York moves every time and the window, and is stored", async () => {
+    const s = server();
+    const { storage } = await open(s);
+    await press(screen.getByTestId("cal-zone"));
+    // Found as it reads: "new york".
+    await act(async () => {
+      fireEvent.changeText(await screen.findByTestId("cal-tz-search"), "new york");
+    });
+    expect(screen.getByTestId("cal-tz-option-America/New_York")).toHaveTextContent(
+      /America\/New York/,
+    );
+    expect(screen.queryByTestId("cal-tz-option-Europe/Belgrade")).toBeNull();
+    await press(screen.getByTestId("cal-tz-option-America/New_York"));
+    // 2026-10-27: New York is still on summer time (−04:00), Belgrade already on +01:00.
+    await waitFor(() => expect(data().tz).toBe("America/New_York"));
+    expect(data().from).toBe("2026-10-26T00:00:00.000-04:00");
+    await waitFor(() =>
+      expect(lists(s).at(-1)?.filter).toEqual({
+        field: "start",
+        op: "between",
+        value: ["2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"],
+      }),
+    );
+    await waitFor(() => expect(event("a1").props.dataSet.start).toBe("2026-10-27T03:00:00-04:00"));
+    expect(event("a1").props.accessibilityLabel).toBe("Pregled — J. Nikolić, 3:00 AM – 3:30 AM");
+    expect(screen.getByTestId("cal-zone-label")).toHaveTextContent("New York · UTC−4");
+    expect((storage as ReturnType<typeof memoryStorage>).data.get("udc-tz")).toBe(
+      "America/New_York",
+    );
+  });
+
+  it("no calendar_options: the message", async () => {
+    const s = server();
+    (s.calls as unknown[]).length = 0;
+    const collections = fakeServer({
+      appointments: {
+        rows: [],
+        describe: describeOf(
+          "appointments",
+          { title: { type: "string" } },
+          {
+            available_renderers: ["calendar"],
+            default_renderer: "calendar",
+            columns: [{ field: "title" }],
+          },
+        ),
+      },
+    });
+    await renderServer(<UdcDataView collection="appointments" />, collections, {
+      renderers: RENDERERS,
+    });
+    expect(await screen.findByTestId("calendar-missing")).toHaveTextContent(
+      "This view has no calendar_options.",
+    );
+  });
+});
+
+describe("the tickets calendar", () => {
+  const BOARDS: Row[] = [
+    { __meta: { id: "b1", version: 1 }, name: "Product roadmap", order: 100 },
+    { __meta: { id: "b2", version: 1 }, name: "Web", order: 200 },
+  ];
+  const ticket = (id: string, board: string, starts: string, priority: string): Row => ({
+    __meta: { id, version: 1 },
+    board_id: board,
+    bucket_id: "x",
+    order: 100,
+    title: `Ticket ${id}`,
+    priority,
+    starts_at: starts,
+    ends_at: null,
+  });
+  const PRIORITY = { low: "#64748b", normal: "#2563eb", high: "#d97706", urgent: "#dc2626" };
+
+  function tickets() {
+    return fakeServer({
+      tickets: {
+        rows: [
+          ticket("t1", "b1", "2026-10-27T09:00:00+01:00", "high"),
+          ticket("t2", "b2", "2026-10-27T10:00:00+01:00", "urgent"),
+          ticket("t3", "b2", "2026-10-29T14:00:00+01:00", "low"),
+          ticket("t4", "b2", "2026-11-12T14:00:00+01:00", "low"),
+        ],
+        describe: describeOf(
+          "tickets",
+          {
+            board_id: { type: "lookup", lookup: { collection: "boards", label_field: "name" } },
+            bucket_id: { type: "string" },
+            order: { type: "integer" },
+            title: { type: "string" },
+            priority: { type: "enum", values: ["low", "normal", "high", "urgent"] },
+            starts_at: { type: "datetime" },
+            ends_at: { type: "datetime" },
+          },
+          {
+            available_renderers: ["kanban", "calendar", "table"],
+            default_renderer: "kanban",
+            columns: [{ field: "title" }],
+            kanban_options: {
+              bucket_collection: "buckets",
+              bucket_filter_field: "board_id",
+              bucket_order_field: "order",
+              bucket_label_field: "name",
+              ticket_board_field: "board_id",
+              ticket_bucket_field: "bucket_id",
+              ticket_order_field: "order",
+              card: { title_field: "title" },
+            },
+            calendar_options: {
+              start_field: "starts_at",
+              end_field: "ends_at",
+              title_field: "title",
+              color_field: "priority",
+              color_map: PRIORITY,
+              default_preset: "week",
+              available_presets: ["week", "month"],
+            },
+          },
+          { mutate: true },
+        ),
+      },
+      boards: {
+        rows: BOARDS,
+        describe: describeOf(
+          "boards",
+          { name: { type: "string" }, order: { type: "integer" } },
+          {
+            columns: [{ field: "name" }],
+          },
+        ),
+      },
+      buckets: {
+        rows: [],
+        describe: describeOf(
+          "buckets",
+          { name: { type: "string" } },
+          { columns: [{ field: "name" }] },
+        ),
+      },
+    });
+  }
+
+  it("the board's scheduled tickets coloured by priority, the switcher in the toolbar, board kept", async () => {
+    const s = tickets();
+    await renderServer(
+      <UdcDataView
+        collection="tickets"
+        initialParams={{ tab: "calendar", date: "2026-10-27", board: "b2" }}
+      />,
+      s,
+      { renderers: RENDERERS, storage: memoryStorage({ "udc-tz": BG }) },
+    );
+    await screen.findByText("Showing 2 of 2");
+    expect(await screen.findByTestId("board-switcher-value")).toHaveTextContent("Web");
+    expect(data().preset).toBe("week");
+    expect(eventIds().sort()).toEqual(["t2", "t3"]);
+    expect(event("t2").props.dataSet.color).toBe(PRIORITY.urgent);
+    expect(event("t3").props.dataSet.color).toBe(PRIORITY.low);
+    const list = s.calls
+      .filter((c) => c.action === "list" && c.body.collection === "tickets")
+      .at(-1);
+    expect(list?.body.filter).toEqual({
+      and: [
+        { field: "board_id", op: "eq", value: "b2" },
+        {
+          field: "starts_at",
+          op: "between",
+          value: ["2026-10-26T00:00:00.000+01:00", "2026-11-01T23:59:59.999+01:00"],
+        },
+      ],
+    });
+    // The board tab: the same board.
+    await press(screen.getByTestId("tab-kanban"));
+    expect(await screen.findByTestId("board-switcher-value")).toHaveTextContent("Web");
+  });
+});
