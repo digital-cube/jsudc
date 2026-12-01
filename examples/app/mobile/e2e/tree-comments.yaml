@@ -1,0 +1,95 @@
+# The phone's tree.cy.ts, its `comments` half (React Native 13/19): the thread built on the phone
+# (`lazy: false`). What to expect comes from the backend (scripts/tree.js), as the web spec asks
+# /udc/list and /udc/read.
+#
+# Covered: "opens fully expanded with the seeded roots, as N nodes"; "search highlights the
+# matches, opens only their branches, and clearing restores"; "replies under a comment: the new row
+# has parent_id and depth".
+# A list is virtualized and a marked match is a run of text inside its label, both outside what a
+# flow can count: the tree's accessible summary ("N nodes shown, K open, M matches", spec §7.8) is
+# what this flow reads, beside the footer and the lines on the screen. The package's component
+# tests (test/components/tree.test.tsx) count the lines and the marks themselves.
+appId: dev.jsudc.mobile
+name: tree-comments
+tags: [tree]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: comments }
+
+# Fully expanded (default_depth 99): every comment a line, every comment with replies open.
+- openLink: "jsudc://udc/comments"
+- extendedWaitUntil:
+    visible: { id: tree-root }
+    timeout: 30000
+- assertVisible: { id: tab-tree, selected: true }
+- extendedWaitUntil:
+    visible: "${output.total} nodes"
+    timeout: 15000
+- assertVisible:
+    id: tree-summary
+    text: "${output.total} nodes shown, ${output.open} open, 0 matches"
+- assertVisible: { id: tree-avatar }
+- assertNotVisible: { id: pager }
+- takeScreenshot: tree-comments
+
+# Search: the matches marked, only their branches open, the thread still loaded (the footer).
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: comments-search, TERM: Beograd }
+- tapOn: { id: search-input }
+- inputText: "Beograd"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: tree-summary
+      text: "${output.shown} nodes shown, ${output.searchOpen} open, ${output.marks} matches"
+    timeout: 15000
+- assertVisible: "${output.total} nodes"
+# The first match in the thread's order is drawn (opened), though maybe below the fold.
+- scrollUntilVisible:
+    element: { id: "tree-node:${output.firstMatch}" }
+    direction: DOWN
+- takeScreenshot: tree-comments-search
+- tapOn: { id: search-input }
+- eraseText: 20
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: tree-summary
+      text: "${output.total} nodes shown, ${output.open} open, 0 matches"
+    timeout: 15000
+
+# A reply under the first comment at depth 1, from its menu; it shows under it, and the server has
+# it one level deeper, by "You".
+# The search left the list scrolled down: up first (the parent may be above), then down.
+- scrollUntilVisible:
+    element: { id: "tree-node:${output.parentId}" }
+    direction: UP
+    centerElement: true
+    optional: true
+- scrollUntilVisible:
+    element: { id: "tree-node:${output.parentId}" }
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: tree-menu
+    childOf: { id: "tree-node:${output.parentId}" }
+- tapOn: { id: tree-node-menu-reply }
+- tapOn: { id: tree-reply-input }
+- inputText: "Odgovor sa telefona"
+- hideKeyboard
+- scrollUntilVisible:
+    element: { id: tree-reply-send }
+    direction: DOWN
+- tapOn: { id: tree-reply-send }
+- extendedWaitUntil:
+    notVisible: { id: tree-reply }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Odgovor sa telefona"
+    timeout: 15000
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: check-reply, TEXT: "Odgovor sa telefona", PARENT: "${output.parentId}" }

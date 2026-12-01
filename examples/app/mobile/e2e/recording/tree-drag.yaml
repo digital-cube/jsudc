@@ -1,0 +1,44 @@
+# Not a test of the suite (config.yaml runs the top-level flows only): the stage for the screen
+# recording of two real tree drags (spec 2026-11-30 §7.8, "What a flow cannot see"). Maestro cannot
+# hold a long-press and drag, so scripts/record-tree-drag.sh drags with raw touch events while this
+# flow waits for the outcome: Platforma onto Prodaja (its last team), then Infrastruktura into the
+# gap above Mobilne aplikacije (Inženjering's first team), on the screen and on the server.
+# The script waits for this flow's signal (a GET of SIGNAL_URL once Inženjering is open; Maestro's
+# scripts run on the host), then drags; nothing may read the screen meanwhile.
+#   examples/app/mobile/scripts/record-tree-drag.sh tree-drag.mp4 &
+#   npm run e2e:mobile -- examples/app/mobile/e2e/recording/tree-drag.yaml
+appId: dev.jsudc.mobile
+name: tree-drag-recording
+env:
+  SIGNAL_URL: http://127.0.0.1:5199/ready
+---
+- runFlow: ../common/launch.yaml
+- runScript:
+    file: ../scripts/tree.js
+    env: { STEP: org }
+- openLink: "jsudc://udc/org"
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.engId}" }
+    timeout: 30000
+- tapOn:
+    id: tree-toggle
+    childOf: { id: "tree-node:${output.engId}" }
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.teamId}" }
+    timeout: 15000
+- takeScreenshot: drag-ready
+- evalScript: ${http.get(SIGNAL_URL)}
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.teamId}", below: { id: "tree-node:${output.salesId}" } }
+    timeout: 300000
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.infraId}", above: { id: "tree-node:${output.mobileId}" } }
+    timeout: 120000
+- takeScreenshot: drag-dropped
+- runScript:
+    file: ../scripts/tree.js
+    env:
+      STEP: check-drag
+      TEAM: "${output.teamId}"
+      SALES: "${output.salesId}"
+      ENG: "${output.engId}"

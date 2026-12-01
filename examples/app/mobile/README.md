@@ -145,6 +145,9 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `tasks.yaml` | the phone's `tasks.cy.ts` on the board (11/19): Ana's Home board by position; the fixed columns offer no "+ Add bucket" and no Move left / right; a move to Doing is one write of `column_id` and `position` (the row's version moves by one, `scripts/tasks.js`); the table tab |
 | `calendar.yaml` | the phone's `calendar.cy.ts` (12/19): appointments in Belgrade (the zone label's picker), the work week of 2026-10-27 with the window's count (`scripts/calendar.js` asks the backend), next and back two (a week before the DST change), the month's agenda and a second tap opening the 28th; the demo appointment an hour later through "Move…", kept over a restart; its end later; a move while another client moved it: the toast and the server's 10:00; the room edited in the detail; the doctor chip leaves one colour (the calendar's summary). The moves take "Move…": Maestro cannot hold a long-press and drag |
 | `calendar-zone.yaml` | the rest of `calendar.cy.ts` (12/19), on a fresh seed: New York moves every time (08:00 Belgrade reads 3:00 AM) and the window, and survives a restart; delete after the confirmation; the tickets calendar on the second board, coloured by priority, `board` kept on the board tab. `common/cal-scroll-up.yaml` drags inside the grid (Maestro's own scroll swipes at the screen's centre, the calendar's toolbar) |
+| `tree-comments.yaml` | the `comments` half of `tree.cy.ts` (13/19): the thread fully expanded, as N nodes (`scripts/tree.js` asks the backend); "Beograd" marks the matches and opens only their branches, clearing restores; a reply under the first comment at depth 1 from the node menu, on the server with `parent_id`, depth 2 and "You". A virtualized list and a mark inside a label are outside what a flow can count: it reads the tree's accessible summary ("N nodes shown, K open, M matches") |
+| `tree-org.yaml` | the `org` half of `tree.cy.ts` (13/19): one level deep, "1 of N nodes"; Inženjering's teams read when it opens; the department's own team greyed in "Move to…" and its row unchanged at version 1 (no request); Podaci renamed inline (version 2) and still renamed, and Inženjering still open, after a restart; Platforma under Prodaja through "Move to…" with depth, ancestors, both counts and its people checked on the server; the person chip plus "Vođa" lists the people flat as orphans, and the table tab the same rows. The moves take "Move to…": Maestro cannot hold a long-press and drag |
+| `menu-tree.yaml` | `menu.cy.ts`'s "/udc/menu: the same rows as data" (13/19): the tree tab, the labels translated, two levels open |
 
 **A real drag, recorded.** A drag is outside what a flow can perform (spec §7.8), so it is filmed:
 `scripts/record-kanban-drag.sh <out.mp4>` waits for the stage `e2e/recording/kanban-drag.yaml`
@@ -155,7 +158,10 @@ the AVD is a userdebug image), under `screenrecord`. The stage checks the outcom
 on the server. The calendar's is the same: `scripts/record-calendar-drag.sh <out.mp4>` with the
 stage `e2e/recording/calendar-drag.yaml` long-presses the demo appointment on the day view, carries
 it an hour down, then drags its bottom handle half an hour down (`scripts/press-drag-touch.sh`); the
-stage checks 09:00–10:00 on the screen and on the server.
+stage checks 09:00–10:00 on the screen and on the server. The tree's: `scripts/record-tree-drag.sh <out.mp4>` with the stage
+`e2e/recording/tree-drag.yaml` (org, Inženjering open) lifts Mobilne aplikacije into the gap above
+Platforma, then Platforma onto Prodaja; the lines' places come from `ENG_Y` (the middle of
+Inženjering's line) and `ROW`; the stage checks the order and the new parent on the server.
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.

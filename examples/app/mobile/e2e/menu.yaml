@@ -4,7 +4,7 @@
 # collections under DATABASE / FILES / INTERNET; a leaf opens its collection; a VIEWS leaf opens
 # its collection on its tab; switching to SR translates the labels; a restart keeps the expansion.
 # Not here: the lit active leaf and aria-current (the phone has no sidebar beside the page), the
-# keyboard titles, `/udc/menu` as data (its tree renderer, React Native 13/19).
+# keyboard titles, `/udc/menu` as data (menu-tree.yaml).
 appId: dev.jsudc.mobile
 name: menu
 tags: [browse]

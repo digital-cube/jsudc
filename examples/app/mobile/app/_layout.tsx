@@ -12,6 +12,7 @@ import { cardsRenderer } from "@jsudc/react-native/cards";
 import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
 import { kanbanRenderer } from "@jsudc/react-native/kanban";
 import { tableRenderer } from "@jsudc/react-native/table";
+import { treeRenderer } from "@jsudc/react-native/tree";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -47,6 +48,7 @@ const RENDERERS = createRendererRegistry(
   cardsRenderer,
   kanbanRenderer,
   calendarRenderer,
+  treeRenderer,
 );
 
 export default function RootLayout() {

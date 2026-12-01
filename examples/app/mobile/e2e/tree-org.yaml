@@ -1,0 +1,152 @@
+# The phone's tree.cy.ts, its `org` half (React Native 13/19): the lazy tree, a level read when its
+# node opens. What to expect comes from the backend (scripts/tree.js).
+#
+# Covered: "opens the company one level deep and reads a department's teams when it opens";
+# "renames a team inline; it is still renamed after a reload" (a restart here); "drags a team under
+# another department; the server keeps the structure consistent"; "refuses to drop a department
+# onto its own team, without a request"; "the person chip plus a search narrows to matching people;
+# the table shows the same rows".
+# The moves take "Move to…" (the node menu): Maestro cannot hold a long-press and drag. The drag
+# itself (the lift, a drop onto a node and into the gap above one, the refused line) is proven by
+# the package's component tests (test/components/tree.test.tsx) and a screen recording on the
+# ticket (recording/tree-drag.yaml). The refusal is the picker's greyed line, and the server's row
+# unchanged at version 1 says no request reached it.
+appId: dev.jsudc.mobile
+name: tree-org
+tags: [tree]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: org }
+
+# One level deep: the company and its departments; the departments' teams are not read yet.
+- openLink: "jsudc://udc/org"
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.engId}" }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "1 of ${output.total} nodes"
+    timeout: 15000
+- assertVisible:
+    id: tree-summary
+    text: "${output.firstLines} nodes shown, 1 open, 0 matches"
+- assertNotVisible: { id: tree-expand-all }
+- assertVisible: { id: tree-icon, childOf: { id: "tree-node:${output.companyId}" } }
+- assertVisible:
+    id: tree-count
+    text: "${output.engCount}"
+    childOf: { id: "tree-node:${output.engId}" }
+- takeScreenshot: tree-org
+
+# Inženjering opens: its teams are read and drawn under it.
+- tapOn:
+    id: tree-toggle
+    childOf: { id: "tree-node:${output.engId}" }
+- extendedWaitUntil:
+    visible: { text: "Platforma", childOf: { id: "tree-node:${output.teamId}" } }
+    timeout: 15000
+- assertVisible: { id: "tree-node:${output.dataId}", below: { id: "tree-node:${output.engId}" } }
+
+# A department into its own team: greyed in the picker, a tap does nothing, the server unchanged.
+- tapOn:
+    id: tree-menu
+    childOf: { id: "tree-node:${output.engId}" }
+- tapOn: { id: tree-node-menu-move }
+- extendedWaitUntil:
+    visible: { id: tree-move-sheet }
+    timeout: 10000
+- assertVisible: { id: "tree-move-to:${output.teamId}", enabled: false }
+- assertVisible: { id: tree-move-refused, childOf: { id: "tree-move-to:${output.teamId}" } }
+- assertVisible: { id: "tree-move-to:${output.salesId}", enabled: true }
+- takeScreenshot: tree-org-move-refused
+- tapOn: { id: "tree-move-to:${output.teamId}" }
+- assertVisible: { id: tree-move-sheet }
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: check-unmoved, ID: "${output.engId}", PARENT: "${output.companyId}" }
+- back
+- extendedWaitUntil:
+    notVisible: { id: tree-move-sheet }
+    timeout: 5000
+
+# Rename Podaci inline from its menu; the server has it at version 2.
+- tapOn:
+    id: tree-menu
+    childOf: { id: "tree-node:${output.dataId}" }
+- tapOn: { id: tree-node-menu-rename }
+- extendedWaitUntil:
+    visible: { id: tree-rename-input }
+    timeout: 5000
+- eraseText: 30
+- inputText: "Podaci i analitika"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: { text: ".*Podaci i analitika.*", childOf: { id: "tree-node:${output.dataId}" } }
+    timeout: 15000
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: check-rename, ID: "${output.dataId}", NAME: "Podaci i analitika" }
+
+# Platforma under Prodaja with "Move to…": the server moves its people too and counts again.
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: sales, SALES: "${output.salesId}" }
+- tapOn:
+    id: tree-menu
+    childOf: { id: "tree-node:${output.teamId}" }
+- tapOn: { id: tree-node-menu-move }
+- extendedWaitUntil:
+    visible: { id: tree-move-sheet }
+    timeout: 10000
+- assertVisible: { id: "tree-move-to:${output.engId}", enabled: false }
+- tapOn: { id: "tree-move-to:${output.salesId}" }
+- extendedWaitUntil:
+    visible: { id: "tree-node:${output.teamId}", below: { id: "tree-node:${output.salesId}" } }
+    timeout: 15000
+- runScript:
+    file: scripts/tree.js
+    env:
+      STEP: check-move
+      ID: "${output.teamId}"
+      SALES: "${output.salesId}"
+      ENG: "${output.engId}"
+      COMPANY: "${output.companyId}"
+      ENG_COUNT: "${output.engCount}"
+      SALES_COUNT: "${output.salesCount}"
+- takeScreenshot: tree-org-moved
+
+# A restart: the rename is the server's, the expansion (udc:tree:org) the phone's.
+- runFlow: common/relaunch.yaml
+- openLink: "jsudc://udc/org"
+- extendedWaitUntil:
+    visible: { text: ".*Podaci i analitika.*", childOf: { id: "tree-node:${output.dataId}" } }
+    timeout: 30000
+- assertVisible: { id: "tree-node:${output.teamId}", below: { id: "tree-node:${output.salesId}" } }
+
+# The person chip plus a search: the matching people listed flat, each an orphan; the table tab
+# shows the same rows.
+- runScript:
+    file: scripts/tree.js
+    env: { STEP: leads }
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-kind }
+- tapOn: { id: chip-option-person }
+- tapOn: { id: chip-apply }
+- tapOn: { id: search-input }
+- inputText: "Vođa"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: tree-summary
+      text: "${output.leads} nodes shown, 0 open, 0 matches"
+    timeout: 15000
+- assertVisible: { id: tree-orphan, childOf: { id: "tree-node:${output.firstLead}" } }
+- extendedWaitUntil:
+    visible: "${output.leads} nodes"
+    timeout: 15000
+- takeScreenshot: tree-org-search
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: "Showing ${output.leads} of ${output.leads}"
+    timeout: 15000

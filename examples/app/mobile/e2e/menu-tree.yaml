@@ -1,0 +1,31 @@
+# The phone's menu.cy.ts, "/udc/menu: the same rows as data" (React Native 13/19): the menu
+# collection opened as data lands on its tree tab, the labels translated (`label_i18n`), two levels
+# open (default_depth 2), so the groups under COLLECTIONS and VIEWS show and their leaves do not.
+# Not here: the active leaf (`aria-current`, the web's sidebar beside the page); the table tab's
+# is_dynamic ticks (the table renderer's, table.yaml covers its bool cells).
+appId: dev.jsudc.mobile
+name: menu-tree
+tags: [tree, browse]
+---
+- runFlow: common/launch.yaml
+- openLink: "jsudc://udc/menu"
+- extendedWaitUntil:
+    visible: { id: tree-root }
+    timeout: 30000
+- assertVisible: { id: tab-tree, selected: true }
+- assertVisible: { id: tree-label, text: "Home" }
+- assertVisible: { id: tree-label, text: "Collections" }
+- assertVisible: { id: tree-label, text: "Database" }
+- assertVisible: { id: tree-icon }
+- scrollUntilVisible:
+    element: { id: tree-label, text: "Tickets board" }
+    direction: DOWN
+- scrollUntilVisible:
+    element: { id: tree-label, text: "About" }
+    direction: DOWN
+- assertVisible: { id: tree-label, text: "Menu" }
+# DOCS sits above its open leaves (a document page per collection).
+- scrollUntilVisible:
+    element: { id: tree-label, text: "Docs" }
+    direction: UP
+- takeScreenshot: menu-tree

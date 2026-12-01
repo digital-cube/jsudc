@@ -21,3 +21,6 @@ executionOrder:
     - tasks
     - calendar
     - calendar-zone
+    - tree-comments
+    - tree-org
+    - menu-tree
