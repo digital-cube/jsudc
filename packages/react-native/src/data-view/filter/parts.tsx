@@ -24,8 +24,8 @@ export interface ToggleOption<T extends string> {
 }
 
 /**
- * Two choices side by side; the chosen one drawn in `tone`. Each label takes the width it needs
- * and wraps before it would be cut.
+ * Two choices side by side; the chosen one drawn in `tone`. Each label keeps the width it needs:
+ * when the two do not fit, the second goes under the first instead of either being squeezed.
  */
 export function Toggle<T extends string>({
   value,
@@ -318,9 +318,19 @@ export function LookupPick({
 }
 
 const styles = StyleSheet.create({
-  toggle: { flexDirection: "row", padding: 2, gap: 2, flexShrink: 1, maxWidth: "100%" },
-  toggleItem: {
+  // A segment keeps its label's width; when both do not fit side by side the second goes under
+  // the first (never "matc / h").
+  toggle: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    padding: 2,
+    gap: 2,
     flexShrink: 1,
+    maxWidth: "100%",
+  },
+  toggleItem: {
+    flexShrink: 0,
+    maxWidth: "100%",
     minHeight: MIN_TOUCH - 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
