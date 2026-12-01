@@ -181,6 +181,9 @@ Everything is **experimental: it may change until `@jsudc/react-native` ships.**
   pressable: it opens the record sheet (React Native 9/19; it was not pressable before).
 - The kit's `Sheet` takes `scrollRef`, the scrolling body's ref (the record sheet scrolls the
   focused field into view). `tableLayout` takes the width the renderer keeps for itself.
+- The kit's `Sheet` draws the app's toasts over itself (`UdcToastOutlet`, exported for a host's
+  own modal screens): a `Modal` is a window over the app's, and a toast raised while a sheet was
+  open (the record sheet's conflict) was drawn under it, unseen.
 - The device smoke test, run on the Android emulator (React Native 4/19, TCK9C7M75T): Hermes has
   no `Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`. Those two checks now
   exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing

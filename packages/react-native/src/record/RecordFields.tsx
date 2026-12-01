@@ -13,6 +13,9 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { FieldEditor } from "./editors.js";
 import { initialDraft, type RecordDraft, type RecordField } from "./model.js";
 
+/** The editors that draw their field's label themselves. */
+const OWN_LABEL: ReadonlySet<string> = new Set(["checkbox", "date", "datetime"]);
+
 /** @experimental may change until `@jsudc/react-native` ships. */
 export interface RecordFieldsProps {
   collection: string;
@@ -69,8 +72,8 @@ export function RecordFields({
           const label = t(section, f.field);
           const error = errors[f.field];
           const edits = f.editable && onChange !== undefined;
-          // A switch carries its label on its own row.
-          const ownLabel = edits && editorKind(f.def) === "checkbox";
+          // A switch and the date pickers carry their label themselves.
+          const ownLabel = edits && OWN_LABEL.has(editorKind(f.def));
           return (
             <View
               key={f.field}

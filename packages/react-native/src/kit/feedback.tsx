@@ -143,6 +143,11 @@ export interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
+/** The toasts on show, for an outlet inside a `Modal` (a window of its own, over the app's). */
+const ToastListContext = createContext<{
+  toasts: readonly Toast[];
+  dismiss: (id: string) => void;
+} | null>(null);
 let seq = 0;
 
 /**
@@ -185,12 +190,29 @@ export function UdcToastProvider({ children }: { children?: ReactNode }) {
     };
   }, []);
   const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const list = useMemo(() => ({ toasts, dismiss }), [toasts, dismiss]);
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      <KitToaster toasts={toasts} onDismiss={dismiss} />
+      <ToastListContext.Provider value={list}>
+        {children}
+        <KitToaster toasts={toasts} onDismiss={dismiss} />
+      </ToastListContext.Provider>
     </ToastContext.Provider>
   );
+}
+
+/**
+ * The provider's toasts drawn again where it stands: inside a `Modal`, which is a window over the
+ * app's and would hide them (a conflict's toast while the record sheet is open). The kit's
+ * `Sheet` has one; a host's own modal screen may add one. Nothing outside a provider.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function UdcToastOutlet() {
+  const { Toaster: KitToaster } = useNativeUiKit();
+  const list = useContext(ToastListContext);
+  if (!list || list.toasts.length === 0) return null;
+  return <KitToaster toasts={list.toasts} onDismiss={list.dismiss} />;
 }
 
 /** Show and dismiss toasts; outside a provider the calls do nothing. */

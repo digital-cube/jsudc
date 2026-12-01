@@ -97,7 +97,7 @@ export {
 // The kit.
 export { NativeUiKitProvider, useNativeUiKit } from "./kit/context.js";
 export { defaultNativeUiKit } from "./kit/default.js";
-export { type ToastApi, UdcToastProvider, useToast } from "./kit/feedback.js";
+export { type ToastApi, UdcToastOutlet, UdcToastProvider, useToast } from "./kit/feedback.js";
 export type * from "./kit/types.js";
 export { MIN_TOUCH } from "./kit/types.js";
 // Lookups and links (React Native 7/19): a lookup value, and what a tap on a row does.

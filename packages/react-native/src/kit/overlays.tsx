@@ -16,6 +16,7 @@ import {
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { useNativeUiKit } from "./context.js";
+import { UdcToastOutlet } from "./feedback.js";
 import {
   type DialogProps,
   type MenuProps,
@@ -133,6 +134,8 @@ export function Sheet({
             <View style={[styles.footer, { borderTopColor: c.border }]}>{footer}</View>
           ) : null}
         </View>
+        {/* The app's toasts are under this window: drawn again over the sheet. */}
+        <UdcToastOutlet />
       </KeyboardAvoidingView>
     </Modal>
   );
