@@ -1,0 +1,51 @@
+# Not a test of the suite (config.yaml runs the top-level flows only): the stage for the screen
+# recording of a real move and a real resize on the calendar's time grid (spec 2026-11-30 §7.8,
+# "What a flow cannot see"). Maestro cannot hold a long-press and drag, so
+# scripts/record-calendar-drag.sh performs both with raw touch events while this flow waits for
+# their outcome: the demo appointment 09:00–10:00, on the screen and on the server.
+# The script waits for this flow's signal (a GET of SIGNAL_URL once the day view is on screen);
+# nothing may read the screen meanwhile (a `uiautomator dump` takes the device's UiAutomator from
+# Maestro's driver).
+#   examples/app/mobile/scripts/record-calendar-drag.sh calendar-drag.mp4 &
+#   npm run e2e:mobile -- examples/app/mobile/e2e/recording/calendar-drag.yaml --keep
+appId: dev.jsudc.mobile
+name: calendar-drag-recording
+env:
+  SIGNAL_URL: http://127.0.0.1:5199/ready
+---
+- runFlow: ../common/launch.yaml
+- runScript:
+    file: ../scripts/calendar.js
+    env: { STEP: seed }
+- openLink: "jsudc://udc/appointments?date=2026-10-27&preset=day"
+- extendedWaitUntil:
+    visible: { id: calendar }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Showing .* of .*"
+    timeout: 30000
+- tapOn: { id: cal-zone }
+- extendedWaitUntil:
+    visible: { id: cal-tz-search }
+    timeout: 10000
+- tapOn: { id: cal-tz-search }
+- inputText: "Belgrade"
+# One match, right under the field: no hideKeyboard (without a keyboard up it is Back, which closes
+# the picker).
+- tapOn: { id: "cal-tz-option-Europe/Belgrade" }
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*8:00.AM – 8:30.AM" }
+    timeout: 30000
+- takeScreenshot: drag-ready
+- evalScript: ${http.get(SIGNAL_URL)}
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*9:00.AM – 10:00.AM" }
+    timeout: 300000
+- takeScreenshot: drag-done
+- runScript:
+    file: ../scripts/calendar.js
+    env:
+      STEP: check
+      ID: "${output.id}"
+      START: "2026-10-27T09:00:00+01:00"
+      END: "2026-10-27T10:00:00+01:00"

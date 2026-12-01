@@ -1,0 +1,11 @@
+# The calendar's time grid scrolled up until the event ${output.id} reads TEXT: a drag down inside
+# the grid (Maestro's own scroll swipes at the screen's centre, which is the calendar's toolbar).
+appId: dev.jsudc.mobile
+---
+- repeat:
+    times: 5
+    while:
+      notVisible: { id: "cal-event:${output.id}", text: "${TEXT}" }
+    commands:
+      - swipe: { start: "50%, 62%", end: "50%, 90%", duration: 600 }
+- assertVisible: { id: "cal-event:${output.id}", text: "${TEXT}" }

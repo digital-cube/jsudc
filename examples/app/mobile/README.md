@@ -14,7 +14,7 @@ What is here today (React Native 4/19):
   `/udc/<c>?tab=…` opens the collection screen with those parameters, `/mail` the Mail tab,
   `/examples` and `/about` their screens, `/` the first collection.
 - **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with the
-  renderers that exist so far (table and cards; the others arrive one ticket each), the route's other
+  renderers that exist so far (table, cards, kanban and calendar; the others arrive one ticket each), the route's other
   parameters as its `initialParams`, and `defaultRenderer` cards under 600 dp when the view's
   default is the table. The example's own cell (`unread_dot`, `src/cells.tsx`) is registered
   through `UdcProvider cells`.
@@ -143,6 +143,8 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `mail.yaml` | the phone's `mail-050.cy.ts` where it does not need the Mail page (10/19), on `/udc/mail_messages` with the folder as a link's filter: an unread message's tray offers Mark read and Archive, not Mark unread nor Delete (`placement: menu`); the "⋮" menu has Delete, which asks (declined); Mark read is a `set` and the tray then offers Mark unread; in the Archive (no total) a long-press selects, "All" and the count carry no number, and Mark read reaches every message of the folder, more than the page loaded |
 | `kanban.yaml` | the phone's `kanban.cy.ts` (11/19): the first board with its five columns and the seeded counts (`scripts/kanban.js` asks the backend), a column a swipe; the read-only detail with the bucket and the board by name; search narrows the cards; the switcher and `board` in the route; the first Backlog card to the top of In progress with "Move to…", kept over a restart; a move between colliding orders reindexes, then lands at 150; quick-add at the bottom of Review (last + 100); rename a bucket, "+ Add bucket" (order 600); the table and cards tabs still work. The moves take "Move to…": Maestro cannot hold a long-press and drag |
 | `tasks.yaml` | the phone's `tasks.cy.ts` on the board (11/19): Ana's Home board by position; the fixed columns offer no "+ Add bucket" and no Move left / right; a move to Doing is one write of `column_id` and `position` (the row's version moves by one, `scripts/tasks.js`); the table tab |
+| `calendar.yaml` | the phone's `calendar.cy.ts` (12/19): appointments in Belgrade (the zone label's picker), the work week of 2026-10-27 with the window's count (`scripts/calendar.js` asks the backend), next and back two (a week before the DST change), the month's agenda and a second tap opening the 28th; the demo appointment an hour later through "Move…", kept over a restart; its end later; a move while another client moved it: the toast and the server's 10:00; the room edited in the detail; the doctor chip leaves one colour (the calendar's summary). The moves take "Move…": Maestro cannot hold a long-press and drag |
+| `calendar-zone.yaml` | the rest of `calendar.cy.ts` (12/19), on a fresh seed: New York moves every time (08:00 Belgrade reads 3:00 AM) and the window, and survives a restart; delete after the confirmation; the tickets calendar on the second board, coloured by priority, `board` kept on the board tab. `common/cal-scroll-up.yaml` drags inside the grid (Maestro's own scroll swipes at the screen's centre, the calendar's toolbar) |
 
 **A real drag, recorded.** A drag is outside what a flow can perform (spec §7.8), so it is filmed:
 `scripts/record-kanban-drag.sh <out.mp4>` waits for the stage `e2e/recording/kanban-drag.yaml`
@@ -150,7 +152,10 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 then drags the first Backlog card to the right edge until the board has turned to In progress and
 drops it at its top, with raw touch events (`scripts/drag-touch.sh`, `sendevent` after `adb root`:
 the AVD is a userdebug image), under `screenrecord`. The stage checks the outcome on the screen and
-on the server.
+on the server. The calendar's is the same: `scripts/record-calendar-drag.sh <out.mp4>` with the
+stage `e2e/recording/calendar-drag.yaml` long-presses the demo appointment on the day view, carries
+it an hour down, then drags its bottom handle half an hour down (`scripts/press-drag-touch.sh`); the
+stage checks 09:00–10:00 on the screen and on the server.
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.

@@ -1,0 +1,228 @@
+# The phone's calendar.cy.ts (React Native 12/19): appointments around the seed day 2026-10-27, and
+# the tickets calendar. What to expect comes from the backend (scripts/calendar.js), as the web
+# spec asks /udc/list and /udc/read. The zone is set to Belgrade first (the zone label's picker), so
+# the run does not depend on the emulator's.
+#
+# Covered: the work week opens with the window's count ("opens on the work week…"); next and
+# previous move the window, a week before the DST change too ("prev / next move the window…");
+# the month's agenda of the seed day, a second tap on a day opens it ("month shows chips…"); the
+# demo appointment an hour later, kept over a restart ("drags an event one hour down…"); its end
+# later ("resizing the bottom edge changes the end"); a move over a change made elsewhere: the
+# toast and the server's value ("a conflicting edit wins…"); the room edited in the detail ("the
+# detail popover edits the room"); the doctor chip leaves one colour ("the doctor chip…"). The zone
+# switch, delete and the tickets calendar are calendar-zone.yaml.
+# The moves take "Move…" (the detail's no-drag path): Maestro cannot hold a long-press and drag.
+# The drag itself (long-press, move, the handles) is proven by the package's component tests
+# (test/components/calendar.test.tsx) and a screen recording on the ticket. Colours are outside
+# the accessibility tree: the calendar's summary ("N events in K colours") is what a flow reads.
+# Not here: "+N more" and its popover (the phone's month draws dots and a count, no chips).
+appId: dev.jsudc.mobile
+name: calendar
+tags: [calendar]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/calendar.js
+    env: { STEP: seed }
+
+# Belgrade, through the zone label's picker.
+- openLink: "jsudc://udc/appointments?date=2026-10-27"
+- extendedWaitUntil:
+    visible: { id: calendar }
+    timeout: 30000
+- tapOn: { id: cal-zone }
+- extendedWaitUntil:
+    visible: { id: cal-tz-search }
+    timeout: 10000
+- tapOn: { id: cal-tz-search }
+- inputText: "Belgrade"
+- hideKeyboard
+- tapOn: { id: "cal-tz-option-Europe/Belgrade" }
+- extendedWaitUntil:
+    visible: { id: cal-zone-label, text: "Belgrade · UTC\\+1" }
+    timeout: 10000
+
+# The work week of the seed day: the window's count, the demo appointment at 08:00.
+- extendedWaitUntil:
+    visible: "Showing ${output.weekCount} of ${output.weekCount}"
+    timeout: 30000
+- assertVisible: { id: tab-calendar, selected: true }
+- assertVisible: { id: cal-preset-workweek, selected: true }
+- assertVisible: { id: cal-label, text: "Oct 26.*30, 2026" }
+- assertVisible: { id: "cal-event:${output.id}", text: ".*8:00.AM – 8:30.AM" }
+- takeScreenshot: calendar-workweek
+
+# Next, and back two: a week before the DST change.
+- tapOn: { id: cal-next }
+- extendedWaitUntil:
+    visible: { id: cal-label, text: "Nov 2.*6, 2026" }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Showing ${output.nextCount} of ${output.nextCount}"
+    timeout: 15000
+- tapOn: { id: cal-prev }
+- tapOn: { id: cal-prev }
+- extendedWaitUntil:
+    visible: { id: cal-label, text: "Oct 19.*23, 2026" }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Showing ${output.beforeCount} of ${output.beforeCount}"
+    timeout: 15000
+- tapOn: { id: cal-today }
+- extendedWaitUntil:
+    notVisible: { id: cal-label, text: "Oct 19.*" }
+    timeout: 10000
+
+# The month: the seed day selected, its agenda; a second tap on the 28th opens that day.
+- openLink: "jsudc://udc/appointments?date=2026-10-27&preset=month"
+- extendedWaitUntil:
+    visible: { id: "cal-month-day:2026-10-27" }
+    timeout: 30000
+- assertVisible: { id: cal-agenda-day, text: "TUESDAY, OCTOBER 27" }
+- extendedWaitUntil:
+    visible: { id: "cal-agenda-event:${output.id}" }
+    timeout: 15000
+- takeScreenshot: calendar-month
+- tapOn: { id: "cal-month-day:2026-10-28" }
+- assertVisible: { id: cal-agenda-day, text: "WEDNESDAY, OCTOBER 28" }
+- tapOn: { id: "cal-month-day:2026-10-28" }
+- extendedWaitUntil:
+    visible: { id: cal-label, text: "Wed, Oct 28, 2026" }
+    timeout: 10000
+- assertVisible: { id: cal-preset-day, selected: true }
+
+# An hour later, through "Move…" (four steps of 15 minutes): the write, and over a restart.
+- openLink: "jsudc://udc/appointments?date=2026-10-27"
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}" }
+    timeout: 30000
+- tapOn: { id: "cal-event:${output.id}" }
+- extendedWaitUntil:
+    visible: { id: cal-detail }
+    timeout: 10000
+- tapOn: { id: cal-move }
+- extendedWaitUntil:
+    visible: { id: cal-move-sheet }
+    timeout: 10000
+- repeat:
+    times: 4
+    commands:
+      - tapOn: { id: cal-move-start-more }
+- assertVisible: { id: cal-move-when, text: ".*9:00.AM – 9:30.AM" }
+- takeScreenshot: calendar-move
+- tapOn: { id: cal-move-save }
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*9:00.AM – 9:30.AM" }
+    timeout: 15000
+- runScript:
+    file: scripts/calendar.js
+    env:
+      STEP: check
+      ID: "${output.id}"
+      START: "2026-10-27T09:00:00+01:00"
+      END: "2026-10-27T09:30:00+01:00"
+- runFlow: common/relaunch.yaml
+- openLink: "jsudc://udc/appointments?date=2026-10-27"
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*9:00.AM – 9:30.AM" }
+    timeout: 30000
+
+# A resize: the end two steps later, the start kept.
+- tapOn: { id: "cal-event:${output.id}" }
+- extendedWaitUntil:
+    visible: { id: cal-detail }
+    timeout: 10000
+- tapOn: { id: cal-move }
+- repeat:
+    times: 2
+    commands:
+      - tapOn: { id: cal-move-end-more }
+- tapOn: { id: cal-move-save }
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*9:00.AM – 10:00.AM" }
+    timeout: 15000
+- runScript:
+    file: scripts/calendar.js
+    env:
+      STEP: check
+      ID: "${output.id}"
+      START: "2026-10-27T09:00:00+01:00"
+      END: "2026-10-27T10:00:00+01:00"
+
+# A conflict: another client moves it while "Move…" is open on the old version.
+- tapOn: { id: "cal-event:${output.id}" }
+- extendedWaitUntil:
+    visible: { id: cal-detail }
+    timeout: 10000
+- tapOn: { id: cal-move }
+- extendedWaitUntil:
+    visible: { id: cal-move-sheet }
+    timeout: 10000
+- runScript:
+    file: scripts/calendar.js
+    env: { STEP: elsewhere, ID: "${output.id}" }
+- repeat:
+    times: 4
+    commands:
+      - tapOn: { id: cal-move-start-more }
+- tapOn: { id: cal-move-save }
+- extendedWaitUntil:
+    visible: "Someone else changed this event.*"
+    timeout: 15000
+- takeScreenshot: calendar-conflict
+- extendedWaitUntil:
+    visible: { id: "cal-event:${output.id}", text: ".*10:00.AM – 10:30.AM" }
+    timeout: 15000
+- runScript:
+    file: scripts/calendar.js
+    env:
+      STEP: check
+      ID: "${output.id}"
+      START: "2026-10-27T10:00:00+01:00"
+      END: "2026-10-27T10:30:00+01:00"
+
+# The detail edits the room.
+- tapOn: { id: "cal-event:${output.id}" }
+- extendedWaitUntil:
+    visible: { id: cal-detail }
+    timeout: 10000
+- assertVisible: { id: cal-detail-when, text: ".*10:00.AM – 10:30.AM" }
+- tapOn: { id: editor-room }
+- tapOn: { id: "editor-room-picker-option-${output.room}" }
+- tapOn: { id: cal-detail-save }
+- extendedWaitUntil:
+    visible: { id: editor-room, text: ".*${output.room}" }
+    timeout: 15000
+# The save has come back: Save is disabled again (nothing left to save).
+- extendedWaitUntil:
+    visible: { id: cal-detail-save, enabled: false }
+    timeout: 10000
+    optional: true
+- takeScreenshot: calendar-detail
+- runScript:
+    file: scripts/calendar.js
+    env:
+      STEP: check
+      ID: "${output.id}"
+      START: "2026-10-27T10:00:00+01:00"
+      END: "2026-10-27T10:30:00+01:00"
+      ROOM: "${output.room}"
+- back
+- extendedWaitUntil:
+    notVisible: { id: cal-detail }
+    timeout: 5000
+
+# The doctor chip leaves one colour.
+- assertNotVisible: { id: cal-summary, text: ".* in 1 colours" }
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-doctor }
+- tapOn: { id: "chip-option-Ana Vuković" }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.anaCount} of ${output.anaCount}"
+    timeout: 15000
+- assertVisible: { id: cal-summary, text: "${output.anaCount} events in 1 colours" }
+- tapOn: { id: chip-doctor-remove }
+- extendedWaitUntil:
+    visible: "Showing ${output.weekCount} of ${output.weekCount}"
+    timeout: 15000

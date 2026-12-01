@@ -1,0 +1,90 @@
+# The rest of the phone's calendar.cy.ts (React Native 12/19), after calendar.yaml: the zone
+# switch through the zone label's picker (New York moves every time and the window, and survives a
+# restart: "the header zone switch…"), delete ("delete removes the event"), and the tickets
+# calendar: the second board's week coloured by priority, `board` kept on the board tab ("shows the
+# board's scheduled tickets…"). On a fresh seed: the demo appointment at 08:00 Belgrade.
+appId: dev.jsudc.mobile
+name: calendar-zone
+tags: [calendar]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/calendar.js
+    env: { STEP: seed }
+
+# Belgrade first: the week's count and the demo appointment at 08:00.
+- openLink: "jsudc://udc/appointments?date=2026-10-27"
+- extendedWaitUntil:
+    visible: { id: calendar }
+    timeout: 30000
+- tapOn: { id: cal-zone }
+- extendedWaitUntil:
+    visible: { id: cal-tz-search }
+    timeout: 10000
+- tapOn: { id: cal-tz-search }
+- inputText: "Belgrade"
+- hideKeyboard
+- tapOn: { id: "cal-tz-option-Europe/Belgrade" }
+- extendedWaitUntil:
+    visible: "Showing ${output.weekCount} of ${output.weekCount}"
+    timeout: 30000
+- assertVisible: { id: "cal-event:${output.id}", text: ".*8:00.AM – 8:30.AM" }
+
+# New York: every time and the window move (08:00 Belgrade is 3:00 AM there), and stay after a
+# restart.
+- tapOn: { id: cal-zone }
+- tapOn: { id: cal-tz-search }
+- inputText: "New York"
+- hideKeyboard
+- tapOn: { id: "cal-tz-option-America/New_York" }
+- extendedWaitUntil:
+    visible: { id: cal-zone-label, text: "New York · UTC−4" }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Showing ${output.nyCount} of ${output.nyCount}"
+    timeout: 15000
+- runFlow: { file: common/cal-scroll-up.yaml, env: { TEXT: ".*3:00.AM – 3:30.AM" } }
+- runFlow: common/relaunch.yaml
+- openLink: "jsudc://udc/appointments?date=2026-10-27"
+- extendedWaitUntil:
+    visible: { id: cal-zone-label, text: "New York · UTC−4" }
+    timeout: 30000
+- runFlow: { file: common/cal-scroll-up.yaml, env: { TEXT: ".*3:00.AM – 3:30.AM" } }
+
+# Delete, after a confirmation.
+- tapOn: { id: "cal-event:${output.id}" }
+- extendedWaitUntil:
+    visible: { id: cal-detail }
+    timeout: 10000
+- tapOn: { id: cal-delete }
+- tapOn: { id: cal-delete-dialog-confirm }
+- extendedWaitUntil:
+    notVisible: { id: "cal-event:${output.id}" }
+    timeout: 15000
+- runScript:
+    file: scripts/calendar.js
+    env: { STEP: gone, ID: "${output.id}" }
+
+# The tickets calendar: the second board's week, coloured by priority; the board tab keeps it.
+- tapOn: { id: cal-zone }
+- tapOn: { id: cal-tz-search }
+- inputText: "Belgrade"
+- hideKeyboard
+- tapOn: { id: "cal-tz-option-Europe/Belgrade" }
+- openLink: "jsudc://udc/tickets?tab=calendar&date=2026-10-27&board=${output.boardId}"
+- extendedWaitUntil:
+    visible: { id: board-switcher-value, text: "${output.boardName}" }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Showing ${output.ticketCount} of ${output.ticketCount}"
+    timeout: 15000
+- assertVisible: { id: tab-calendar, selected: true }
+- assertVisible:
+    id: cal-summary
+    text: "${output.ticketCount} events in ${output.ticketColours} colours"
+- takeScreenshot: calendar-tickets
+- tapOn: { id: tab-kanban }
+- extendedWaitUntil:
+    visible: { id: "kanban-board" }
+    timeout: 15000
+- assertVisible: { id: board-switcher-value, text: "${output.boardName}" }
