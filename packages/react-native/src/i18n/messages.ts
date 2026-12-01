@@ -140,6 +140,32 @@ export const NATIVE_TERMS = {
   ),
   CAL_RESIZE_START: term("Change start", "Promeni početak", "Beginn ändern", "Cambia inizio"),
   CAL_RESIZE_END: term("Change end", "Promeni kraj", "Ende ändern", "Cambia fine"),
+  TREE_SUMMARY: term(
+    "{shown} nodes shown, {open} open, {matches} matches",
+    "{shown} prikazanih čvorova, {open} otvorenih, {matches} pogodaka",
+    "{shown} Knoten sichtbar, {open} offen, {matches} Treffer",
+    "{shown} nodi visibili, {open} aperti, {matches} corrispondenze",
+  ),
+  TREE_NODE_MENU: term("Node menu", "Meni čvora", "Knotenmenü", "Menu del nodo"),
+  TREE_SEND: term("Send", "Pošalji", "Senden", "Invia"),
+  TREE_MOVE_UNDER: term(
+    "Move “{title}” under…",
+    "Premesti „{title}” pod…",
+    "„{title}“ verschieben unter…",
+    "Sposta «{title}» sotto…",
+  ),
+  TREE_MOVE_REFUSED: term(
+    "Not into itself",
+    "Ne u samog sebe",
+    "Nicht in sich selbst",
+    "Non dentro se stesso",
+  ),
+  TREE_DRAG_HINT: term(
+    "Long-press to move it, or open its menu",
+    "Dugo pritisnite za pomeranje ili meni",
+    "Lange drücken zum Verschieben oder für das Menü",
+    "Tieni premuto per spostarlo o per il menu",
+  ),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

@@ -428,7 +428,26 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Calendar: `detail.fields`, `detail.delete` | differs: a bottom sheet (the web's popover) drawn with the record sheet's `RecordFields`; the editable ones save with Save (the web saves each on Enter); Delete asks in a dialog |
 | Renderers | Calendar: a kanban collection's board (`board`, the switcher) | done (the board switcher is the calendar's toolbar) |
 | Renderers | Calendar: search, chips, the filter tree, the count, `AllRowsStatus` | done |
-| Renderers | Tree | not yet |
+| Renderers | Tree: the list of visible nodes | differs: one virtualized `FlatList` of the visible lines (the web nests a group per level); indent 20 dp a level, the chevron, the line at least 48 dp; a tap on a line with children opens or closes it, on a leaf it opens the record sheet (the web: Enter opens the detail) |
+| Renderers | Tree: `parent_field`, `order_field` | done (`buildTree`, `withMoves`; `order_field` is what a move and a reply write) |
+| Renderers | Tree: `label_field`, `label_i18n` | done (a `<SECTION>_<TERM>` key read through `t`, as the web's `i18nKey`) |
+| Renderers | Tree: `icon_field`, `avatar_field` | done (the icon through the native icon registry; the initials in a round avatar) |
+| Renderers | Tree: `path_field` | done (muted after the label) |
+| Renderers | Tree: `depth_field` | done (a reply writes the parent's + 1, `replyRow`; sent with every move, `reparentRequest`) |
+| Renderers | Tree: `children_count_field` | done (the count at the line's end; a lazy line has a chevron only where it is above zero; without it the built children are counted) |
+| Renderers | Tree: `ancestor_ids_field` | done (`canDrop` checks it against the loaded links; sent with every move) |
+| Renderers | Tree: `lazy`, `lazy_page_size` | done (`lazyRootsQuery`, then `lazyChildrenQuery` when a node opens, each the web's `useUdcCollection` with its cache key; a "Loading…" line under the node meanwhile; no "Expand all" on a lazy tree, as on the web) |
+| Renderers | Tree: `root_filter`, `sibling_sort` | done |
+| Renderers | Tree: `expand.persist`, `expand.key`, `expand.default_depth` | done (`useTreeExpand` through the storage seam: `udc:tree:<key>` in the provider's storage, AsyncStorage on a phone; `none` starts over on every mount) |
+| Renderers | Tree: Expand all, Collapse all | done (buttons over the list) |
+| Renderers | Tree: `interactive.rename` | differs: "Rename" in the node menu turns the label into a field; the return key or leaving the field saves, an empty one cancels (the web: double-click or F2, Enter, Escape) |
+| Renderers | Tree: `interactive.reply` | differs: "Reply" in the node menu opens a composer under the node with Cancel and Send (the web: Enter sends, Shift+Enter a new line); `replyRow` |
+| Renderers | Tree: `interactive.reparent` (with `capabilities.tree_reparent`) | differs: a long-press lifts a node, the list takes the touch and scrolls at its top and bottom edges; onto a line it becomes the last child, in a line's top strip it goes into the gap above it; a refused line (`canDrop`) is tinted and a drop there sends nothing. "Move to…" in the node menu is the no-drag path: a picker of the loaded nodes, what `canDrop` refuses greyed out and the current parent marked "Here now"; it moves under the chosen node as its last child. The plan, the reindex on a collision and the conflict toast are the web's |
+| Renderers | Tree: `interactive.delete` | differs: not offered, as on the web (declared for dclabs views) |
+| Renderers | Tree: `on_search.mode`, `on_search.collapse_others` | done (`highlight_and_expand` on a loaded tree marks the matches and opens their branches, `searchExpansion`, clearing restores the expansion; a lazy tree, `filter_only` or a source that answers search filter on the server, the matches listed flat with the orphan marker) |
+| Renderers | Tree: the node menu | differs: a bottom sheet from the "⋮" at the line's end or a long-press let go without moving (the web: a hover button): Details (the record sheet), Rename, Reply, "Move to…", each when the view and the source allow it |
+| Renderers | Tree: orphans, `row_color`, the count in nodes | done (the orphan marker with its label for a screen reader; the row colour as the line's left edge; "N nodes" / "N of M nodes" in the footer) |
+| Renderers | Tree: keyboard (arrows, Enter, F2) | differs: none on a phone; every node also states "N nodes shown, K open, M matches" as the tree's accessible summary |
 | Renderers | Map | not yet |
 | Renderers | Chart | not yet |
 | Around | Folders and file preview | not yet |

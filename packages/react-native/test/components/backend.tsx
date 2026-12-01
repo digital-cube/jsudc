@@ -53,6 +53,8 @@ export function describeOf(
     mutateMany?: boolean;
     /** `capabilities.total_count: false`: lists answer without a total. */
     noTotal?: boolean;
+    /** `capabilities.tree_reparent` (with `reindex`): the source answers `tree.reparent`. */
+    treeReparent?: boolean;
     source?: Record<string, unknown>;
   } = {},
 ): DescribeResponse {
@@ -64,6 +66,7 @@ export function describeOf(
       ...(extra.mutate ? { mutate: true } : {}),
       ...(extra.mutateMany ? { mutate_many: true } : {}),
       ...(extra.noTotal ? { total_count: false } : {}),
+      ...(extra.treeReparent ? { tree_reparent: true, reindex: true } : {}),
     },
     schema: SchemaDocSchema.parse({ version: "v1", fields }),
     view: ViewConfigSchema.parse({
@@ -152,6 +155,53 @@ export function fakeServer(
     }
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
     calls.push({ action, body });
+    if (action === "tree.reparent") {
+      // The server's move: the parent and order written, depth, ancestor_ids and the two parents'
+      // children_count kept consistent (each when the request names its field).
+      const target = collections[String(body.collection)];
+      const at = target ? target.rows.findIndex((r) => r.__meta.id === body.id) : -1;
+      const current = target?.rows[at];
+      if (!target || !current) return json(action, false, { code: "not_found", message: "no row" });
+      if (
+        typeof body.expected_version === "number" &&
+        body.expected_version !== current.__meta.version
+      ) {
+        return json(action, false, { code: "version_conflict", message: "version mismatch" });
+      }
+      const f = (body.fields ?? {}) as Record<string, string | undefined>;
+      const pf = f.parent_field ?? "parent_id";
+      const parent = body.parent === null ? null : String(body.parent);
+      const parentRow = parent ? target.rows.find((r) => r.__meta.id === parent) : undefined;
+      const bump = (id: unknown, by: number) => {
+        const i = target.rows.findIndex((r) => r.__meta.id === id);
+        const r = target.rows[i];
+        if (!r || !f.children_count_field) return;
+        target.rows[i] = {
+          ...r,
+          [f.children_count_field]: Number(r[f.children_count_field] ?? 0) + by,
+        };
+      };
+      bump(current[pf], -1);
+      bump(parent, 1);
+      const next = {
+        ...current,
+        [pf]: parent,
+        [f.order_field ?? "order"]: body.order,
+        ...(f.depth_field
+          ? { [f.depth_field]: parentRow ? Number(parentRow[f.depth_field] ?? 0) + 1 : 0 }
+          : {}),
+        ...(f.ancestor_ids_field
+          ? {
+              [f.ancestor_ids_field]: parentRow
+                ? [...((parentRow[f.ancestor_ids_field] as string[] | undefined) ?? []), parent]
+                : [],
+            }
+          : {}),
+        __meta: { ...current.__meta, version: current.__meta.version + 1 },
+      } as Row;
+      target.rows[target.rows.findIndex((r) => r.__meta.id === body.id)] = next;
+      return json(action, true, { row: next, updated: 1 });
+    }
     // A host action (`udc.<name>`, or a bulk action's server path): recorded, answered with nothing.
     if (
       action.includes(".") ||

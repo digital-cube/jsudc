@@ -52,6 +52,10 @@
       "types": "./dist/calendar/index.d.ts",
       "default": "./dist/calendar/index.js"
     },
+    "./tree": {
+      "types": "./dist/tree/index.d.ts",
+      "default": "./dist/tree/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"

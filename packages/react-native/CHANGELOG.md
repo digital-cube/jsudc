@@ -10,6 +10,39 @@ release that ships it.
 
 ### Added
 
+The tree renderer, `@jsudc/react-native/tree` (React Native 13/19, TCK3EPUMRN).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `treeRenderer` (`paging: false`, it loads its own rows and counts them in nodes: "N nodes", "N of
+  M nodes"). The model is headless' and the web's: `buildTree`, `lazyRootsQuery`,
+  `lazyChildrenQuery`, `useTreeExpand`, `searchExpansion`, `highlightParts`, `canDrop`,
+  `planTreeDrop`, `siblingsQuery`, `reparentRequest`, `replyRow`, `withMoves`.
+- One virtualized `FlatList` of the visible lines: the indent, the chevron, the icon
+  (`icon_field`) or the initials avatar (`avatar_field`), the orphan marker, the label (an i18n key
+  with `label_i18n`) with the search term marked, the path, the child count, `row_color` as the
+  line's edge, "⋮". A tap opens or closes a line with children and opens the record sheet on a leaf.
+- Expand all (not on a lazy tree) and Collapse all; the state through the storage seam under
+  `udc:tree:<key>` (`expand.persist`, `expand.key`, `expand.default_depth`).
+- Lazy trees: the roots, then a node's level when it opens (a `LazyBranch` per open node, the
+  web's queries and cache keys), a "Loading…" line under it meanwhile.
+- Search per `on_search`: on a loaded tree the matches are marked and their branches opened
+  (`collapse_others`), clearing restores the expansion; a lazy tree, `filter_only` and a source
+  that answers search filter on the server, the matches listed flat with the orphan marker.
+- The node menu (a bottom sheet, from "⋮" or a long-press let go without moving): Details (the
+  record sheet), Rename (`interactive.rename`: the label as an inline field), Reply
+  (`interactive.reply`: a composer under the node, Cancel and Send), "Move to…"
+  (`interactive.reparent` with `capabilities.tree_reparent`): `MoveToNodeSheet`, a picker of the
+  loaded nodes, what `canDrop` refuses greyed out, the current parent marked "Here now".
+- Drag to reparent: a long-press lifts a node, the tree takes the touch (the responder system, as
+  the kanban's board) and scrolls at the list's edges; onto a line it becomes the last child, in a
+  line's top strip (`GAP_DP`) it goes into the gap above it; a refused line is tinted and a drop
+  there sends nothing. The move is the web's: optimistic, a collision reindexes and plans again,
+  a conflict is a toast.
+- The tree's accessible summary, "N nodes shown, K open, M matches" (`tree-summary`), what a
+  Maestro flow reads of a virtualized list (spec §7.8).
+- The pure parts for a host renderer: `flattenVisible`, `dropTargetAt`, `moveChoices`,
+  `sameTarget`, `useNodeLabel`.
+
 The calendar renderer, `@jsudc/react-native/calendar` (React Native 12/19, TCKCPC7ETN).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 
