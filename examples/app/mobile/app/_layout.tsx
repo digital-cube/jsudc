@@ -21,12 +21,14 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initBrand, themeOf, useBrand } from "../src/brand";
 import { EXAMPLE_CELLS } from "../src/cells";
 import { initClock } from "../src/clock";
 import { EXAMPLE_ICONS } from "../src/icons";
 import {
   demoUserHeaders,
   initSession,
+  markSignedOut,
   subscribeSession,
   useBackendUrl,
   useDemoUser,
@@ -64,6 +66,7 @@ export default function RootLayout() {
       setUdcStorage(storage);
       initClock();
       initSession();
+      initBrand();
       setReady(true);
     });
   }, [ready]);
@@ -86,8 +89,12 @@ function Providers({ children }: { children: ReactNode }) {
     () => createNativeUdcClient({ httpUrl: backendUrl, headers: demoUserHeaders }),
     [backendUrl],
   );
-  const [queryClient] = useState(() => createUdcQueryClient());
+  // "Not signed in" from the server (the mailbox without a user): Settings says so.
+  const [queryClient] = useState(() => createUdcQueryClient({ onUnauthenticated: markSignedOut }));
   const [user] = useDemoUser();
+  // The brand is the provider's theme pair: Acme's from brand.css, or the package's own.
+  const [brand] = useBrand();
+  const theme = themeOf(brand);
   // The stream is scoped to the user the server sees: another user reopens it.
   const changes = useMemo(() => ({ identity: user }), [user]);
   // Another user, or another backend: every cached answer was someone else's.
@@ -100,6 +107,7 @@ function Providers({ children }: { children: ReactNode }) {
       renderers={RENDERERS}
       links={LINKS}
       changes={changes}
+      {...(theme ? { theme } : {})}
       cells={EXAMPLE_CELLS}
       icons={EXAMPLE_ICONS}
       i18n={{ messages: EXAMPLE_MESSAGES }}

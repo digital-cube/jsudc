@@ -31,6 +31,8 @@ export default function TabsLayout() {
         name="mail"
         options={{
           title: t("MOBILE", "TAB_MAIL"),
+          // The Mail stack draws its own headers (folders, messages, the message).
+          headerShown: false,
           tabBarButtonTestID: "tab-mail",
           tabBarIcon: ({ color, size }) => <Mail color={color} size={size} />,
         }}

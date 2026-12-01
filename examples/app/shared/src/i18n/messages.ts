@@ -285,18 +285,6 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       de: "Kein Bildschirm für {url} auf dem Telefon",
       it: "Nessuna schermata per {url} sul telefono",
     },
-    MAIL_SOON: {
-      en: "The mailbox (folders, the message list, the message) comes with React Native 18/19.",
-      sr: "Poštansko sanduče (folderi, lista poruka, poruka) stiže sa React Native 18/19.",
-      de: "Das Postfach (Ordner, Nachrichtenliste, Nachricht) kommt mit React Native 18/19.",
-      it: "La casella di posta (cartelle, elenco dei messaggi, messaggio) arriva con React Native 18/19.",
-    },
-    SCREEN_SOON: {
-      en: "This screen comes with React Native 18/19.",
-      sr: "Ovaj ekran stiže sa React Native 18/19.",
-      de: "Dieser Bildschirm kommt mit React Native 18/19.",
-      it: "Questa schermata arriva con React Native 18/19.",
-    },
     ABOUT_APP: {
       en: "About this app",
       sr: "O aplikaciji",

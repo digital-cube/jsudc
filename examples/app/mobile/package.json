@@ -14,7 +14,9 @@
     "build:android": "scripts/android.sh build",
     "install:android": "scripts/android.sh install",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && jest",
+    "about": "node scripts/gen-about.mjs",
+    "brand": "node ../../../packages/react-native/scripts/gen-theme.mjs --overrides ../frontend/src/brand.css --out src/brand.generated.ts --light acmeLightTheme --dark acmeDarkTheme",
     "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
@@ -46,8 +48,11 @@
     "react-native-worklets": "^0.14.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
     "@types/react": "^19.3.0",
     "concurrently": "^10.0.6",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
   }

@@ -37,7 +37,8 @@ export default function Browse() {
         toast.show({ message: t("MOBILE", "NO_ROUTE", { url: item.url ?? item.code }) });
         return;
       }
-      if (route.pathname === "/mail") router.navigate("/mail");
+      // The mailbox is a tab: switch to it (with the folder or message the leaf names).
+      if (route.pathname === "/mail") router.navigate(route);
       else if (route.pathname === "/udc/[collection]") router.push(route);
       else router.push(route.pathname);
     },

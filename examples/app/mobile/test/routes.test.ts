@@ -31,6 +31,10 @@ describe("routeForMenuUrl: a menu leaf's url as a route of the app", () => {
 
   it("/mail, /examples, /about are their screens; anything else has none", () => {
     expect(routeForMenuUrl("/mail", null)).toEqual({ pathname: "/mail" });
+    expect(routeForMenuUrl("/mail?folder=f1&m=m1&list.q=x", null)).toEqual({
+      pathname: "/mail",
+      params: { folder: "f1", m: "m1" },
+    });
     expect(routeForMenuUrl("/examples", null)).toEqual({ pathname: "/examples" });
     expect(routeForMenuUrl("/about/", null)).toEqual({ pathname: "/about" });
     expect(routeForMenuUrl("/elsewhere", null)).toBeNull();

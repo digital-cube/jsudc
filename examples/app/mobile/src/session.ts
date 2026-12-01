@@ -113,3 +113,37 @@ export function useDemoUser(): [DemoUserChoice, (user: DemoUserChoice) => void] 
 export function useBackendUrl(): string {
   return useSyncExternalStore(subscribeSession, () => session.backendUrl);
 }
+
+/*
+ * "Not signed in": what the mailbox answers without a demo user (forbidden, reason
+ * unauthenticated). The query client's `onUnauthenticated` reports it here (app/_layout.tsx), as
+ * the web's lights up its user switcher; Settings then says so beside Nobody. Picking a user
+ * clears it.
+ */
+let signedOut = false;
+const signedOutListeners = new Set<() => void>();
+
+function setSignedOut(next: boolean) {
+  if (next === signedOut) return;
+  signedOut = next;
+  for (const l of signedOutListeners) l();
+}
+
+/** The query client's `onUnauthenticated`. */
+export function markSignedOut(): void {
+  setSignedOut(true);
+}
+
+listeners.add(() => setSignedOut(false));
+
+function subscribeSignedOut(listener: () => void): () => void {
+  signedOutListeners.add(listener);
+  return () => {
+    signedOutListeners.delete(listener);
+  };
+}
+
+/** True after the server said "not signed in", until another user is picked. */
+export function useSignedOut(): boolean {
+  return useSyncExternalStore(subscribeSignedOut, () => signedOut);
+}

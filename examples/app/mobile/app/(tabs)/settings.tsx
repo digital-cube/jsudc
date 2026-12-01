@@ -12,6 +12,7 @@ import { type Href, useRouter } from "expo-router";
 import { ChevronRight, Globe, LayoutGrid, Stethoscope } from "lucide-react-native";
 import { type ComponentType, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { BRANDS, type Brand, useBrand } from "../../src/brand";
 import {
   DEMO_USER_CHOICES,
   type DemoUserChoice,
@@ -20,6 +21,7 @@ import {
   setBackendUrl,
   useBackendUrl,
   useDemoUser,
+  useSignedOut,
 } from "../../src/session";
 import { Hint, Page, Section } from "../../src/ui";
 import { zoneChoices } from "../../src/zones";
@@ -34,13 +36,16 @@ const USER_TERM: Record<DemoUserChoice, string> = {
 /**
  * Settings (spec 2026-11-30 §9.2): the demo user (a switch resets the queries and reopens the
  * change feed), language, theme, the time zone, the backend URL, and the two device screens: the
- * smoke test and the kit gallery. The brand is ticket 18's.
+ * smoke test and the kit gallery; the brand, Default or Acme (React Native 18/19), kept across
+ * restarts.
  */
 export default function Settings() {
   const { t, locale, locales, setLocale } = useI18n();
   const { scheme, setScheme } = useUdcScheme();
   const kit = useNativeUiKit();
   const [user, setUser] = useDemoUser();
+  const [brand, setBrand] = useBrand();
+  const signedOut = useSignedOut() && user === "none";
   return (
     <Page testID="settings">
       <Section title={t("MOBILE", "DEMO_USER")}>
@@ -51,6 +56,9 @@ export default function Settings() {
           options={DEMO_USER_CHOICES.map((u) => ({ value: u, label: t("APP", USER_TERM[u]) }))}
           onChange={(u) => setUser(u as DemoUserChoice)}
         />
+        {signedOut ? (
+          <Hint testID="demo-user-signed-out">{t("APP", "SIGNED_OUT_TITLE")}</Hint>
+        ) : null}
       </Section>
       <Section title={t("MOBILE", "LANGUAGE")}>
         <kit.Segmented
@@ -71,6 +79,15 @@ export default function Settings() {
             label: t("MOBILE", `THEME_${s.toUpperCase()}`),
           }))}
           onChange={(s) => setScheme(s as UdcScheme)}
+        />
+      </Section>
+      <Section title={t("APP", "BRAND")}>
+        <kit.Segmented
+          testID="brand"
+          label={t("APP", "BRAND")}
+          value={brand}
+          options={BRANDS.map((b) => ({ value: b, label: t("APP", `BRAND_${b.toUpperCase()}`) }))}
+          onChange={(b) => setBrand(b as Brand)}
         />
       </Section>
       <TimezoneSection />
