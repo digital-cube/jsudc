@@ -1,0 +1,92 @@
+# The phone's chart.cy.ts, its two other collections (React Native 15/19): the repos pie with
+# "Other" and the quakes bars over the 7d window, both from the recorded fixtures
+# (backend/test/fixtures/http, answered by the run's UDC_HTTP_FIXTURES). The numbers come from the
+# fixtures, not from the backend: an upstream call made by a script would be the source's second
+# (quakes.yaml says why). repos.json has 16 repos with stars, opencon-backend the most (14):
+# ten slices and Other. quakes is asked for the 7d window of the frozen clock (jsudc://clock,
+# src/clock.ts): from 2026-10-21T00:00+02:00 to the end of 2026-10-27 in Belgrade. As the web spec
+# does, the flow takes the count the server answers and checks the chart draws that many points
+# and a bar each; it does not fix the number. (The fixture has 24 quakes in that window; the
+# server answers 26: core's evaluateFilter compares an http source's instants as text, so two
+# quakes of 2026-10-27 23:14Z and 23:43Z pass `lte 2026-10-27T23:59:59.999+01:00`. Filed as its
+# own ticket.)
+#
+# Covered: "repos: shows at most ten slices plus Other" (and a tap on a slice reads it); "quakes:
+# asks for the 7d window on time and draws one bar per quake in it" (framed on the magnitudes).
+appId: dev.jsudc.mobile
+name: chart-sources
+tags: [chart]
+env:
+  QUAKES: "100"
+---
+- runFlow: common/launch.yaml
+
+# repos: the pie, largest first, ten slices and Other.
+- openLink: "jsudc://udc/repos?tab=chart"
+- extendedWaitUntil:
+    visible:
+      id: chart-summary
+      text: "pie, 11 slices; opencon-backend 14; .*; Other [0-9]+"
+    timeout: 30000
+- assertVisible: { id: chart-slice-0, text: "opencon-backend .*" }
+- assertNotVisible: { id: chart-window }
+# A tap on the slice at 12 o'clock reads the largest.
+- tapOn:
+    id: chart-plot
+    point: "52%,4%"
+- assertVisible: { id: chart-readout-x, text: "opencon-backend" }
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: chart-repos-pie
+# Other's legend row is below the fold on a phone; a tap on it reads the folded rest.
+- scrollUntilVisible:
+    element: { id: chart-slice-10 }
+    direction: DOWN
+- assertVisible: { id: chart-slice-10, text: "Other .*" }
+- tapOn: { id: chart-slice-10 }
+- scrollUntilVisible:
+    element: { id: chart-readout-x }
+    direction: UP
+- assertVisible: { id: chart-readout-x, text: "Other" }
+- assertVisible: ".* more, folded"
+
+# quakes: its chart tab asks for the 7d window on time and draws a bar per quake in it.
+- openLink: "jsudc://clock?now=2026-10-27T11:00:00Z"
+- extendedWaitUntil:
+    visible: { id: clock-frozen }
+    timeout: 15000
+# Settings by its link: the clock's screen covers the tab bar.
+- openLink: "jsudc://settings"
+- extendedWaitUntil:
+    visible: { id: settings }
+    timeout: 15000
+- scrollUntilVisible:
+    element: { id: tz-trigger }
+    direction: DOWN
+- tapOn: { id: tz-trigger }
+- extendedWaitUntil:
+    visible: { id: tz-search }
+    timeout: 15000
+- tapOn: { id: tz-search }
+- inputText: "Belgrade"
+- hideKeyboard
+- tapOn: { id: "tz-option-Europe/Belgrade" }
+- assertVisible: { id: tz-current, text: "Europe/Belgrade" }
+- openLink: "jsudc://udc/quakes?tab=chart"
+- extendedWaitUntil:
+    visible: { id: row-count, text: "[0-9]+ points in window of ${QUAKES}" }
+    timeout: 30000
+- copyTextFrom: { id: row-count }
+- evalScript: ${output.shown = maestro.copiedText.split(" ")[0]}
+- assertTrue: ${Number(output.shown) > 10}
+- assertVisible: { id: chart-win-7d, checked: true }
+- assertVisible:
+    id: chart-window-summary
+    text: "7d; time between 2026-10-21T00:00:00.000\\+02:00 and 2026-10-27T23:59:59.999\\+01:00; Europe/Belgrade"
+# A point per quake the window holds, a bar each; framed on the magnitudes (M4.5+), not on zero.
+- assertVisible:
+    id: chart-summary
+    text: "bar chart, ${output.shown} points; Mag on the left axis: ${output.shown} points, last [0-9.]+; x axis Oct 21, .*Oct 27; left axis 4(\\.[0-9]+)? to .*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: chart-quakes-bars

@@ -246,6 +246,19 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       de: "Erneut ausführen",
       it: "Esegui di nuovo",
     },
+    CLOCK: { en: "Clock", sr: "Sat", de: "Uhr", it: "Orologio" },
+    CLOCK_FROZEN: {
+      en: "Clock frozen at",
+      sr: "Sat zaustavljen na",
+      de: "Uhr angehalten bei",
+      it: "Orologio fermo alle",
+    },
+    CLOCK_REAL: {
+      en: "The device's clock",
+      sr: "Sat uređaja",
+      de: "Die Uhr des Geräts",
+      it: "L'orologio del dispositivo",
+    },
     GALLERY: { en: "Kit gallery", sr: "Galerija kita", de: "Kit-Galerie", it: "Galleria del kit" },
     GALLERY_HINT: {
       en: "The primitives of @jsudc/react-native",

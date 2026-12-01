@@ -27,3 +27,5 @@ executionOrder:
     - map
     - quakes
     - flights
+    - chart
+    - chart-sources

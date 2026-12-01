@@ -30,8 +30,8 @@ The dictionary is the web's, one copy: `@jsudc/shared/messages`.
 
 ```
 app/                 Expo Router screens: (tabs)/ Browse, Mail, Settings; udc/[collection];
-                     smoke, gallery, examples, about
-src/                 session (demo user, backend URL), routes (menu url → route), browse/, ui
+                     smoke, gallery, examples, about, clock (the flows' frozen clock)
+src/                 session (demo user, backend URL), routes (menu url → route), clock, browse/, ui
 e2e/                 Maestro flows (smoke, menu, settings, cards, table, filters, kanban, …), common/ subflows, scripts/ (backend totals), recording/ (stages for screen recordings)
 scripts/android.sh   the emulator and the APK: avd, boot, stop, status, build, install, open,
                      reverse, screenshot
@@ -151,6 +151,8 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `map.yaml` | `map.cy.ts` (14/19): companies over Serbia, one circle each, counted (`scripts/map.js` asks the backend); a region chip flies there, "Fit all" frames every marker; chip city = Niš leaves the Niš markers, the first of them alone (its PIB), framed and tapped opens its card; a tap elsewhere closes it; the table keeps the chip, and after a restart the screen's link (`tab=map&cf=…`) opens the same; nothing matching is the empty state over the map. The layers are outside what a flow can see: it reads the map's accessible summary (markers, sizes, zoom and region, the selection) |
 | `quakes.yaml` | `sources.cy.ts`'s quakes on the map (14/19): the fixture's 100 markers on the world, sized 15.3 to 23.3 dp by magnitude; the Europe chip flies there; the mag range chip at 6 leaves 17, on the map and the table |
 | `flights.yaml` | `flights.cy.ts`'s map (14/19): 66 turned aeroplanes; the next poll draws the second recording, 70 with 52 trails, the view unmoved; one aircraft alone (its ICAO24), tapped: its card, its trail, still selected past the following poll; the on-ground and altitude chips narrow them to 69 and 65. The numbers are the fixtures': asking the backend would spend the app's first upstream call |
+| `chart.yaml` | `chart.cy.ts`'s metrics (15/19), on the frozen clock (`jsudc://clock?now=2026-10-27T11:00:00Z`, the web's `cy.clock`) and in Belgrade: opens on 24h with the `between` on ts from noon to noon, three series (two on the left axis, one on the right), "N points in window of M" from the backend (`scripts/chart.js`); 7d changes the window and the x labels and down-samples; the legend hides Memory %; the host = db-1 chip and a press at the plot's right edge read db-1's noon sample; Asia/Tokyo moves the window and the ticks, and a restart keeps the zone, the 7d preset and the clock; the table tab under the same window, and its × drops it. The marks are outside what a flow can see: it reads the chart's and the window control's accessible summaries |
+| `chart-sources.yaml` | `chart.cy.ts`'s repos and quakes (15/19), from the fixtures: the pie's ten slices and Other (a tap reads a slice); the quakes bars over the 7d window on `time`, one per quake (24 of 100), framed on the magnitudes |
 
 **A real drag, recorded.** A drag is outside what a flow can perform (spec §7.8), so it is filmed:
 `scripts/record-kanban-drag.sh <out.mp4>` waits for the stage `e2e/recording/kanban-drag.yaml`

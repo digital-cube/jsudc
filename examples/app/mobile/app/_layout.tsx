@@ -9,6 +9,7 @@ import {
 } from "@jsudc/react-native";
 import { calendarRenderer } from "@jsudc/react-native/calendar";
 import { cardsRenderer } from "@jsudc/react-native/cards";
+import { chartRenderer } from "@jsudc/react-native/chart";
 import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
 import { kanbanRenderer } from "@jsudc/react-native/kanban";
 import { mapRenderer } from "@jsudc/react-native/map";
@@ -21,6 +22,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { EXAMPLE_CELLS } from "../src/cells";
+import { initClock } from "../src/clock";
 import { EXAMPLE_ICONS } from "../src/icons";
 import {
   demoUserHeaders,
@@ -35,7 +37,7 @@ import {
  * user, backend URL), then the providers of @jsudc/react-native with the example's dictionary
  * and icons, the links between collections (Expo Router pushes of `/udc/<collection>?…`) and the
  * change feed (reopened for another demo user), and the stack: the tabs, the collection screen,
- * the smoke test, the kit gallery.
+ * the smoke test, the kit gallery, and the end-to-end flows' frozen clock (src/clock.ts).
  */
 
 /** A lookup value and a `row_link` push the collection screen with its filter in the route. */
@@ -51,6 +53,7 @@ const RENDERERS = createRendererRegistry(
   calendarRenderer,
   treeRenderer,
   mapRenderer,
+  chartRenderer,
 );
 
 export default function RootLayout() {
@@ -59,6 +62,7 @@ export default function RootLayout() {
     if (ready) return;
     void storage.hydrate().then(() => {
       setUdcStorage(storage);
+      initClock();
       initSession();
       setReady(true);
     });
@@ -140,6 +144,7 @@ function Navigation() {
         <Stack.Screen name="udc/[collection]" options={{ title: "" }} />
         <Stack.Screen name="smoke" options={{ title: t("MOBILE", "SMOKE") }} />
         <Stack.Screen name="gallery" options={{ title: t("MOBILE", "GALLERY") }} />
+        <Stack.Screen name="clock" options={{ title: t("MOBILE", "CLOCK") }} />
         <Stack.Screen name="examples" options={{ title: t("MENU", "EXAMPLES") }} />
         <Stack.Screen name="about" options={{ title: t("MENU", "ABOUT") }} />
       </Stack>
