@@ -76,6 +76,11 @@ export interface KanbanColumnProps {
   onRename: (name: string) => void;
   onDelete: () => void;
   onMoveColumn: (toIndex: number) => void;
+  /**
+   * A text field of the column opened or closed (quick-add, rename): the board turns back to the
+   * column, as a focused field scrolls the board off its snap on Android.
+   */
+  onEditing?: (() => void) | undefined;
 }
 
 export function KanbanColumn(props: KanbanColumnProps) {
@@ -97,14 +102,17 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const dot = bucket.color ? toneFill(theme, bucket.color).fg : c.borderStrong;
   const fmt = (n: number) => new Intl.NumberFormat(intlLocale).format(n);
 
+  const editing = () => props.onEditing?.();
   const commitRename = () => {
     const name = renaming?.trim();
     setRenaming(null);
+    editing();
     if (name && name !== bucket.label) props.onRename(name);
   };
   const commitAdd = () => {
     const title = adding?.trim();
     setAdding(null);
+    editing();
     if (title) props.onQuickAdd(title);
   };
 
@@ -113,7 +121,10 @@ export function KanbanColumn(props: KanbanColumnProps) {
       key: "rename",
       label: t("APP", "KANBAN_RENAME"),
       icon: PencilIcon,
-      onPress: () => setRenaming(bucket.label),
+      onPress: () => {
+        setRenaming(bucket.label);
+        editing();
+      },
     },
     ...(sortable
       ? [
@@ -298,7 +309,10 @@ export function KanbanColumn(props: KanbanColumnProps) {
               testID="kanban-add-bottom"
               accessibilityRole="button"
               accessibilityLabel={`${t("APP", "KANBAN_ADD_TICKET")}: ${bucket.label}`}
-              onPress={() => setAdding("")}
+              onPress={() => {
+                setAdding("");
+                editing();
+              }}
               style={({ pressed }) => [
                 styles.add,
                 { borderRadius: theme.radius },
@@ -326,7 +340,16 @@ export function KanbanColumn(props: KanbanColumnProps) {
 }
 
 /** "+ Add bucket" after the last column (`extendable_with_buckets`). */
-export function AddBucketSlot({ width, onAdd }: { width: number; onAdd: (name: string) => void }) {
+export function AddBucketSlot({
+  width,
+  onAdd,
+  onEditing,
+}: {
+  width: number;
+  onAdd: (name: string) => void;
+  /** The field opened or closed: the board turns to the slot. */
+  onEditing?: (() => void) | undefined;
+}) {
   const { TextField } = useNativeUiKit();
   const theme = useUdcTheme();
   const c = theme.colors;
@@ -335,6 +358,7 @@ export function AddBucketSlot({ width, onAdd }: { width: number; onAdd: (name: s
   const commit = () => {
     const n = name?.trim();
     setName(null);
+    onEditing?.();
     if (n) onAdd(n);
   };
   return (
@@ -355,7 +379,10 @@ export function AddBucketSlot({ width, onAdd }: { width: number; onAdd: (name: s
           testID="kanban-add-bucket"
           accessibilityRole="button"
           accessibilityLabel={t("APP", "KANBAN_ADD_BUCKET")}
-          onPress={() => setName("")}
+          onPress={() => {
+            setName("");
+            onEditing?.();
+          }}
           style={({ pressed }) => [
             styles.addBucket,
             {

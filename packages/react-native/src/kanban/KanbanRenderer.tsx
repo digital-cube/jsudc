@@ -83,6 +83,8 @@ import { CardDetailSheet, MoveToSheet } from "./sheets.js";
 const MAX_BUCKETS = 500;
 /** Where a column's card list starts before it is measured: the header's height, dp. */
 const HEADER_HEIGHT = 48;
+/** The second turn back to a column whose field opened: after the keyboard's own scroll, ms. */
+const SHOW_COLUMN_AGAIN_MS = 350;
 
 type Drag = { kind: "card"; id: string; bucket: string } | { kind: "bucket"; id: string };
 type Over = { kind: "card"; bucket: string; slot: number } | { kind: "bucket"; column: number };
@@ -470,6 +472,21 @@ function Board({
     edge(x);
   };
 
+  /**
+   * Back to column `index`'s page once the keyboard has moved things: a focused text field
+   * scrolls the board to show itself on Android, off the snap.
+   */
+  const showColumn = (index: number) => {
+    const at = Math.max(0, Math.min(pages - 1, index));
+    const go = () => {
+      scrollX.current = at * layout.step;
+      setPage(at);
+      boardScroll.current?.scrollTo({ x: at * layout.step, animated: true });
+    };
+    go();
+    setTimeout(go, SHOW_COLUMN_AGAIN_MS);
+  };
+
   const latest = useRef({ turn, follow });
   latest.current = { turn, follow };
 
@@ -626,7 +643,7 @@ function Board({
                     ]}
                   >
                     <Skeleton height={14} width="40%" />
-                    {[0, 1, 2 - i].map((k) => (
+                    {["a", "b", "c"].slice(0, 3 - i).map((k) => (
                       <Skeleton key={k} height={72} radius={theme.radius} />
                     ))}
                   </View>
@@ -671,11 +688,16 @@ function Board({
                       onRename={(name) => renameBucket(bucket.id, name)}
                       onDelete={() => void deleteBucket(bucket.id)}
                       onMoveColumn={(to) => void moveBucket(bucket.id, to)}
+                      onEditing={() => showColumn(index)}
                     />
                   );
                 })}
             {!loading && extendable ? (
-              <AddBucketSlot width={layout.columnWidth} onAdd={addBucket} />
+              <AddBucketSlot
+                width={layout.columnWidth}
+                onAdd={addBucket}
+                onEditing={() => showColumn(buckets.length)}
+              />
             ) : null}
           </ScrollView>
 

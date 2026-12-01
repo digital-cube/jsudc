@@ -7,6 +7,7 @@
 import {
   type ColumnColor,
   type KanbanOptions,
+  type LookupDef,
   lookupOf,
   type Row,
   type SchemaDoc,
@@ -16,8 +17,9 @@ import {
   formatDate,
   initials,
   isOverdue,
+  lookupLabel,
   priorityTone,
-  useLookupLabels,
+  useLookupRows,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import { CalendarDaysIcon, EllipsisVerticalIcon } from "lucide-react-native";
@@ -71,15 +73,19 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
   const due = card.due_field ? row[card.due_field] : null;
   const overdue = isOverdue(due);
   const assigneesDef = card.assignees_field ? schema.fields[card.assignees_field] : undefined;
-  const assigneeLabels = useLookupLabels(
+  // A lookup's people by their labels; a key whose label has not arrived yet draws nothing (its
+  // initials would be the id's).
+  const assignees = useLookupRows(
     lookupOf(assigneesDef) ? assigneesDef : undefined,
     card.assignees_field ? row[card.assignees_field] : undefined,
     card.assignees_field,
   );
   const people = !card.assignees_field
     ? []
-    : lookupOf(assigneesDef)
-      ? assigneeLabels
+    : assignees.lookup
+      ? assignees.keys
+          .map((k) => lookupLabel(assignees.row(k), assignees.lookup as LookupDef))
+          .filter((l): l is string => l !== undefined)
       : strings(row[card.assignees_field]);
   const footer = (card.footer_fields ?? [])
     .map((f) => row[f])

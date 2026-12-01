@@ -629,7 +629,11 @@ describe("quick-add and buckets", () => {
   it("quick-adds at the bottom of Review with order last + 100", async () => {
     const s = server();
     await open(s);
+    await lay();
     await press(within(column("Review")).getByTestId("kanban-add-bottom"));
+    // The board turns to the column whose field opened (a focused field scrolls it off its snap).
+    const dots = screen.getAllByTestId(/^kanban-page-dot/).map((d) => d.props.testID);
+    expect(dots.indexOf("kanban-page-dot-active")).toBe(3);
     const input = within(column("Review")).getByTestId("kanban-add-input-bottom");
     await act(async () => {
       fireEvent.changeText(input, "Phone quick add");
