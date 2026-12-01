@@ -1,0 +1,184 @@
+# The phone's mail-050.cy.ts, on the Mail tab (React Native 18/19). What /udc/mail_messages shows
+# of it (the swipe tray, the row menu, mark read by filter) is mail.yaml's. What to expect comes
+# from the backend (scripts/mailbox.js).
+#
+# Covered: "select and archive: three ticked messages leave the Inbox in one host action" —
+# Select, a long-press and two taps, Archive: the three are in the Archive on the server, gone
+# from the Inbox, the toast counts them. "select all that match, in a folder without a total: no
+# number; the action goes by filter" — in the Archive, Mark unread reaches every message of it.
+# "move to folder: the typed host action, from the reading pane" — not offered for its own
+# folder, the message is in Projects afterwards. "incoming mail appears by itself in the owner's
+# list, never in the other user's". "the search box is answered by the source" — the first card
+# is the source's best match. "the long folder: 5,000 newsletters" — the list scrolls to the
+# oldest of them.
+# Not here: the hover bar and the row menu (mail.yaml, on /udc/mail_messages).
+appId: dev.jsudc.mobile
+name: mailbox-050
+tags: [mail, selection]
+---
+- runFlow: common/launch.yaml
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Ana" }
+    timeout: 60000
+
+# Select and archive: three messages, one host action (the three newest, found by subject).
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: inbox-at, AT: "0,1,2" }
+# Without "Select" a long-press selects nothing: it opens the row's menu, as on any list.
+- longPressOn: { id: card-title, text: "${output.s2}" }
+- extendedWaitUntil:
+    visible: { id: row-menu }
+    timeout: 10000
+- assertNotVisible: { id: selection-header }
+- back
+- extendedWaitUntil:
+    notVisible: { id: row-menu }
+    timeout: 10000
+- tapOn: { id: mail-select-mode }
+- longPressOn: { id: card-title, text: "${output.s1}" }
+- extendedWaitUntil:
+    visible: { id: selection-header }
+    timeout: 10000
+# The selection header pushes the list down as it appears; a card's own bounds stay where they
+# were in Maestro's view (an element tap on `card` hits the old place), its title's follow. Let
+# it settle, then tap the titles: the third one shows above the bulk bar.
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: { id: card-title, text: "${output.s3}" }
+    timeout: 5000
+- tapOn: { id: card-title, text: "${output.s2}" }
+- assertVisible: { id: bulk-count, text: "2 selected" }
+- tapOn: { id: card-title, text: "${output.s3}" }
+- assertVisible: { id: bulk-count, text: "3 selected" }
+- takeScreenshot: mail-selection
+- tapOn: { id: bulk-action-archive }
+- extendedWaitUntil:
+    visible: "Archived: 3"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: { id: selection-header }
+    timeout: 20000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: in-folder, IDS: "${output.id1},${output.id2},${output.id3}", NAME: Archive }
+- extendedWaitUntil:
+    notVisible: { id: card-title, text: "${output.s1}" }
+    timeout: 15000
+- assertNotVisible: { id: card-title, text: "${output.s2}" }
+- assertNotVisible: { id: card-title, text: "${output.s3}" }
+
+# Select all that match in the Archive (no total): no number; Mark unread goes by filter.
+- back
+- tapOn: { id: mail-folder-archive }
+- extendedWaitUntil:
+    visible: { id: card }
+    timeout: 30000
+- tapOn: { id: mail-select-mode }
+- longPressOn: { id: card, index: 0 }
+- extendedWaitUntil:
+    visible: { id: select-all-matching }
+    timeout: 10000
+- assertVisible: { id: select-all-matching, text: "[^0-9]*" }
+- tapOn: { id: select-all-matching }
+- extendedWaitUntil:
+    visible: { id: bulk-count, text: "All matching rows are selected" }
+    timeout: 10000
+- tapOn: { id: bulk-action-mark_unread }
+- extendedWaitUntil:
+    notVisible: { id: selection-header }
+    timeout: 20000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: archive-unread, MIN: "63" }
+
+# Move to…: the typed host action from the message; its own folder is not offered.
+- back
+- tapOn: { id: mail-folder-inbox }
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: inbox-at, AT: "3" }
+- extendedWaitUntil:
+    visible: { id: card }
+    timeout: 30000
+- scrollUntilVisible:
+    element: { id: card-title, text: "${output.s1}" }
+    direction: DOWN
+    visibilityPercentage: 100
+    centerElement: true
+- tapOn: { id: card-title, text: "${output.s1}" }
+- extendedWaitUntil:
+    visible: { id: mail-folder-name, text: "Inbox" }
+    timeout: 30000
+- tapOn: { id: mail-move }
+- extendedWaitUntil:
+    visible: { id: mail-move-to-custom }
+    timeout: 10000
+- assertNotVisible: { id: mail-move-to-inbox }
+- takeScreenshot: mail-move-to
+- tapOn: { id: mail-move-to-custom }
+- extendedWaitUntil:
+    visible: { id: mail-folder-name, text: "Projects" }
+    timeout: 20000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: in-folder, IDS: "${output.id1}", NAME: Projects }
+- back
+- extendedWaitUntil:
+    notVisible: { id: card-title, text: "${output.s1}" }
+    timeout: 20000
+
+# Incoming mail: Marko's does not reach Ana's list; Ana's appears at the top by itself.
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: simulate, USER: marko }
+- extendedWaitUntil:
+    notVisible: { id: card-title, text: "${output.subject}" }
+    timeout: 3000
+- tapOn: { id: mail-simulate-incoming }
+- extendedWaitUntil:
+    visible: "A new message arrived: .*"
+    timeout: 20000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: newest }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.newest}" }
+    timeout: 30000
+- takeScreenshot: mail-incoming
+
+# The search box is answered by the source: its best match is the first card.
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: search }
+- tapOn: { id: search-input }
+- inputText: invoices
+- hideKeyboard
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.searchFirst}" }
+    timeout: 30000
+- assertVisible: { id: card-title, index: 0, text: "(?i).*invoice.*" }
+- takeScreenshot: mail-search
+
+# The long folder: 5,000 newsletters, newest first, scrolled to the oldest.
+- back
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: newsletters }
+- tapOn: { id: mail-folder-newsletters }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.first}" }
+    timeout: 30000
+- repeat:
+    while:
+      notVisible: { id: card-title, text: "${output.last}" }
+    times: 600
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 15%
+          duration: 120
+- assertVisible: { id: card-title, text: "${output.last}" }
+- assertVisible: { id: row-count, text: "Showing 5000" }
+- takeScreenshot: mail-long-folder-end

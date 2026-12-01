@@ -1,0 +1,147 @@
+# The phone's mail.cy.ts (React Native 18/19): the Mail tab, the web's three panes as a stack.
+# What to expect comes from the backend (scripts/mailbox.js).
+#
+# Covered: "opens the user's Inbox newest first; the folders filter the embedded list" — the tab
+# opens on the Inbox, the welcome message first, unread; Sent, Projects and Archive each show
+# their own newest message; Unread only leaves only unread ones. "opening an unread message
+# marks it seen; the server keeps it, the audit trail shows it" — and Mark as unread puts it
+# back. "the other user's rows are not there: switching changes them, their id is not found" —
+# as Marko, Ana's open message is not found, his list and his folder (Travel) replace hers.
+# "nobody picked: the mailbox is signed out, the other collections still answer".
+# Skipped (keyboard only): "the keys walk the list and the reading pane follows; Enter and a
+# click open" — a tap opens, below.
+appId: dev.jsudc.mobile
+name: mailbox
+tags: [mail]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: folders }
+
+# The tab opens on the Inbox, newest first: the welcome message, unread.
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Ana" }
+    timeout: 60000
+- assertVisible: { id: unread-dot }
+- assertVisible: { id: mail-unread-only }
+- assertVisible: { id: mail-select-mode }
+- assertVisible: { id: mail-simulate-incoming }
+# Embedded: no title, no renderer tabs.
+- assertNotVisible: { id: data-view-title }
+- takeScreenshot: mail-messages
+
+# The folders, under the list: the Inbox's unread badge.
+- back
+- extendedWaitUntil:
+    visible: { id: mail-folder-inbox }
+    timeout: 15000
+- assertVisible: { id: mail-folder-unread, childOf: { id: mail-folder-inbox } }
+- assertVisible: "Projects"
+- takeScreenshot: mail-folders
+
+# Each folder filters the list: its own newest message first.
+- tapOn: { id: mail-folder-sent }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.sentFirst}" }
+    timeout: 30000
+- back
+- tapOn: { id: mail-folder-custom }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.customFirst}" }
+    timeout: 30000
+- back
+- tapOn: { id: mail-folder-archive }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.archiveFirst}" }
+    timeout: 30000
+- back
+
+# Unread only, ANDed into the folder: no read message is left.
+- tapOn: { id: mail-folder-inbox }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Ana" }
+    timeout: 30000
+- tapOn: { id: mail-unread-only }
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: unread-second }
+- extendedWaitUntil:
+    visible: { id: card-title, text: "${output.subject}" }
+    timeout: 30000
+- assertNotVisible: { id: read-dot }
+
+# A tap opens the message; opening it marks it seen; the server keeps it; the trail shows it.
+- tapOn: { id: card-title, text: "${output.subject}" }
+- extendedWaitUntil:
+    visible: { id: mail-subject, text: "${output.subject}" }
+    timeout: 30000
+- assertVisible: { id: mail-folder-name, text: "Inbox" }
+- extendedWaitUntil:
+    visible: { id: mail-mark-unread }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: mail-audit-row-update, text: '.*\{"seen":true\}' }
+    timeout: 30000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: seen, ID: "${output.id}", SEEN: "true" }
+- takeScreenshot: mail-message
+# And back: unread again, a second audit row.
+- tapOn: { id: mail-mark-unread }
+- extendedWaitUntil:
+    visible: { id: mail-mark-read }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: mail-audit-row-update, text: '.*\{"seen":false\}' }
+    timeout: 30000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: seen, ID: "${output.id}", SEEN: "false" }
+
+# Marko: Ana's open message is not found for him; his list and his folders replace hers.
+- tapOn: { id: tab-settings }
+- tapOn: { id: demo-user-marko }
+- assertVisible: { id: demo-user-marko, selected: true }
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: mail-not-found }
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Marko" }
+    timeout: 30000
+- assertNotVisible: { id: card-title, text: "Welcome to the jsudc mailbox, Ana" }
+- back
+- extendedWaitUntil:
+    visible: "Travel"
+    timeout: 30000
+- assertNotVisible: "Projects"
+
+# Nobody: the mailbox is signed out (and Settings says so); the other collections still answer.
+- tapOn: { id: tab-settings }
+- tapOn: { id: demo-user-none }
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: signed-out, USER: none }
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: signed-out }
+    timeout: 30000
+- takeScreenshot: mail-signed-out
+- tapOn: { id: tab-settings }
+- extendedWaitUntil:
+    visible: { id: demo-user-signed-out }
+    timeout: 15000
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- assertVisible: { id: card }
+- back
+- tapOn: { id: tab-settings }
+- tapOn: { id: demo-user-ana }
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: mail-folder-inbox }
+    timeout: 30000

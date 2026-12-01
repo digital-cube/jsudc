@@ -6,7 +6,7 @@ import { Stack } from "expo-router";
  * messages → the message. A deep link or a menu leaf to `/mail/messages` or `/mail/message`
  * keeps the folders under it, so "back" walks up as on a phone's mail app.
  */
-export const unstable_settings = { initialRouteName: "index" };
+export const unstable_settings = { anchor: "index" };
 
 export default function MailLayout() {
   const { t } = useI18n();

@@ -1,0 +1,134 @@
+# The phone's brand.cy.ts (React Native 18/19): the Acme brand is a theme generated from the web's
+# brand.css (src/brand.generated.ts), picked in Settings or by the Examples cards, kept across a
+# restart. Maestro reads no colour: the repaint is in the screenshots (companies-default-table,
+# companies-acme-table), the choice in the Settings segment.
+#
+# Covered: "Acme repaints .udc-table and survives a reload; Default puts it back" — the table of
+# the companies under Default, then Acme, then Acme after a restart, then Default again.
+# "/examples explains both layers and its links pick the brand" — the three cards (the kit, the
+# brand, the mailbox), the Acme card opens Companies in Acme, the Default card in Default, the
+# mailbox card the Mail tab. Also: About, the README's first section.
+# "?brand=acme on a direct load selects the brand" — the deep link jsudc://udc/companies?brand=acme.
+appId: dev.jsudc.mobile
+name: brand
+tags: [brand, examples]
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- assertVisible: { id: tab-cards, selected: true }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: table-header }
+    timeout: 15000
+- assertVisible: { id: tab-table, selected: true }
+- takeScreenshot: companies-default-table
+
+# Acme from Settings: the table repaints.
+- back
+- tapOn: { id: tab-settings }
+- assertVisible: { id: brand-default, selected: true }
+- tapOn: { id: brand-acme }
+- assertVisible: { id: brand-acme, selected: true }
+- takeScreenshot: settings-acme
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- assertVisible: { id: tab-cards, selected: true }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: table-header }
+    timeout: 15000
+- assertVisible: { id: tab-table, selected: true }
+- takeScreenshot: companies-acme-table
+
+# A restart keeps it.
+- runFlow: common/relaunch.yaml
+- tapOn: { id: tab-settings }
+- assertVisible: { id: brand-acme, selected: true }
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: companies }
+- takeScreenshot: companies-acme-after-restart
+
+# Default puts it back.
+- back
+- tapOn: { id: tab-settings }
+- tapOn: { id: brand-default }
+- assertVisible: { id: brand-default, selected: true }
+
+# Examples: three cards; the brand cards pick the brand and open Companies.
+- runFlow: common/tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-EXAMPLES }
+    direction: DOWN
+- tapOn: { id: menu-EXAMPLES }
+- extendedWaitUntil:
+    visible: { id: examples-kit }
+    timeout: 15000
+- assertVisible: { id: examples-brand }
+- assertVisible: ".*UdcProvider.*"
+- takeScreenshot: examples
+- scrollUntilVisible:
+    element: { id: examples-link-acme }
+    direction: DOWN
+- tapOn: { id: examples-link-acme }
+- extendedWaitUntil:
+    visible: { id: collection-companies }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: row-count }
+    timeout: 30000
+- takeScreenshot: companies-acme
+- back
+- scrollUntilVisible:
+    element: { id: examples-link-mail }
+    direction: DOWN
+- assertVisible: { id: examples-mail }
+- tapOn: { id: examples-link-mail }
+- extendedWaitUntil:
+    visible: { id: mail-list }
+    timeout: 30000
+- tapOn: { id: tab-settings }
+- assertVisible: { id: brand-acme, selected: true }
+
+# The Default card: back to Default.
+- runFlow: common/tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-EXAMPLES }
+    direction: DOWN
+- tapOn: { id: menu-EXAMPLES }
+- scrollUntilVisible:
+    element: { id: examples-link-default }
+    direction: DOWN
+- tapOn: { id: examples-link-default }
+- extendedWaitUntil:
+    visible: { id: collection-companies }
+    timeout: 30000
+- back
+- back
+- tapOn: { id: tab-settings }
+- assertVisible: { id: brand-default, selected: true }
+
+# ?brand=acme on a deep link picks the brand.
+- openLink: "jsudc://udc/companies?brand=acme"
+- extendedWaitUntil:
+    visible: { id: collection-companies }
+    timeout: 30000
+- back
+- tapOn: { id: tab-settings }
+- assertVisible: { id: brand-acme, selected: true }
+- tapOn: { id: brand-default }
+
+# About: the README's first section.
+- runFlow: common/tab-browse.yaml
+- scrollUntilVisible:
+    element: { id: menu-ABOUT }
+    direction: DOWN
+- tapOn: { id: menu-ABOUT }
+- extendedWaitUntil:
+    visible: { id: about-lead }
+    timeout: 15000
+- assertVisible: "jsudc-example"
+- takeScreenshot: about

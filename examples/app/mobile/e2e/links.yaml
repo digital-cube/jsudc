@@ -1,0 +1,56 @@
+# The app's deep links (React Native 18/19, spec 2026-11-30 §7.6, §9.2): the scheme `jsudc` and
+# Expo Router's linking, so the web's addresses open as they do on https://examples.jsudc.dev.
+# What to expect comes from the backend (scripts/mailbox.js, scripts/kanban.js).
+#
+# Covered: `/udc/tickets?tab=kanban&board=…` opens the tickets on the kanban; `/mail?folder=…`
+# opens that folder's messages over the folders; `/mail?m=…` that message; `/examples` and
+# `/about` their screens.
+appId: dev.jsudc.mobile
+name: links
+tags: [links]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: folders }
+- runScript:
+    file: scripts/kanban.js
+    env: { STEP: seed }
+# The menu's "Tickets board" address, on another board: the kanban on that board.
+- openLink: "jsudc://udc/tickets?tab=kanban&board=${output.board2Id}"
+- extendedWaitUntil:
+    visible: { id: collection-tickets }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: board-switcher-value, text: "${output.board2Name}" }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: "kanban-column:${output.board2First}" }
+    timeout: 15000
+- takeScreenshot: link-tickets-kanban
+- back
+- openLink: "jsudc://mail?folder=${output.archiveId}"
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "${output.archiveFirst}" }
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible: { id: mail-folder-archive }
+    timeout: 15000
+- runScript:
+    file: scripts/mailbox.js
+    env: { STEP: unread-second }
+- openLink: "jsudc://mail?m=${output.id}"
+- extendedWaitUntil:
+    visible: { id: mail-subject, text: "${output.subject}" }
+    timeout: 30000
+- back
+- openLink: "jsudc://examples"
+- extendedWaitUntil:
+    visible: { id: examples-kit }
+    timeout: 15000
+- back
+- openLink: "jsudc://about"
+- extendedWaitUntil:
+    visible: { id: about-lead }
+    timeout: 15000

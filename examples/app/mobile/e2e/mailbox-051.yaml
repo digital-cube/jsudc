@@ -1,0 +1,26 @@
+# The phone's mail-051.cy.ts (React Native 18/19): the row count of a source without a total
+# (`total_count: false`) on the Mail tab. "/udc/mail_messages: the count is shown once the rows
+# have loaded" is cards.yaml's and table.yaml's.
+#
+# Covered: "/mail: the embedded list's count is shown, in a full folder and in a short one" —
+# the Inbox (160) says "Showing 50+" while a full page says there may be more, Projects (20)
+# says "Showing 20": everything is in.
+appId: dev.jsudc.mobile
+name: mailbox-051
+tags: [mail]
+---
+- runFlow: common/launch.yaml
+- tapOn: { id: tab-mail }
+- extendedWaitUntil:
+    visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Ana" }
+    timeout: 60000
+- extendedWaitUntil:
+    visible: { id: row-count, text: "Showing 50\\+" }
+    timeout: 30000
+- assertNotVisible: { id: row-count-pending }
+- back
+- tapOn: { id: mail-folder-custom }
+- extendedWaitUntil:
+    visible: { id: row-count, text: "Showing 20" }
+    timeout: 30000
+- takeScreenshot: mail-count-short

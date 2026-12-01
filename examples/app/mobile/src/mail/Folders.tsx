@@ -54,6 +54,7 @@ export function Folders({
   return (
     <ScrollView
       testID="mail-folders"
+      accessibilityLabel={t("MAIL", "FOLDERS")}
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={styles.list}
     >
@@ -78,7 +79,6 @@ export function Folders({
               key={f.__meta.id}
               testID={`mail-folder-${role}`}
               accessibilityRole="button"
-              accessibilityLabel={unread > 0 ? `${name}, ${unread} ${t("MAIL", "UNREAD")}` : name}
               accessibilityState={{ selected: active }}
               onPress={() => onOpen(f)}
               style={({ pressed }) => [

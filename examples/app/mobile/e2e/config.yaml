@@ -17,6 +17,10 @@ executionOrder:
     - edit
     - row-actions
     - mail
+    - mailbox
+    # Before mailbox-050, which moves messages between folders.
+    - mailbox-051
+    - mailbox-050
     - kanban
     - tasks
     - calendar
@@ -31,5 +35,7 @@ executionOrder:
     - chart-sources
     - files
     - doc-source
+    - brand
+    - links
     # Changes companies' schema (the run reseeds once): last.
     - schema
