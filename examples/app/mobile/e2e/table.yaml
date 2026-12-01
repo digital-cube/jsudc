@@ -39,10 +39,12 @@ tags: [data-view, table]
 # The pinned columns hold while the rest scrolls sideways (recorded).
 - startRecording: table-pinned-scroll
 - swipe: { start: "85%, 55%", end: "15%, 55%", duration: 600 }
+# Until a value of the last column shows, not only its header's edge: a swipe that starts on a
+# row's cell (pressable since 9/19) gives up its touch slop and no longer overshoots to the end.
 - repeat:
     times: 10
     while:
-      notVisible: { id: sort-active }
+      notVisible: { id: "bool-(true|false)" }
     commands:
       - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
 - assertVisible: { id: th-pib }
