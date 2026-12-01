@@ -117,6 +117,7 @@ export function fakeServer(
   }: { changes?: ChangesMode; onMutate?: MutateHook } = {},
 ) {
   const calls: Call[] = [];
+  let inserted = 0;
   const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
   const encoder = new TextEncoder();
   const fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -154,7 +155,7 @@ export function fakeServer(
     // A host action (`udc.<name>`, or a bulk action's server path): recorded, answered with nothing.
     if (
       action.includes(".") ||
-      !["describe", "list", "read", "mutate", "mutate_many", "lookup"].includes(action)
+      !["describe", "list", "read", "mutate", "mutate_many", "lookup", "reindex"].includes(action)
     ) {
       return json(action, true, {});
     }
@@ -182,6 +183,31 @@ export function fakeServer(
       const row = target.rows.find((r) => r.__meta.id === body.id);
       if (!row) return json(action, false, { code: "not_found", message: "no such row" });
       return json(action, true, { row });
+    }
+    if (action === "mutate" && body.op === "insert") {
+      const row = {
+        ...(body.row as Record<string, unknown>),
+        __meta: { id: `new-${++inserted}`, version: 1 },
+      } as Row;
+      target.rows.push(row);
+      return json(action, true, { row });
+    }
+    if (action === "reindex") {
+      // Renumbers the scope's rows 100, 200, … in their order (the server's `reindex`).
+      const field = String(body.order_field ?? "order");
+      const scope = (body.scope ?? {}) as Record<string, unknown>;
+      const inScope = sortRows(
+        target.rows.filter((r) => Object.entries(scope).every(([k, v]) => r[k] === v)),
+        [{ field }],
+      );
+      inScope.forEach((r, i) => {
+        target.rows[target.rows.indexOf(r)] = {
+          ...r,
+          [field]: (i + 1) * 100,
+          __meta: { ...r.__meta, version: r.__meta.version + 1 },
+        } as Row;
+      });
+      return json(action, true, { updated: inScope.length });
     }
     if (action === "mutate" && body.op === "delete") {
       const at = target.rows.findIndex((r) => r.__meta.id === body.id);

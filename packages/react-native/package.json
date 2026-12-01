@@ -44,6 +44,10 @@
       "types": "./dist/table/index.d.ts",
       "default": "./dist/table/index.js"
     },
+    "./kanban": {
+      "types": "./dist/kanban/index.d.ts",
+      "default": "./dist/kanban/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"

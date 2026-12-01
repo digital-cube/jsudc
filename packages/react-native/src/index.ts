@@ -169,6 +169,7 @@ export {
   useRecordEditor,
   useRecordTitle,
 } from "./record/RecordSheet.js";
+export { AllRowsStatus } from "./renderers/AllRowsStatus.js";
 export {
   createRendererRegistry,
   type RendererDefinition,

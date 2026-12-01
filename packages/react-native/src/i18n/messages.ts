@@ -80,6 +80,30 @@ export const NATIVE_TERMS = {
   ALL: term("All", "Sve", "Alle", "Tutti"),
   ALL_COUNT: term("All {count}", "Svih {count}", "Alle {count}", "Tutti {count}"),
   SHOW_ACTIONS: term("Show actions", "Prikaži akcije", "Aktionen zeigen", "Mostra azioni"),
+  // The kanban (React Native 11/19).
+  MOVE_TO: term("Move to…", "Premesti u…", "Verschieben nach…", "Sposta in…"),
+  MOVE_COLUMN: term("Column", "Kolona", "Spalte", "Colonna"),
+  MOVE_POSITION: term("Position", "Pozicija", "Position", "Posizione"),
+  MOVE_TOP: term("Top", "Na vrh", "Ganz oben", "In cima"),
+  MOVE_BOTTOM: term("Bottom", "Na dno", "Ganz unten", "In fondo"),
+  MOVE_BEFORE: term("Before “{title}”", "Ispred „{title}”", "Vor „{title}“", "Prima di «{title}»"),
+  MOVE_HERE: term("Here now", "Trenutno ovde", "Liegt hier", "Si trova qui"),
+  MOVE_LEFT: term("Move left", "Pomeri levo", "Nach links", "Sposta a sinistra"),
+  MOVE_RIGHT: term("Move right", "Pomeri desno", "Nach rechts", "Sposta a destra"),
+  CARD_MENU: term("Card menu", "Meni kartice", "Kartenmenü", "Menu della scheda"),
+  KANBAN_PAGE: term(
+    "Column {n} of {count}",
+    "Kolona {n} od {count}",
+    "Spalte {n} von {count}",
+    "Colonna {n} di {count}",
+  ),
+  KANBAN_DRAG_HINT: term(
+    "Long-press to drag; the card menu moves it too",
+    "Dugo pritisnite za prevlačenje; meni kartice je takođe pomera",
+    "Lange drücken zum Ziehen; das Kartenmenü verschiebt sie auch",
+    "Tieni premuto per trascinare; anche il menu della scheda la sposta",
+  ),
+  SAVE: term("Save", "Sačuvaj", "Speichern", "Salva"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

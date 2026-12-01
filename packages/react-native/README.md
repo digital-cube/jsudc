@@ -274,6 +274,24 @@ detail, the map's card): `RecordFields` (the list), `FieldEditor` (one editor), 
 `RecordHost` and `useRowSurface` (open the sheet or the menu of a row), `useRowGestures` (the
 rules above, for a host renderer).
 
+### The kanban
+
+`@jsudc/react-native/kanban` draws a view's `kanban_options` as the web does, on a phone:
+
+```tsx
+import { kanbanRenderer } from "@jsudc/react-native/kanban";
+
+const renderers = createRendererRegistry(kanbanRenderer, tableRenderer, cardsRenderer);
+```
+
+The columns snap sideways at about 85 % of the width, the next one peeking (on a tablet as many
+of `min_width_px` dp as fit); the board switcher sits under the tabs and keeps the board in `board`.
+A card tap opens its read-only detail. To move a card, long-press it and drag: the drop slot shows
+where it lands, and resting at the screen's edge turns the board one column. "Move to…" in the
+card's "⋮" menu (and the card's accessibility action) does the same without a drag. Quick-add is at
+the foot of each column; "+ Add bucket" after the last; the column menu renames, moves left or
+right and deletes an empty column. `permissions.read_only` turns all of it off.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -293,7 +311,8 @@ and those two checks run the library's path, noting the fallback in `detail`.
 (theme generation and the drift test, storage, the smoke test, the registry, the import walk, the
 icon names, the chips' and the sort sheet's helpers) and **Jest with `jest-expo` and React Native
 Testing Library** for components (every kit primitive in light and dark, the provider and the
-platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards).
+platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards,
+the kanban: its gesture-to-plan wiring with the responder events of a real drag).
 
 ## Parity with `@jsudc/react`
 
@@ -348,7 +367,24 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
 | Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | differs: a row tap follows rules 1 to 5 (§5.2), a tap on an editable cell opens the record sheet on that field; the "⋮" column when the view's row actions are `menu` or `hover` or rule 3 or 4 takes the tap, `inline` buttons in the same pinned-right column; a checkbox column while selecting; a long-press starts selecting or opens the row menu. Not yet: the header menu and add-column (17/19) |
 | Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card tap follows rules 1 to 5 (toggle while selecting, activate, `row_link`, else the record sheet, which the web's cards do not have); the "⋮", the `inline` buttons or the selection checkbox in the corner; a swipe left shows the row's actions; a long-press starts selecting or opens the row menu (no folders yet) |
-| Renderers | Kanban | not yet |
+| Renderers | Kanban: columns from the bucket rows, the board's colour dot, `bucket_*` and `ticket_*` fields | differs: the columns snap sideways at about 85 % of the pane (the next one peeking), with a page indicator; the web lays them side by side and scrolls freely |
+| Renderers | Kanban: `buckets.min_width_px` | differs: read as dp on a tablet, where as many columns of at least that width as fit share the pane; a phone's column is 85 % of it |
+| Renderers | Kanban: `buckets.show_count`, `buckets.max_visible_tickets` ("Show N more") | done |
+| Renderers | Kanban: `buckets.show_add_ticket_button` (quick-add) | differs: at the foot of a column only (the web also has one at the top; "Move to… → Top" puts a card there); a title and the return key, a blank title adds nothing |
+| Renderers | Kanban: `board.extendable_with_buckets` ("+ Add bucket"), rename, delete when empty | differs: the slot after the last column; rename from the column menu (no double-click on the name) |
+| Renderers | Kanban: `board.buckets_sortable` | differs: a long-press on a column's header lifts it, or "Move left / right" in the column menu (no keyboard) |
+| Renderers | Kanban: `permissions.read_only` (and a source without `mutate`) | done (no add, no column menu, no drag, no "Move to…"; the card menu keeps "Details") |
+| Renderers | Kanban: `card.title_field`, `card.body_field`, `cards.title_lines`, `cards.body_lines` | done (`numberOfLines`) |
+| Renderers | Kanban: `card.priority_field`, `cards.show_priority_left_border` | differs: the tone is the left border and a pill with the value (the web draws a dot before the title) |
+| Renderers | Kanban: `card.tags_field`, `cards.tags_max_visible` | done (then "+N") |
+| Renderers | Kanban: `card.due_field` and overdue | differs: overdue is the danger tone and part of the accessibility label (no tooltip) |
+| Renderers | Kanban: `card.assignees_field` | differs: up to three initials then "+N"; the names are the accessibility label (no tooltip) |
+| Renderers | Kanban: `card.footer_fields`, `cards.density` | done |
+| Renderers | Kanban: drag and drop of cards | differs: a long-press lifts the card (a mouse drag on the web); the drop slot is a bar between the cards; resting at the screen's edge turns the board one column; a column does not scroll by itself while a card is held over its top or bottom. The plan, the reindex on a collision, the conflict toast and the own-slot no-op are the web's. "Move to…" in the card menu is the no-drag path (the web's keyboard move: Space, arrows, Space) |
+| Renderers | Kanban: card detail | differs: a read-only bottom sheet (the web's dialog), the same fields and names |
+| Renderers | Kanban: board switcher, `board`, a drill-down onto one board | differs: a button and a picker sheet under the tabs (the web's select in the toolbar) |
+| Renderers | Kanban: search, chips and the filter tree narrow the cards; the count | done (the footer counts the cards shown against the board's) |
+| Renderers | Kanban: the loading bar and the all-rows cap notice (`AllRowsStatus`) | done (exported from the root for the renderers after it) |
 | Renderers | Calendar | not yet |
 | Renderers | Tree | not yet |
 | Renderers | Map | not yet |

@@ -1,0 +1,363 @@
+// A kanban card on a phone (spec 2026-11-30 §5.4): the web's `KanbanCardBody` in native views —
+// the title and the body clamped to `title_lines` / `body_lines`, the priority's tone as the left
+// border (`show_priority_left_border`) and a pill, the tags up to `tags_max_visible` then "+N", the
+// due date (red once overdue), the assignees' initials (a `lookup_array` reads as its labels),
+// the footer fields, `density`. A tap opens the detail; a long-press lifts it for a drag; the "⋮"
+// in the corner opens the card menu ("Details", "Move to…").
+import {
+  type ColumnColor,
+  type KanbanOptions,
+  lookupOf,
+  type Row,
+  type SchemaDoc,
+} from "@jsudc/core";
+import {
+  avatarTone,
+  formatDate,
+  initials,
+  isOverdue,
+  priorityTone,
+  useLookupLabels,
+} from "@jsudc/react/headless";
+import { useI18n } from "@jsudc/react/i18n";
+import { CalendarDaysIcon, EllipsisVerticalIcon } from "lucide-react-native";
+import type { ReactNode } from "react";
+import {
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { toneFill } from "../cells/tone.js";
+import { useKitT } from "../i18n/useKitT.js";
+import { useNativeUiKit } from "../kit/context.js";
+import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+
+const MAX_AVATARS = 3;
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
+
+/** The card's priority tone, from its place in the field's enum (headless' `priorityTone`). */
+export function cardTone(row: Row, opts: KanbanOptions, schema: SchemaDoc): ColumnColor | null {
+  const f = opts.card.priority_field;
+  return f ? priorityTone(row[f], schema.fields[f]) : null;
+}
+
+export interface KanbanCardBodyProps {
+  row: Row;
+  opts: KanbanOptions;
+  schema: SchemaDoc;
+  /** Room on the right of the title for the "⋮" button. */
+  corner?: boolean;
+}
+
+/** What a card shows; the card in its column and the lifted copy under the finger both draw it. */
+export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProps) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const { t, intlLocale } = useI18n();
+  const { card, cards } = opts;
+  const sans = fontFamilyOf(theme, "sans");
+  const mono = fontFamilyOf(theme, "mono");
+  const title = String(row[card.title_field] ?? "");
+  const body = card.body_field ? row[card.body_field] : null;
+  const priority = card.priority_field ? row[card.priority_field] : null;
+  const tone = cardTone(row, opts, schema);
+  const tags = card.tags_field ? strings(row[card.tags_field]) : [];
+  const shownTags = tags.slice(0, cards.tags_max_visible);
+  const due = card.due_field ? row[card.due_field] : null;
+  const overdue = isOverdue(due);
+  const assigneesDef = card.assignees_field ? schema.fields[card.assignees_field] : undefined;
+  const assigneeLabels = useLookupLabels(
+    lookupOf(assigneesDef) ? assigneesDef : undefined,
+    card.assignees_field ? row[card.assignees_field] : undefined,
+    card.assignees_field,
+  );
+  const people = !card.assignees_field
+    ? []
+    : lookupOf(assigneesDef)
+      ? assigneeLabels
+      : strings(row[card.assignees_field]);
+  const footer = (card.footer_fields ?? [])
+    .map((f) => row[f])
+    .filter((v) => v !== null && v !== undefined && v !== "");
+  const compact = cards.density === "compact";
+  const pill = tone ? toneFill(theme, tone) : null;
+
+  return (
+    <View style={[styles.body, compact ? styles.bodyCompact : null]}>
+      <Text
+        testID="kanban-card-title"
+        numberOfLines={cards.title_lines}
+        style={[
+          styles.title,
+          { color: title ? c.foreground : c.mutedForeground, fontFamily: sans },
+          corner ? styles.titleCorner : null,
+        ]}
+      >
+        {title || "—"}
+      </Text>
+      {typeof body === "string" && body && cards.body_lines > 0 ? (
+        <Text
+          testID="kanban-card-body"
+          numberOfLines={cards.body_lines}
+          style={[styles.text, { color: c.mutedForeground, fontFamily: sans }]}
+        >
+          {body}
+        </Text>
+      ) : null}
+      {shownTags.length ? (
+        <View testID="kanban-card-tags" style={styles.wrap}>
+          {shownTags.map((tag) => (
+            <View
+              key={tag}
+              style={[styles.tag, { borderColor: c.border, backgroundColor: c.muted }]}
+            >
+              <Text style={[styles.small, { color: c.mutedForeground }]}>{tag}</Text>
+            </View>
+          ))}
+          {tags.length > shownTags.length ? (
+            <Text
+              testID="kanban-card-tags-more"
+              style={[styles.small, { color: c.mutedForeground }]}
+            >
+              +{tags.length - shownTags.length}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {pill || due || people.length || footer.length ? (
+        <View style={styles.foot}>
+          {pill && typeof priority === "string" ? (
+            <View
+              testID={`kanban-card-priority-${tone}`}
+              style={[styles.pill, { backgroundColor: pill.bg }]}
+            >
+              <Text style={[styles.pillText, { color: pill.fg }]}>{priority}</Text>
+            </View>
+          ) : null}
+          {footer.length ? (
+            <Text
+              testID="kanban-card-footer"
+              numberOfLines={1}
+              style={[styles.small, styles.footer, { color: c.mutedForeground, fontFamily: mono }]}
+            >
+              {footer.map(String).join(" · ")}
+            </Text>
+          ) : null}
+          {typeof due === "string" && due ? (
+            <View
+              testID={overdue ? "kanban-card-due-overdue" : "kanban-card-due"}
+              accessibilityLabel={
+                overdue
+                  ? `${formatDate(due, intlLocale)}, ${t("APP", "KANBAN_OVERDUE")}`
+                  : formatDate(due, intlLocale)
+              }
+              style={styles.due}
+            >
+              <CalendarDaysIcon size={12} color={overdue ? c.semDanger : c.mutedForeground} />
+              <Text
+                style={[
+                  styles.small,
+                  { color: overdue ? c.semDanger : c.mutedForeground },
+                  overdue ? styles.strong : null,
+                ]}
+              >
+                {formatDate(due, intlLocale)}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.flex} />
+          {people.length ? (
+            <View
+              testID="kanban-card-assignees"
+              accessibilityLabel={people.join(", ")}
+              style={styles.avatars}
+            >
+              {people.slice(0, MAX_AVATARS).map((name, i) => {
+                const fill = toneFill(theme, avatarTone(name));
+                return (
+                  <View
+                    key={name}
+                    style={[
+                      styles.avatar,
+                      { backgroundColor: fill.bg, borderColor: c.surface },
+                      i > 0 ? styles.overlap : null,
+                    ]}
+                  >
+                    <Text style={[styles.avatarText, { color: fill.fg }]}>{initials(name)}</Text>
+                  </View>
+                );
+              })}
+              {people.length > MAX_AVATARS ? (
+                <View
+                  style={[
+                    styles.avatar,
+                    styles.overlap,
+                    { backgroundColor: c.muted, borderColor: c.surface },
+                  ]}
+                >
+                  <Text style={[styles.avatarText, { color: c.mutedForeground }]}>
+                    +{people.length - MAX_AVATARS}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The card's frame: the surface, the border, the priority's left border. */
+export function useCardShell(tone: ColumnColor | null, opts: KanbanOptions) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const edge = opts.cards.show_priority_left_border && tone ? toneFill(theme, tone).fg : null;
+  return {
+    backgroundColor: c.surface,
+    borderColor: c.border,
+    borderRadius: theme.radius * 1.25,
+    ...(edge ? { borderLeftWidth: 3, borderLeftColor: edge } : {}),
+  };
+}
+
+export interface KanbanCardProps {
+  row: Row;
+  opts: KanbanOptions;
+  schema: SchemaDoc;
+  /** Drawn faded: it is the card being dragged. */
+  lifted: boolean;
+  onOpen: (row: Row) => void;
+  onMenu: (row: Row) => void;
+  /** A long-press lifts the card (absent when the board is read-only). */
+  onLift?: ((row: Row, e: GestureResponderEvent) => void) | undefined;
+  /** The finger left without the board taking the drag. */
+  onPressOut?: (() => void) | undefined;
+  /** "Move to…" for a screen reader (an accessibility action). */
+  onMoveTo?: ((row: Row) => void) | undefined;
+  /** Where the card is drawn in its column's content (the board finds drop slots by it). */
+  onLayout?: ((e: LayoutChangeEvent) => void) | undefined;
+  children?: ReactNode;
+}
+
+/** A card in its column: tap → detail, long-press → lift, "⋮" → the card menu. */
+export function KanbanCard(props: KanbanCardProps) {
+  const { row, opts, schema, lifted, onLift, onMoveTo } = props;
+  const { IconButton } = useNativeUiKit();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const kt = useKitT();
+  const shell = useCardShell(cardTone(row, opts, schema), opts);
+  const id = row.__meta.id;
+  const title = String(row[opts.card.title_field] ?? "");
+  return (
+    <View
+      testID={`kanban-card:${id}`}
+      onLayout={props.onLayout}
+      style={[styles.card, shell, lifted ? styles.lifted : null]}
+    >
+      <Pressable
+        testID="kanban-card-press"
+        accessibilityRole="button"
+        accessibilityLabel={title || "—"}
+        accessibilityHint={onLift ? kt("KANBAN_DRAG_HINT") : undefined}
+        {...(onMoveTo
+          ? {
+              accessibilityActions: [{ name: "move", label: kt("MOVE_TO") }],
+              onAccessibilityAction: (e) => {
+                if (e.nativeEvent.actionName === "move") onMoveTo(row);
+              },
+            }
+          : {})}
+        onPress={() => props.onOpen(row)}
+        {...(onLift ? { onLongPress: (e: GestureResponderEvent) => onLift(row, e) } : {})}
+        delayLongPress={300}
+        {...(props.onPressOut ? { onPressOut: props.onPressOut } : {})}
+        style={({ pressed }) => (pressed ? { backgroundColor: c.hover } : null)}
+      >
+        <KanbanCardBody row={row} opts={opts} schema={schema} corner />
+      </Pressable>
+      <View style={styles.corner}>
+        <IconButton
+          testID="kanban-card-menu"
+          icon={EllipsisVerticalIcon}
+          label={`${kt("CARD_MENU")}: ${title}`}
+          variant="ghost"
+          onPress={() => props.onMenu(row)}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** A quick-added card until the server row arrives. */
+export function PendingCard({ title }: { title: string }) {
+  const { Spinner } = useNativeUiKit();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  return (
+    <View
+      testID="kanban-pending-card"
+      style={[
+        styles.pending,
+        { borderColor: c.borderStrong, backgroundColor: c.surface, borderRadius: theme.radius },
+      ]}
+    >
+      <Spinner />
+      <Text numberOfLines={1} style={[styles.text, styles.flex, { color: c.mutedForeground }]}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, overflow: "hidden" },
+  lifted: { opacity: 0.35 },
+  body: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
+  bodyCompact: { paddingHorizontal: 10, paddingVertical: 7, gap: 4 },
+  title: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  titleCorner: { paddingRight: 32 },
+  text: { fontSize: 12.5, lineHeight: 18 },
+  small: { fontSize: 11.5 },
+  strong: { fontWeight: "600" },
+  wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 },
+  tag: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
+  foot: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 22 },
+  pill: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  pillText: { fontSize: 11.5, fontWeight: "600" },
+  footer: { flexShrink: 1, fontVariant: ["tabular-nums"] },
+  due: { flexDirection: "row", alignItems: "center", gap: 3 },
+  flex: { flex: 1 },
+  avatars: { flexDirection: "row" },
+  avatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  overlap: { marginLeft: -6 },
+  avatarText: { fontSize: 9, fontWeight: "700" },
+  corner: { position: "absolute", top: -2, right: -4 },
+  pending: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+});

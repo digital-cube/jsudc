@@ -10,6 +10,44 @@ release that ships it.
 
 ### Added
 
+The kanban renderer, `@jsudc/react-native/kanban` (React Native 11/19, TCKF59QTKC).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `kanbanRenderer` (`paging: false`, it loads its own rows) with `KanbanBoardSwitcher` as its
+  `toolbar`: "Board: <name> ▾" under the tabs opens a picker of the boards and writes `board`
+  into the view's URL state; a deep link's `board`, or a `row_link` drill-down's `f` naming one
+  board (`boardFromFilter`), opens on that board. The model is headless' and the web's
+  (`useKanbanBoard`, `bucketsOf`, `groupCards`, `cardsFilter`, `planDrop`, `persistOrder` with
+  `replanDrop`, `quickAddRow`, `newBucketRow`); the data view's search, chips and filter tree
+  narrow the cards and the footer counts them against the board's.
+- Columns snap sideways at about 85 % of the width so the next one peeks; on a tablet as many
+  columns of at least `min_width_px` (read as dp) as fit share the width (`boardLayout`). A page
+  indicator under the board; the count (`show_count`); "Show N more" past `max_visible_tickets`;
+  the bucket's colour as the header's dot.
+- Cards (`KanbanCardBody`): the title and the body clamped to `title_lines` / `body_lines`, the
+  priority's tone as the left border (`show_priority_left_border`) and as a pill, tags up to
+  `tags_max_visible` then "+N", the due date (red when overdue), the assignees' initials (a
+  `lookup_array` reads as its labels), the footer fields, `density`.
+- Drag: a long-press lifts a card; the board takes the touch (the responder system, as the row
+  swipe; the lists stop scrolling under the finger), draws the card under the finger and the drop
+  slot where it would land, and turns one column when the finger rests at the screen's edge. The
+  drop is optimistic; a collision reindexes the bucket and retries; a conflict is the web's toast;
+  a drop on the card's own slot sends nothing. A long-press on a column's header lifts the column
+  (`buckets_sortable`).
+- "Move to…" in the card's "⋮" menu, also the card's accessibility action: a column, then a
+  position (the top, before one of its cards, the bottom; the card's own slot reads "Here now").
+  The same plan a drop makes (`planCardMove`, `slotOfPosition`).
+- Quick-add at the foot of a column (`show_add_ticket_button`, the bottom: last + 100), "+ Add
+  bucket" after the last column (`extendable_with_buckets`), the column menu (Rename, Move left /
+  right with `buckets_sortable`, Delete when empty). `permissions.read_only`, or a source without
+  `capabilities.mutate`, turns every write off.
+- A card tap opens `CardDetailSheet`, read-only as the web's dialog: the title, the body, every
+  live field as the table draws it, the board and the bucket by their names.
+- `AllRowsStatus` (root): the web's loading bar and "Showing the first N of M" notice of a
+  renderer over `useUdcAllRows`; the kanban draws it above the board.
+- The arithmetic is exported for a host renderer: `boardLayout`, `columnAt`, `slotAt`, `slotY`,
+  `edgeDirection`, `pageOf`, `pageCount`, `planCardMove`, `planBucketMove`, `idsAfterDrop`.
+
 Selection and bulk actions, row actions, host actions and row activation (React Native 10/19,
 TCKDRFUCTY). **Experimental: it may change until `@jsudc/react-native` ships.**
 
