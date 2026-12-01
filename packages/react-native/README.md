@@ -397,6 +397,27 @@ screen opened again (after a restart too) applies it. The control states the con
 carry as its accessible summary (`chart-window-summary`: `ts between <from> and <to>` in the zone's
 offset).
 
+### The schema editor
+
+`@jsudc/react-native/schema-editor`. On the web the schema is edited from a kebab on each column
+header and a trailing "+"; on a phone the same operations have a screen of their own. `UdcDataView`
+opens it from "Fields" in its "⋯" menu when `capabilities.schema_edit` holds and the active
+renderer has `editMode` (the table), so a host needs nothing more than the data view.
+
+- `FieldsScreen`: the collection's fields in order with their type and flags (required, indexed,
+  pinned, system); "Add" at the end, add before / after, edit and delete from a field's "⋯"; a
+  soft-deleted field of this session stays listed struck through. The footer names the schema
+  version.
+- `FieldForm`: the add / edit form as a full-screen sheet, over the web's `fieldForm` helpers of
+  `@jsudc/react/headless` (name suggested from the EN label and locked on edit, type locked on
+  edit, EN and SR labels, length, min / max, enum values as a `TagInput`, required, index). The
+  inline problems are the web's; the server's refusal stays in the form.
+- `useFieldsEditor(collection, schema)`: headless' `useUdcSchema` plus the last schema an edit
+  answered (which still carries the soft-deleted fields), for a host screen of its own.
+
+Results are toasts with the web's words, and each edit refetches `describe` and the lists, so the
+view follows the new schema revision at once.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -570,7 +591,11 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Chart: a poll (`refresh_interval_ms`) | done (the window's instant moves with the poll, `useChartWindow`; the read-out goes with the old points) |
 | Around | Folders (`folder_options`: `path_field`, `kind_field`, `dir_value`, `label_field`) | differs: the breadcrumb row over the renderer scrolls sideways (kept at its end) and says the open folder to a screen reader (`folder-summary`); the label column (the table) and the title (cards) carry the folder, `..` or file icon. Tap rule 2: a tap on a folder row or card, `..` too, opens it (the web: a click on its name). The open folder is the `path eq` condition of `f`, as on the web, so search and chips apply inside it; it is also remembered per collection (`udc-folder:<collection>`, `rememberFolder`), so a screen opened again, after a restart too, opens it, and the root forgets it (the web keeps `f` in the URL, which a reload keeps) |
 | Around | File preview (`preview: true`) | differs: a tap on a file row opens a sheet titled with its path. The file is read from `GET /udc/files/blob` through the client's `fetch` with its headers and credentials (`UdcClient.getRaw`; the web's text preview uses a bare `fetch`, its image an `<img src>`); an image is drawn in place from its bytes (a data URI; an SVG through react-native-svg) at its natural size up to the sheet's width; text in a monospaced scroll view, one line per text; "too large" (HTTP 413) and "unavailable" (any other refusal, or a failed read) are told apart (the web tells them apart for text; an image that fails shows its broken `<img>`) |
-| Around | Schema editor | not yet |
+| Around | Schema editor: entry | differs: no column-header kebab and no trailing "+" (a phone has no room for them): "Fields" in the header's "⋯" menu, shown when `capabilities.schema_edit` and the active renderer has `editMode` (headless' `schemaEditable`, the web's rule) |
+| Around | Schema editor: the fields | differs: a screen of its own (`FieldsScreen`) lists the fields in order with their type and flags (required, indexed, pinned, system); "Add" at the end in its header, add before / after, edit and delete in each field's "⋯" menu (the web's column menu), a tap edits. A field deleted in this session stays listed struck through, flagged deleted (from the schema the delete answered; `describe` leaves deleted fields out, so after a restart it is gone from the list) |
+| Around | Schema editor: the form | differs: a full-screen sheet instead of a dialog, over the web's `fieldForm` helpers unchanged (`nameProblem` as the user types, `validateDraft` on submit, `draftToFieldDef`, `suggestName` from the EN label): the name and type locked on edit, the EN and SR labels, length, min / max, an enum's values as tags (a comma or return adds), required, index. Nothing is sent while the draft has a problem; the server's refusal is shown in the form, which stays open. The type is a picker sheet; the first problem scrolls the form to the top instead of focusing the field |
+| Around | Schema editor: delete | differs: the kit's confirmation dialog with the web's title and words ("The data is kept"); a refusal is a toast (the web keeps the dialog open with the message) |
+| Around | Schema editor: results | done (the web's toasts, "Column … added / saved / deleted"; each edit refetches `describe` and the lists, so the open view follows the new schema revision: a new field is in the table and the record sheet at once and can be filled there; labels typed in the form are read through i18n as on the web, `schemaLabelTerms`) |
 | Navigation | expo-router links and URL state | done (`@jsudc/react-native/expo-router`: `createExpoRouterLinks`, `href` `/udc/<collection>?<search>`, `navigate` a router push; `UdcExpoRouterUrlState` keeps a screen's state in its route parameters, written with `setParams`) |
 
 ## License

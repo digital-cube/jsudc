@@ -257,6 +257,36 @@ export const NATIVE_TERMS = {
     "Von {from} bis {to}",
     "Da {from} a {to}",
   ),
+  // The schema editor (React Native 17/19): the Fields screen. The form, the delete confirmation
+  // and the toasts say the web's words (section APP).
+  FIELDS: term("Fields", "Polja", "Felder", "Campi"),
+  FIELDS_TITLE: term("Fields · {title}", "Polja · {title}", "Felder · {title}", "Campi · {title}"),
+  FIELDS_ADD: term("Add", "Dodaj", "Hinzufügen", "Aggiungi"),
+  FIELDS_REVISION: term(
+    "Schema version {version} · changes apply to everyone",
+    "Verzija šeme {version} · izmene važe za sve",
+    "Schemaversion {version} · Änderungen gelten für alle",
+    "Versione dello schema {version} · le modifiche valgono per tutti",
+  ),
+  FIELDS_DELETED_NOTE: term(
+    "Deleted fields keep their data; they are listed here until the app restarts.",
+    "Obrisana polja čuvaju podatke; ovde su navedena do ponovnog pokretanja aplikacije.",
+    "Gelöschte Felder behalten ihre Daten; sie stehen hier bis zum Neustart der App.",
+    "I campi eliminati conservano i dati; sono elencati qui fino al riavvio dell'app.",
+  ),
+  FIELD_REQUIRED: term("required", "obavezno", "Pflicht", "obbligatorio"),
+  FIELD_INDEXED: term("indexed", "indeksirano", "indiziert", "indicizzato"),
+  FIELD_PINNED: term("pinned", "zakačeno", "fixiert", "bloccato"),
+  FIELD_SYSTEM: term("system", "sistemsko", "System", "sistema"),
+  FIELD_DELETED: term("deleted", "obrisano", "gelöscht", "eliminato"),
+  FIELD_NEW: term("new", "novo", "neu", "nuovo"),
+  FIELD_VALUE_ADD: term("Add value", "Dodaj vrednost", "Wert hinzufügen", "Aggiungi valore"),
+  FIELD_VALUE_REMOVE: term(
+    "Remove {value}",
+    "Ukloni {value}",
+    "{value} entfernen",
+    "Rimuovi {value}",
+  ),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

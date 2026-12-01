@@ -33,7 +33,9 @@
 // and items of the "⋯" menu (the `docTab` / `sourceTab` chrome flags), drawn instead of the
 // renderer, without the toolbar and the count.
 //
-// Not here yet: the Fields screen (17).
+// The schema editor (React Native 17/19): "Fields" in the "⋯" menu when the schema may be edited
+// (`capabilities.schema_edit` and the active renderer has `editMode`, headless' `schemaEditable`)
+// opens the Fields screen of `@jsudc/react-native/schema-editor`.
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
@@ -55,11 +57,12 @@ import {
   useUdcDescribe,
   useUrlStateAdapter,
 } from "@jsudc/react/headless";
-import { useI18n } from "@jsudc/react/i18n";
+import { schemaLabelTerms, useI18n } from "@jsudc/react/i18n";
 import {
   ArrowUpDownIcon,
   BookOpenIcon,
   CheckIcon,
+  Columns3Icon,
   EllipsisIcon,
   FileCode2Icon,
   InfinityIcon,
@@ -67,7 +70,7 @@ import {
   Rows3Icon,
   SearchXIcon,
 } from "lucide-react-native";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { resolveIcon, useIconRegistry } from "../icons/registry.js";
@@ -77,6 +80,7 @@ import type { MenuItem } from "../kit/types.js";
 import { RecordHost } from "../record/RecordHost.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { SwipeGroup } from "../rows/RowActionParts.js";
+import { FieldsScreen } from "../schema-editor/FieldsScreen.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { ChartWindowControl } from "./ChartWindowControl.js";
 import { rememberWindow, windowStorageKey } from "./chartWindow.js";
@@ -200,7 +204,7 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
   const { Chip, IconButton, Menu, Segmented, Skeleton } = kit;
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t, tMaybe, locale, intlLocale } = useI18n();
+  const { t, tMaybe, locale, intlLocale, setSectionTerms } = useI18n();
   const kt = useKitT();
   const toast = useToast();
   const icons = useIconRegistry();
@@ -227,8 +231,13 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
     notify,
   });
   const { view, live, state, entry, data, count } = m;
+  // Labels typed in the field form live in the schema (`fielddef.label`, EN and SR); the headers,
+  // the record sheet and every other label read them through i18n, as on the web.
+  useEffect(() => {
+    if (m.schema) setSectionTerms(m.section, schemaLabelTerms(m.schema));
+  }, [m.schema, m.section, setSectionTerms]);
   const liveDot = props.liveIndicator === false ? null : <LiveDot status={m.feed.status} />;
-  const [sheet, setSheet] = useState<null | "filters" | "sort" | "builder">(null);
+  const [sheet, setSheet] = useState<null | "filters" | "sort" | "builder" | "fields">(null);
   const [focusChip, setFocusChip] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const draftCount = useDraftFilter(props.filter, m);
@@ -269,6 +278,14 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
       label: tab.label,
       icon: state.tab === tab.name ? CheckIcon : source ? FileCode2Icon : BookOpenIcon,
       onPress: () => state.setTab(tab.name),
+    });
+  }
+  if (m.schemaEditable && m.schema) {
+    menuItems.push({
+      key: "fields",
+      label: kt("FIELDS"),
+      icon: Columns3Icon,
+      onPress: () => setSheet("fields"),
     });
   }
   menuItems.push({
@@ -611,6 +628,17 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
           onSort={m.onSort}
           onClear={() => state.setSort([])}
           label={m.fieldLabel}
+        />
+      ) : null}
+      {m.schemaEditable && m.schema ? (
+        <FieldsScreen
+          open={sheet === "fields"}
+          onClose={() => setSheet(null)}
+          collection={collection}
+          schema={m.schema}
+          columns={view?.columns ?? []}
+          title={m.title}
+          fieldLabel={m.fieldLabel}
         />
       ) : null}
       {view?.folder_options?.preview ? (

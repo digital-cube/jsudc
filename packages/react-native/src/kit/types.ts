@@ -57,6 +57,12 @@ export interface TextFieldProps extends Base {
   secureTextEntry?: boolean;
   multiline?: boolean;
   autoFocus?: boolean;
+  /** Default: the platform's (sentences). `none` for a name or a code. */
+  autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  /** Default: the platform's. `false` for a name or a code. */
+  autoCorrect?: boolean;
+  /** A monospaced value (a field name). */
+  mono?: boolean;
   editable?: boolean;
   /** A clear (×) button while the field holds text. */
   clearable?: boolean;

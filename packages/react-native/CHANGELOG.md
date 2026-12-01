@@ -10,6 +10,26 @@ release that ships it.
 
 ### Added
 
+The schema editor (React Native 17/19, TCKUDNKYH2).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `@jsudc/react-native/schema-editor`: `FieldsScreen` (the collection's fields in order with their
+  type and flags, required, indexed, pinned and system, a field soft-deleted in this session struck
+  through; "Add" at the end, add before / after, edit and delete from a field's "⋯"), `FieldForm`
+  (the add / edit form as a full-screen sheet over the web's `fieldForm` helpers: the name
+  suggested from the EN label, name and type locked on edit, EN and SR labels, length, min / max,
+  enum values as a `TagInput`, required, index; the inline problems before anything is sent, the
+  server's refusal in the form, which stays open), `useFieldsEditor` (headless' `useUdcSchema` and
+  the last schema an edit answered), and the model (`fieldRows`, `withDeletedFields`,
+  `positionNote`). A soft delete asks first with the web's words. Results are the web's toasts.
+- `UdcDataView`: "Fields" in the header's "⋯" menu when `capabilities.schema_edit` holds and the
+  active renderer has `editMode`; each edit refetches `describe` and the lists, so a new field is
+  in the table and the record sheet at once.
+- Kit: `TextField` takes `autoCapitalize`, `autoCorrect` and `mono`, and its error text has the
+  testID `<testID>-error`.
+- Tests: `schemaEditor.test.tsx` (the phone's schema.cy.ts over a fake server that edits the schema
+  as udc-ts does), `schemaEditorModel.test.ts`; the parity rows.
+
 Folders, the file preview, the Doc and Source tabs (React Native 16/19, TCKMUPDWPC).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 
@@ -402,6 +422,12 @@ Everything is **experimental: it may change until `@jsudc/react-native` ships.**
 - README with the parity table (every row `not yet`).
 
 [Unreleased]: https://github.com/digital-cube/jsudc/commits/HEAD/packages/react-native
+
+### Fixed
+
+- `UdcDataView` registers the schema's field labels (`fielddef.label`, EN and SR) as i18n terms,
+  as the web's does (`schemaLabelTerms`): a label typed in the field form, or set in a schema,
+  now names the column, the record sheet's field and every other label on the phone.
 
 ### Changed
 

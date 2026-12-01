@@ -4,8 +4,10 @@
 import {
   type DescribeResponse,
   evaluateFilter,
+  type FieldDef,
   type FilterNode,
   type Row,
+  type SchemaDoc,
   SchemaDocSchema,
   type SortKey,
   ViewConfigSchema,
@@ -55,6 +57,8 @@ export function describeOf(
     noTotal?: boolean;
     /** `capabilities.tree_reparent` (with `reindex`): the source answers `tree.reparent`. */
     treeReparent?: boolean;
+    /** `capabilities.schema_edit`: the source answers the three `schema.*` actions. */
+    schemaEdit?: boolean;
     source?: Record<string, unknown>;
   } = {},
 ): DescribeResponse {
@@ -67,6 +71,7 @@ export function describeOf(
       ...(extra.mutateMany ? { mutate_many: true } : {}),
       ...(extra.noTotal ? { total_count: false } : {}),
       ...(extra.treeReparent ? { tree_reparent: true, reindex: true } : {}),
+      ...(extra.schemaEdit ? { schema_edit: true } : {}),
     },
     schema: SchemaDocSchema.parse({ version: "v1", fields }),
     view: ViewConfigSchema.parse({
@@ -130,12 +135,71 @@ export type MutateHook = (req: {
   expected_version?: number;
 }) => { code: string; message: string; details?: unknown } | undefined;
 
+/**
+ * What a fake `schema.*` action answers instead of editing: an error, or nothing to edit. Asked
+ * after the fake's own checks (a name already taken, a deleted one too).
+ */
+export type SchemaHook = (
+  action: string,
+  body: Record<string, unknown>,
+) => { code: string; message: string; details?: unknown } | undefined;
+
+/**
+ * The server's schema edits over a fake collection: the stored schema keeps soft-deleted fields
+ * (flagged `deleted`) and is what an edit answers; `describe` serves the active fields and a
+ * default column for a new one, placed as `position` says (the server's `placeUnlisted`).
+ */
+function schemaEdit(target: FakeCollection, action: string, body: Record<string, unknown>) {
+  const d = target.describe as unknown as {
+    schema: SchemaDoc;
+    view: { columns: { field: string }[] };
+  };
+  const holder = target as { stored?: SchemaDoc };
+  if (!holder.stored) holder.stored = structuredClone(d.schema);
+  const stored = holder.stored;
+  const order = stored.field_order ?? Object.keys(stored.fields);
+  const name = String(body.name ?? body.field);
+  const bump = (doc: SchemaDoc) => `v${Number(String(doc.version).replace(/\D/g, "") || 1) + 1}`;
+  if (action === "schema.add_field") {
+    if (Object.hasOwn(stored.fields, name)) {
+      return { error: { code: "validation_error", message: `field ${name} already exists` } };
+    }
+    const pos = body.position as { where: string; anchor?: string };
+    const at = pos.where === "end" || !pos.anchor ? -1 : order.indexOf(pos.anchor);
+    const next = [...order];
+    next.splice(at < 0 ? next.length : pos.where === "before" ? at : at + 1, 0, name);
+    stored.fields[name] = body.fielddef as FieldDef;
+    stored.field_order = next;
+    const cols = d.view.columns;
+    const colAt = pos.anchor ? cols.findIndex((c) => c.field === pos.anchor) : -1;
+    const column = { field: name, width: 160, editable: true };
+    if (colAt < 0) cols.push(column);
+    else cols.splice(pos.where === "before" ? colAt : colAt + 1, 0, column);
+  } else if (action === "schema.update_field") {
+    stored.fields[name] = body.fielddef as FieldDef;
+  } else {
+    stored.fields[name] = { ...(stored.fields[name] as FieldDef), deleted: true };
+    d.view.columns = d.view.columns.filter((c) => c.field !== name);
+  }
+  stored.version = bump(stored);
+  const active = Object.fromEntries(
+    Object.entries(stored.fields).filter(([, def]) => def.deleted !== true),
+  );
+  d.schema = {
+    ...stored,
+    fields: active,
+    field_order: (stored.field_order ?? []).filter((f) => Object.hasOwn(active, f)),
+  };
+  return { schema: structuredClone(stored) };
+}
+
 export function fakeServer(
   collections: Record<string, FakeCollection>,
   {
     changes = "no-stream" as ChangesMode,
     onMutate,
-  }: { changes?: ChangesMode; onMutate?: MutateHook } = {},
+    onSchema,
+  }: { changes?: ChangesMode; onMutate?: MutateHook; onSchema?: SchemaHook } = {},
 ) {
   const calls: Call[] = [];
   let inserted = 0;
@@ -219,6 +283,17 @@ export function fakeServer(
       } as Row;
       target.rows[target.rows.findIndex((r) => r.__meta.id === body.id)] = next;
       return json(action, true, { row: next, updated: 1 });
+    }
+    if (action.startsWith("schema.")) {
+      const target = collections[String(body.collection)];
+      if (!target) return json(action, false, { code: "not_found", message: "no collection" });
+      if (!target.describe.capabilities.schema_edit) {
+        return json(action, false, { code: "unsupported_op", message: "schema_edit: false" });
+      }
+      const refused = onSchema?.(action, body);
+      if (refused) return json(action, false, refused);
+      const out = schemaEdit(target, action, body);
+      return "error" in out ? json(action, false, out.error) : json(action, true, out);
     }
     // A host action (`udc.<name>`, or a bulk action's server path): recorded, answered with nothing.
     if (

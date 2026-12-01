@@ -64,6 +64,10 @@
       "types": "./dist/chart/index.d.ts",
       "default": "./dist/chart/index.js"
     },
+    "./schema-editor": {
+      "types": "./dist/schema-editor/index.d.ts",
+      "default": "./dist/schema-editor/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"

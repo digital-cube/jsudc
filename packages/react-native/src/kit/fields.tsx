@@ -32,6 +32,9 @@ export function TextField({
   secureTextEntry,
   multiline,
   autoFocus,
+  autoCapitalize,
+  autoCorrect,
+  mono,
   editable = true,
   clearable,
   search,
@@ -79,6 +82,8 @@ export function TextField({
           secureTextEntry={secureTextEntry}
           multiline={multiline}
           autoFocus={autoFocus}
+          {...(autoCapitalize ? { autoCapitalize } : {})}
+          {...(autoCorrect === undefined ? {} : { autoCorrect, spellCheck: autoCorrect })}
           editable={editable}
           returnKeyType={search ? "search" : "done"}
           onSubmitEditing={onSubmitEditing}
@@ -87,7 +92,10 @@ export function TextField({
           style={[
             styles.input,
             multiline && styles.multiline,
-            { color: c.foreground, fontFamily: fontFamilyOf(theme, "sans") },
+            {
+              color: editable ? c.foreground : c.mutedForeground,
+              fontFamily: fontFamilyOf(theme, mono ? "mono" : "sans"),
+            },
           ]}
         />
         {clearable && value !== "" && editable ? (
@@ -102,7 +110,11 @@ export function TextField({
         ) : null}
       </View>
       {invalid ? (
-        <Text accessibilityRole="alert" style={[styles.error, { color: c.semDanger }]}>
+        <Text
+          accessibilityRole="alert"
+          {...(testID ? { testID: `${testID}-error` } : {})}
+          style={[styles.error, { color: c.semDanger }]}
+        >
           {error}
         </Text>
       ) : null}
