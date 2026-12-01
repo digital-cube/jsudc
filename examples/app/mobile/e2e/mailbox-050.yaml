@@ -143,6 +143,12 @@ tags: [mail, selection]
 - runScript:
     file: scripts/mailbox.js
     env: { STEP: newest }
+# "Move to…" above scrolled the Inbox down to its fourth message, and the list keeps its place:
+# back at its top, the new message is the first card.
+- scrollUntilVisible:
+    element: { id: card-title, text: "${output.newest}" }
+    direction: UP
+    timeout: 30000
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.newest}" }
     timeout: 30000

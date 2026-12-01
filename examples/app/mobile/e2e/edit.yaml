@@ -52,18 +52,19 @@ tags: [edit, record]
     timeout: 30000
 
 # A number field saves a number.
-# The employees column starts just right of the pinned PIB and name, its first ~20 dp showing
-# beside the pinned "⋮" (React Native 10/19), which covers the rest; Maestro taps the centre of a
-# cell's whole bounds, and that centre is under "⋮" (it opened the row menu, not the editor). One
-# slow drag of ~75 dp brings the centre into the open part. It drags the header: below the one
-# row there is nothing to drag, and a drag on the row would open its swipe tray.
-- swipe: { start: "62%, 37%", end: "44%, 37%", duration: 1500 }
-- waitForAnimationToEnd:
-    timeout: 3000
-- tapOn: { id: cell-employees, index: 0 }
+# Through the record sheet, opened from the name (a tap on an editable cell opening the sheet on
+# that field is the name's step above). The employees cell itself is no target on a phone: only
+# its first ~20 dp show beside the pinned "⋮" (React Native 10/19), Maestro taps the centre of its
+# whole bounds, under "⋮" (the row menu opened), and a drag of the narrow middle either misses it
+# or flings it under the pinned name.
+- tapOn: { id: cell-name, index: 0 }
 - extendedWaitUntil:
-    visible: { id: editor-employees }
+    visible: { id: record-sheet }
     timeout: 10000
+- scrollUntilVisible:
+    element: { id: editor-employees }
+    direction: DOWN
+- tapOn: { id: editor-employees }
 - eraseText: 20
 - inputText: "4321"
 - tapOn: { id: record-save }
