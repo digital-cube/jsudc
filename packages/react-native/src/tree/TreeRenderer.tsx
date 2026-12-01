@@ -77,6 +77,7 @@ import {
   FlatList,
   type FlatListProps,
   type GestureResponderEvent,
+  Keyboard,
   StyleSheet,
   Text,
   View,
@@ -667,6 +668,24 @@ function Tree({
     [],
   );
 
+  // --- a field that opens in the list stays in sight ------------------------------------------
+  // The reply composer and the rename field focus themselves; the keyboard then covers the lower
+  // half of the list. Their line is scrolled into the upper part, now and once the keyboard is up.
+  const editingKey = replyTo !== null ? `r:${replyTo}` : renaming !== null ? `n:${renaming}` : null;
+  useEffect(() => {
+    if (editingKey === null) return;
+    const reveal = () => {
+      const index = itemsRef.current.findIndex((i) => i.key === editingKey);
+      if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.2, animated: true });
+    };
+    const timer = setTimeout(reveal, 50);
+    const shown = Keyboard.addListener("keyboardDidShow", reveal);
+    return () => {
+      clearTimeout(timer);
+      shown.remove();
+    };
+  }, [editingKey]);
+
   // --- render ----------------------------------------------------------------------------------
   const rowCtx: TreeRowCtx = {
     opts,
@@ -779,6 +798,12 @@ function Tree({
               keyboardShouldPersistTaps="handled"
               scrollEnabled={lifted === null}
               scrollEventThrottle={32}
+              onScrollToIndexFailed={({ index, averageItemLength }) =>
+                listRef.current?.scrollToOffset({
+                  offset: Math.max(0, index * averageItemLength - 80),
+                  animated: true,
+                })
+              }
               onScroll={(e) => {
                 scrollY.current = e.nativeEvent.contentOffset.y;
               }}

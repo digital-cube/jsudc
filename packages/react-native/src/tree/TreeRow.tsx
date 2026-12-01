@@ -80,10 +80,7 @@ function Label({ text, term, color }: { text: string; term: string; color: strin
   const theme = useUdcTheme();
   const parts = highlightParts(text, term);
   return (
-    <Text
-      testID="tree-label"
-      style={[styles.label, { color, fontFamily: fontFamilyOf(theme, "sans") }]}
-    >
+    <Text style={[styles.label, { color, fontFamily: fontFamilyOf(theme, "sans") }]}>
       {parts.map((p) =>
         p.match ? (
           <Text
@@ -141,6 +138,9 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
   return (
     <View
       testID={`tree-node:${id}`}
+      // Kept in Android's accessibility tree with its parts under it (a plain View is flattened
+      // away and its chevron, count and "⋮" hang off the list): a node is addressable (§7.8).
+      importantForAccessibility="yes"
       accessibilityState={{ expanded: hasChildren ? open : undefined, busy: lifted }}
       style={[
         styles.node,
@@ -227,7 +227,8 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
           {ctx.renaming === id ? (
             <RenameField initial={label} onDone={(v) => ctx.rename(row, v)} />
           ) : (
-            <Text numberOfLines={3}>
+            // The testID on the outer text: a nested one is a span on Android, without an id.
+            <Text testID="tree-label" numberOfLines={3}>
               <Label text={label} term={ctx.term} color={c.foreground} />
               {typeof path === "string" && path ? (
                 <Text testID="tree-path" style={[styles.path, { color: c.mutedForeground }]}>
@@ -238,8 +239,10 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
           )}
         </View>
         {count > 0 ? (
-          <View testID="tree-count" style={[styles.count, { backgroundColor: c.muted }]}>
-            <Text style={[styles.countText, { color: c.mutedForeground }]}>{count}</Text>
+          <View style={[styles.count, { backgroundColor: c.muted }]}>
+            <Text testID="tree-count" style={[styles.countText, { color: c.mutedForeground }]}>
+              {count}
+            </Text>
           </View>
         ) : null}
       </Pressable>

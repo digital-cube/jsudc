@@ -11,6 +11,7 @@
 // all / collapse all; the line's avatar, icon, count and `row_color`.
 import type { Row } from "@jsudc/core";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { FlatList } from "react-native";
 import { UdcDataView } from "../../src";
 import { createRendererRegistry } from "../../src/renderers/types";
 import { tableRenderer } from "../../src/table";
@@ -319,9 +320,17 @@ describe("comments: a loaded tree", () => {
     const s = commentsServer();
     await open(s, "comments");
     await waitFor(() => expect(ids()).toHaveLength(7));
+    const scrolled = jest.spyOn(FlatList.prototype, "scrollToIndex").mockImplementation(() => {});
     await menu("c2", "reply");
-    // The composer opens under the comment, before its replies.
+    // The composer opens under the comment, before its replies, and is scrolled into sight (the
+    // keyboard covers the lower half of the list).
     expect(screen.getByTestId("tree-reply")).toBeTruthy();
+    await waitFor(() =>
+      expect(scrolled).toHaveBeenCalledWith(
+        expect.objectContaining({ index: 2, viewPosition: 0.2 }),
+      ),
+    );
+    scrolled.mockRestore();
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("tree-reply-input"), "Odgovor sa telefona");
     });
