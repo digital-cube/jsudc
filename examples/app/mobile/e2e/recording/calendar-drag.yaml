@@ -30,9 +30,15 @@ env:
     timeout: 10000
 - tapOn: { id: cal-tz-search }
 - inputText: "Belgrade"
-# One match, right under the field: no hideKeyboard (without a keyboard up it is Back, which closes
-# the picker).
+# One match, right under the field. No hideKeyboard: without a keyboard up it is Back, which
+# closes the picker (TCKTFNUT5Y stage run 3). With the keyboard up the first tap can go to its
+# dismissal instead (run 1): tap again while the picker is still open.
 - tapOn: { id: "cal-tz-option-Europe/Belgrade" }
+- runFlow:
+    when:
+      visible: { id: cal-tz-search }
+    commands:
+      - tapOn: { id: "cal-tz-option-Europe/Belgrade" }
 - extendedWaitUntil:
     visible: { id: "cal-event:${output.id}", text: ".*8:00.AM – 8:30.AM" }
     timeout: 30000

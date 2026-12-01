@@ -87,9 +87,11 @@ if (STEP === "seed") {
 
 if (STEP === "check") {
   // The screen draws a drop before the server has it (optimistic): read again until it is there,
-  // a few seconds at most.
+  // ten seconds at most (60 reads back to back were under a second, shorter than a resize's write
+  // takes to land after a move on the software-GPU emulator).
   let row = read(ID);
-  for (let i = 0; i < 60 && (row.start !== START || row.end !== END); i++) row = read(ID);
+  const until = Date.now() + 10000;
+  while ((row.start !== START || row.end !== END) && Date.now() < until) row = read(ID);
   expect("start", row.start, START);
   expect("end", row.end, END);
   if (typeof ROOM !== "undefined" && ROOM) expect("room", row.room, ROOM);
