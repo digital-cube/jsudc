@@ -46,4 +46,9 @@ tags: [settings]
     direction: DOWN
 - takeScreenshot: gallery-bottom
 - back
+# Back from the gallery, Settings is still scrolled to its bottom (Device); the theme row is
+# above the fold since the Brand and Time zone sections were added.
+- scrollUntilVisible:
+    element: { id: scheme-system }
+    direction: UP
 - tapOn: { id: scheme-system }

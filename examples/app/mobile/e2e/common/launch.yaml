@@ -11,10 +11,28 @@ appId: dev.jsudc.mobile
 - runFlow:
     file: dismiss.yaml
 # On the first launch after a cleared state the dev client opens its menu over the app once the
-# bundle has loaded; it hides the tab bar from Maestro until it is closed.
+# bundle has loaded; it hides the tab bar from Maestro until it is closed. The menu may already
+# have come and gone in the dismiss above (a bundle Metro has cached loads in seconds), so wait
+# for the tabs, closing the menu (or an ANR dialog) whenever it shows, instead of waiting for a
+# menu that will not come again: that wait cost 240 s on every flow after the first.
+# The first bundle can take minutes: up to 80 rounds of at most 3 s plus the dismiss.
+- repeat:
+    times: 80
+    while:
+      notVisible:
+        id: tab-browse
+    commands:
+      - runFlow:
+          file: dismiss.yaml
+      - extendedWaitUntil:
+          visible:
+            id: tab-browse
+          timeout: 3000
+          optional: true
+# The menu can open just after the tabs have drawn: a short look for it before the flow starts.
 - extendedWaitUntil:
     visible: "Toggle performance monitor"
-    timeout: 240000
+    timeout: 4000
     optional: true
 - runFlow:
     file: dismiss.yaml
