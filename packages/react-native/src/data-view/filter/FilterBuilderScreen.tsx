@@ -53,6 +53,7 @@ import {
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -67,6 +68,7 @@ import { useKitT } from "../../i18n/useKitT.js";
 import { useNativeUiKit } from "../../kit/context.js";
 import { isoText, parseIsoText } from "../../kit/pickers.js";
 import { type MenuItem, MIN_TOUCH } from "../../kit/types.js";
+import { useScreenInsets } from "../../platform/insets.js";
 import { fontFamilyOf, useUdcTheme } from "../../theme/theme.js";
 import { FilterTextMode, SuggestionChips, useSuggestions } from "./FilterTextMode.js";
 import {
@@ -465,7 +467,11 @@ function GroupBody({
   return (
     <View style={styles.members}>
       {isRoot && g.children.length === 0 ? (
-        <Text testID="fb-empty" style={[styles.empty, { color: c.mutedForeground }]}>
+        <Text
+          testID="fb-empty"
+          accessibilityLabel={t("APP", "FILTER_EMPTY")}
+          style={[styles.empty, { color: c.mutedForeground }]}
+        >
           {t("APP", "FILTER_EMPTY")}
         </Text>
       ) : null}
@@ -557,8 +563,22 @@ export function FilterBuilderScreen({
   const [place, setPlace] = useState({ caret: 0, tick: 0 });
   const [highlight, setHighlight] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
+  // While the keyboard is up in the text mode, the sentence steps aside for the text and its
+  // error (the text says the same).
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboard(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   // The body's measured width; the window's until it is measured.
   const win = useWindowDimensions();
+  // A page sheet on iOS sits below the status bar by itself; Android draws edge to edge.
+  const insets = useScreenInsets();
+  const top = Platform.OS === "ios" ? 0 : insets.top;
   const [measured, setWidth] = useState(0);
   const width = measured || win.width;
   const name = useCallback((f: string) => fieldName(f, fields, fieldLabel), [fields, fieldLabel]);
@@ -682,31 +702,52 @@ export function FilterBuilderScreen({
     );
   }
 
+  // Sibling texts, not nested ones: a nested text's test id does not reach the platform.
+  const counted = counting && matches?.count != null;
+  const matchText = counted
+    ? matches.total != null
+      ? t("APP", "FILTER_MATCH_COUNT", {
+          count: fmt(matches.count as number),
+          total: fmt(matches.total),
+        })
+      : t("APP", "FILTER_MATCH_COUNT_ONLY", { count: fmt(matches.count as number) })
+    : "";
+  const unfinishedText = unfinished
+    ? t("APP", unfinished === 1 ? "FILTER_UNFINISHED_ONE" : "FILTER_UNFINISHED_MANY", {
+        n: unfinished,
+      })
+    : "";
+  // Sibling texts with labels: on Android a text's test id reaches the platform only so.
+  const brokenText = t("APP", "FILTER_TEXT_BROKEN");
   const status = broken ? (
-    <Text testID="fb-broken" style={[styles.status, { color: c.semWarning }]}>
-      {t("APP", "FILTER_TEXT_BROKEN")}
+    <Text
+      testID="fb-broken"
+      accessibilityLabel={brokenText}
+      style={[styles.status, { color: c.semWarning }]}
+    >
+      {brokenText}
     </Text>
   ) : (
-    <Text style={[styles.status, { color: c.mutedForeground }]}>
-      {counting && matches?.count != null ? (
-        <Text testID="fb-match-count">
-          {matches.total != null
-            ? t("APP", "FILTER_MATCH_COUNT", {
-                count: fmt(matches.count),
-                total: fmt(matches.total),
-              })
-            : t("APP", "FILTER_MATCH_COUNT_ONLY", { count: fmt(matches.count) })}
+    <>
+      {counted ? (
+        <Text
+          testID="fb-match-count"
+          accessibilityLabel={matchText}
+          style={[styles.status, { color: c.mutedForeground }]}
+        >
+          {unfinished ? `${matchText} ·` : matchText}
         </Text>
       ) : null}
-      {counting && matches?.count != null && unfinished ? " · " : null}
       {unfinished ? (
-        <Text testID="fb-unfinished" style={{ color: c.semWarning }}>
-          {t("APP", unfinished === 1 ? "FILTER_UNFINISHED_ONE" : "FILTER_UNFINISHED_MANY", {
-            n: unfinished,
-          })}
+        <Text
+          testID="fb-unfinished"
+          accessibilityLabel={unfinishedText}
+          style={[styles.status, { color: c.semWarning }]}
+        >
+          {unfinishedText}
         </Text>
       ) : null}
-    </Text>
+    </>
   );
 
   return (
@@ -720,7 +761,7 @@ export function FilterBuilderScreen({
         behavior="padding"
         style={[styles.screen, { backgroundColor: c.background }]}
       >
-        <View testID="fb-screen" style={styles.screen}>
+        <View testID="fb-screen" style={[styles.screen, { paddingTop: top }]}>
           <View style={[styles.header, { borderBottomColor: c.border }]}>
             <View style={styles.headerSide}>
               <Button testID="fb-cancel" variant="ghost" label={kt("CANCEL")} onPress={onClose} />
@@ -749,7 +790,11 @@ export function FilterBuilderScreen({
                 ]}
               />
               {broken ? (
-                <Text testID="fb-fix-first" style={[styles.fixFirst, { color: c.semWarning }]}>
+                <Text
+                  testID="fb-fix-first"
+                  accessibilityLabel={t("APP", "FILTER_TEXT_FIX_FIRST")}
+                  style={[styles.fixFirst, { color: c.semWarning }]}
+                >
                   {t("APP", "FILTER_TEXT_FIX_FIRST")}
                 </Text>
               ) : null}
@@ -775,23 +820,36 @@ export function FilterBuilderScreen({
             )}
           </ScrollView>
           {on === "text" ? <SuggestionChips items={sugg.items} onTake={take} /> : null}
-          <View style={[styles.footer, { borderTopColor: c.border, backgroundColor: c.surface }]}>
-            <ScrollView style={styles.reads} testID="fb-reads">
-              <Text style={[styles.readsAs, { color: c.mutedForeground }]}>
-                {t("APP", "FILTER_READS_AS").toLocaleUpperCase()}
-              </Text>
-              <Text
-                testID="fb-reads-expr"
-                style={[styles.sentence, { color: c.foreground, opacity: broken ? 0.45 : 1 }]}
-              >
-                {saysSomething(draft, words) ? (
-                  <WordTokens list={tokens} keywords highlight={highlight} />
-                ) : (
-                  <Text style={{ color: c.mutedForeground }}>{t("APP", "FILTER_EVERY_ROW")}</Text>
-                )}
-              </Text>
-            </ScrollView>
-            <View testID="fb-status">{status}</View>
+          <View
+            style={[
+              styles.footer,
+              {
+                borderTopColor: c.border,
+                backgroundColor: c.surface,
+                paddingBottom: 12 + insets.bottom,
+              },
+            ]}
+          >
+            {on === "text" && keyboard ? null : (
+              <ScrollView style={styles.reads} testID="fb-reads">
+                <Text style={[styles.readsAs, { color: c.mutedForeground }]}>
+                  {t("APP", "FILTER_READS_AS").toLocaleUpperCase()}
+                </Text>
+                <Text
+                  testID="fb-reads-expr"
+                  style={[styles.sentence, { color: c.foreground, opacity: broken ? 0.45 : 1 }]}
+                >
+                  {saysSomething(draft, words) ? (
+                    <WordTokens list={tokens} keywords highlight={highlight} />
+                  ) : (
+                    <Text style={{ color: c.mutedForeground }}>{t("APP", "FILTER_EVERY_ROW")}</Text>
+                  )}
+                </Text>
+              </ScrollView>
+            )}
+            <View testID="fb-status" style={styles.statusRow}>
+              {status}
+            </View>
             <View style={styles.buttons}>
               <View style={styles.grow}>
                 <Button
@@ -875,5 +933,6 @@ const styles = StyleSheet.create({
   readsAs: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6 },
   sentence: { fontSize: 14, lineHeight: 22 },
   status: { fontSize: 13 },
+  statusRow: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
   buttons: { flexDirection: "row", gap: 8 },
 });

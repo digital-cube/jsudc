@@ -95,6 +95,7 @@ export function FilterTextMode({
         <View
           testID="fb-text-error"
           accessibilityRole="alert"
+          accessibilityLabel={`${filterTextMessage(t, err)} · ${t("APP", "FILTER_POSITION", { n: err.pos + 1 })}`}
           style={[styles.error, { backgroundColor: c.semDangerBg, borderRadius: theme.radius }]}
         >
           <Text style={{ color: c.semDanger, fontSize: 14 }}>

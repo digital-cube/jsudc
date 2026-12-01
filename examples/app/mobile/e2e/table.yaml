@@ -8,7 +8,8 @@
 # false"); the SR locale changes the headers (table.cy "locale switch to sr"); the pinned columns
 # hold while the rest scrolls sideways; flights, files, metrics, menu and mail_messages as tables;
 # the 5,000-row Newsletters folder and the metrics table scrolled fast (recorded).
-# Not here: the filter builder (8/19), pages mode and infinite loading (cards.yaml covers the
+# Since 8/19 also table.cy "filter builder: employees between 100 and 200".
+# Not here: pages mode and infinite loading (cards.yaml covers the
 # shell's paging, the same for every tab), German/Italian chrome and dark mode (cards.yaml), "/"
 # (cards.yaml), keyboard titles.
 appId: dev.jsudc.mobile
@@ -135,6 +136,56 @@ tags: [data-view, table]
 - tapOn: { id: tab-table }
 - assertVisible: { id: chip-active, text: "Active: No" }
 - tapOn: { id: chip-active-remove }
+- extendedWaitUntil:
+    visible: "Showing 50 of 200"
+    timeout: 15000
+
+# The filter builder: employees between 100 and 200 narrows the table to the server's count, is
+# one pill, stays applied across the tabs, and the builder opens on it again (table.cy "filter
+# builder: employees between 100 and 200 is encoded in ?f= and survives a reload"; the phone has
+# no reload: the f parameter lives in the route, the builder reopens from it).
+- runScript:
+    file: scripts/total.js
+    env:
+      COLLECTION: companies
+      FILTER: '{"and":[{"field":"employees","op":"between","value":[100,200]}]}'
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-advanced }
+- extendedWaitUntil:
+    visible: { id: fb-screen }
+    timeout: 10000
+# Since 0.11.0 an empty filter opens as an empty group, not with one blank row.
+- assertVisible: { id: fb-empty }
+- assertNotVisible: { id: fb-row-0 }
+- tapOn: { id: fb-add }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 0, WHICH: field, VALUE: employees } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 0, WHICH: op, VALUE: between } }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-0, TEXT: "100" } }
+- assertVisible: { id: fb-unfinished }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value2-0, TEXT: "200" } }
+- extendedWaitUntil:
+    visible: { id: fb-match-count, text: "${output.total} of 200 rows match" }
+    timeout: 10000
+- takeScreenshot: companies-builder-between
+- tapOn: { id: fb-apply }
+- extendedWaitUntil:
+    visible: "Showing ${output.shown} of ${output.total}"
+    timeout: 15000
+- assertVisible: { id: fb-pill-text-0, text: "Employees between 100 and 200" }
+- assertVisible: { id: filters-chip, text: "Filters · 1" }
+- takeScreenshot: companies-table-between
+- tapOn: { id: tab-cards }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- tapOn: { id: tab-table }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-advanced }
+- assertVisible: { id: fb-op-0, text: ".*between" }
+- assertVisible: { id: fb-value-0, text: "100" }
+- assertVisible: { id: fb-value2-0, text: "200" }
+- tapOn: { id: fb-cancel }
+- assertVisible: "Showing ${output.shown} of ${output.total}"
+- tapOn: { id: fb-pill-remove-0 }
 - extendedWaitUntil:
     visible: "Showing 50 of 200"
     timeout: 15000

@@ -344,6 +344,18 @@ function DataViewBody(props: UdcDataViewProps) {
                 contentContainerStyle={styles.chips}
                 testID="chips-row"
               >
+                {chipsOn || builderOn ? (
+                  <Chip
+                    testID="filters-chip"
+                    icon={ListFilterIcon}
+                    label={filterCount ? `${kt("FILTERS")} · ${filterCount}` : kt("FILTERS")}
+                    selected={treeCount > 0}
+                    onPress={() => {
+                      setFocusChip(null);
+                      setSheet(chipsOn ? "filters" : "builder");
+                    }}
+                  />
+                ) : null}
                 {chipsOn
                   ? applied.map(({ cfg, value }) => (
                       <AppliedChip
@@ -373,18 +385,6 @@ function DataViewBody(props: UdcDataViewProps) {
                     schema={m.schema}
                     onReveal={(text) => toast.show({ message: text, tone: "muted" })}
                     {...(builderOn ? { onPress: () => setSheet("builder") } : {})}
-                  />
-                ) : null}
-                {chipsOn || builderOn ? (
-                  <Chip
-                    testID="filters-chip"
-                    icon={ListFilterIcon}
-                    label={filterCount ? `${kt("FILTERS")} · ${filterCount}` : kt("FILTERS")}
-                    selected={treeCount > 0}
-                    onPress={() => {
-                      setFocusChip(null);
-                      setSheet(chipsOn ? "filters" : "builder");
-                    }}
                   />
                 ) : null}
                 {sortCols.length > 0 ? (

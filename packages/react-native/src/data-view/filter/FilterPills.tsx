@@ -68,6 +68,7 @@ export function FilterPills({
           {i > 0 && root.mode === "or" ? (
             <Text
               testID="fb-pill-or"
+              accessibilityLabel={t("APP", "OR")}
               style={[
                 styles.or,
                 { color: theme.colors.semWarning, fontFamily: fontFamilyOf(theme, "sans") },

@@ -1,0 +1,155 @@
+# The phone's filter builder (React Native 8/19; the web's FilterBuilder of pull request #10,
+# table.cy.ts "filter builder" and the builder's component tests): on mail_messages the tree
+#   { and: [a, { or: [b, c, { and: [d, e] }] }, { not: { or: [f, g] } }] }
+# is built by touch from an empty builder, applied, drawn as three pills (a group in its
+# parentheses, a negated group apart), and read back by the text mode as the text core's
+# formatFilterText writes for it. In the text mode a broken expression disables Apply and the
+# switch to Builder and leaves the applied filter; a suggestion chip inserts its token. A pill's
+# × removes its member.
+# Not here: the employees between 100 and 200 on companies (table.yaml); four levels on a
+# 360 dp screen and the pills in dark mode (screenshots attached to the ticket, taken with
+# `adb shell wm density`); keyboard titles (Tab, Ctrl+Enter) have no phone equivalent.
+appId: dev.jsudc.mobile
+name: filters
+tags: [data-view, filters]
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: DATABASE, NAME: mail_messages }
+
+# The quick-filter sheet's Advanced opens the builder: an empty group.
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-advanced }
+- extendedWaitUntil:
+    visible: { id: fb-screen }
+    timeout: 10000
+- assertVisible: { id: fb-empty }
+- assertVisible: { id: fb-mode-builder, selected: true }
+
+# a: New (seen) is No.
+- tapOn: { id: fb-add }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 0, WHICH: field, VALUE: seen } }
+- assertNotVisible: { id: fb-op-0 }
+- tapOn: { id: fb-value-0-no }
+
+# ( b or c or ( d and e ) ): a new group takes the other connective, "any".
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-group } }
+- assertVisible: { id: fb-group-0-any, selected: true }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 1, WHICH: field, VALUE: subject } }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-1, TEXT: invoice } }
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-0 } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 2, WHICH: field, VALUE: sender_name } }
+- assertVisible: { id: fb-unfinished }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-2, TEXT: bank } }
+- assertNotVisible: { id: fb-unfinished }
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-group-0 } }
+- assertVisible: { id: fb-group-1-all, selected: true }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 3, WHICH: field, VALUE: size_bytes } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 3, WHICH: op, VALUE: gt } }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-3, TEXT: "1000" } }
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-1 } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 4, WHICH: field, VALUE: sender_email } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 4, WHICH: op, VALUE: ends_with } }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-4, TEXT: .example } }
+
+# not ( f or g ), g with the negated operator "does not contain".
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-group } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 5, WHICH: field, VALUE: folder_name } }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-5, TEXT: News } }
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-group-2-not } }
+- runFlow: { file: common/fb-tap.yaml, env: { ID: fb-add-2 } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 6, WHICH: field, VALUE: subject } }
+- runFlow: { file: common/fb-pick.yaml, env: { N: 6, WHICH: op, VALUE: "!contains" } }
+- assertVisible: { id: fb-op-6, text: ".*does not contain" }
+- runFlow: { file: common/fb-type.yaml, env: { ID: fb-value-6, TEXT: spam } }
+- assertNotVisible: { id: fb-unfinished }
+- takeScreenshot: mail-builder-built
+# Tapping the negated group lights its part of the sentence (a nested text: seen on the
+# screenshot; the component test asserts which part).
+- tapOn: { id: fb-group-2-head, point: "82%, 50%" }
+- assertVisible: { id: fb-group-2-not, selected: true }
+- takeScreenshot: mail-builder-pointed
+- tapOn: { id: fb-apply }
+- assertNotVisible: { id: fb-screen }
+
+# Three pills: a condition, a group in its parentheses, a negated group.
+- extendedWaitUntil:
+    visible: { id: fb-pill-text-0, text: "New is No" }
+    timeout: 15000
+- assertVisible: { id: filters-chip, text: "Filters · 3" }
+- assertVisible: { id: "fb-pill-text-1", text: "\\(Subject contains “invoice” or From contains “bank” or \\(Size.*" }
+- takeScreenshot: mail-pills
+# The chips row scrolls sideways.
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: fb-pill-text-2 }
+    commands:
+      - swipe: { from: { id: chips-row }, direction: LEFT, duration: 600 }
+- assertVisible: { id: "fb-pill-text-2", text: "not \\(Folder contains “News” or Subject does not contain “spam”\\)" }
+- assertNotVisible: "Custom filter"
+- takeScreenshot: mail-pills-negated
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: filters-chip }
+    commands:
+      - swipe: { from: { id: chips-row }, direction: RIGHT, duration: 600 }
+
+# The text mode reads the applied tree as core writes it.
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-advanced }
+- tapOn: { id: fb-mode-text }
+- assertVisible:
+    id: fb-text
+    text: 'not seen and \(subject contains "invoice" or sender_name contains "bank" or \(size_bytes > 1000 and sender_email ends with "\.example"\)\) and not \(folder_name contains "News" or subject not contains "spam"\)'
+- takeScreenshot: mail-text
+
+# A broken expression: the message and its place; Apply and Builder off; nothing changes.
+# (The tap lands right of the last line: the caret goes to the end.)
+- tapOn: { id: fb-text, point: "96%, 92%" }
+- inputText: " or"
+- assertVisible: { id: fb-text-error }
+- assertVisible: { id: fb-apply, enabled: false }
+- assertVisible: { id: fb-mode-builder, enabled: false }
+- assertVisible: { id: fb-fix-first }
+- takeScreenshot: mail-text-error
+- hideKeyboard
+- tapOn: { id: fb-mode-builder }
+- assertVisible: { id: fb-text }
+- tapOn: { id: fb-cancel }
+- assertVisible: { id: filters-chip, text: "Filters · 3" }
+- assertVisible: { id: fb-pill-text-0, text: "New is No" }
+
+# A suggestion chip inserts its token: an empty text offers the fields first.
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-advanced }
+- assertVisible: { id: fb-mode-text, selected: true }
+- tapOn: { id: fb-clear }
+- tapOn: { id: fb-text }
+- tapOn: { id: fb-sugg-0 }
+- assertVisible: { id: fb-text, text: "folder_id " }
+- assertVisible: { id: fb-sugg-0 }
+- takeScreenshot: mail-text-suggestions
+- hideKeyboard
+- tapOn: { id: fb-cancel }
+
+# A pill's × removes its member: the "any" group goes, two remain.
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: fb-pill-remove-1 }
+    commands:
+      - swipe: { from: { id: chips-row }, direction: LEFT, duration: 600 }
+- tapOn: { id: fb-pill-remove-1 }
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: filters-chip }
+    commands:
+      - swipe: { from: { id: chips-row }, direction: RIGHT, duration: 600 }
+- extendedWaitUntil:
+    visible: { id: filters-chip, text: "Filters · 2" }
+    timeout: 15000
+- back

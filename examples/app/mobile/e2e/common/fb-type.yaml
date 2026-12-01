@@ -1,0 +1,10 @@
+# The filter builder: ${TEXT} typed into the input of id ${ID}, the keyboard closed after.
+appId: dev.jsudc.mobile
+---
+- scrollUntilVisible:
+    element: { id: "${ID}" }
+    direction: DOWN
+    centerElement: true
+- tapOn: { id: "${ID}" }
+- inputText: "${TEXT}"
+- hideKeyboard

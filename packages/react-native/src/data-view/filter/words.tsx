@@ -84,7 +84,7 @@ export function WordTokens({
       <Text
         key={`g-${f.id}-${top().children.length}`}
         testID={highlight === f.id ? "fb-reads-lit" : undefined}
-        style={highlight === f.id ? { backgroundColor: theme.colors.selected } : undefined}
+        style={highlight === f.id ? { backgroundColor: theme.colors.semWarningBg } : undefined}
       >
         {f.children}
       </Text>,

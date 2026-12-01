@@ -10,6 +10,32 @@ release that ships it.
 
 ### Added
 
+The filter builder: groups, negated operators, the text mode, pills (React Native 8/19,
+TCK5DT2H7H). **Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `FilterBuilderScreen`: the web builder of 0.11.0 as a pushed screen, on headless' draft and words
+  model and core's text functions, no second implementation. "Advanced" in the filter sheet opens
+  it (the "Filters" chip does when a view has no quick filters). Groups with *match | do not
+  match* and *all | any*, members led by their connective; nested groups step in while a
+  condition keeps 216 dp (`groupPadding`), then only the border nests; `maxDepth`. Conditions
+  stacked field / operator / value: pickers, *Yes | No*, multi-select pickers of an enum's values
+  or a lookup's rows by label (searched on the server past 50), `between` as two inputs, the
+  platform's date picker and number keyboard, the negated operators sent as `{ not: … }`, an
+  unfinished input marked and left out. "⋯" actions: make a group, ungroup, remove. The footer:
+  "Reads as" (a tap on a group lights its part), the unfinished count, the match count with
+  `filterMatchCount`, Clear, Apply (`normalizeFilter` of the draft into `f`).
+- The text mode: `formatFilterText` of the draft in a monospaced field, `filterTextSuggestions` as
+  chips above the keyboard (`insertSuggestion`), a parse error with its message, position and the
+  offending part marked; Apply and the switch to Builder are off until the text reads.
+- `FilterPills` in the chips row: one per member of the root group, a group in its parentheses
+  (its whole text on a long-press), a negated group or root starting with "not" and drawn apart,
+  "or" between the pills of an *any* root, × removing that member (`withoutRootMember`). The
+  "Filters" chip counts the quick filters and the root's members (`rootMemberCount`) and now
+  leads the row.
+- `react-native-safe-area-context` as an optional peer: the builder screen keeps clear of the
+  status and gesture bars with the host's `SafeAreaProvider` (Android's status bar height
+  without it).
+
 Lookups and drill-down, live updates and freshness, time zones, the expo-router links (React
 Native 7/19, TCKKUFYFW6). **Experimental: it may change until `@jsudc/react-native` ships.**
 

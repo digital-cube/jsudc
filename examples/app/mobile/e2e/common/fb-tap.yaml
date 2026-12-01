@@ -1,0 +1,8 @@
+# The filter builder: ${ID} scrolled to and tapped.
+appId: dev.jsudc.mobile
+---
+- scrollUntilVisible:
+    element: { id: "${ID}" }
+    direction: DOWN
+    centerElement: true
+- tapOn: { id: "${ID}" }

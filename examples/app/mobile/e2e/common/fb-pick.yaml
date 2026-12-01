@@ -1,0 +1,13 @@
+# The filter builder: condition ${N}'s ${WHICH} (field | op | value picker) set to ${VALUE}, by
+# its option's id. The picker of a field or an operator closes itself on the tap.
+appId: dev.jsudc.mobile
+---
+- scrollUntilVisible:
+    element: { id: "fb-${WHICH}-${N}" }
+    direction: DOWN
+    centerElement: true
+- tapOn: { id: "fb-${WHICH}-${N}" }
+- scrollUntilVisible:
+    element: { id: "fb-${WHICH}-${N}-picker-option-${VALUE}" }
+    direction: DOWN
+- tapOn: { id: "fb-${WHICH}-${N}-picker-option-${VALUE}" }

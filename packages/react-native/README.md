@@ -158,11 +158,35 @@ const renderers = createRendererRegistry(cardsRenderer);
 Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
 host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it
 draws the header (title, description, and the "⋯" menu: the paging mode and Clear filters), the
-renderer tabs, the search field (300 ms debounce), the chips row (the applied quick filters with
-×, "Filters", the sort chip), the renderer and the footer (the count, the pager in `pages` mode).
-"Filters" opens the filter sheet (one control per `filters[]` entry; the apply button says how many
-rows the draft leaves when the source counts), the sort chip the sort sheet. The states: skeletons,
+renderer tabs, the search field (300 ms debounce), the chips row ("Filters" with the count of
+quick filters and filter-tree members, the applied quick filters with ×, the filter tree's pills,
+the sort chip), the renderer and the footer (the count, the pager in `pages` mode). "Filters" opens
+the filter sheet (one control per `filters[]` entry; the apply button says how many rows the draft
+leaves when the source counts), the sort chip the sort sheet. The states: skeletons,
 empty (plain, or filtered with "Clear filters"), an error with Retry, signed out, no renderer.
+
+**The filter builder** (`FilterBuilderScreen`, spec §5.6) is the web builder of 0.11.0 on a phone,
+on the same model: headless' draft (`treeToDraft`, `draftToTree`, `opChoices`, `wrapInGroup`,
+`ungroup`, …) and words (`filterWordTokens`), core's `parseFilterText`, `formatFilterText`,
+`filterTextSuggestions` and `normalizeFilter`. "Advanced" in the filter sheet pushes it (the
+"Filters" chip itself does when the view has no quick filters). "Builder | Text" at the top
+(`textMode={false}` hides it); the root and every group a bordered block with *match | do not
+match* and *all | any*, its members led by "Where" / "and" / "or" in the connective's colour (a
+negated group in the danger tone, dashed); a nested group steps in while a condition keeps
+216 dp, then only its border nests; `maxDepth`. A condition is field, operator, value stacked:
+pickers of labelled options, *Yes | No* for a yes/no field, a multi-select picker for an enum or
+lookup field with `in` / `not_in`, two inputs for `between`, the platform's date picker and number
+keyboard; the negated operators (*does not contain*, …) go out as `{ not: <condition> }`; an
+unfinished input is dashed and left out. "⋯" on a condition: make a group, remove; on a group:
+ungroup, remove. The footer stays: "Reads as" (a tap on a group lights its part), the unfinished
+count, "4 of 12 rows match" with `filterMatchCount`, Clear and Apply (`normalizeFilter` of the
+draft into `f`). The text mode: a monospaced field, suggestion chips above the keyboard (a tap
+inserts), the error with its position and the offending part marked; while it does not read,
+Apply and Builder are off and the applied filter stays. The pills (`FilterPills`): one per member
+of the root group, a group in its parentheses (the whole text on a long-press), a negated group or
+root starts with "not" and is drawn apart, an *any* root joins them with "or", × removes one.
+The screen keeps clear of the status and gesture bars through `react-native-safe-area-context`'s
+`SafeAreaProvider` when the host has one (an optional peer).
 
 `CellValue` draws one value wherever the package shows one (the cards and the table now; the
 record sheet, the map card, the calendar detail later): every render kind, the transforms, a column's
@@ -252,7 +276,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Data view | Doc and Source tabs | not yet |
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
-| Data view | Filter builder: groups, negation, text mode, pills, match count | not yet |
+| Data view | Filter builder: groups, negation, text mode, pills, match count | differs: a pushed screen ("Advanced" in the filter sheet) instead of a popover; conditions stacked field / operator / value (the web's narrowest layout); row and group actions in a "⋯" menu; a tap on a group lights its part of "Reads as" (the web's hover); the text mode's next tokens are chips above the keyboard (the web's Tab), no Ctrl+Enter; a pill's whole text on a long-press (the web's tooltip). Same model, words, rules and `f` |
 | Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |

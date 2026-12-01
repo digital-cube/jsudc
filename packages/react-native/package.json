@@ -81,6 +81,7 @@
     "react-native": "^0.88.0",
     "react-native-gesture-handler": "^3.5.0",
     "react-native-reanimated": "^4.8.0",
+    "react-native-safe-area-context": "^5.11.1",
     "react-native-svg": "^15.16.1"
   },
   "peerDependenciesMeta": {
@@ -100,6 +101,9 @@
       "optional": true
     },
     "expo-router": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
       "optional": true
     }
   },

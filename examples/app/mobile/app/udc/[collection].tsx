@@ -13,7 +13,8 @@ const PHONE_WIDTH = 600;
  * (`UdcExpoRouterUrlState`): a menu link's `tab` or `board`, a lookup's or a `row_link`'s filter
  * (`f`) open the screen with that state, and what the user changes is written back to the route.
  * On a phone a view whose default renderer is the table opens on its cards. The data view draws
- * the title, so the stack's header keeps only the back button.
+ * the title, so the stack's header keeps only the back button. The filter builder's footer says
+ * how many rows its draft would leave (`filterMatchCount`).
  */
 export default function CollectionScreen() {
   const { collection } = useLocalSearchParams<{ collection: string }>();
@@ -26,7 +27,12 @@ export default function CollectionScreen() {
       <Stack.Screen options={{ title: "" }} />
       <SafeAreaView testID={`collection-${collection}`} edges={["bottom"]} style={{ flex: 1 }}>
         <UdcExpoRouterUrlState>
-          <UdcDataView key={collection} collection={collection} defaultRenderer={defaultRenderer} />
+          <UdcDataView
+            key={collection}
+            collection={collection}
+            defaultRenderer={defaultRenderer}
+            filterMatchCount
+          />
         </UdcExpoRouterUrlState>
       </SafeAreaView>
     </>

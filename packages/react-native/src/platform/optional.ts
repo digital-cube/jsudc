@@ -72,3 +72,26 @@ export function optionalSlider(): import("react").ComponentType<any> | null {
     return null;
   }
 }
+
+/** The insets `react-native-safe-area-context` reports (its `EdgeInsets`). */
+export interface EdgeInsetsLike {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * `react-native-safe-area-context`'s `SafeAreaInsetsContext` (filled by the host's
+ * `SafeAreaProvider`, as every Expo Router app has), or `null` when it is not installed.
+ */
+export function optionalSafeAreaInsetsContext():
+  | import("react").Context<EdgeInsetsLike | null>
+  | null {
+  try {
+    const mod = require("react-native-safe-area-context");
+    return mod?.SafeAreaInsetsContext ?? null;
+  } catch {
+    return null;
+  }
+}
