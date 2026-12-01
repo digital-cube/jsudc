@@ -1,0 +1,81 @@
+# The phone's tasks.cy.ts on the board (React Native 11/19): `tasks`, a SQLite table held to the
+# demo user (Ana) by the row scope, as a kanban with fixed columns. What to expect comes from the
+# backend as Ana (scripts/tasks.js).
+#
+# Covered: the user's own tasks on the Home board, by position ("lists the user's own tasks on the
+# Home board"); a move to another column is one mutate of column_id and position (the row's
+# version moves by one: "drags a card to another column", with "Move to…", see kanban.yaml); the
+# fixed columns (`extendable_with_buckets: false`, `buckets_sortable: false`) offer no "+ Add
+# bucket" and no Move left / right; the table tab still works.
+# Not here: the reindex between equal positions (the same path as kanban.yaml's collision, and the
+# component tests'); another client's write (live.yaml); another program's write to the file;
+# editing a title in the table (edit.yaml edits in the record sheet); "nobody picked" (settings).
+appId: dev.jsudc.mobile
+name: tasks
+tags: [kanban, tasks]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/tasks.js
+    env: { STEP: seed }
+- openLink: "jsudc://udc/tasks"
+- extendedWaitUntil:
+    visible: { id: "kanban-column:To do" }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Showing 6 of 6"
+    timeout: 15000
+- assertVisible: { id: tab-kanban, selected: true }
+- assertVisible: { id: board-switcher-value, text: "${output.boardName}" }
+- assertVisible: { id: kanban-column-count, text: "3", childOf: { id: "kanban-column:To do" } }
+- assertVisible:
+    text: "${output.firstTitle}"
+    childOf: { id: "kanban-column:To do" }
+    above: { text: "${output.secondTitle}" }
+- takeScreenshot: tasks-board
+
+# Fixed columns: Doing and Done, then nothing after the last column; no Move left / right.
+- runFlow: { file: common/kanban-swipe.yaml, env: { DIR: LEFT } }
+- assertVisible: { id: kanban-column-count, text: "2", childOf: { id: "kanban-column:Doing" } }
+- runFlow: { file: common/kanban-swipe.yaml, env: { DIR: LEFT } }
+- assertVisible: { id: kanban-column-count, text: "1", childOf: { id: "kanban-column:Done" } }
+- runFlow: { file: common/kanban-swipe.yaml, env: { DIR: LEFT } }
+- assertNotVisible: { id: kanban-add-bucket }
+- tapOn: { id: kanban-column-menu, childOf: { id: "kanban-column:Done" } }
+- assertVisible: { id: kanban-bucket-rename }
+- assertNotVisible: { id: kanban-bucket-left }
+- assertNotVisible: { id: kanban-bucket-right }
+- back
+
+# The first To do card to the top of Doing: one write of column_id and position.
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: kanban-column-name, text: "To do" }
+    commands:
+      - runFlow: { file: common/kanban-swipe.yaml, env: { DIR: RIGHT } }
+- tapOn: { id: kanban-card-menu, childOf: { id: "kanban-card:${output.firstId}" } }
+- tapOn: { id: kanban-card-actions-move }
+- tapOn: { id: "move-to-column:Doing" }
+- tapOn: { id: move-to-top }
+- extendedWaitUntil:
+    visible: { id: kanban-column-count, text: "2", childOf: { id: "kanban-column:To do" } }
+    timeout: 10000
+- runFlow: { file: common/kanban-swipe.yaml, env: { DIR: LEFT } }
+- extendedWaitUntil:
+    visible:
+      text: "${output.firstTitle}"
+      childOf: { id: "kanban-column:Doing" }
+      above: { text: "${output.doingFirstTitle}" }
+    timeout: 10000
+- assertVisible: { id: kanban-column-count, text: "3", childOf: { id: "kanban-column:Doing" } }
+- runScript:
+    file: scripts/tasks.js
+    env: { STEP: check-move, ID: "${output.firstId}" }
+
+# The table tab still works on tasks.
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 15000
+- assertVisible: "Showing 12 of 12"

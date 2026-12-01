@@ -9,6 +9,7 @@ import {
 } from "@jsudc/react-native";
 import { cardsRenderer } from "@jsudc/react-native/cards";
 import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
+import { kanbanRenderer } from "@jsudc/react-native/kanban";
 import { tableRenderer } from "@jsudc/react-native/table";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -40,7 +41,7 @@ const LINKS = createExpoRouterLinks();
 const storage = createAsyncStorageUdcStorage();
 
 /** The renderers of the collection screen; each arrives with its ticket (kanban, calendar, …). */
-const RENDERERS = createRendererRegistry(tableRenderer, cardsRenderer);
+const RENDERERS = createRendererRegistry(tableRenderer, cardsRenderer, kanbanRenderer);
 
 export default function RootLayout() {
   const [ready, setReady] = useState(storage.hydrated);

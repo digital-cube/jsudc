@@ -1,0 +1,16 @@
+# The board one column to the left (DIR: LEFT, the next column) or to the right (DIR: RIGHT): a
+# swipe shorter than a column, the snap finishes it.
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      true: ${DIR == "LEFT"}
+    commands:
+      - swipe: { start: "88%, 62%", end: "14%, 62%", duration: 450 }
+- runFlow:
+    when:
+      true: ${DIR == "RIGHT"}
+    commands:
+      - swipe: { start: "12%, 62%", end: "86%, 62%", duration: 450 }
+- waitForAnimationToEnd:
+    timeout: 2000

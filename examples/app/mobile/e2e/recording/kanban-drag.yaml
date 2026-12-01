@@ -1,0 +1,32 @@
+# Not a test of the suite (config.yaml runs the top-level flows only): the stage for the screen
+# recording of a real kanban drag (spec 2026-11-30 §7.8, "What a flow cannot see"). Maestro cannot
+# hold a long-press and drag across columns, so scripts/record-kanban-drag.sh performs the drag
+# with `adb shell input motionevent` while this flow waits for its outcome: the first Backlog card
+# at the top of In progress, on the screen and on the server.
+# The script waits for this flow's signal (a GET of SIGNAL_URL once the board is on screen; Maestro's
+# scripts run on the host), then drags; nothing may read the screen meanwhile (a `uiautomator dump`
+# takes the device's UiAutomator from Maestro's driver).
+#   examples/app/mobile/scripts/record-kanban-drag.sh kanban-drag.mp4 &
+#   npm run e2e:mobile -- examples/app/mobile/e2e/recording/kanban-drag.yaml --keep
+appId: dev.jsudc.mobile
+name: kanban-drag-recording
+env:
+  SIGNAL_URL: http://127.0.0.1:5199/ready
+---
+- runFlow: ../common/launch.yaml
+- runScript:
+    file: ../scripts/kanban.js
+    env: { STEP: seed }
+- openLink: "jsudc://udc/tickets"
+- extendedWaitUntil:
+    visible: { id: "kanban-card:${output.firstId}" }
+    timeout: 30000
+- takeScreenshot: drag-ready
+- evalScript: ${http.get(SIGNAL_URL)}
+- extendedWaitUntil:
+    visible: { id: "kanban-card:${output.firstId}", childOf: { id: "kanban-column:In progress" } }
+    timeout: 300000
+- takeScreenshot: drag-dropped
+- runScript:
+    file: ../scripts/kanban.js
+    env: { STEP: check-move, ID: "${output.firstId}", ORDER: "${output.progressFirstOrder}" }

@@ -10,8 +10,9 @@
 # board's tickets (row_link "a click on a board row").
 # And (React Native 9/19) the assignees edited with the record sheet's picker; the ids are saved
 # ("edits the assignees with the combobox; the ids are saved").
-# Not here: the filter builder's pill of the drill-down's filter (8/19); the kanban landing on the
-# clicked board (11/19).
+# And (React Native 11/19) the drill-down lands on the kanban, on the clicked board (the board in
+# `f`, `boardFromFilter`), the switcher naming it.
+# Not here: the filter builder's pill of the drill-down's filter (8/19).
 appId: dev.jsudc.mobile
 name: lookups
 tags: [lookups, links]
@@ -124,17 +125,13 @@ tags: [lookups, links]
 - extendedWaitUntil:
     visible: { id: collection-tickets }
     timeout: 15000
+# The tickets open on their kanban (the view's default), on the clicked board: every card of it.
 - extendedWaitUntil:
-    visible: "Showing ${output.drillShown} of ${output.drillTotal}"
+    visible: "Showing ${output.drillTotal} of ${output.drillTotal}"
     timeout: 15000
-- assertVisible: { id: tab-table, selected: true }
-- repeat:
-    times: 12
-    while:
-      notVisible: "${output.drillBoardName}"
-    commands:
-      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
-- assertVisible: "${output.drillBoardName}"
+- assertVisible: { id: tab-kanban, selected: true }
+- assertVisible: { id: board-switcher-value, text: "${output.drillBoardName}" }
+- assertVisible: { id: "kanban-column:.*" }
 - takeScreenshot: tickets-of-board
 
 # The assignees edit with the picker; the ids are saved (lookups.cy "edits the assignees with the

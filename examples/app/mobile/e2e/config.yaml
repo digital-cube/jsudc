@@ -17,3 +17,5 @@ executionOrder:
     - edit
     - row-actions
     - mail
+    - kanban
+    - tasks

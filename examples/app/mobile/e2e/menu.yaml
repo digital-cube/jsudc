@@ -87,9 +87,12 @@ tags: [browse]
     direction: DOWN
 - tapOn: { id: menu-TICKETS_KANBAN, text: "Tickets board" }
 - assertVisible: { id: collection-tickets }
-# The kanban tab, as the menu asks (drawn disabled until the kanban renderer, React Native 11/19).
+# The kanban tab, as the menu asks, on its board.
 - extendedWaitUntil:
-    visible: { id: tab-kanban }
+    visible: { id: tab-kanban, selected: true }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: "kanban-column:.*" }
     timeout: 30000
 - back
 

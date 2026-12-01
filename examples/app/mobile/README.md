@@ -32,7 +32,7 @@ The dictionary is the web's, one copy: `@jsudc/shared/messages`.
 app/                 Expo Router screens: (tabs)/ Browse, Mail, Settings; udc/[collection];
                      smoke, gallery, examples, about
 src/                 session (demo user, backend URL), routes (menu url → route), browse/, ui
-e2e/                 Maestro flows (smoke, menu, settings, cards, table, filters, …), common/ subflows, scripts/ (backend totals)
+e2e/                 Maestro flows (smoke, menu, settings, cards, table, filters, kanban, …), common/ subflows, scripts/ (backend totals), recording/ (stages for screen recordings)
 scripts/android.sh   the emulator and the APK: avd, boot, stop, status, build, install, open,
                      reverse, screenshot
 scripts/e2e.mjs      npm run e2e:mobile
@@ -141,6 +141,16 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `edit.yaml` | the phone's `edit.cy.ts` through the record sheet (9/19): a company's name edited from its cell and still there after a restart, the employees saved as a number, a validation error under the name with the sheet open, a version conflict (a write by `scripts/edit.js` while the sheet is open) with the toast and the fresh value; boards: a tap drills down, "⋮" → Details edits the name; the sheet and the row menu in the dark theme. `lookups.yaml` ends with the assignees edited in the lookup picker and the ids checked on the server |
 | `row-actions.yaml` | the phone's `row-icons.cy.ts` (10/19): a company's swipe tray offers Deactivate (the example's registered `power-off` icon) and not Activate; Deactivate is a `set` checked on the server, then the tray offers Activate, which restores it |
 | `mail.yaml` | the phone's `mail-050.cy.ts` where it does not need the Mail page (10/19), on `/udc/mail_messages` with the folder as a link's filter: an unread message's tray offers Mark read and Archive, not Mark unread nor Delete (`placement: menu`); the "⋮" menu has Delete, which asks (declined); Mark read is a `set` and the tray then offers Mark unread; in the Archive (no total) a long-press selects, "All" and the count carry no number, and Mark read reaches every message of the folder, more than the page loaded |
+| `kanban.yaml` | the phone's `kanban.cy.ts` (11/19): the first board with its five columns and the seeded counts (`scripts/kanban.js` asks the backend), a column a swipe; the read-only detail with the bucket and the board by name; search narrows the cards; the switcher and `board` in the route; the first Backlog card to the top of In progress with "Move to…", kept over a restart; a move between colliding orders reindexes, then lands at 150; quick-add at the bottom of Review (last + 100); rename a bucket, "+ Add bucket" (order 600); the table and cards tabs still work. The moves take "Move to…": Maestro cannot hold a long-press and drag |
+| `tasks.yaml` | the phone's `tasks.cy.ts` on the board (11/19): Ana's Home board by position; the fixed columns offer no "+ Add bucket" and no Move left / right; a move to Doing is one write of `column_id` and `position` (the row's version moves by one, `scripts/tasks.js`); the table tab |
+
+**A real drag, recorded.** A drag is outside what a flow can perform (spec §7.8), so it is filmed:
+`scripts/record-kanban-drag.sh <out.mp4>` waits for the stage `e2e/recording/kanban-drag.yaml`
+(started with `npm run e2e:mobile -- examples/app/mobile/e2e/recording/kanban-drag.yaml --keep`),
+then drags the first Backlog card to the right edge until the board has turned to In progress and
+drops it at its top, with raw touch events (`scripts/drag-touch.sh`, `sendevent` after `adb root`:
+the AVD is a userdebug image), under `screenrecord`. The stage checks the outcome on the screen and
+on the server.
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.
