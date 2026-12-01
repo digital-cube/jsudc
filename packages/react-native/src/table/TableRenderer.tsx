@@ -10,7 +10,12 @@
 // from one batch per lookup column for the rows loaded (`useLookupBatch`). The row gesture rules
 // (`useRowGestures`, §5.2): a tap activates, drills down, or opens the record sheet, on the
 // tapped field when that cell edits; a long-press opens the row menu; a narrow pinned-right "⋮"
-// column opens it too when activation or a drill-down claims the tap.
+// column opens it too when activation or a drill-down claims the tap, or the view's row actions
+// are `menu` or `hover`. Selection, actions and activation (React Native 10/19): while selecting a
+// pinned-left checkbox column shows and a tap toggles; `inline` row actions are icon buttons in
+// the pinned-right column; a swipe left shows the row's tray when the table does not scroll
+// sideways (it would be the table's scroll otherwise; the "⋮" carries the same actions); the
+// active and the selected rows are drawn in the `selected` tone.
 import type { Row, SortKey } from "@jsudc/core";
 import {
   columnSortable,
@@ -22,12 +27,7 @@ import {
 } from "@jsudc/react/headless";
 import { tableSection, useI18n } from "@jsudc/react/i18n";
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from "@shopify/flash-list";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronsUpDownIcon,
-  EllipsisVerticalIcon,
-} from "lucide-react-native";
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react-native";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -44,9 +44,9 @@ import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { CellValue } from "../cells/CellValue.js";
 import { cellTone, toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
-import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
+import { RowCheckbox, RowEndActions, SwipeRow } from "../rows/RowActionParts.js";
 import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
 import { type ScrollTapGuard, useScrollTapGuard } from "../rows/scrollGuard.js";
 import type { UdcTheme } from "../theme/css.js";
@@ -60,8 +60,10 @@ const SKELETON_ROWS = 12;
 const CELL_PAD = 12;
 /** How far the edge shadow reaches over the scrolled columns, dp. */
 const SHADOW = 10;
-/** The "⋮" column's width, dp (a touch target). */
+/** The "⋮" column's width, dp (a touch target); an `inline` action button takes as much. */
 export const ROW_MENU_COLUMN_WIDTH = 44;
+/** The checkbox column's width while selecting, dp. */
+export const SELECT_COLUMN_WIDTH = 44;
 
 type Item = Row | number;
 type AnimatedX = Animated.AnimatedInterpolation<number> | number;
@@ -79,8 +81,12 @@ interface RowContext {
   contentWidth: number;
   /** What a tap, a long-press and the "⋮" button do. */
   gestures: RowGestures;
-  /** The "⋮" column's width; 0 without it. */
+  /** The "⋮" column's width (and the `inline` buttons'); 0 without it. */
   menuWidth: number;
+  /** The checkbox column's width; 0 unless selecting. */
+  selectWidth: number;
+  /** A swipe left shows the row's tray (the table does not scroll sideways). */
+  swipes: boolean;
   /** Where a press went down and came up (a swipe is not a tap). */
   press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
 }
@@ -105,10 +111,11 @@ export function TableRenderer(props: RendererProps) {
   // A tap that only stops a scroll (vertical or sideways) does not reach the row.
   const scrollGuard = useScrollTapGuard();
   const gestures = useRowGestures(props);
-  const menuWidth = gestures.menuButton ? ROW_MENU_COLUMN_WIDTH : 0;
+  const menuWidth = ((gestures.menuButton ? 1 : 0) + gestures.inlineSlots) * ROW_MENU_COLUMN_WIDTH;
+  const selectWidth = gestures.selecting ? SELECT_COLUMN_WIDTH : 0;
   const layout = useMemo(
-    () => tableLayout(describe, paneWidth, menuWidth),
-    [describe, paneWidth, menuWidth],
+    () => tableLayout(describe, paneWidth, menuWidth + selectWidth),
+    [describe, paneWidth, menuWidth, selectWidth],
   );
   // One lookup batch per lookup column for the rows loaded, not one call per cell.
   const lookupFields = useMemo(
@@ -116,7 +123,7 @@ export function TableRenderer(props: RendererProps) {
     [describe.view.columns],
   );
   const lookups = useLookupBatch(data.rows, describe.schema, lookupFields);
-  const totalWidth = layout.totalWidth + menuWidth;
+  const totalWidth = layout.totalWidth + menuWidth + selectWidth;
   const contentWidth = Math.max(totalWidth, paneWidth);
   const maxScroll = Math.max(0, totalWidth - paneWidth);
   const { leftX, rightX, leftShadow, rightShadow } = useMemo(() => {
@@ -184,6 +191,8 @@ export function TableRenderer(props: RendererProps) {
       contentWidth,
       gestures,
       menuWidth,
+      selectWidth,
+      swipes: maxScroll <= 0,
       press: scrollGuard,
     }),
     [
@@ -197,6 +206,8 @@ export function TableRenderer(props: RendererProps) {
       contentWidth,
       gestures,
       menuWidth,
+      selectWidth,
+      maxScroll,
       scrollGuard,
     ],
   );
@@ -248,6 +259,8 @@ export function TableRenderer(props: RendererProps) {
           bounces={false}
           overScrollMode="never"
           directionalLockEnabled
+          // Nothing to scroll sideways: a sideways drag is the row's swipe.
+          scrollEnabled={maxScroll > 0}
           scrollEventThrottle={16}
           onScroll={onScrollX}
           showsHorizontalScrollIndicator={maxScroll > 0}
@@ -324,8 +337,13 @@ export function TableRenderer(props: RendererProps) {
             />
           </View>
         </Animated.ScrollView>
-        {layout.leftWidth > 0 && maxScroll > 0 ? (
-          <EdgeShadow side="left" at={layout.leftWidth} opacity={leftShadow} theme={theme} />
+        {layout.leftWidth + selectWidth > 0 && maxScroll > 0 ? (
+          <EdgeShadow
+            side="left"
+            at={layout.leftWidth + selectWidth}
+            opacity={leftShadow}
+            theme={theme}
+          />
         ) : null}
         {layout.rightWidth + menuWidth > 0 && maxScroll > 0 ? (
           <EdgeShadow
@@ -346,26 +364,32 @@ function Groups({
   cell,
   background,
   menu,
+  select,
 }: {
   ctx: RowContext;
   cell: (c: TableColumn) => ReactNode;
   background: string;
   /** What the "⋮" column holds in this row (the button, or the header's blank). */
   menu?: ReactNode;
+  /** What the checkbox column holds in this row while selecting. */
+  select?: ReactNode;
 }) {
-  const { layout, menuWidth } = ctx;
+  const { layout, menuWidth, selectWidth } = ctx;
   return (
     <>
-      {layout.left.length ? (
+      {layout.left.length || selectWidth ? (
         <Animated.View
           testID="pinned-left"
           style={[
             styles.group,
             styles.pinned,
-            { width: layout.leftWidth, backgroundColor: background },
+            { width: layout.leftWidth + selectWidth, backgroundColor: background },
             { transform: [{ translateX: ctx.leftX }] },
           ]}
         >
+          {selectWidth ? (
+            <View style={[styles.menuCell, { width: selectWidth }]}>{select ?? null}</View>
+          ) : null}
           {layout.left.map(cell)}
         </Animated.View>
       ) : null}
@@ -483,66 +507,69 @@ function HeaderRow({
 }
 
 const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContext }) {
-  const { theme } = ctx;
+  const { theme, gestures } = ctx;
+  const c = theme.colors;
   const tone = resolveRowColor(row, ctx.rowColor);
   const cell = (col: TableColumn) => (
     <BodyCell key={col.id} row={row} col={col} tone={tone} ctx={ctx} />
   );
+  const id = row.__meta.id;
+  const active = gestures.activeRowId === id;
+  const selected = gestures.selecting && gestures.isSelected(id);
+  const background = active || selected ? c.selected : c.surface;
   const style = [
     styles.row,
     {
       height: ctx.rowHeight,
       width: ctx.contentWidth,
-      backgroundColor: theme.colors.surface,
-      borderBottomColor: theme.colors.border,
+      backgroundColor: background,
+      borderBottomColor: c.border,
     },
   ];
-  const { tap, longPress } = ctx.gestures;
-  const menu = ctx.menuWidth ? <RowMenuButton row={row} ctx={ctx} /> : null;
-  if (!tap && !longPress) {
-    return (
-      <View testID="row" style={style}>
-        <Groups ctx={ctx} cell={cell} background={theme.colors.surface} menu={menu} />
+  const state = {
+    selected: active || selected,
+    ...(gestures.selecting ? { checked: selected } : {}),
+  };
+  const { tap, longPress } = gestures;
+  const menu = ctx.menuWidth ? <RowEndActions row={row} gestures={gestures} /> : null;
+  const select = ctx.selectWidth ? <RowCheckbox row={row} gestures={gestures} /> : null;
+  const body =
+    !tap && !longPress ? (
+      <View testID="row" accessibilityState={state} style={style}>
+        <Groups ctx={ctx} cell={cell} background={background} menu={menu} select={select} />
       </View>
+    ) : (
+      <Pressable
+        testID="row"
+        accessibilityRole="button"
+        accessibilityState={state}
+        {...(tap ? { onPress: (e) => ctx.press.isTap(e) && tap(row) } : {})}
+        {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+        onPressIn={ctx.press.pressIn}
+        style={({ pressed }) => [style, pressed ? { backgroundColor: c.hover } : null]}
+      >
+        {({ pressed }) => (
+          <Groups
+            ctx={ctx}
+            cell={cell}
+            background={pressed ? c.hover : background}
+            menu={menu}
+            select={select}
+          />
+        )}
+      </Pressable>
     );
-  }
   return (
-    <Pressable
-      testID="row"
-      accessibilityRole="button"
-      {...(tap ? { onPress: (e) => ctx.press.isTap(e) && tap(row) } : {})}
-      {...(longPress ? { onLongPress: () => longPress(row) } : {})}
-      onPressIn={ctx.press.pressIn}
-      style={({ pressed }) => [style, pressed ? { backgroundColor: theme.colors.hover } : null]}
+    <SwipeRow
+      row={row}
+      gestures={gestures}
+      enabled={ctx.swipes}
+      style={{ height: ctx.rowHeight, width: ctx.contentWidth }}
     >
-      {({ pressed }) => (
-        <Groups
-          ctx={ctx}
-          cell={cell}
-          background={pressed ? theme.colors.hover : theme.colors.surface}
-          menu={menu}
-        />
-      )}
-    </Pressable>
+      {body}
+    </SwipeRow>
   );
 });
-
-/** The "⋮" button at a row's end: the row menu. */
-function RowMenuButton({ row, ctx }: { row: Row; ctx: RowContext }) {
-  const { IconButton } = useNativeUiKit();
-  const kt = useKitT();
-  const open = ctx.gestures.longPress;
-  if (!open) return null;
-  return (
-    <IconButton
-      testID="row-menu-button"
-      icon={EllipsisVerticalIcon}
-      label={kt("ROW_MENU")}
-      variant="ghost"
-      onPress={() => open(row)}
-    />
-  );
-}
 
 function BodyCell({
   row,

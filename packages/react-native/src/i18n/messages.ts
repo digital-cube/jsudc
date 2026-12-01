@@ -69,6 +69,17 @@ export const NATIVE_TERMS = {
   DETAILS: term("Details", "Detalji", "Details", "Dettagli"),
   ROW_MENU: term("Row menu", "Meni reda", "Zeilenmenü", "Menu della riga"),
   RECORD: term("Record", "Zapis", "Datensatz", "Record"),
+  // Selection and actions (React Native 10/19).
+  SELECT: term("Select", "Izaberi", "Auswählen", "Seleziona"),
+  SELECT_TO_HERE: term(
+    "Select to here",
+    "Izaberi do ovde",
+    "Bis hier auswählen",
+    "Seleziona fin qui",
+  ),
+  ALL: term("All", "Sve", "Alle", "Tutti"),
+  ALL_COUNT: term("All {count}", "Svih {count}", "Alle {count}", "Tutti {count}"),
+  SHOW_ACTIONS: term("Show actions", "Prikaži akcije", "Aktionen zeigen", "Mostra azioni"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

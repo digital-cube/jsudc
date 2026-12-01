@@ -5,14 +5,25 @@
 
 // Cells: one native `CellValue` for every surface, and the cell registry (headless') a host
 // fills with native components.
+// Selection, bulk and row actions, host actions (React Native 10/19). The model is headless'
+// (`useRowSelection`, `planBulkAction`, the executor); `useUdcAction` and the handler types are
+// re-exported so a host's screen imports them from one place.
 export {
+  type BulkActionContext,
+  type BulkActionHandler,
+  type BulkActionHandlers,
   type CellComponent,
   type CellDefinition,
   type CellProps,
   type CellRegistry,
   createCellRegistry,
+  MATCH_ALL,
+  type RowActions,
+  type RowSelection,
+  UdcActionsProvider,
   UdcCellsProvider,
   useCellRegistry,
+  useUdcAction,
 } from "@jsudc/react/headless";
 // i18n: the web's provider and dictionary (`@jsudc/react/i18n`) and the kit's own words.
 export {
@@ -73,6 +84,13 @@ export {
 } from "./data-view/Live.js";
 export { Pager, type PagerProps } from "./data-view/Pager.js";
 export { SEARCH_DEBOUNCE_MS } from "./data-view/SearchField.js";
+export {
+  BulkBar,
+  type BulkBarProps,
+  SelectionHeader,
+  type SelectionHeaderProps,
+  useActionConfirm,
+} from "./data-view/Selection.js";
 export { SortSheet, type SortSheetProps } from "./data-view/SortSheet.js";
 export { EmptyState, ErrorState, ListSkeleton, NoRendererState } from "./data-view/states.js";
 export {
@@ -159,9 +177,25 @@ export {
   type RendererRegistry,
 } from "./renderers/types.js";
 export {
+  RowCheckbox,
+  RowEndActions,
+  SHOW_ACTIONS,
+  SWIPE_BUTTON_WIDTH,
+  SWIPE_SLOP,
+  SwipeGroup,
+  SwipeRow,
+  type SwipeRowProps,
+  useActionIcon,
+} from "./rows/RowActionParts.js";
+export {
+  INLINE_ACTIONS_MAX,
+  inlineActionsOf,
+  isDestructiveAction,
   type RowGestures,
   type RowTapRule,
   rowLinkHref,
+  SWIPE_ACTIONS_MAX,
+  swipeActionsOf,
   useRowGestures,
   useRowTap,
 } from "./rows/rowTap.js";

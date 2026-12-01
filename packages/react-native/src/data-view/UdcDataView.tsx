@@ -14,8 +14,13 @@
 // The record sheet and the row menu (React Native 9/19): a `RecordHost` around the renderer, so a
 // row's tap (rule 5), long-press and "⋮" reach them.
 //
-// Not here yet, each in its own ticket: the bulk bar (10), the chart window control (15), folders,
-// the Doc and Source tabs (16), the Fields screen (17).
+// Selection, bulk and row actions, activation (React Native 10/19): while rows are selected the
+// selection header stands in for the header and the bulk bar sits above the footer; the renderer
+// gets the selection, the row actions (asking through the kit's dialog, reporting through the
+// toast) and the activation props; the row menu lists the actions and "Select to here".
+//
+// Not here yet, each in its own ticket: the chart window control (15), folders, the Doc and Source
+// tabs (16), the Fields screen (17).
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
@@ -53,6 +58,7 @@ import { useToast } from "../kit/feedback.js";
 import type { MenuItem } from "../kit/types.js";
 import { RecordHost } from "../record/RecordHost.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
+import { SwipeGroup } from "../rows/RowActionParts.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
 import { type DraftCount, FilterSheet, useLookupChipSummary } from "./FilterSheet.js";
@@ -62,6 +68,7 @@ import { rootMemberCount } from "./filter/model.js";
 import { FreshnessPill, LiveDot } from "./Live.js";
 import { Pager } from "./Pager.js";
 import { SearchField } from "./SearchField.js";
+import { BulkBar, SelectionHeader, useActionConfirm } from "./Selection.js";
 import { SortSheet } from "./SortSheet.js";
 import { ErrorState, ListSkeleton, NoRendererState } from "./states.js";
 
@@ -173,6 +180,16 @@ function DataViewBody(props: UdcDataViewProps) {
     }),
     [chromeProp],
   );
+  const { confirm, dialog } = useActionConfirm();
+  const notify = useCallback(
+    (n: { variant: "success" | "warning" | "danger"; title: string; description?: string }) => {
+      toast.show({
+        message: n.description ? `${n.title}: ${n.description}` : n.title,
+        tone: n.variant === "success" ? "success" : n.variant === "warning" ? "warning" : "danger",
+      });
+    },
+    [toast],
+  );
   const m = useDataViewModel<RendererEntry>({
     ...props,
     chrome,
@@ -182,14 +199,8 @@ function DataViewBody(props: UdcDataViewProps) {
     locale,
     intlLocale,
     hasIcon,
-    // Row actions are drawn from React Native 10/19 on; until then none asks.
-    confirm: async () => false,
-    notify: (n) => {
-      toast.show({
-        message: n.description ? `${n.title}: ${n.description}` : n.title,
-        tone: n.variant === "success" ? "success" : n.variant === "warning" ? "warning" : "danger",
-      });
-    },
+    confirm,
+    notify,
   });
   const { view, live, state, entry, data, count } = m;
   const liveDot = props.liveIndicator === false ? null : <LiveDot status={m.feed.status} />;
@@ -248,6 +259,9 @@ function DataViewBody(props: UdcDataViewProps) {
   const builderOn = m.chrome.filterBuilder && builderFields.length > 0;
   const treeCount = rootMemberCount(m.userTree);
   const filterCount = (chipsOn ? applied.length : 0) + treeCount;
+  // Selection mode: some row is selected (a long-press started it; Done, or the last row
+  // unticked, ends it).
+  const selectionMode = m.selecting && !m.onPage && !m.selection.isEmpty;
   const showPager =
     m.paging &&
     state.mode === "pages" &&
@@ -256,7 +270,14 @@ function DataViewBody(props: UdcDataViewProps) {
 
   return (
     <View testID="data-view" style={[styles.root, { backgroundColor: c.background }]}>
-      {m.chrome.header ? (
+      {selectionMode ? (
+        <SelectionHeader
+          selection={m.selection}
+          moreThanLoaded={m.moreThanLoaded}
+          total={data.total}
+          {...(m.listSearch === undefined ? {} : { allMatching: false })}
+        />
+      ) : m.chrome.header ? (
         <View style={styles.header}>
           <View style={styles.titles} testID="data-view-title">
             <Text
@@ -421,33 +442,41 @@ function DataViewBody(props: UdcDataViewProps) {
 
       <View style={styles.body}>
         {live && entry ? (
-          <RecordHost collection={collection} describe={live}>
-            <entry.component
-              key={state.tab}
-              collection={collection}
-              describe={live}
-              data={data}
-              filter={m.filter}
-              baseFilter={m.baseFilter}
-              chartWindow={m.chartWindow}
-              unwindowedFilter={m.unwindowedFilter}
-              search={state.search}
-              {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
-              sort={m.sort}
-              onSort={m.onSort}
-              mode={state.mode}
-              page={m.page}
-              limit={m.limit}
-              onPage={state.setPage}
-              filtered={m.filtered}
-              onClearFilters={m.clearFilters}
-              resetKey={m.resetKey}
-              onSchemaAction={undefined}
-              onCount={m.onCount}
-              folder={m.folderNav}
-              {...m.activation}
-              {...(m.rowActions ? { rowActions: m.rowActions } : {})}
-            />
+          <RecordHost
+            collection={collection}
+            describe={live}
+            rowActions={m.rowActions}
+            selection={m.selecting ? m.selection : undefined}
+          >
+            <SwipeGroup>
+              <entry.component
+                key={state.tab}
+                collection={collection}
+                describe={live}
+                data={data}
+                filter={m.filter}
+                baseFilter={m.baseFilter}
+                chartWindow={m.chartWindow}
+                unwindowedFilter={m.unwindowedFilter}
+                search={state.search}
+                {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
+                sort={m.sort}
+                onSort={m.onSort}
+                mode={state.mode}
+                page={m.page}
+                limit={m.limit}
+                onPage={state.setPage}
+                filtered={m.filtered}
+                onClearFilters={m.clearFilters}
+                resetKey={m.resetKey}
+                onSchemaAction={undefined}
+                onCount={m.onCount}
+                folder={m.folderNav}
+                {...m.activation}
+                {...(m.rowActions ? { rowActions: m.rowActions } : {})}
+                {...(m.selecting ? { selection: m.selection } : {})}
+              />
+            </SwipeGroup>
           </RecordHost>
         ) : live ? (
           <NoRendererState name={state.tab} />
@@ -455,6 +484,19 @@ function DataViewBody(props: UdcDataViewProps) {
           <ListSkeleton />
         )}
       </View>
+
+      {selectionMode && view ? (
+        <BulkBar
+          collection={collection}
+          section={m.section}
+          defs={m.bulkDefs}
+          selection={m.selection}
+          filter={m.filter}
+          handlers={props.actions}
+          confirm={confirm}
+          notify={notify}
+        />
+      ) : null}
 
       {m.chrome.count || showPager ? (
         <View testID="data-view-footer" style={[styles.footer, { borderTopColor: c.border }]}>
@@ -527,6 +569,7 @@ function DataViewBody(props: UdcDataViewProps) {
         title={m.title}
         items={menuItems}
       />
+      {dialog}
     </View>
   );
 }

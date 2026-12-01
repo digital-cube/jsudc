@@ -47,7 +47,14 @@ export function describeOf(
   collection: string,
   fields: Record<string, unknown>,
   view: Record<string, unknown>,
-  extra: { live?: boolean; mutate?: boolean; source?: Record<string, unknown> } = {},
+  extra: {
+    live?: boolean;
+    mutate?: boolean;
+    mutateMany?: boolean;
+    /** `capabilities.total_count: false`: lists answer without a total. */
+    noTotal?: boolean;
+    source?: Record<string, unknown>;
+  } = {},
 ): DescribeResponse {
   return {
     collection,
@@ -55,6 +62,8 @@ export function describeOf(
       ...CAPS,
       ...(extra.live ? { changes: true } : {}),
       ...(extra.mutate ? { mutate: true } : {}),
+      ...(extra.mutateMany ? { mutate_many: true } : {}),
+      ...(extra.noTotal ? { total_count: false } : {}),
     },
     schema: SchemaDocSchema.parse({ version: "v1", fields }),
     view: ViewConfigSchema.parse({
@@ -142,6 +151,13 @@ export function fakeServer(
     }
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
     calls.push({ action, body });
+    // A host action (`udc.<name>`, or a bulk action's server path): recorded, answered with nothing.
+    if (
+      action.includes(".") ||
+      !["describe", "list", "read", "mutate", "mutate_many", "lookup"].includes(action)
+    ) {
+      return json(action, true, {});
+    }
     const target = collections[String(body.collection)];
     if (!target) return json(action, false, { code: "not_found", message: "no such collection" });
     if (action === "describe") return json(action, true, target.describe);
@@ -158,7 +174,7 @@ export function fakeServer(
       return json(action, true, {
         rows: matched.slice(offset, offset + limit),
         next_cursor: next,
-        total: matched.length,
+        ...(target.describe.capabilities.total_count === false ? {} : { total: matched.length }),
         ...(target.listExtra ?? {}),
       });
     }
@@ -166,6 +182,34 @@ export function fakeServer(
       const row = target.rows.find((r) => r.__meta.id === body.id);
       if (!row) return json(action, false, { code: "not_found", message: "no such row" });
       return json(action, true, { row });
+    }
+    if (action === "mutate" && body.op === "delete") {
+      const at = target.rows.findIndex((r) => r.__meta.id === body.id);
+      if (at < 0) return json(action, false, { code: "not_found", message: "no such row" });
+      target.rows.splice(at, 1);
+      return json(action, true, { id: body.id });
+    }
+    if (action === "mutate_many") {
+      // By ids, or by filter minus `except_ids`, as the server answers it.
+      const except = new Set((body.except_ids as string[] | undefined) ?? []);
+      const ids = body.ids as string[] | undefined;
+      const hit = target.rows.filter((r) =>
+        ids
+          ? ids.includes(r.__meta.id)
+          : evaluateFilter(body.filter as FilterNode, r) && !except.has(r.__meta.id),
+      );
+      if (body.op === "delete") {
+        for (const r of hit) target.rows.splice(target.rows.indexOf(r), 1);
+      } else {
+        for (const r of hit) {
+          target.rows[target.rows.indexOf(r)] = {
+            ...r,
+            ...(body.row as Record<string, unknown>),
+            __meta: { ...r.__meta, version: r.__meta.version + 1 },
+          } as Row;
+        }
+      }
+      return json(action, true, { updated: hit.length, failed: [] });
     }
     if (action === "mutate" && body.op === "update") {
       const at = target.rows.findIndex((r) => r.__meta.id === body.id);

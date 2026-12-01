@@ -27,7 +27,6 @@ import {
   useTimezone,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
-import { EllipsisVerticalIcon } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -44,9 +43,9 @@ import { CellValue } from "../cells/CellValue.js";
 import { Sparkline } from "../cells/Sparkline.js";
 import { toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
-import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
+import { RowCheckbox, RowEndActions, SwipeRow } from "../rows/RowActionParts.js";
 import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
 import { type ScrollTapGuard, useScrollTapGuard } from "../rows/scrollGuard.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
@@ -228,8 +227,6 @@ function Card({
   gestures: RowGestures;
   press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
 }) {
-  const { IconButton } = useNativeUiKit();
-  const kt = useKitT();
   const theme = useUdcTheme();
   const c = theme.colors;
   const { t, locale, intlLocale } = useI18n();
@@ -277,16 +274,26 @@ function Card({
     ? Math.max(40, Math.min(slots.sparkline.width, width - 32))
     : 0;
 
-  const withMenu = gestures.menuButton && gestures.longPress !== null;
+  // The corner: the checkbox while selecting, else the `inline` buttons and the "⋮".
+  const cornerSlots = gestures.selecting
+    ? 1
+    : gestures.inlineSlots + (gestures.menuButton && gestures.openMenu !== null ? 1 : 0);
+  const id = row.__meta.id;
+  const active = gestures.activeRowId === id;
+  const selected = gestures.selecting && gestures.isSelected(id);
   const cardStyle = [
     styles.card,
     {
       width,
-      backgroundColor: c.surface,
-      borderColor: c.border,
+      backgroundColor: active || selected ? c.selected : c.surface,
+      borderColor: active || selected ? c.primary : c.border,
       borderRadius: theme.radius * 1.5,
     },
   ];
+  const state = {
+    selected: active || selected,
+    ...(gestures.selecting ? { checked: selected } : {}),
+  };
   const content = (
     <>
       {edge && edge !== "default" ? (
@@ -304,7 +311,7 @@ function Card({
           accessibilityIgnoresInvertColors
         />
       ) : null}
-      <View style={[styles.head, withMenu ? styles.headWithMenu : null]}>
+      <View style={[styles.head, cornerSlots ? { paddingRight: 44 * cornerSlots - 8 } : null]}>
         {hasImage && !cover ? (
           <Image
             testID="card-image-avatar"
@@ -396,38 +403,39 @@ function Card({
     </>
   );
   const { tap, longPress } = gestures;
-  // The "⋮" in the corner: the row menu, when activation or a drill-down takes the tap.
-  const menu =
-    withMenu && longPress ? (
-      <View style={styles.menu}>
-        <IconButton
-          testID="row-menu-button"
-          icon={EllipsisVerticalIcon}
-          label={kt("ROW_MENU")}
-          variant="ghost"
-          onPress={() => longPress(row)}
-        />
-      </View>
-    ) : null;
-  if (!tap && !longPress) {
-    return (
-      <View testID="card" style={cardStyle}>
+  const corner = cornerSlots ? (
+    <View style={styles.menu}>
+      {gestures.selecting ? (
+        <RowCheckbox row={row} gestures={gestures} />
+      ) : (
+        <RowEndActions row={row} gestures={gestures} />
+      )}
+    </View>
+  ) : null;
+  const body =
+    !tap && !longPress ? (
+      <View testID="card" accessibilityState={state} style={cardStyle}>
         {content}
+        {corner}
       </View>
+    ) : (
+      <Pressable
+        testID="card"
+        accessibilityRole="button"
+        accessibilityState={state}
+        {...(tap ? { onPress: (e) => press.isTap(e) && tap(row) } : {})}
+        {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+        onPressIn={press.pressIn}
+        style={({ pressed }) => [cardStyle, pressed ? { backgroundColor: c.hover } : null]}
+      >
+        {content}
+        {corner}
+      </Pressable>
     );
-  }
   return (
-    <Pressable
-      testID="card"
-      accessibilityRole="button"
-      {...(tap ? { onPress: (e) => press.isTap(e) && tap(row) } : {})}
-      {...(longPress ? { onLongPress: () => longPress(row) } : {})}
-      onPressIn={press.pressIn}
-      style={({ pressed }) => [cardStyle, pressed ? { backgroundColor: c.hover } : null]}
-    >
-      {content}
-      {menu}
-    </Pressable>
+    <SwipeRow row={row} gestures={gestures} style={{ width, borderRadius: theme.radius * 1.5 }}>
+      {body}
+    </SwipeRow>
   );
 }
 
@@ -483,7 +491,6 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 13, fontWeight: "600" },
   imageAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 1 },
   titles: { flex: 1, minWidth: 0 },
-  headWithMenu: { paddingRight: 36 },
   menu: { position: "absolute", top: 2, right: 2 },
   title: { fontSize: 15, fontWeight: "600", letterSpacing: -0.1 },
   subtitle: { fontSize: 12, marginTop: 1, fontVariant: ["tabular-nums"] },
