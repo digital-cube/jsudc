@@ -11,6 +11,7 @@ import { calendarRenderer } from "@jsudc/react-native/calendar";
 import { cardsRenderer } from "@jsudc/react-native/cards";
 import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
 import { kanbanRenderer } from "@jsudc/react-native/kanban";
+import { mapRenderer } from "@jsudc/react-native/map";
 import { tableRenderer } from "@jsudc/react-native/table";
 import { treeRenderer } from "@jsudc/react-native/tree";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
@@ -49,6 +50,7 @@ const RENDERERS = createRendererRegistry(
   kanbanRenderer,
   calendarRenderer,
   treeRenderer,
+  mapRenderer,
 );
 
 export default function RootLayout() {

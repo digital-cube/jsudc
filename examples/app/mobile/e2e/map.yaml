@@ -1,0 +1,130 @@
+# The phone's map.cy.ts (React Native 14/19): companies on the map over OpenStreetMap's tiles.
+# What to expect comes from the backend (scripts/map.js).
+#
+# Covered: "draws one circle per company over Serbia, and counts them"; "chip city = Niš leaves
+# only the Niš markers; a marker opens its popup" (the card); "a region button flies the map
+# there; fit all frames every marker"; "keeps the tab and the filter over a reload and when
+# switching to the table" (a restart here, and the screen's link with its tab and cf, which is
+# what a reload keeps on the web); "shows the table's empty state when nothing matches".
+# A map's layers are outside the accessibility tree: the flow reads the renderer's accessible
+# summary (markers, sizes, the zoom and region, the selected row). A marker is tapped where it is
+# sure to be: alone after a search for its PIB, framed by "Fit all", at the map's centre.
+appId: dev.jsudc.mobile
+name: map
+tags: [map]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/map.js
+
+# One circle per company over Serbia, counted; the view opens on the Serbia region.
+- openLink: "jsudc://udc/companies?tab=map"
+- extendedWaitUntil:
+    visible: "${output.total} on map of ${output.total}"
+    timeout: 30000
+- assertVisible:
+    id: map-summary
+    text: "${output.total} markers, 0 aeroplanes \\(0 turned\\), 0 trails; sizes .*; zoom 7, region serbia; nothing selected"
+- assertVisible: { id: map-region-serbia, selected: true }
+- assertVisible: { id: map-attribution, text: ".*OpenStreetMap contributors" }
+# The tiles take a moment on the emulator's network.
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: map-companies
+
+# A region chip flies there; Fit all frames every marker (Subotica to Vranje: no region's view).
+- tapOn: { id: map-region-vojvodina }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*zoom 8, region vojvodina.*" }
+    timeout: 10000
+- assertVisible: { id: map-region-vojvodina, selected: true }
+- assertVisible: { id: map-region-serbia, selected: false }
+- tapOn: { id: map-region-south }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*region south.*" }
+    timeout: 10000
+- tapOn: { id: map-fit-all }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*region —.*" }
+    timeout: 10000
+- assertVisible: { id: map-region-south, selected: false }
+
+# Chip city = Niš leaves only the Niš markers.
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-city }
+- tapOn: { id: "chip-option-Niš" }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "${output.nis} on map of ${output.nis}"
+    timeout: 15000
+- assertVisible: { id: map-summary, text: "${output.nis} markers, .*" }
+
+# A marker opens its card: the first Niš company alone (its PIB), framed, tapped at the centre.
+- tapOn: { id: search-input }
+- inputText: "${output.nisPib}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "1 on map of 1"
+    timeout: 15000
+- tapOn: { id: map-fit-all }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*zoom 12.*" }
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: { id: map-stage }
+- extendedWaitUntil:
+    visible: { id: map-popup }
+    timeout: 10000
+- assertVisible: { id: map-popup-id, text: "${output.nisId}" }
+# Each row reads as one, label and value.
+- assertVisible: { id: map-popup-city, text: "City: Niš" }
+- assertVisible: { id: map-popup-employees, text: "Employees: [\\d,]+" }
+- assertVisible: { id: map-summary, text: ".*selected ${output.nisId}, trail of 0" }
+- takeScreenshot: map-companies-card
+# A tap elsewhere on the map closes it (left of the marker, above the card).
+- tapOn:
+    point: "15%,60%"
+- extendedWaitUntil:
+    notVisible: { id: map-popup }
+    timeout: 10000
+- assertVisible: { id: map-summary, text: ".*nothing selected" }
+- tapOn: { id: search-input }
+- eraseText: 20
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "${output.nis} on map of ${output.nis}"
+    timeout: 15000
+
+# The tab and the filter: the table keeps the chip; back on the map, after a restart, the same.
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: "Showing ${output.nis} of ${output.nis}"
+    timeout: 15000
+- tapOn: { id: tab-map }
+- extendedWaitUntil:
+    visible: "${output.nis} on map of ${output.nis}"
+    timeout: 15000
+- runFlow: common/relaunch.yaml
+# The screen's link as the route kept it: the map tab and the Niš chip (cf, base64url JSON).
+- openLink: "jsudc://udc/companies?tab=map&cf=eyJjaXR5Ijp7ImtpbmQiOiJzZWxlY3QiLCJ2YWx1ZXMiOlsiTmnFoSJdfX0"
+- extendedWaitUntil:
+    visible: "${output.nis} on map of ${output.nis}"
+    timeout: 30000
+- assertVisible: { id: tab-map, checked: true }
+- assertVisible: { id: chip-city }
+- assertVisible: { id: map-summary, text: "${output.nis} markers, .*" }
+
+# Nothing matching: the empty state over the map; its Clear brings every marker back.
+- tapOn: { id: search-input }
+- inputText: "no such company anywhere"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: { id: empty-filtered }
+    timeout: 15000
+- assertVisible: { id: map-summary, text: "0 markers, .*" }
+- takeScreenshot: map-companies-empty
+- tapOn: { id: empty-clear-filters }
+- extendedWaitUntil:
+    visible: "${output.total} on map of ${output.total}"
+    timeout: 15000

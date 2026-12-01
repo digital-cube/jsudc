@@ -1,17 +1,10 @@
 // The native map's GeoJSON and camera (React Native 14/19): headless' `toMarkers` as the features
-// MapLibre's circle, symbol and line layers read (radius, tone, rotation, the trail threshold),
+// MapLibre's circle, fill and line layers read (radius, tone, the aeroplanes' outline and turn, the
+// trail threshold),
 // the raster style, the fit the web gets from Leaflet, and the summary a flow reads.
-import { readFileSync } from "node:fs";
 import { type MapOptions, MapOptionsSchema, type Row } from "@jsudc/core";
-import { AIRPLANE_PATH, TRAILS_FOR_ALL_MAX, toMarkers } from "@jsudc/react/headless";
+import { TRAILS_FOR_ALL_MAX, toMarkers } from "@jsudc/react/headless";
 import { describe, expect, it } from "vitest";
-import {
-  airplanePath,
-  parsePath,
-  planeIconModule,
-  SIZE,
-  sdfAlpha,
-} from "../../scripts/plane-icon.mjs";
 import {
   FIT_MAX_ZOOM,
   fitView,
@@ -20,7 +13,8 @@ import {
   markerBounds,
   markerCollection,
   OSM_TILE_SOURCE,
-  planeIconScale,
+  PLANE_SELECTED_SCALE,
+  planeCollection,
   rasterStyle,
   toCameraZoom,
   trailCollection,
@@ -142,10 +136,60 @@ describe("aeroplanes", () => {
     expect(markerCollection(markers, colorOf, null).features[0]?.properties.kind).toBe("circle");
   });
 
-  it("are icon_size dp at the symbol's icon-size", () => {
-    // The image's 24-unit box is 32 dp: 22 dp is 22 / 32 of it.
-    expect(planeIconScale({ icon_size: 22 })).toBeCloseTo(22 / 32);
-    expect(planeIconScale({ icon_size: 64 })).toBe(2);
+  it("are polygons of the web's glyph, icon_size dp at the view's zoom, turned clockwise", () => {
+    const markers = toMarkers(
+      [plane("n", 0, [44], [21]), plane("e", 90, [44], [21])],
+      flightsOpts,
+      undefined,
+    );
+    const fc = planeCollection(markers, colorOf, null, 6, 22);
+    expect(fc.features.map((f) => f.id)).toEqual(["n", "e"]);
+    const ring = (id: string) =>
+      fc.features.find((f) => f.id === id)?.geometry.coordinates[0] ?? [];
+    // Closed, one point per vertex of AIRPLANE_PATH (16) plus the closing one.
+    expect(ring("n")).toHaveLength(17);
+    expect(ring("n")[0]).toEqual(ring("n").at(-1));
+    // Nose north: the first vertex is due north of the position; turned 90°, due east.
+    const [nLng, nLat] = ring("n")[0] as [number, number];
+    expect(nLng).toBeCloseTo(21, 6);
+    expect(nLat).toBeGreaterThan(44);
+    const [eLng, eLat] = ring("e")[0] as [number, number];
+    expect(eLat).toBeCloseTo(44, 6);
+    expect(eLng).toBeGreaterThan(21);
+    // 22 dp at zoom 6: the wings span 21 of the 24 units, 19.25 dp of a world of 256·2⁶ dp.
+    const lngs = ring("n").map((p) => p[0] as number);
+    const span = Math.max(...lngs) - Math.min(...lngs);
+    expect(span).toBeCloseTo((19.25 / (256 * 64)) * 360, 5);
+    // One zoom in, half the degrees: the same size on the screen.
+    const zoomed =
+      planeCollection(markers, colorOf, null, 7, 22).features[0]?.geometry.coordinates[0] ?? [];
+    const zl = zoomed.map((p) => p[0] as number);
+    expect(Math.max(...zl) - Math.min(...zl)).toBeCloseTo(span / 2, 6);
+  });
+
+  it("draws the selected aeroplane larger and last, in its tone", () => {
+    const markers = toMarkers(
+      [plane("a", 10, [44], [21]), plane("b", 10, [44.5], [21])],
+      flightsOpts,
+      undefined,
+    );
+    const fc = planeCollection(markers, colorOf, "a", 6, 22);
+    const width = (id: string) => {
+      const r = fc.features.find((f) => f.id === id)?.geometry.coordinates[0] ?? [];
+      const xs = r.map((p) => p[0] as number);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(width("a") / width("b")).toBeCloseTo(PLANE_SELECTED_SCALE, 5);
+    expect(fc.features.find((f) => f.id === "a")?.properties).toMatchObject({
+      selected: true,
+      order: 2,
+      color: COLORS.accent,
+    });
+  });
+
+  it("leaves a row without a track to the circles", () => {
+    const markers = toMarkers([plane("x", null, [44], [21])], flightsOpts, undefined);
+    expect(planeCollection(markers, colorOf, null, 6, 22).features).toHaveLength(0);
   });
 });
 
@@ -287,27 +331,5 @@ describe("mapSummary", () => {
       "gone",
     );
     expect(s).toMatchObject({ shown: 2, planes: 0, minRadius: 5, maxRadius: 24, selected: null });
-  });
-});
-
-describe("the aeroplane image", () => {
-  it("is headless' AIRPLANE_PATH", () => {
-    expect(airplanePath(new URL("../..", import.meta.url).pathname)).toBe(AIRPLANE_PATH);
-    expect(parsePath(AIRPLANE_PATH)[0]).toEqual([12, 1.5]);
-  });
-
-  it("is a distance field: opaque at the nose's centre line, clear in the corners", () => {
-    const a = sdfAlpha(AIRPLANE_PATH);
-    expect(a[Math.round(SIZE / 2) * SIZE + Math.round(SIZE / 2)]).toBeGreaterThanOrEqual(191);
-    expect(a[0]).toBe(0);
-    expect(a[SIZE * SIZE - 1]).toBe(0);
-  });
-
-  it("is generated: src/map/plane.generated.ts matches the script's output", () => {
-    const onDisk = readFileSync(
-      new URL("../../src/map/plane.generated.ts", import.meta.url),
-      "utf8",
-    );
-    expect(onDisk).toBe(planeIconModule(AIRPLANE_PATH));
   });
 });

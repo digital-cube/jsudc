@@ -1,0 +1,114 @@
+# The map parts of flights.cy.ts (React Native 14/19): OpenSky state vectors with the server's
+# history. The run's backend answers its first upstream call with
+# backend/test/fixtures/http/flights.1.json (66 aircraft) and every later one with flights.2.json
+# (70: 52 of the first, each about 0.85° further along, and 18 new), with a 1 s cache
+# (UDC_FLIGHTS_CACHE_TTL_MS, scripts/e2e.mjs). The numbers are the fixtures', not the backend's:
+# asking it would make the upstream call the app's first view must make. 69 of the second are
+# airborne, 65 of those between 9 and 13 km.
+#
+# Covered: "opens on the map with turned aeroplanes; after the next poll a hovered one has a trail"
+# (selected here: a phone has no hover); "the on-ground and altitude chips narrow the aeroplanes".
+# The sparklines and the cards' metric are table.yaml's and cards.yaml's. What the symbol layer
+# draws is read off the map's accessible summary (aeroplanes, how many are turned, trails, the
+# selected one's trail). An aircraft is tapped where it is sure to be: alone after a search for its
+# ICAO24, framed by "Fit all", at the map's centre.
+appId: dev.jsudc.mobile
+name: flights
+tags: [map]
+env:
+  ONE: "66"
+  TWO: "70"
+  BOTH: "52"
+  AIRBORNE: "69"
+  CRUISE: "65"
+  # In both recordings; heading 309.97.
+  ICAO: 4bc8e1
+  CALLSIGN: PGT67JA
+---
+- runFlow: common/launch.yaml
+
+# The first recording: every aircraft a turned aeroplane over the Balkans, no trail yet (one
+# position each).
+- openLink: "jsudc://udc/flights"
+- extendedWaitUntil:
+    visible: "${ONE} on map of ${ONE}"
+    timeout: 30000
+- assertVisible: { id: tab-map, checked: true }
+- assertVisible:
+    id: map-summary
+    text: "${ONE} markers, ${ONE} aeroplanes \\(${ONE} turned\\), 0 trails; zoom 6, region balkans; nothing selected"
+- assertVisible: { id: map-region-balkans, selected: true }
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: map-flights
+
+# The page's next poll (30 s) reads the second recording: the aeroplanes move, the 52 seen twice
+# have a trail of two positions; the view stays on the Balkans.
+- extendedWaitUntil:
+    visible: "${TWO} on map of ${TWO}"
+    timeout: 60000
+- assertVisible:
+    id: map-summary
+    text: "${TWO} markers, ${TWO} aeroplanes \\(${TWO} turned\\), ${BOTH} trails; zoom 6, region balkans; nothing selected"
+- takeScreenshot: map-flights-trails
+
+# One aircraft alone, framed and tapped: its card is its callsign (trimmed), it has a trail.
+- tapOn: { id: search-input }
+- inputText: "${ICAO}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "1 on map of 1"
+    timeout: 15000
+- tapOn: { id: map-fit-all }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*zoom 12.*" }
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: { id: map-stage }
+- extendedWaitUntil:
+    visible: { id: map-popup }
+    timeout: 10000
+- assertVisible: { id: map-popup-id, text: "${ICAO}" }
+- assertVisible: { id: map-popup-callsign, text: "${CALLSIGN}\\s*" }
+- assertVisible:
+    id: map-summary
+    text: "1 markers, 1 aeroplanes \\(1 turned\\), 1 trails; .*; selected ${ICAO}, trail of [2-9]"
+# Polls keep coming (every upstream answer adds a position): past the next one the card is still
+# open on the same aircraft, its trail longer.
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*selected ${ICAO}, trail of ([4-9]|\\d\\d)" }
+    timeout: 70000
+- assertVisible: { id: map-popup-id, text: "${ICAO}" }
+- takeScreenshot: map-flights-card
+- tapOn: { id: map-popup-close }
+- assertNotVisible: { id: map-popup }
+- tapOn: { id: search-input }
+- eraseText: 20
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "${TWO} on map of ${TWO}"
+    timeout: 15000
+
+# The on-ground chip (airborne only), then the altitude chip (9–13 km) narrow them.
+- tapOn: { id: filters-chip }
+- tapOn: { id: chip-bool-on_ground-false }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "${AIRBORNE} on map of ${AIRBORNE}"
+    timeout: 15000
+- tapOn: { id: filters-chip }
+- scrollUntilVisible:
+    element: { id: chip-min-baro_alt }
+    direction: DOWN
+- tapOn: { id: chip-min-baro_alt }
+- inputText: "9000"
+- hideKeyboard
+- tapOn: { id: chip-max-baro_alt }
+- inputText: "13000"
+- hideKeyboard
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "${CRUISE} on map of ${CRUISE}"
+    timeout: 15000
+- assertVisible: { id: map-summary, text: "${CRUISE} markers, ${CRUISE} aeroplanes.*" }

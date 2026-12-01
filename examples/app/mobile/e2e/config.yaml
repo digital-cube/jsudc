@@ -24,3 +24,6 @@ executionOrder:
     - tree-comments
     - tree-org
     - menu-tree
+    - map
+    - quakes
+    - flights

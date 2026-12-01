@@ -3,9 +3,14 @@
 // style, and the camera arithmetic the web gets from Leaflet (`fitBounds` with a padding and a
 // zoom cap). Nothing here imports MapLibre: it is plain data, tested under Vitest.
 import type { ColumnColor, LatLng, MapOptions } from "@jsudc/core";
-import { boundsOf, type MapMarker, regionAt, trailMarkers } from "@jsudc/react/headless";
-import type { Feature, FeatureCollection, LineString, Point } from "geojson";
-import { PLANE_BOX_DP } from "./plane.generated.js";
+import {
+  AIRPLANE_PATH,
+  boundsOf,
+  type MapMarker,
+  regionAt,
+  trailMarkers,
+} from "@jsudc/react/headless";
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 
 /** OpenStreetMap's standard tiles: the web's `MapRenderer` reads the same. */
 export const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -151,17 +156,81 @@ export function trailCollection(
   return { type: "FeatureCollection", features };
 }
 
-/** `icon-size` of an aeroplane: `icon_size` dp over the image's 24-unit box. */
-export function planeIconScale(opts: Pick<MapOptions, "icon_size">): number {
-  return opts.icon_size / PLANE_BOX_DP;
-}
-
 /**
  * The zooms of a view (`zoom`, a region's `zoom`) are Leaflet's, as the web draws them: a world of
  * 256-px tiles. MapLibre's world is 512 dp at zoom 0, so the same scale is one zoom lower there.
  * Everything in this module and in the summary is in the view's zooms; the camera converts.
  */
 const TILE = 256;
+
+/** What an aeroplane's feature carries. */
+export interface PlaneProps {
+  id: string;
+  color: string;
+  selected: boolean;
+  order: number;
+}
+
+/** `AIRPLANE_PATH`'s outline in its 24-unit box, centred on the origin (y down, nose up). */
+const PLANE_OUTLINE: readonly [number, number][] = (() => {
+  const n = AIRPLANE_PATH.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  const pts: [number, number][] = [];
+  for (let i = 0; i + 1 < n.length; i += 2)
+    pts.push([(n[i] as number) - 12, (n[i + 1] as number) - 12]);
+  return pts;
+})();
+
+/** The selected aeroplane is drawn this much larger. */
+export const PLANE_SELECTED_SCALE = 1.25;
+
+/**
+ * The aeroplanes as one GeoJSON source of polygons: headless' `AIRPLANE_PATH` (the web's glyph)
+ * around each position, `icon_size` dp square at the view's `zoom`, turned `rotation` degrees
+ * clockwise from north, for a fill layer coloured by the tone. Drawn as geometry, not as a
+ * symbol's image: a polygon is sized for one zoom, so the renderer builds them again when the
+ * zoom settles. Circles (a row without a track) are not here.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function planeCollection(
+  markers: readonly MapMarker[],
+  colorOf: (tone: ColumnColor) => string,
+  selected: string | null,
+  viewZoom: number,
+  iconSize: number,
+): FeatureCollection<Polygon, PlaneProps> {
+  const world = TILE * 2 ** viewZoom; // dp across the world at this zoom
+  const features: Feature<Polygon, PlaneProps>[] = [];
+  markers.forEach((m, i) => {
+    if (m.rotation === null) return;
+    const isSel = m.id === selected;
+    const unit = (iconSize / 24) * (isSel ? PLANE_SELECTED_SCALE : 1); // dp per path unit
+    const a = (m.rotation * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const x0 = (m.lng + 180) / 360;
+    const y0 = mercY(m.lat);
+    const ring = PLANE_OUTLINE.map(([px, py]) => {
+      // Clockwise on the screen (y down), then dp to the world's unit square.
+      const dx = (px * cos - py * sin) * unit;
+      const dy = (px * sin + py * cos) * unit;
+      return [round((x0 + dx / world) * 360 - 180, 7), round(latOfY(y0 + dy / world), 7)];
+    });
+    ring.push(ring[0] as number[]);
+    features.push({
+      type: "Feature",
+      id: m.id,
+      geometry: { type: "Polygon", coordinates: [ring] },
+      properties: {
+        id: m.id,
+        color: colorOf(m.tone),
+        selected: isSel,
+        order: isSel ? markers.length : i,
+      },
+    });
+  });
+  return { type: "FeatureCollection", features };
+}
 
 /** The MapLibre camera zoom showing a view's `zoom` at the web's scale. @experimental */
 export const toCameraZoom = (viewZoom: number) => viewZoom - 1;

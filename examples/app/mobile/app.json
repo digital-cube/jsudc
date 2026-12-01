@@ -15,7 +15,7 @@
       "bundleIdentifier": "dev.jsudc.mobile",
       "supportsTablet": true
     },
-    "plugins": ["expo-router", "expo-dev-client"],
+    "plugins": ["expo-router", "expo-dev-client", "@maplibre/maplibre-react-native"],
     "experiments": {
       "typedRoutes": false
     }

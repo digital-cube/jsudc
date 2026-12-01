@@ -79,8 +79,7 @@
     "theme": "node scripts/gen-theme.mjs",
     "test": "npm run test:unit && npm run test:components",
     "test:unit": "vitest run",
-    "test:components": "jest",
-    "plane-icon": "node scripts/plane-icon.mjs"
+    "test:components": "jest"
   },
   "peerDependencies": {
     "@jsudc/core": "^0.11.0",

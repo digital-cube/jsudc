@@ -330,8 +330,9 @@ const renderers = createRendererRegistry(mapRenderer, tableRenderer);
 
 The markers are layers over GeoJSON sources, not one view per marker: a circle layer whose radius
 (`radius_field`, `radius_min`, `radius_scale`, `radius_max`) and colour (`row_color`'s tone in the
-theme) are data, a symbol layer of an aeroplane (`icon: airplane`) turned by `rotate_field` and
-drawn `icon_size` dp, and a line layer of trails (every marker's up to 300 markers, above that the
+theme) are data, a fill layer of aeroplanes (`icon: airplane`: headless' `AIRPLANE_PATH` as a
+polygon `icon_size` dp across, turned by `rotate_field`, built again when the zoom settles), and a
+line layer of trails (every marker's up to 300 markers, above that the
 selected one's). A tap on a marker opens a card over the foot of the map with `popup_fields`, drawn
 by `CellValue`; a tap elsewhere or its × closes it. The view's `regions` are chips that fly there
 and show which region the map is on; "Fit all" frames every marker. A poll (`refresh_interval_ms`)
@@ -388,7 +389,7 @@ platform wiring, `CellValue` for every render kind, the data view over a fake ba
 the kanban: its gesture-to-plan wiring with the responder events of a real drag; the calendar: its
 gesture-to-`dragResult` wiring, the lanes at a phone's width, the sheets, the zone; the map with
 MapLibre mocked: the GeoJSON and the layers it is handed, presses, the camera, a poll). The map's
-GeoJSON, its fit and the aeroplane image (regenerated and compared, as the theme) are Vitest's.
+GeoJSON, the aeroplanes' outlines and its fit are Vitest's.
 
 ## Parity with `@jsudc/react`
 
@@ -502,7 +503,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Tree: orphans, `row_color`, the count in nodes | done (the orphan marker with its label for a screen reader; the row colour as the line's left edge; "N nodes" / "N of M nodes" in the footer) |
 | Renderers | Tree: keyboard (arrows, Enter, F2) | differs: none on a phone; every node also states "N nodes shown, K open, M matches" as the tree's accessible summary |
 | Renderers | Map: MapLibre over raster tiles | differs: MapLibre (`@maplibre/maplibre-react-native`) in place of Leaflet, over the same OpenStreetMap tiles; the attribution is text over the map's bottom right, a tap opens OSM's copyright page; `createMapRenderer({ tiles })` takes another source |
-| Renderers | Map: markers | differs: layers over GeoJSON sources (a circle layer, a symbol layer, a line layer), not one element per marker; biggest drawn first, the selected on top, as on the web |
+| Renderers | Map: markers | differs: layers over GeoJSON sources (a circle layer, a fill layer, line layers), not one element per marker; biggest drawn first, the selected on top, as on the web |
 | Renderers | Map: `lat_field`, `lng_field` | done (`coordsOf`: a row without a usable position is not placed) |
 | Renderers | Map: `radius_field`, `radius_min`, `radius_scale`, `radius_max` | done (`markerRadius`, in dp, the circle layer's `circle-radius` read from the data) |
 | Renderers | Map: `row_color` | done (`markerTone`, the tone's colour in the theme, light or dark) |
@@ -512,7 +513,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Map: `max_rows` | done (`useUdcAllRows` with `max`; `AllRowsStatus` while it reads) |
 | Renderers | Map: `regions`, `default_region` | differs: chips over the map (the web's segmented buttons); the chip of the region the map is on is selected, a pan or a zoom by hand leaves all of them off (`regionAt`) |
 | Renderers | Map: "Fit all" | done |
-| Renderers | Map: `icon: airplane`, `rotate_field`, `icon_size` | differs: a symbol layer of an SDF image of headless' `AIRPLANE_PATH` (generated, `scripts/plane-icon.mjs`), turned with the map, `icon_size` dp, coloured by the tone (the web turns an SVG by CSS); a row without a track is a circle |
+| Renderers | Map: `icon: airplane`, `rotate_field`, `icon_size` | differs: a fill layer of polygons, headless' `AIRPLANE_PATH` around each position, `icon_size` dp across at the view's zoom and turned by `rotate_field` (built again when the zoom settles, so a pinch scales them until it ends), coloured by the tone with an outline in the surface colour, the selected one larger (the web turns an SVG by CSS); a row without a track is a circle. Not a symbol layer: on the Android emulator (MapLibre React Native 11.5, SwiftShader) no symbol layer drew, with an SDF or a plain image, from `data:` or `https:` |
 | Renderers | Map: `trail` (`true` and the block) | differs: every marker's trail up to 300 markers, above that only the selected one's (a phone has no hover); the selected one's is wider |
 | Renderers | Map: a poll (`refresh_interval_ms`) | done (the sources' data replaced; the markers move in place, the camera and the selection stay; a selection the filter took away goes) |
 | Renderers | Map: search, chips, the filter tree, the empty state, the count | done (the shell's; the count in the map's unit, "N on map of M"; the empty state over the map) |

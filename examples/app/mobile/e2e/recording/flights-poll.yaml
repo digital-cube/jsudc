@@ -1,0 +1,27 @@
+# Not a test of the suite (config.yaml runs the top-level flows only): the stage for the screen
+# recording of a poll moving the aeroplanes (spec 2026-11-30 §7.8, "What a flow cannot see").
+# flights opens on the first recording (66 aircraft); the page's next poll reads the second (70,
+# each about 0.85° further along, trails of two positions). The script records from this flow's
+# signal (a GET of SIGNAL_URL once the first recording is drawn) until the second one is.
+#   examples/app/mobile/scripts/record-flights-poll.sh flights-poll.mp4 &
+#   npm run e2e:mobile -- examples/app/mobile/e2e/recording/flights-poll.yaml
+appId: dev.jsudc.mobile
+name: flights-poll-recording
+env:
+  SIGNAL_URL: http://127.0.0.1:5199/ready
+---
+- runFlow: ../common/launch.yaml
+- openLink: "jsudc://udc/flights"
+- extendedWaitUntil:
+    visible: "66 on map of 66"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- evalScript: ${http.get(SIGNAL_URL)}
+- extendedWaitUntil:
+    visible: "70 on map of 70"
+    timeout: 60000
+- assertVisible:
+    id: map-summary
+    text: "70 markers, 70 aeroplanes \\(70 turned\\), 52 trails; zoom 6, region balkans; nothing selected"
+- takeScreenshot: flights-poll-after

@@ -13,10 +13,13 @@
 // the accessibility tree, so the root carries a summary a screen reader and a flow read (§7.8).
 import type { ColumnColor, DescribeResponse, LatLng, MapOptions, Row } from "@jsudc/core";
 import {
+  displayText,
   initialView,
   type MapMarker,
   regionById,
+  renderKind,
   toMarkers,
+  useTimezone,
   useUdcAllRows,
 } from "@jsudc/react/headless";
 import { tableSection, useI18n } from "@jsudc/react/i18n";
@@ -24,7 +27,6 @@ import {
   Camera,
   type CameraRef,
   GeoJSONSource,
-  Images,
   Layer,
   Map as MapLibreMap,
   type ViewStateChangeEvent,
@@ -58,20 +60,15 @@ import {
   markerBounds,
   markerCollection,
   OSM_TILE_SOURCE,
-  planeIconScale,
+  planeCollection,
   rasterStyle,
   toCameraZoom,
   trailCollection,
   viewState,
 } from "./model.js";
-import { PLANE_IMAGE_URI, PLANE_PIXEL_RATIO } from "./plane.generated.js";
 
 /** A fly to a region or to every marker: the web's 0.6 s. */
 const FLY_MS = 600;
-const PLANE_IMAGE = "udc-plane";
-const IMAGES = {
-  [PLANE_IMAGE]: { source: { uri: PLANE_IMAGE_URI, scale: PLANE_PIXEL_RATIO }, sdf: true },
-};
 
 /**
  * The `map` tab over `tiles` (OpenStreetMap's by default).
@@ -173,6 +170,11 @@ function MapView({
   const [ready, setReady] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [view, setView] = useState(() => viewState(opts, start.center, start.zoom));
+  // The aeroplanes are polygons sized for a zoom: built again when the camera settles on another.
+  const planes = useMemo(
+    () => planeCollection(markers, colorOf, selected, view.zoom, opts.icon_size),
+    [markers, colorOf, selected, view.zoom, opts.icon_size],
+  );
 
   const moveTo = useCallback(
     (center: LatLng, zoom: number, animate: boolean) => {
@@ -308,7 +310,6 @@ function MapView({
               zoom: toCameraZoom(start.zoom),
             }}
           />
-          <Images images={IMAGES} />
           <GeoJSONSource id="udc-trails" data={trails}>
             <Layer
               type="line"
@@ -340,28 +341,21 @@ function MapView({
                 "circle-stroke-width": ["case", ["get", "selected"], 2.5, 1.5],
               }}
             />
+          </GeoJSONSource>
+          <GeoJSONSource id="udc-planes" data={planes} onPress={onMarkerPress}>
             <Layer
-              type="symbol"
+              type="fill"
               id="udc-planes"
-              filter={["==", ["get", "kind"], "plane"]}
-              layout={{
-                "icon-image": PLANE_IMAGE,
-                "icon-size": [
-                  "case",
-                  ["get", "selected"],
-                  planeIconScale(opts) * 1.25,
-                  planeIconScale(opts),
-                ],
-                "icon-rotate": ["get", "rotation"],
-                "icon-rotation-alignment": "map",
-                "icon-allow-overlap": true,
-                "icon-ignore-placement": true,
-                "symbol-sort-key": ["get", "order"],
-              }}
+              layout={{ "fill-sort-key": ["get", "order"] }}
+              paint={{ "fill-color": ["get", "color"], "fill-opacity": 0.95 }}
+            />
+            <Layer
+              type="line"
+              id="udc-planes-edge"
+              layout={{ "line-join": "round" }}
               paint={{
-                "icon-color": ["get", "color"],
-                "icon-halo-color": ["case", ["get", "selected"], c.foreground, c.surface],
-                "icon-halo-width": ["case", ["get", "selected"], 2, 1],
+                "line-color": ["case", ["get", "selected"], c.foreground, c.surface],
+                "line-width": ["case", ["get", "selected"], 1.5, 0.75],
               }}
             />
           </GeoJSONSource>
@@ -479,10 +473,19 @@ function MarkerCard({
   const { IconButton } = useNativeUiKit();
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
+  const { timeZone } = useTimezone();
   const kt = useKitT();
   const { view, schema } = describe;
   const row: Row = marker.row;
+  // A row read as one ("City: Niš"): a screen reader says the label with the value, and a flow
+  // reads the same words off the row.
+  const plain = (field: string) => {
+    const v = row[field];
+    if (v === null || v === undefined || v === "") return "—";
+    const col = column(field);
+    return displayText(v, col, renderKind(col, schema.fields[field]), locale, intlLocale, timeZone);
+  };
   const section = tableSection(collection);
   const fields = (opts.popup_fields ?? view.columns.slice(0, 4).map((col) => col.field)).filter(
     (f) => schema.fields[f],
@@ -508,7 +511,13 @@ function MarkerCard({
       <View style={styles.cardHead}>
         <View style={styles.cardTitle}>
           {head ? (
-            <View testID={`map-popup-${head}`} collapsable={false}>
+            <View
+              testID={`map-popup-${head}`}
+              collapsable={false}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={plain(head)}
+            >
               <CellValue
                 value={row[head]}
                 column={column(head)}
@@ -540,6 +549,8 @@ function MarkerCard({
         <View
           key={field}
           testID={`map-popup-${field}`}
+          accessible
+          accessibilityLabel={`${t(section, field)}: ${plain(field)}`}
           style={[styles.cardRow, { borderTopColor: c.border }]}
         >
           <Text style={[styles.cardLabel, { color: c.mutedForeground, fontFamily: sans }]}>

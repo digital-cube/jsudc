@@ -14,7 +14,7 @@ What is here today (React Native 4/19):
   `/udc/<c>?tab=…` opens the collection screen with those parameters, `/mail` the Mail tab,
   `/examples` and `/about` their screens, `/` the first collection.
 - **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with the
-  renderers that exist so far (table, cards, kanban and calendar; the others arrive one ticket each), the route's other
+  renderers that exist so far (table, cards, kanban, calendar, tree and map; the others arrive one ticket each), the route's other
   parameters as its `initialParams`, and `defaultRenderer` cards under 600 dp when the view's
   default is the table. The example's own cell (`unread_dot`, `src/cells.tsx`) is registered
   through `UdcProvider cells`.
@@ -148,6 +148,9 @@ Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `sou
 | `tree-comments.yaml` | the `comments` half of `tree.cy.ts` (13/19): the thread fully expanded, as N nodes (`scripts/tree.js` asks the backend); "Beograd" marks the matches and opens only their branches, clearing restores; a reply under the first comment at depth 1 from the node menu, on the server with `parent_id`, depth 2 and "You". A virtualized list and a mark inside a label are outside what a flow can count: it reads the tree's accessible summary ("N nodes shown, K open, M matches") |
 | `tree-org.yaml` | the `org` half of `tree.cy.ts` (13/19): one level deep, "1 of N nodes"; Inženjering's teams read when it opens; the department's own team greyed in "Move to…" and its row unchanged at version 1 (no request); Podaci renamed inline (version 2) and still renamed, and Inženjering still open, after a restart; Platforma under Prodaja through "Move to…" with depth, ancestors, both counts and its people checked on the server; the person chip plus "Vođa" lists the people flat as orphans, and the table tab the same rows. The moves take "Move to…": Maestro cannot hold a long-press and drag |
 | `menu-tree.yaml` | `menu.cy.ts`'s "/udc/menu: the same rows as data" (13/19): the tree tab, the labels translated, two levels open |
+| `map.yaml` | `map.cy.ts` (14/19): companies over Serbia, one circle each, counted (`scripts/map.js` asks the backend); a region chip flies there, "Fit all" frames every marker; chip city = Niš leaves the Niš markers, the first of them alone (its PIB), framed and tapped opens its card; a tap elsewhere closes it; the table keeps the chip, and after a restart the screen's link (`tab=map&cf=…`) opens the same; nothing matching is the empty state over the map. The layers are outside what a flow can see: it reads the map's accessible summary (markers, sizes, zoom and region, the selection) |
+| `quakes.yaml` | `sources.cy.ts`'s quakes on the map (14/19): the fixture's 100 markers on the world, sized 15.3 to 23.3 dp by magnitude; the Europe chip flies there; the mag range chip at 6 leaves 17, on the map and the table |
+| `flights.yaml` | `flights.cy.ts`'s map (14/19): 66 turned aeroplanes; the next poll draws the second recording, 70 with 52 trails, the view unmoved; one aircraft alone (its ICAO24), tapped: its card, its trail, still selected past the following poll; the on-ground and altitude chips narrow them to 69 and 65. The numbers are the fixtures': asking the backend would spend the app's first upstream call |
 
 **A real drag, recorded.** A drag is outside what a flow can perform (spec §7.8), so it is filmed:
 `scripts/record-kanban-drag.sh <out.mp4>` waits for the stage `e2e/recording/kanban-drag.yaml`
@@ -161,7 +164,10 @@ it an hour down, then drags its bottom handle half an hour down (`scripts/press-
 stage checks 09:00–10:00 on the screen and on the server. The tree's: `scripts/record-tree-drag.sh <out.mp4>` with the stage
 `e2e/recording/tree-drag.yaml` (org, Inženjering open) lifts Mobilne aplikacije into the gap above
 Platforma, then Platforma onto Prodaja; the lines' places come from `ENG_Y` (the middle of
-Inženjering's line) and `ROW`; the stage checks the order and the new parent on the server.
+Inženjering's line) and `ROW`; the stage checks the order and the new parent on the server. The map's poll
+is not a gesture but is filmed the same way: `scripts/record-flights-poll.sh <out.mp4>` with the
+stage `e2e/recording/flights-poll.yaml` records from the first recording of flights drawn until the
+page's next poll has moved the aeroplanes and drawn their trails.
 
 Each flow opens the dev client on the run's Metro with a deep link
 (`jsudc://expo-development-client/?url=…`), from a cleared state unless it tests a restart.

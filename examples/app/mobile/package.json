@@ -22,6 +22,7 @@
     "@jsudc/react": "^0.11.0",
     "@jsudc/react-native": "^0.11.0",
     "@jsudc/shared": "*",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-native-community/datetimepicker": "^9.3.0",
     "@react-native-community/netinfo": "^12.0.1",

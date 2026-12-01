@@ -12,7 +12,6 @@ import type { Row } from "@jsudc/core";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { UdcDataView } from "../../src";
 import { createMapRenderer, mapRenderer, OSM_TILES } from "../../src/map";
-import { PLANE_BOX_DP } from "../../src/map/plane.generated";
 import { createRendererRegistry } from "../../src/renderers/types";
 import { tableRenderer } from "../../src/table";
 import { describeOf, fakeServer, renderServer } from "./backend";
@@ -216,6 +215,9 @@ describe("map: companies", () => {
     expect(within(screen.getByTestId("map-popup-name")).getByText("Company 003")).toBeTruthy();
     expect(within(screen.getByTestId("map-popup-city")).getByText("Niš")).toBeTruthy();
     expect(within(screen.getByTestId("map-popup-employees")).getByText("Employees")).toBeTruthy();
+    // Each row reads as one, label and value, for a screen reader and a flow.
+    expect(screen.getByTestId("map-popup-city").props.accessibilityLabel).toBe("City: Niš");
+    expect(screen.getByTestId("map-popup-name").props.accessibilityLabel).toBe("Company 003");
     expect(markersFc().features.find((f) => f.id === first.__meta.id)?.properties.selected).toBe(
       true,
     );
@@ -584,38 +586,56 @@ function flightsServer(rows: Row[], extra: Record<string, unknown> = {}) {
 }
 
 describe("map: flights", () => {
-  it("opens with turned aeroplanes: a symbol layer of the SDF image, turned by rotate_field", async () => {
+  it("opens with turned aeroplanes: a fill layer of the web's glyph, turned by rotate_field", async () => {
     const { server } = flightsServer(recording(1));
     await renderServer(<UdcDataView collection="flights" />, server, { renderers: RENDERERS });
     await screen.findByText("4 on map of 4");
-    const planes = mapMock.layers["udc-planes"];
-    expect(planes?.type).toBe("symbol");
-    expect(planes?.filter).toEqual(["==", ["get", "kind"], "plane"]);
-    const layout = planes?.layout as Record<string, unknown>;
-    expect(layout["icon-image"]).toBe("udc-plane");
-    expect(layout["icon-rotate"]).toEqual(["get", "rotation"]);
-    expect(layout["icon-rotation-alignment"]).toBe("map");
-    expect(layout["icon-size"]).toEqual([
-      "case",
-      ["get", "selected"],
-      (22 / PLANE_BOX_DP) * 1.25,
-      22 / PLANE_BOX_DP,
-    ]);
-    expect(((planes?.paint ?? {}) as Record<string, unknown>)["icon-color"]).toEqual([
+    expect(summary()).toContain("zoom 6, region balkans");
+    const fill = mapMock.layers["udc-planes"];
+    expect(fill?.type).toBe("fill");
+    expect(((fill?.paint ?? {}) as Record<string, unknown>)["fill-color"]).toEqual([
       "get",
       "color",
     ]);
-    const image = (
-      (mapMock.images?.images ?? {}) as Record<string, { source: { uri: string }; sdf: boolean }>
-    )["udc-plane"];
-    expect(image?.sdf).toBe(true);
-    expect(image?.source.uri).toMatch(/^data:image\/png;base64,/);
+    expect(mapMock.layers["udc-planes-edge"]?.type).toBe("line");
+    type Poly = { id: string; geometry: { coordinates: number[][][] } };
+    const polys = () =>
+      ((mapMock.sources["udc-planes"]?.data ?? { features: [] }) as { features: Poly[] }).features;
+    expect(
+      polys()
+        .map((f) => f.id)
+        .sort(),
+    ).toEqual(["4b1805", "4b1a00", "4ca7b5", "4d2000"]);
+    // The nose (the path's first vertex) points along the track: 0° north, 132.5° south-east.
+    const nose = (id: string) =>
+      polys().find((f) => f.id === id)?.geometry.coordinates[0]?.[0] ?? [];
+    expect(nose("4b1a00")[0]).toBeCloseTo(20.29, 6);
+    expect(nose("4b1a00")[1] as number).toBeGreaterThan(44.82);
+    expect(nose("4b1805")[0] as number).toBeGreaterThan(20.2);
+    expect(nose("4b1805")[1] as number).toBeLessThan(44.1);
+    // Sized for the zoom: a zoom in by the user and the outlines are built again, half as wide.
+    const width = () => {
+      const xs = (polys()[0]?.geometry.coordinates[0] ?? []).map((p) => p[0] as number);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    const before = width();
+    await act(async () => mapMock.report([21.0, 44.0], 6));
+    expect(width()).toBeCloseTo(before / 2, 8);
+    // A press on the aeroplanes' source opens the card as a circle's does.
+    const onPress = mapMock.sources["udc-planes"]?.onPress as (e: unknown) => void;
+    await act(async () =>
+      onPress({
+        nativeEvent: { features: [{ properties: { id: "4d2000", order: 3 } }] },
+        stopPropagation: () => {},
+      }),
+    );
+    expect(screen.getByTestId("map-popup-id").props.children).toBe("4d2000");
+    await fireEvent.press(screen.getByTestId("map-popup-close"));
 
     const rot = Object.fromEntries(markersFc().features.map((f) => [f.id, f.properties.rotation]));
     expect(rot).toEqual({ "4b1805": 132.5, "4ca7b5": 290, "4b1a00": 0, "4d2000": 45 });
     expect(markersFc().features.every((f) => f.properties.kind === "plane")).toBe(true);
     expect(summary()).toContain("4 markers, 4 aeroplanes (3 turned), 0 trails");
-    expect(summary()).toContain("region balkans");
     // One upstream answer so far: every history is one point long, no trail.
     expect(trailsFc().features).toHaveLength(0);
   });

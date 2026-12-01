@@ -1,0 +1,62 @@
+# The map part of sources.cy.ts, "quakes: USGS earthquakes on the map" (React Native 14/19): the
+# recorded feed (backend/test/fixtures/http/quakes.json, 100 features, 17 of M6 or more), answered
+# by the run's fixtures (scripts/e2e.mjs).
+#
+# Covered: "opens on the map with the fixture's markers, sized by magnitude"; "a region button
+# flies to Europe"; "the mag range chip drops the small ones" (and the table keeps the filter).
+# The stale copy and the alert badges are freshness.yaml's and table.yaml's. The sizes are read off
+# the map's accessible summary ("sizes <smallest> to <largest>"): the circles are map layers, not
+# views.
+appId: dev.jsudc.mobile
+name: quakes
+tags: [map]
+env:
+  QUAKES: "100"
+  STRONG: "17"
+---
+- runFlow: common/launch.yaml
+
+# The map is quakes' default tab: the fixture's markers on the whole world, sized by magnitude
+# (radius_min 4 + 2.5 per unit: the smallest, M4.5, is 15.3 dp, the largest, M7.7, 23.3 dp).
+- openLink: "jsudc://udc/quakes"
+- extendedWaitUntil:
+    visible: "${QUAKES} on map of ${QUAKES}"
+    timeout: 30000
+- assertVisible: { id: tab-map, checked: true }
+- assertVisible:
+    id: map-summary
+    text: "${QUAKES} markers, 0 aeroplanes \\(0 turned\\), 0 trails; sizes 15.3 to 23.3; zoom 2, region world; nothing selected"
+- assertVisible: { id: map-region-world, selected: true }
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: map-quakes
+
+# A region chip flies to Europe.
+- tapOn: { id: map-region-europe }
+- extendedWaitUntil:
+    visible: { id: map-summary, text: ".*zoom 4, region europe.*" }
+    timeout: 10000
+- assertVisible: { id: map-region-europe, selected: true }
+- assertVisible: { id: map-region-world, selected: false }
+
+# The mag range chip drops the small ones; the table keeps the filter, and so does the map.
+- tapOn: { id: filters-chip }
+- scrollUntilVisible:
+    element: { id: chip-min-mag }
+    direction: DOWN
+- tapOn: { id: chip-min-mag }
+- inputText: "6"
+- hideKeyboard
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    visible: "${STRONG} on map of ${STRONG}"
+    timeout: 15000
+- assertVisible: { id: map-summary, text: "${STRONG} markers, .*" }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: "Showing ${STRONG} of ${STRONG}"
+    timeout: 15000
+- tapOn: { id: tab-map }
+- extendedWaitUntil:
+    visible: "${STRONG} on map of ${STRONG}"
+    timeout: 15000
