@@ -32,7 +32,9 @@ TCKDRFUCTY). **Experimental: it may change until `@jsudc/react-native` ships.**
   table does not scroll sideways. The row menu lists every eligible action (danger-toned when
   destructive; `confirm` asks), "Select" / "Select to here", and "Details"; the "⋮" turns into a
   spinner while an action runs on the row. Host icons come through the icon registry
-  (`useActionIcon`).
+  (`useActionIcon`, `actionIcon`): the host's registered icon, then the web's mailbox set
+  (`ACTION_ICONS`: `mail`, `mail-open`, `archive`, `trash-2`, …), then the bundled `lucide:` one;
+  a name none of them knows draws no icon rather than the fallback circle.
 - Row activation: `onRowActivate` is tap rule 3 (`onActiveRowChange` first), `activeRowId`
   controls the active row, drawn in the `selected` tone with `accessibilityState.selected`.
 - Host actions: `UdcProvider actions` and `UdcDataView actions` reach the bulk bar and the row
