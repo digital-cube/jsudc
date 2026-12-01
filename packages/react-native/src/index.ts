@@ -177,6 +177,8 @@ export {
   type RendererRegistry,
 } from "./renderers/types.js";
 export {
+  ACTION_ICONS,
+  actionIcon,
   RowCheckbox,
   RowEndActions,
   SHOW_ACTIONS,

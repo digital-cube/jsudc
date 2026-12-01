@@ -1,0 +1,139 @@
+# The phone's mail-050.cy.ts, where it does not need the Mail page (React Native 10/19): the
+# mailbox as /udc/mail_messages (its cards on a phone), the folder given as the filter of a link.
+# What to expect comes from the backend (scripts/actions.js).
+#
+# Covered: "a row's hover bar offers only what its `when` allows; Mark read is a `set`" — the
+# swipe tray of an unread Inbox message has Mark read and Archive, not Mark unread, and not Delete
+# (`placement: menu`); Mark read leaves it read on the server and the tray then offers Mark
+# unread. "a device that cannot hover gets the row menu behind the ⋮" — the "⋮" opens the row
+# menu with the actions the row allows and Delete, which asks (declined here: the message stays).
+# "select all that match, in a folder without a total: no number; the action goes by filter" — a
+# long-press starts selecting, "All" carries no number, nor does the count, and Mark read reaches
+# every message of the Archive, more than the page loaded.
+# Not here: the Mail page's own parts (folder list, reading pane, "Select", live mail, the
+# search's ranking, the 5,000-row folder windowed: table.yaml scrolls it) — ticket 18; archive by
+# the host handler (ticket 18).
+appId: dev.jsudc.mobile
+name: mail
+tags: [actions, selection, mail]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: mail-first }
+
+# The Inbox, newest first: its first card is the message made unread.
+- openLink: "jsudc://udc/mail_messages?f=eyJmaWVsZCI6ImZvbGRlcl9uYW1lIiwib3AiOiJlcSIsInZhbHVlIjoiSW5ib3gifQ"
+- extendedWaitUntil:
+    visible: { id: card-title, text: "${output.subject}" }
+    timeout: 30000
+- swipe:
+    from: { id: card, index: 0 }
+    direction: LEFT
+    duration: 600
+# The tray settled open (its close cover is there only then).
+- extendedWaitUntil:
+    visible: { id: swipe-close }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: { id: row-action-mark_read }
+    timeout: 10000
+- assertVisible: { id: row-action-archive }
+- assertNotVisible: { id: row-action-mark_unread }
+- assertNotVisible: { id: row-action-delete }
+- takeScreenshot: mail-swipe-tray
+- tapOn: { id: swipe-close }
+- extendedWaitUntil:
+    notVisible: { id: row-actions }
+    timeout: 10000
+
+# The "⋮" stands in for the hover bar: the menu has what the row allows, and Delete.
+- tapOn: { id: row-menu-button, index: 0 }
+- extendedWaitUntil:
+    visible: { id: row-menu }
+    timeout: 10000
+- assertVisible: { id: row-menu-action-mark_read }
+- assertVisible: { id: row-menu-action-archive }
+- assertVisible: { id: row-menu-action-delete }
+- assertNotVisible: { id: row-menu-action-mark_unread }
+- takeScreenshot: mail-row-menu
+# Delete asks first; declined, nothing is deleted.
+- tapOn: { id: row-menu-action-delete }
+- extendedWaitUntil:
+    visible: { id: action-confirm }
+    timeout: 10000
+- assertVisible: "Delete this row\\?"
+- takeScreenshot: mail-delete-confirm
+- tapOn: { id: action-confirm-cancel }
+- extendedWaitUntil:
+    notVisible: { id: action-confirm }
+    timeout: 10000
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: mail-exists, ID: "${output.id}" }
+
+# Mark read from the tray: a `set`; the row is read on the server, and then offers Mark unread.
+- swipe:
+    from: { id: card, index: 0 }
+    direction: LEFT
+    duration: 600
+# The tray settled open (its close cover is there only then).
+- extendedWaitUntil:
+    visible: { id: swipe-close }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: { id: row-action-mark_read }
+    timeout: 10000
+- tapOn: { id: row-action-mark_read }
+- extendedWaitUntil:
+    notVisible: { id: row-actions }
+    timeout: 10000
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: mail-seen, ID: "${output.id}", SEEN: "true" }
+- swipe:
+    from: { id: card, index: 0 }
+    direction: LEFT
+    duration: 600
+# The tray settled open (its close cover is there only then).
+- extendedWaitUntil:
+    visible: { id: swipe-close }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: { id: row-action-mark_unread }
+    timeout: 10000
+- assertNotVisible: { id: row-action-mark_read }
+- tapOn: { id: swipe-close }
+
+# Select all that match, in a folder without a total (the Archive, every message unread first).
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: archive-unread }
+- openLink: "jsudc://udc/mail_messages?f=eyJmaWVsZCI6ImZvbGRlcl9uYW1lIiwib3AiOiJlcSIsInZhbHVlIjoiQXJjaGl2ZSJ9"
+# The Archive's own list, not the Inbox's still on the screen: its newest message first.
+- extendedWaitUntil:
+    visible: { id: card-title, text: "${output.archiveFirst}" }
+    timeout: 30000
+- longPressOn: { id: card, index: 0 }
+- extendedWaitUntil:
+    visible: { id: selection-header }
+    timeout: 10000
+- assertVisible: { id: bulk-count, text: "1 selected" }
+- tapOn: { id: card, index: 1 }
+- assertVisible: { id: bulk-count, text: "2 selected" }
+- assertVisible: { id: bulk-bar }
+- takeScreenshot: mail-selection
+# "All" has no number: the source does not count.
+- assertVisible: { id: select-all-matching, text: "[^0-9]*" }
+- tapOn: { id: select-all-matching }
+- extendedWaitUntil:
+    visible: { id: bulk-count, text: "All matching rows are selected" }
+    timeout: 10000
+- takeScreenshot: mail-bulk-bar
+- tapOn: { id: bulk-action-mark_read }
+- extendedWaitUntil:
+    notVisible: { id: selection-header }
+    timeout: 20000
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: archive-read }

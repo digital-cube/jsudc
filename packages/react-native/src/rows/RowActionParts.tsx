@@ -8,9 +8,21 @@
 // list still scrolls and the row still taps. The tray's buttons are mounted only while the tray
 // shows, so a hidden button is never found, pressed or read out.
 import type { ActionDef, Row } from "@jsudc/core";
-import type { RowActions } from "@jsudc/react/headless";
+import { bareIconName, type RowActions, registeredByName } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
-import { EllipsisVerticalIcon, Trash2Icon } from "lucide-react-native";
+import {
+  ArchiveIcon,
+  CheckIcon,
+  ClockIcon,
+  EllipsisVerticalIcon,
+  FlagIcon,
+  FolderInputIcon,
+  MailIcon,
+  MailOpenIcon,
+  StarIcon,
+  TagIcon,
+  Trash2Icon,
+} from "lucide-react-native";
 import {
   createContext,
   type ReactNode,
@@ -33,6 +45,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
+import { FALLBACK_ICON } from "../icons/lucide.js";
 import { resolveIcon, useIconRegistry } from "../icons/registry.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { NativeIcon } from "../kit/types.js";
@@ -52,17 +65,55 @@ export const SWIPE_SLOP = 12;
 export const SHOW_ACTIONS = "showActions";
 
 /**
- * The icon a row action is drawn with: the host's registered icon, then the bundled `lucide:`
- * one; the bin for the kind `delete` without an icon.
+ * The icons a mailbox's actions name most, beyond the bundled `LUCIDE_ICONS`: the web's
+ * `ACTION_ICONS` (its `BulkBar`), by bare name.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export const ACTION_ICONS: Readonly<Record<string, NativeIcon>> = {
+  archive: ArchiveIcon,
+  check: CheckIcon,
+  clock: ClockIcon,
+  flag: FlagIcon,
+  "folder-input": FolderInputIcon,
+  mail: MailIcon,
+  "mail-open": MailOpenIcon,
+  star: StarIcon,
+  tag: TagIcon,
+  "trash-2": Trash2Icon,
+};
+
+/**
+ * The icon of an action's `icon` name: the host's registered icon (`UdcProvider icons`), then
+ * `ACTION_ICONS`, then the bundled `lucide:` one; `null` for a name none of them knows (a button
+ * draws no fallback circle).
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function actionIcon(
+  name: string | undefined,
+  icons?: Readonly<Record<string, NativeIcon>>,
+): NativeIcon | null {
+  if (!name) return null;
+  const own = registeredByName(icons, name.trim());
+  if (own) return own;
+  const bare = bareIconName(name.trim());
+  const action = Object.hasOwn(ACTION_ICONS, bare) ? ACTION_ICONS[bare] : undefined;
+  if (action) return action;
+  const bundled = resolveIcon(name);
+  return bundled && bundled !== FALLBACK_ICON ? bundled : null;
+}
+
+/**
+ * The icon a row or bulk action is drawn with (`actionIcon` with the host's icons); the bin for
+ * the kind `delete` without one.
  *
  * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useActionIcon(): (def: ActionDef) => NativeIcon | null {
   const icons = useIconRegistry();
   return useCallback(
-    (def: ActionDef) =>
-      (def.icon ? resolveIcon(def.icon, icons) : null) ??
-      (def.kind === "delete" ? Trash2Icon : null),
+    (def: ActionDef) => actionIcon(def.icon, icons) ?? (def.kind === "delete" ? Trash2Icon : null),
     [icons],
   );
 }
@@ -153,6 +204,8 @@ function SwipeTrayRow({
   const tray = defs.length * SWIPE_BUTTON_WIDTH;
   const x = useRef(new Animated.Value(0)).current;
   const offset = useRef(0);
+  /** Where the drag has the row now (what a taken-over drag settles by). */
+  const dragged = useRef(0);
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState(false);
   const latest = useRef({ tray, group });
@@ -179,8 +232,10 @@ function SwipeTrayRow({
     },
     [x],
   );
-  const closeRef = useRef(() => settle("closed"));
-  closeRef.current = () => settle("closed");
+  // One function for this row's whole life: the group tells rows apart by it.
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+  const closeRef = useRef(() => settleRef.current("closed"));
   // A tray left open when the row's actions change (a `when` no longer holds) closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the tray's width is the trigger
   useEffect(() => {
@@ -197,10 +252,12 @@ function SwipeTrayRow({
         onPanResponderGrant: () => {
           setShown(true);
           x.stopAnimation();
+          dragged.current = offset.current;
         },
         onPanResponderMove: (_, g) => {
           const width = latest.current.tray;
-          x.setValue(Math.max(-width, Math.min(0, offset.current + g.dx)));
+          dragged.current = Math.max(-width, Math.min(0, offset.current + g.dx));
+          x.setValue(dragged.current);
         },
         onPanResponderRelease: (_, g) => {
           const width = latest.current.tray;
@@ -208,7 +265,10 @@ function SwipeTrayRow({
           const fling = g.vx < -0.3 ? "open" : g.vx > 0.3 ? "closed" : null;
           settle(fling ?? (at < -width / 2 ? "open" : "closed"));
         },
-        onPanResponderTerminate: () => settle(offset.current < 0 ? "open" : "closed"),
+        // The list took the touch over (Android's scroll view can, whatever the row answers): the
+        // row settles by how far it was dragged, as a release without a fling would.
+        onPanResponderTerminate: () =>
+          settle(dragged.current < -latest.current.tray / 2 ? "open" : "closed"),
         onPanResponderTerminationRequest: () => false,
       }),
     [x, settle],

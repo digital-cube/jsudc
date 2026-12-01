@@ -1,0 +1,62 @@
+# The phone's row-icons.cy.ts (React Native 10/19): the companies' row actions are `hover` with
+# icons @jsudc/react-native does not bundle (`lucide:power-off`, `lucide:power`); the example
+# registers them (`UdcProvider icons`, src/icons.ts). On a phone the hover bar is the swipe
+# tray: a swipe left shows each eligible action as a button, with its icon and label, and a tap
+# runs it. What to expect comes from the backend (scripts/actions.js).
+#
+# Covered: "on hover a registered icon is a button in the bar, and it runs the action" — the tray
+# offers Deactivate (not Activate) for an active company; Deactivate is a `set` that leaves the
+# company inactive on the server; the `when` then offers Activate, which restores it. That the
+# button draws the registered icon, not the fallback, is the component test's (actions.test.tsx:
+# a registered icon in the tray); a flow cannot see an icon's shape.
+appId: dev.jsudc.mobile
+name: row-actions
+tags: [actions, row-actions]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: company-first }
+# The company searched by its PIB (its card the only one).
+- openLink: "jsudc://udc/companies?q=${output.pib}"
+- extendedWaitUntil:
+    visible: { id: card }
+    timeout: 30000
+- assertVisible: { id: row-menu-button }
+
+# A swipe left: the tray, Deactivate as a button, no Activate.
+- swipe:
+    from: { id: card, index: 0 }
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: { id: row-action-deactivate }
+    timeout: 10000
+- assertVisible: { id: row-actions }
+- assertVisible: "Deactivate"
+- assertNotVisible: { id: row-action-activate }
+- takeScreenshot: swipe-tray
+- tapOn: { id: row-action-deactivate }
+- extendedWaitUntil:
+    notVisible: { id: row-actions }
+    timeout: 10000
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: company-active, ID: "${output.id}", ACTIVE: "false" }
+
+# The other `when` now holds: Activate, and it runs too.
+- swipe:
+    from: { id: card, index: 0 }
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: { id: row-action-activate }
+    timeout: 10000
+- assertNotVisible: { id: row-action-deactivate }
+- tapOn: { id: row-action-activate }
+- extendedWaitUntil:
+    notVisible: { id: row-actions }
+    timeout: 10000
+- runScript:
+    file: scripts/actions.js
+    env: { STEP: company-active, ID: "${output.id}", ACTIVE: "true" }

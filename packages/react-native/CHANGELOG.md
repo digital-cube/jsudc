@@ -10,6 +10,35 @@ release that ships it.
 
 ### Added
 
+Selection and bulk actions, row actions, host actions and row activation (React Native 10/19,
+TCKDRFUCTY). **Experimental: it may change until `@jsudc/react-native` ships.**
+
+- Selection mode: where the view selects (`multiselect`, declared `bulk_actions`, or
+  `UdcDataView selectable`, the web's rule) a long-press starts it and a tap then toggles (tap
+  rule 1). `SelectionHeader` stands in for the header: Done, the count, and "All N" (every row
+  that matches, by filter; a source without a total shows no number; while the source answers the
+  search, the loaded rows). "Select to here" in the row menu is the web's shift-click range;
+  Android's back button leaves the mode. The table draws a pinned-left checkbox column, the card a
+  checkbox in its corner.
+- `BulkBar`: the declared `bulk_actions` above the footer with their icons and labels,
+  `variant: destructive`, run by headless' executor (`useActionExecutor`): the host's handler by
+  `kind`, the built-in delete, a `set` through `mutate_many`, or the server action; by ids, or by
+  the list's filter with `except_ids`. `confirm` is the kit's `Dialog` (`useActionConfirm`); an
+  action whose `when` does not hold for every selected row says so on a tap.
+- Row actions (spec §5.2): the "⋮" button for `row_actions_display` `menu` and `hover`, icon
+  buttons for `inline` (`RowEndActions`), and a swipe left as the phone's hover bar (`SwipeRow`:
+  the eligible actions not `placement: menu`, at most `row_actions_max`, never more than three;
+  an accessibility action "Show actions" opens it too). In the table the swipe works while the
+  table does not scroll sideways. The row menu lists every eligible action (danger-toned when
+  destructive; `confirm` asks), "Select" / "Select to here", and "Details"; the "⋮" turns into a
+  spinner while an action runs on the row. Host icons come through the icon registry
+  (`useActionIcon`).
+- Row activation: `onRowActivate` is tap rule 3 (`onActiveRowChange` first), `activeRowId`
+  controls the active row, drawn in the `selected` tone with `accessibilityState.selected`.
+- Host actions: `UdcProvider actions` and `UdcDataView actions` reach the bulk bar and the row
+  actions; `useUdcAction`, `UdcActionsProvider`, `MATCH_ALL` and the handler types are exported
+  from the root.
+
 The record sheet and editing, the lookup picker, the row menu (React Native 9/19, TCKCC2UNMW).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 

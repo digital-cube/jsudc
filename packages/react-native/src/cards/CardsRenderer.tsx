@@ -141,6 +141,9 @@ export function CardsRenderer(props: RendererProps) {
             key={`cols-${cols}`}
             data={items}
             numColumns={cols}
+            // The rows draw the selection, the active row and the running actions: a new
+            // `gestures` re-renders them (FlatList re-renders on `data` alone otherwise).
+            extraData={gestures}
             keyExtractor={(item) =>
               typeof item === "number" ? `skeleton-${item}` : item.__meta.id
             }

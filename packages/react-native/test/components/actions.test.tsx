@@ -9,7 +9,7 @@ import type { Row } from "@jsudc/core";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
-import { SHOW_ACTIONS, UdcDataView, useUdcAction } from "../../src";
+import { ACTION_ICONS, actionIcon, SHOW_ACTIONS, UdcDataView, useUdcAction } from "../../src";
 import { lightTheme } from "../../src/theme/themes.generated";
 import { describeOf, fakeServer, renderServer } from "./backend";
 
@@ -134,6 +134,9 @@ function ActiveHost({ onActivate }: { onActivate: (id: string) => void }) {
     </>
   );
 }
+
+/** A host's own icon, as `UdcProvider icons` takes it. */
+const PowerOff = () => <Text testID="registered-power-off">off</Text>;
 
 /** A host button over `useUdcAction`. */
 function Ping() {
@@ -389,6 +392,31 @@ describe("row actions", () => {
     );
   });
 
+  it("a host's registered icon is the tray button's icon (UdcProvider icons)", async () => {
+    const s = server({
+      view: {
+        row_action_defs: [
+          {
+            kind: "deactivate",
+            label: "Deactivate",
+            icon: "lucide:power-off",
+            set: { active: false },
+          },
+        ],
+      },
+    });
+    await renderServer(<UdcDataView collection="mail" />, s, { icons: { "power-off": PowerOff } });
+    await screen.findAllByTestId("card");
+    await act(async () => {
+      fireEvent(swipeRows()[0] as never, "accessibilityAction", {
+        nativeEvent: { actionName: SHOW_ACTIONS },
+      });
+    });
+    const button = within(screen.getByTestId("row-actions")).getByTestId("row-action-deactivate");
+    expect(within(button).getByTestId("registered-power-off")).toBeOnTheScreen();
+    expect(within(button).getByText("Deactivate")).toBeOnTheScreen();
+  });
+
   it("never more than three in the tray, and at most row_actions_max", async () => {
     const many = ["a", "b", "c", "d", "e"].map((k) => ({ kind: k, icon: "lucide:star" }));
     await open(server({ view: { row_action_defs: many } }));
@@ -582,5 +610,15 @@ describe("host actions", () => {
     await waitFor(() =>
       expect(s.calls.filter((c) => c.action === "list").length).toBeGreaterThan(lists),
     );
+  });
+});
+
+describe("action icons", () => {
+  it("the host's, then the mailbox set, then the bundled lucide one; none for an unknown name", () => {
+    expect(actionIcon("lucide:power-off", { "power-off": PowerOff })).toBe(PowerOff);
+    expect(actionIcon("lucide:mail-open")).toBe(ACTION_ICONS["mail-open"]);
+    expect(actionIcon("archive")).toBe(ACTION_ICONS.archive);
+    expect(actionIcon("lucide:no-such-icon")).toBeNull();
+    expect(actionIcon(undefined)).toBeNull();
   });
 });

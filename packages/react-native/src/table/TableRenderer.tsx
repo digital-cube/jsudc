@@ -281,6 +281,8 @@ export function TableRenderer(props: RendererProps) {
                 typeof item === "number" ? `skeleton-${item}` : item.__meta.id
               }
               renderItem={renderItem}
+              // The rows draw the selection, the active row and the running actions.
+              extraData={ctx}
               onScroll={scrollGuard.onScroll}
               scrollEventThrottle={16}
               // Skeleton rows are not recycled into data rows, nor the other way round.
