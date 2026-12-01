@@ -165,6 +165,12 @@ export {
   useRowGestures,
   useRowTap,
 } from "./rows/rowTap.js";
+export {
+  SCROLL_TAP_GUARD_MS,
+  type ScrollTapGuard,
+  TAP_SLOP,
+  useScrollTapGuard,
+} from "./rows/scrollGuard.js";
 // Storage.
 export { createAsyncStorageUdcStorage } from "./storage/asyncStorage.js";
 export {

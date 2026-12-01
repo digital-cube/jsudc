@@ -48,6 +48,7 @@ import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
 import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
+import { type ScrollTapGuard, useScrollTapGuard } from "../rows/scrollGuard.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
 /** Under this width the cards are one column, dp (the spec's phone breakpoint). */
@@ -81,6 +82,8 @@ export function CardsRenderer(props: RendererProps) {
   const { t, intlLocale } = useI18n();
   const theme = useUdcTheme();
   const slots = useMemo(() => cardSlots(view), [view]);
+  // A tap that only stops a scroll does not reach the card.
+  const scrollGuard = useScrollTapGuard();
   const gestures = useRowGestures(props);
   // One lookup batch per field a card shows, for the cards loaded.
   const lookupFields = useMemo(
@@ -143,6 +146,8 @@ export function CardsRenderer(props: RendererProps) {
               typeof item === "number" ? `skeleton-${item}` : item.__meta.id
             }
             contentContainerStyle={styles.content}
+            onScroll={scrollGuard.onScroll}
+            scrollEventThrottle={16}
             {...(cols > 1 ? { columnWrapperStyle: styles.columns } : {})}
             renderItem={({ item }) =>
               typeof item === "number" ? (
@@ -156,6 +161,7 @@ export function CardsRenderer(props: RendererProps) {
                   width={cardWidth}
                   tone={resolveRowColor(item, view.row_color)}
                   gestures={gestures}
+                  press={scrollGuard}
                 />
               )
             }
@@ -211,6 +217,7 @@ function Card({
   width,
   tone,
   gestures,
+  press,
 }: {
   row: Row;
   slots: CardSlots;
@@ -219,6 +226,7 @@ function Card({
   width: number;
   tone: RowTone | null;
   gestures: RowGestures;
+  press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
 }) {
   const { IconButton } = useNativeUiKit();
   const kt = useKitT();
@@ -412,8 +420,9 @@ function Card({
     <Pressable
       testID="card"
       accessibilityRole="button"
-      {...(tap ? { onPress: () => tap(row) } : {})}
+      {...(tap ? { onPress: (e) => press.isTap(e) && tap(row) } : {})}
       {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+      onPressIn={press.pressIn}
       style={({ pressed }) => [cardStyle, pressed ? { backgroundColor: c.hover } : null]}
     >
       {content}

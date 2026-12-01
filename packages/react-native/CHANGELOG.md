@@ -34,6 +34,12 @@ The record sheet and editing, the lookup picker, the row menu (React Native 9/19
   menu, whose only entry is "Details" for now; the "⋮" button (a 44 dp pinned-right column in the
   table, the card's corner) opens it when activation or a `row_link` takes the tap. `UdcDataView`
   mounts the sheet and the menu (`RecordHost`, `useRowSurface`).
+- A swipe is not a tap on a row (`useScrollTapGuard`): on Android a touch that halts a fling still
+  delivers the row's press, and so does a fast swipe the list does not answer with a scroll (at
+  the end of the rows loaded); with every row pressable a fast scroll opened the record sheet. The
+  table (both directions) and the cards take a row's press as a tap only when the finger came up
+  within 10 dp of where it went down (`TAP_SLOP`, read from the press event, which is the
+  release) and not within 250 ms of the last scroll event (`SCROLL_TAP_GUARD_MS`).
 
 The filter builder: groups, negated operators, the text mode, pills (React Native 8/19,
 TCK5DT2H7H). **Experimental: it may change until `@jsudc/react-native` ships.**

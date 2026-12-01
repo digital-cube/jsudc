@@ -48,6 +48,7 @@ import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
 import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
+import { type ScrollTapGuard, useScrollTapGuard } from "../rows/scrollGuard.js";
 import type { UdcTheme } from "../theme/css.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { type TableColumn, type TableLayout, tableLayout } from "./layout.js";
@@ -80,6 +81,8 @@ interface RowContext {
   gestures: RowGestures;
   /** The "⋮" column's width; 0 without it. */
   menuWidth: number;
+  /** Where a press went down and came up (a swipe is not a tap). */
+  press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
 }
 
 /**
@@ -99,6 +102,8 @@ export function TableRenderer(props: RendererProps) {
   const list = useRef<FlashListRef<Item>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
 
+  // A tap that only stops a scroll (vertical or sideways) does not reach the row.
+  const scrollGuard = useScrollTapGuard();
   const gestures = useRowGestures(props);
   const menuWidth = gestures.menuButton ? ROW_MENU_COLUMN_WIDTH : 0;
   const layout = useMemo(
@@ -141,8 +146,9 @@ export function TableRenderer(props: RendererProps) {
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
         useNativeDriver: true,
+        listener: scrollGuard.onScroll,
       }),
-    [scrollX],
+    [scrollX, scrollGuard],
   );
 
   // A different query or (pages mode) another page starts at the top.
@@ -178,6 +184,7 @@ export function TableRenderer(props: RendererProps) {
       contentWidth,
       gestures,
       menuWidth,
+      press: scrollGuard,
     }),
     [
       layout,
@@ -190,6 +197,7 @@ export function TableRenderer(props: RendererProps) {
       contentWidth,
       gestures,
       menuWidth,
+      scrollGuard,
     ],
   );
   const renderItem = useCallback(
@@ -260,6 +268,8 @@ export function TableRenderer(props: RendererProps) {
                 typeof item === "number" ? `skeleton-${item}` : item.__meta.id
               }
               renderItem={renderItem}
+              onScroll={scrollGuard.onScroll}
+              scrollEventThrottle={16}
               // Skeleton rows are not recycled into data rows, nor the other way round.
               getItemType={(item) => (typeof item === "number" ? "skeleton" : "row")}
               // Rows drawn ahead of a fling: about a screen and a half each way.
@@ -500,8 +510,9 @@ const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContex
     <Pressable
       testID="row"
       accessibilityRole="button"
-      {...(tap ? { onPress: () => tap(row) } : {})}
+      {...(tap ? { onPress: (e) => ctx.press.isTap(e) && tap(row) } : {})}
       {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+      onPressIn={ctx.press.pressIn}
       style={({ pressed }) => [style, pressed ? { backgroundColor: theme.colors.hover } : null]}
     >
       {({ pressed }) => (
@@ -574,8 +585,9 @@ function BodyCell({
     <Pressable
       testID={`cell-${col.field}`}
       accessibilityRole="button"
-      onPress={() => tap?.(row, col.field)}
+      onPress={(e) => ctx.press.isTap(e) && tap?.(row, col.field)}
       {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+      onPressIn={ctx.press.pressIn}
       style={({ pressed }) => [style, pressed ? { backgroundColor: ctx.theme.colors.hover } : null]}
     >
       {value}

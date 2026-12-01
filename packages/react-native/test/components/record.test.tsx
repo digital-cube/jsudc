@@ -405,6 +405,41 @@ describe("taps, the '⋮' button and the row menu", () => {
     expect(went).toHaveLength(1);
   });
 
+  it("a tap that only stops a scroll does not open the sheet (250 ms)", async () => {
+    await open(server());
+    let now = 10_000;
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      await fireEvent.scroll(screen.getByTestId("table-scroll"), {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 40 },
+          contentSize: { width: 400, height: 2000 },
+          layoutMeasurement: { width: 400, height: 800 },
+        },
+      });
+      now += 100;
+      await fireEvent.press(cell(0, "pib"));
+      expect(screen.queryByTestId("record-sheet")).toBeNull();
+      now += 400;
+      await fireEvent.press(cell(0, "pib"));
+      expect(screen.getByTestId("record-sheet")).toBeOnTheScreen();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("a press whose finger moved more than the slop is a swipe, not a tap", async () => {
+    await open(server());
+    const target = cell(1, "pib");
+    // The press event is the release (a quick touch's onPressOut comes after onPress).
+    await fireEvent(target, "pressIn", { nativeEvent: { pageX: 100, pageY: 500 } });
+    await fireEvent.press(target, { nativeEvent: { pageX: 104, pageY: 380 } });
+    expect(screen.queryByTestId("record-sheet")).toBeNull();
+    await fireEvent(target, "pressIn", { nativeEvent: { pageX: 100, pageY: 500 } });
+    await fireEvent.press(target, { nativeEvent: { pageX: 104, pageY: 506 } });
+    expect(screen.getByTestId("editor-name").props.value).toBe("company 2");
+  });
+
   it("no '⋮' when the sheet is the tap's own rule; a long-press opens the row menu", async () => {
     await open(server());
     expect(screen.queryByTestId("row-menu-button")).toBeNull();
