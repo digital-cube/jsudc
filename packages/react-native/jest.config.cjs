@@ -16,6 +16,6 @@ module.exports = {
   // jest-expo's list, plus the ESM packages this one imports. @jsudc/* resolve to the
   // workspaces' dist (outside node_modules), which Babel transforms anyway.
   transformIgnorePatterns: [
-    "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|expo-modules-core|@react-native-async-storage|lucide-react-native|react-native-svg|@shopify/flash-list|@jsudc)(/|$))",
+    "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|expo-modules-core|@react-native-async-storage|lucide-react-native|react-native-svg|@shopify/flash-list|marked|@jsudc)(/|$))",
   ],
 };

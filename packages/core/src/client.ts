@@ -233,6 +233,24 @@ export class UdcClient {
   }
 
   /**
+   * A GET of one of the server's plain routes (`url` absolute, e.g. `blobUrl(…)` for
+   * `GET /udc/files/blob`) through this client's `fetch`, with its `headers` (evaluated per
+   * call) and `credentials`, as every action goes. The `Response` is returned as it is, whatever
+   * its status: what a status means is the route's (413 for a file over the preview limit).
+   *
+   * @experimental may change until `@jsudc/react-native` ships.
+   */
+  async getRaw(url: string, opts: { signal?: AbortSignal } = {}): Promise<Response> {
+    const extra = typeof this.headers === "function" ? await this.headers() : this.headers;
+    return this.fetchImpl(url, {
+      method: "GET",
+      headers: { ...extra },
+      ...(this.credentials !== undefined ? { credentials: this.credentials } : {}),
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  }
+
+  /**
    * Open the change feed for `collections` (`capabilities.changes`) and call
    * `onChange` for every change until `signal` aborts. One `GET
    * ${httpUrl}/udc/changes` read with `fetch` as a stream, so the client's

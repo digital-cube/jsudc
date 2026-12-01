@@ -42,6 +42,7 @@ import {
 import { CellValue } from "../cells/CellValue.js";
 import { Sparkline } from "../cells/Sparkline.js";
 import { toneFill } from "../cells/tone.js";
+import { FolderLabel } from "../data-view/FolderBar.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
@@ -164,6 +165,7 @@ export function CardsRenderer(props: RendererProps) {
                   tone={resolveRowColor(item, view.row_color)}
                   gestures={gestures}
                   press={scrollGuard}
+                  folder={props.folder}
                 />
               )
             }
@@ -220,6 +222,7 @@ function Card({
   tone,
   gestures,
   press,
+  folder,
 }: {
   row: Row;
   slots: CardSlots;
@@ -229,6 +232,8 @@ function Card({
   tone: RowTone | null;
   gestures: RowGestures;
   press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
+  /** A folder listing: the title carries the folder or file icon (React Native 16/19). */
+  folder?: RendererProps["folder"];
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
@@ -271,6 +276,15 @@ function Card({
   const edge = tone?.color ?? tone?.bg;
   const avatar = toneFill(theme, avatarTone(title));
   const sans = fontFamilyOf(theme, "sans");
+  const titleText = (
+    <Text
+      testID="card-title"
+      numberOfLines={1}
+      style={[styles.title, { color: title ? c.foreground : c.mutedForeground, fontFamily: sans }]}
+    >
+      {title || "—"}
+    </Text>
+  );
   // Two meta fields side by side once the card is wide enough for both.
   const metaHalf = width >= 300;
   const sparkWidth = slots.sparkline
@@ -323,7 +337,8 @@ function Card({
             accessibilityIgnoresInvertColors
           />
         ) : null}
-        {hasImage ? null : (
+        {/* A folder listing's card carries its folder or file icon instead of initials. */}
+        {hasImage || folder ? null : (
           <View
             testID="card-avatar"
             style={[styles.avatar, { backgroundColor: avatar.bg, borderRadius: theme.radius }]}
@@ -334,16 +349,13 @@ function Card({
           </View>
         )}
         <View style={styles.titles}>
-          <Text
-            testID="card-title"
-            numberOfLines={1}
-            style={[
-              styles.title,
-              { color: title ? c.foreground : c.mutedForeground, fontFamily: sans },
-            ]}
-          >
-            {title || "—"}
-          </Text>
+          {folder ? (
+            <FolderLabel row={row} nav={folder}>
+              {titleText}
+            </FolderLabel>
+          ) : (
+            titleText
+          )}
           {slots.subtitle ? (
             <Text
               testID="card-subtitle"

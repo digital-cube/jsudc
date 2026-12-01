@@ -66,6 +66,7 @@ export {
   sortSummary,
   withChip,
 } from "./data-view/chips.js";
+export { FilePreview } from "./data-view/FilePreview.js";
 export {
   type DraftCount,
   FilterSheet,
@@ -73,6 +74,7 @@ export {
   useDraftCount,
   useLookupChipSummary,
 } from "./data-view/FilterSheet.js";
+export { FolderBar, FolderLabel, UP_LABEL } from "./data-view/FolderBar.js";
 export {
   FilterBuilderScreen,
   type FilterBuilderScreenProps,
@@ -89,11 +91,28 @@ export {
   withoutRootMember,
 } from "./data-view/filter/model.js";
 export {
+  type FolderFieldRef,
+  folderOfParams,
+  folderStorageKey,
+  rememberFolder,
+} from "./data-view/folder.js";
+export {
   FRESHNESS_TICK_MS,
   FreshnessPill,
   LiveDot,
 } from "./data-view/Live.js";
+export { decodeEntities, isOpenableHref, Markdown, markdownTokens } from "./data-view/Markdown.js";
 export { Pager, type PagerProps } from "./data-view/Pager.js";
+export { DocTab, SourceTab, sourceLines } from "./data-view/Pages.js";
+export {
+  bytesToBase64,
+  type FilePreviewContent,
+  PreviewError,
+  type PreviewFailure,
+  type PreviewKind,
+  previewKind,
+  readPreview,
+} from "./data-view/preview.js";
 export { SEARCH_DEBOUNCE_MS } from "./data-view/SearchField.js";
 export {
   BulkBar,
@@ -202,6 +221,7 @@ export {
   useActionIcon,
 } from "./rows/RowActionParts.js";
 export {
+  folderTap,
   INLINE_ACTIONS_MAX,
   inlineActionsOf,
   isDestructiveAction,

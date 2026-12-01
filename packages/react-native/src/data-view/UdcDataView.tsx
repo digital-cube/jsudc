@@ -25,8 +25,15 @@
 // (`rememberWindow`), so a screen opened again, after a restart too, applies it, as a reloaded URL
 // does on the web.
 //
-// Not here yet, each in its own ticket: folders, the Doc and Source tabs (16), the Fields screen
-// (17).
+// Folders, the file preview, the Doc and Source tabs (React Native 16/19): a folder listing
+// (`folder_options`) draws the breadcrumb row over the renderer, its rows open folders and files
+// (tap rule 2, `useRowGestures`) and a file opens the preview sheet; the open folder is the `f`
+// parameter, as on the web, also remembered per collection (`rememberFolder`), so a screen opened
+// again, after a restart too, opens it. The Doc and Source pages are tabs of the segmented control
+// and items of the "⋯" menu (the `docTab` / `sourceTab` chrome flags), drawn instead of the
+// renderer, without the toolbar and the count.
+//
+// Not here yet: the Fields screen (17).
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
@@ -36,26 +43,31 @@ import {
   composeFilter,
   createMemoryUrlStateAdapter,
   type DataViewModelProps,
+  DOC_TAB,
   defaultUrlStateAdapter,
   prefixUrlStateAdapter,
   pruneTree,
+  SOURCE_TAB,
   UdcCellsProvider,
   UdcUrlStateProvider,
   type UrlStateAdapter,
   useDataViewModel,
+  useUdcDescribe,
   useUrlStateAdapter,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import {
   ArrowUpDownIcon,
+  BookOpenIcon,
   CheckIcon,
   EllipsisIcon,
+  FileCode2Icon,
   InfinityIcon,
   ListFilterIcon,
   Rows3Icon,
   SearchXIcon,
 } from "lucide-react-native";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { resolveIcon, useIconRegistry } from "../icons/registry.js";
@@ -69,12 +81,16 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { ChartWindowControl } from "./ChartWindowControl.js";
 import { rememberWindow, windowStorageKey } from "./chartWindow.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
+import { FilePreview } from "./FilePreview.js";
 import { type DraftCount, FilterSheet, useLookupChipSummary } from "./FilterSheet.js";
+import { FolderBar } from "./FolderBar.js";
 import { FilterBuilderScreen } from "./filter/FilterBuilderScreen.js";
 import { FilterPills } from "./filter/FilterPills.js";
 import { rootMemberCount } from "./filter/model.js";
+import { type FolderFieldRef, folderStorageKey, rememberFolder } from "./folder.js";
 import { FreshnessPill, LiveDot } from "./Live.js";
 import { Pager } from "./Pager.js";
+import { DocTab, SourceTab } from "./Pages.js";
 import { SearchField } from "./SearchField.js";
 import { BulkBar, SelectionHeader, useActionConfirm } from "./Selection.js";
 import { SortSheet } from "./SortSheet.js";
@@ -153,23 +169,33 @@ export function UdcDataView(props: UdcDataViewProps) {
       : urlState === "memory" || inEffect === defaultUrlStateAdapter
         ? memory
         : inEffect;
+  // The view's folder field, once its describe says it has folders (set by the body).
+  const folderField = useRef<string | null>(null) as FolderFieldRef;
   const adapter = useMemo(() => {
     const scoped = urlPrefix ? prefixUrlStateAdapter(base, urlPrefix) : base;
-    const remembered = rememberWindow(scoped, windowStorageKey(collection));
+    const remembered = rememberFolder(
+      rememberWindow(scoped, windowStorageKey(collection)),
+      folderStorageKey(collection),
+      folderField,
+    );
     return defaultRenderer ? withDefaultTab(remembered, defaultRenderer) : remembered;
   }, [base, urlPrefix, defaultRenderer, collection]);
   const body = props.cells ? (
     <UdcCellsProvider cells={props.cells}>
-      <DataViewBody {...props} />
+      <DataViewBody {...props} folderField={folderField} />
     </UdcCellsProvider>
   ) : (
-    <DataViewBody {...props} />
+    <DataViewBody {...props} folderField={folderField} />
   );
   return <UdcUrlStateProvider adapter={adapter}>{body}</UdcUrlStateProvider>;
 }
 
-function DataViewBody(props: UdcDataViewProps) {
-  const { collection, toolbarStart, toolbarEnd } = props;
+function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef }) {
+  const { collection, toolbarStart, toolbarEnd, folderField } = props;
+  // Before the model reads the state: a folder listing's remembered folder applies from the
+  // render its describe arrives on.
+  const described = useUdcDescribe(collection);
+  folderField.current = described.data?.view.folder_options?.path_field ?? null;
   const kit = useNativeUiKit();
   const { Chip, IconButton, Menu, Segmented, Skeleton } = kit;
   const theme = useUdcTheme();
@@ -179,16 +205,6 @@ function DataViewBody(props: UdcDataViewProps) {
   const toast = useToast();
   const icons = useIconRegistry();
   const hasIcon = useCallback((name: string) => resolveIcon(name, icons) !== null, [icons]);
-  // The Doc and Source tabs arrive with React Native 16/19.
-  const chromeProp = props.chrome;
-  const chrome = useMemo(
-    () => ({
-      ...(typeof chromeProp === "string" ? { preset: chromeProp } : (chromeProp ?? {})),
-      docTab: false,
-      sourceTab: false,
-    }),
-    [chromeProp],
-  );
   const { confirm, dialog } = useActionConfirm();
   const notify = useCallback(
     (n: { variant: "success" | "warning" | "danger"; title: string; description?: string }) => {
@@ -201,7 +217,6 @@ function DataViewBody(props: UdcDataViewProps) {
   );
   const m = useDataViewModel<RendererEntry>({
     ...props,
-    chrome,
     renderers: props.renderers,
     t,
     tMaybe,
@@ -245,6 +260,17 @@ function DataViewBody(props: UdcDataViewProps) {
       });
     }
   }
+  // The Doc and Source pages, also reachable from the menu (a view whose tabs are hidden).
+  for (const tab of m.tabs) {
+    if (!tab.doc) continue;
+    const source = tab.name === SOURCE_TAB;
+    menuItems.push({
+      key: tab.name,
+      label: tab.label,
+      icon: state.tab === tab.name ? CheckIcon : source ? FileCode2Icon : BookOpenIcon,
+      onPress: () => state.setTab(tab.name),
+    });
+  }
   menuItems.push({
     key: "clear-filters",
     label: t("APP", "CLEAR_FILTERS"),
@@ -273,6 +299,7 @@ function DataViewBody(props: UdcDataViewProps) {
   const selectionMode = m.selecting && !m.onPage && !m.selection.isEmpty;
   const showPager =
     m.paging &&
+    !m.onPage &&
     state.mode === "pages" &&
     !(data.error && data.rows.length === 0) &&
     (data.total === null ? data.rows.length > 0 || m.page > 1 : data.total > 0);
@@ -321,7 +348,11 @@ function DataViewBody(props: UdcDataViewProps) {
               options={m.tabs.map((tab) => ({
                 value: tab.name,
                 label: tab.label,
-                ...(tab.entry ? { icon: tab.entry.icon } : {}),
+                ...(tab.entry
+                  ? { icon: tab.entry.icon }
+                  : tab.doc
+                    ? { icon: tab.name === DOC_TAB ? BookOpenIcon : FileCode2Icon }
+                    : {}),
                 disabled: tab.disabled,
               }))}
               onChange={state.setTab}
@@ -454,8 +485,14 @@ function DataViewBody(props: UdcDataViewProps) {
         </View>
       ) : null}
 
+      {m.folderNav && !m.onPage ? <FolderBar folder={m.folder} onOpen={m.folderNav.open} /> : null}
+
       <View style={styles.body}>
-        {live && entry ? (
+        {live && m.onDoc && m.docText ? (
+          <DocTab markdown={m.docText} />
+        ) : live && m.onSource ? (
+          <SourceTab collection={collection} />
+        ) : live && entry ? (
           <RecordHost
             collection={collection}
             describe={live}
@@ -574,6 +611,14 @@ function DataViewBody(props: UdcDataViewProps) {
           onSort={m.onSort}
           onClear={() => state.setSort([])}
           label={m.fieldLabel}
+        />
+      ) : null}
+      {view?.folder_options?.preview ? (
+        <FilePreview
+          collection={collection}
+          row={m.previewRow}
+          pathField={view.folder_options.path_field}
+          onClose={() => m.setPreviewRow(null)}
         />
       ) : null}
       <Menu

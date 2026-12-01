@@ -85,6 +85,9 @@
     "test:unit": "vitest run",
     "test:components": "jest"
   },
+  "dependencies": {
+    "marked": "^18.1.2"
+  },
   "peerDependencies": {
     "@jsudc/core": "^0.11.0",
     "@jsudc/react": "^0.11.0",

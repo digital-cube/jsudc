@@ -10,6 +10,34 @@ release that ships it.
 
 ### Added
 
+Folders, the file preview, the Doc and Source tabs (React Native 16/19, TCKMUPDWPC).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- Folders (`folder_options`): `FolderBar`, the breadcrumb row over the renderer (the root, then each
+  folder down to the open one; it scrolls sideways and says the open folder to a screen reader,
+  `folder-summary`), and `FolderLabel`, the folder, `..` or file icon on the table's label column
+  and the card's title. Tap rule 2 in `useRowGestures` (`folderTap`): a tap on a folder row or card
+  opens the folder, on a file its preview; other rows go on to rules 3 to 5. The open folder is the
+  `path eq` condition of `f`, as on the web (headless' `splitFolder` / `joinFolder` /
+  `folderCrumbs`), so search and chips apply inside it, and it is remembered per collection
+  (`rememberFolder`, `folderStorageKey`): a screen opened again, after a restart too, opens it.
+- `FilePreview`: a file of a `preview: true` view in a sheet. The file is read from
+  `GET /udc/files/blob` through the client's `fetch` with its headers (`readPreview`, over
+  `UdcClient.getRaw` of `@jsudc/core`); an image drawn in place from its bytes (`bytesToBase64`,
+  a data URI; an SVG through react-native-svg), text in a monospaced scroll view; "too large"
+  (HTTP 413) and "unavailable" told apart (`PreviewError`).
+- `Markdown`: markdown drawn from `marked`'s lexer (GFM) as native text and views, no HTML and no
+  WebView: headings, paragraphs and their inline marks, lists (ordered, tasks, nested), code
+  blocks, quotes, rules, tables as simple rows, images; links through `Linking`. `marked` is the
+  package's one dependency, as it is `@jsudc/react`'s.
+- The Doc tab (`DocTab`: `describe.docs[locale]`, English when the locale has none) and the Source
+  tab (`SourceTab`: `useUdcSource`'s path, modified time, line count, parse error and numbered lines
+  that scroll both ways), in the segmented control and the header's "⋯" menu, under the `docTab`
+  and `sourceTab` chrome flags (no longer forced off).
+- Tests: `folders.test.tsx` (the phone's `files` and Doc titles of sources.cy.ts and the Source
+  title of menu.cy.ts over a fake filesystem source), `markdown.test.tsx` (each block kind),
+  `folderPreview.test.ts`; the parity rows.
+
 The chart renderer, `@jsudc/react-native/chart`, and the chart window control (React Native 15/19,
 TCKEUFNJWU). **Experimental: it may change until `@jsudc/react-native` ships.**
 

@@ -1,9 +1,11 @@
 // What a tap, a long-press, a swipe and the "⋮" button do on a row (spec 2026-11-30 §5.2). A tap,
-// first match wins: (1) selection mode is on → toggle the row; (3) the host passed
+// first match wins: (1) selection mode is on → toggle the row; (2) a folder row of a folder listing
+// (`folder_options`) opens the folder, and a file row its preview when the view has one (React
+// Native 16/19); (3) the host passed
 // `onRowActivate` → activate; (4) a view with `row_link` drills down into the linked collection,
 // filtered by the row (`rowLinkCondition`), through the host's `links`; (5) otherwise the record
 // sheet opens, on the tapped field when the tap landed on an editable table cell. An editable cell
-// never outranks rules 1 to 4. Rule 2 (folders) arrives with its ticket (16).
+// never outranks rules 1 to 4.
 //
 // A long-press starts selection mode when the view selects (`RendererProps.selection`: the view's
 // `multiselect`, declared `bulk_actions`, or the host's `selectable`); otherwise, and while
@@ -13,7 +15,13 @@
 // left is the phone's hover bar: the eligible actions that are not `placement: menu`, at most
 // `row_actions_max` and never more than three (React Native 10/19).
 import { type ActionDef, type Row, type RowLink, rowLinkCondition } from "@jsudc/core";
-import { filterHref, type RowActions, type UdcLinks } from "@jsudc/react/headless";
+import {
+  type FolderNav,
+  filterHref,
+  isFolderRow,
+  type RowActions,
+  type UdcLinks,
+} from "@jsudc/react/headless";
 import { useMemo } from "react";
 import { useUdcLinks } from "../provider/links.js";
 import { isEditableColumn } from "../record/model.js";
@@ -114,12 +122,18 @@ export interface RowGestures {
 export function useRowGestures(
   props: Pick<
     RendererProps,
-    "describe" | "onRowActivate" | "activeRowId" | "onActiveRowChange" | "selection" | "rowActions"
+    | "describe"
+    | "onRowActivate"
+    | "activeRowId"
+    | "onActiveRowChange"
+    | "selection"
+    | "rowActions"
+    | "folder"
   >,
 ): RowGestures {
   const links = useUdcLinks();
   const surface = useRowSurface();
-  const { describe, selection, rowActions, onRowActivate, onActiveRowChange } = props;
+  const { describe, selection, rowActions, onRowActivate, onActiveRowChange, folder } = props;
   const activeRowId = props.activeRowId ?? null;
   const rowLink = describe.view.row_link;
   return useMemo(() => {
@@ -161,8 +175,10 @@ export function useRowGestures(
     } else if (activationOn) {
       base = (row) => moveActive(row);
     }
+    // Rule 2: a folder row opens the folder, a file row its preview; other rows go on to 3 to 5.
+    const ruled = folder ? folderTap(folder, base) : base;
     // Rule 1: while selecting, a tap toggles; nothing else outranks it.
-    const tap = selecting ? (row: Row) => toggle(row) : base;
+    const tap = selecting ? (row: Row) => toggle(row) : ruled;
     const longPress =
       selectable && !selecting ? (row: Row) => toggle(row) : openMenu ? openMenu : null;
     const display = rowActions?.display;
@@ -177,7 +193,8 @@ export function useRowGestures(
     return {
       rule,
       tap,
-      editsOnTap: (field: string) => !selecting && rule === "record" && editable.has(field),
+      editsOnTap: (field: string) =>
+        !selecting && rule === "record" && folder === undefined && editable.has(field),
       longPress,
       openMenu,
       menuButton,
@@ -205,7 +222,31 @@ export function useRowGestures(
     describe,
     selection,
     rowActions,
+    folder,
   ]);
+}
+
+/**
+ * Tap rule 2 over `next` (rules 3 to 5): a folder row (`..` too) opens its folder, a file row its
+ * preview when the view has one; any other row, and a file without a preview, goes on to `next`.
+ *
+ * @experimental may change until `@jsudc/react-native` ships.
+ */
+export function folderTap(
+  nav: FolderNav,
+  next: ((row: Row, field?: string) => void) | null,
+): (row: Row, field?: string) => void {
+  return (row, field) => {
+    if (isFolderRow(row, nav)) {
+      nav.open(String(row[nav.options.path_field] ?? ""));
+      return;
+    }
+    if (nav.openFile) {
+      nav.openFile(row);
+      return;
+    }
+    next?.(row, field);
+  };
 }
 
 /**
@@ -217,7 +258,13 @@ export function useRowGestures(
 export function useRowTap(
   props: Pick<
     RendererProps,
-    "describe" | "onRowActivate" | "activeRowId" | "onActiveRowChange" | "selection" | "rowActions"
+    | "describe"
+    | "onRowActivate"
+    | "activeRowId"
+    | "onActiveRowChange"
+    | "selection"
+    | "rowActions"
+    | "folder"
   >,
 ): ((row: Row, field?: string) => void) | null {
   return useRowGestures(props).tap;

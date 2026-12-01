@@ -43,6 +43,7 @@ import {
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { CellValue } from "../cells/CellValue.js";
 import { cellTone, toneFill } from "../cells/tone.js";
+import { FolderLabel } from "../data-view/FolderBar.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
@@ -89,6 +90,8 @@ interface RowContext {
   swipes: boolean;
   /** Where a press went down and came up (a swipe is not a tap). */
   press: Pick<ScrollTapGuard, "pressIn" | "isTap">;
+  /** A folder listing: the label column draws the folder or file icon (React Native 16/19). */
+  folder: RendererProps["folder"];
 }
 
 /**
@@ -194,8 +197,10 @@ export function TableRenderer(props: RendererProps) {
       selectWidth,
       swipes: maxScroll <= 0,
       press: scrollGuard,
+      folder: props.folder,
     }),
     [
+      props.folder,
       layout,
       rowHeight,
       leftX,
@@ -590,7 +595,7 @@ function BodyCell({
   const fill = bg && bg !== "default" ? toneFill(ctx.theme, bg).bg : undefined;
   const { tap, longPress, editsOnTap } = ctx.gestures;
   const edits = tap !== null && editsOnTap(col.field);
-  const value = (
+  const cellValue = (
     <CellValue
       value={row[col.field]}
       column={{ ...col.config, bg: undefined }}
@@ -601,6 +606,15 @@ function BodyCell({
       editable={edits}
     />
   );
+  // A folder listing's label column: the folder, `..` or file icon before the name.
+  const value =
+    ctx.folder && col.field === ctx.folder.options.label_field ? (
+      <FolderLabel row={row} nav={ctx.folder}>
+        {cellValue}
+      </FolderLabel>
+    ) : (
+      cellValue
+    );
   const style = [styles.td, { width: col.width }, fill ? { backgroundColor: fill } : null];
   if (!edits) {
     return (

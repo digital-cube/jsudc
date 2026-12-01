@@ -121,3 +121,33 @@ describe("UdcClient HTTP refusals", () => {
     expect(err).not.toBeInstanceOf(UdcError);
   });
 });
+
+describe("UdcClient.getRaw", () => {
+  it("GETs through the client's fetch with its headers and credentials, the Response as it is", async () => {
+    const urls: string[] = [];
+    const inits: RequestInit[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      inits.push(init ?? {});
+      return new Response("too big", { status: 413 });
+    }) as unknown as typeof globalThis.fetch;
+    const client = new UdcClient({
+      httpUrl: "http://udc.test",
+      headers: async () => ({ "x-demo-user": "ana" }),
+      credentials: "include",
+      fetch,
+    });
+    const ctl = new AbortController();
+
+    const res = await client.getRaw("http://udc.test/udc/files/blob?collection=files&path=a.md", {
+      signal: ctl.signal,
+    });
+
+    expect(res.status).toBe(413);
+    expect(urls).toEqual(["http://udc.test/udc/files/blob?collection=files&path=a.md"]);
+    expect(inits[0]?.method).toBe("GET");
+    expect(headersOf(inits[0])["x-demo-user"]).toBe("ana");
+    expect(inits[0]?.credentials).toBe("include");
+    expect(inits[0]?.signal).toBe(ctl.signal);
+  });
+});
