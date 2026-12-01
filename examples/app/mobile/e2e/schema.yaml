@@ -1,0 +1,228 @@
+# The phone's schema.cy.ts (React Native 17/19): the web edits the schema from the column headers,
+# the phone from the Fields screen ("⋯" → Fields, on the table tab of companies). What to expect
+# comes from the backend (scripts/schema.js).
+#
+# Covered: website is added after name, filled in the record sheet, and the value survives a
+# restart ("adds website after name, fills it inline, and the value survives a reload"); editing
+# shows the name and type locked and required puts a marker on the field ("edits a column");
+# locale SR shows the SR label of the new field ("locale sr shows the sr label"); a delete after a
+# confirmation: gone from the table and from describe, flagged deleted on the Fields screen ("deletes
+# a column after a confirmation"); an invalid name shows the inline error and nothing is sent ("an
+# invalid name … never reaches the server"); and adding the deleted name again is refused by the
+# server, the refusal shown in the form, which stays open ("shows the server's refusal inline").
+# And a collection that does not allow schema edits (files) has no Fields entry.
+# The flow changes companies' schema: it runs last, as the suite's run reseeds once.
+appId: dev.jsudc.mobile
+name: schema
+tags: [schema]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: first }
+
+# Add website after name, from that field's menu on the Fields screen.
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 30000
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-fields }
+- extendedWaitUntil:
+    visible: { id: fields-screen }
+    timeout: 10000
+- assertVisible: { id: field-row-name }
+- tapOn: { id: field-more-name }
+- tapOn: { id: field-menu-add-after }
+- extendedWaitUntil:
+    visible: { id: field-form-note, text: "The new column goes after Name." }
+    timeout: 10000
+# The name follows the EN label.
+- tapOn: { id: field-label-en }
+- inputText: "Website"
+- assertVisible: { id: field-name, text: "website" }
+- tapOn: { id: field-label-sr }
+- inputText: "Veb sajt"
+- takeScreenshot: field-form-add
+- tapOn: { id: field-form-submit }
+- extendedWaitUntil:
+    notVisible: { id: field-form }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: { id: field-new-website }
+    timeout: 15000
+- assertVisible: "Column Website added"
+- takeScreenshot: fields-screen
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: check-added }
+
+# In the table at once, after Name; filled in the record sheet.
+- tapOn: { id: fields-close }
+- extendedWaitUntil:
+    visible: { id: th-website }
+    timeout: 15000
+- assertVisible: "Website"
+- tapOn: { id: cell-website, index: 0 }
+- extendedWaitUntil:
+    visible: { id: editor-website }
+    timeout: 10000
+- inputText: "https://orao.rs"
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 15000
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: check-value, ID: "${output.id}", VALUE: "https://orao.rs" }
+
+# The value survives a restart.
+- runFlow: common/relaunch.yaml
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: "https://orao.rs"
+    timeout: 30000
+
+# Edit: the name and type are locked; required puts a marker on the field.
+- assertVisible: { id: th-website }
+- assertNotVisible: { id: sort-website, containsDescendants: [{ id: required-marker }] }
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-fields }
+- extendedWaitUntil:
+    visible: { id: field-row-website }
+    timeout: 10000
+- tapOn: { id: field-row-website }
+- extendedWaitUntil:
+    visible: { id: field-form-edit }
+    timeout: 10000
+- assertVisible: { id: field-name, text: "website", enabled: false }
+- assertVisible: { id: field-type, enabled: false }
+- assertVisible: { id: type-locked }
+- assertVisible: { id: field-label-sr, text: "Veb sajt" }
+- takeScreenshot: field-form-edit
+- tapOn: { id: field-required }
+- tapOn: { id: field-form-submit }
+- extendedWaitUntil:
+    notVisible: { id: field-form }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: { id: field-required-website }
+    timeout: 15000
+- assertVisible: "Column Website saved"
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: check-required }
+- tapOn: { id: fields-close }
+# Android flattens the header: the marker sits under its sort button, a sibling of th-website.
+- extendedWaitUntil:
+    visible: { id: sort-website, containsDescendants: [{ id: required-marker }] }
+    timeout: 15000
+
+# Locale SR: the SR label of the new field.
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: tab-settings }
+    commands:
+      - back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-sr }
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: "Veb sajt"
+    timeout: 30000
+- assertVisible: "Naziv"
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: tab-settings }
+    commands:
+      - back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-en }
+
+# Delete after a confirmation: gone from the table, flagged deleted on the Fields screen.
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: { id: th-website }
+    timeout: 30000
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-fields }
+- extendedWaitUntil:
+    visible: { id: field-more-website }
+    timeout: 10000
+- tapOn: { id: field-more-website }
+- tapOn: { id: field-menu-delete }
+- extendedWaitUntil:
+    visible: { id: delete-field }
+    timeout: 10000
+- assertVisible: "Delete column Website?"
+- assertVisible: ".*The data is kept.*"
+- tapOn: { id: delete-field-confirm }
+- extendedWaitUntil:
+    visible: { id: field-deleted-website }
+    timeout: 15000
+- assertVisible: "Column Website deleted"
+- assertNotVisible: { id: field-more-website }
+- takeScreenshot: fields-deleted
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: check-deleted }
+- tapOn: { id: fields-close }
+- extendedWaitUntil:
+    notVisible: { id: th-website }
+    timeout: 15000
+
+# An invalid name: the inline error, and nothing is sent.
+- tapOn: { id: view-menu-button }
+- tapOn: { id: view-menu-fields }
+- extendedWaitUntil:
+    visible: { id: fields-add }
+    timeout: 10000
+- tapOn: { id: fields-add }
+- extendedWaitUntil:
+    visible: { id: field-form-note, text: "The new column goes at the end." }
+    timeout: 10000
+- tapOn: { id: field-name }
+- inputText: "Web Site"
+- assertVisible: { id: field-name-error, text: ".*lowercase letters.*" }
+- tapOn: { id: field-form-submit }
+- assertVisible: { id: field-form }
+- eraseText: 20
+- inputText: "name"
+- assertVisible: { id: field-name-error, text: ".*already exists.*" }
+- tapOn: { id: field-form-submit }
+- assertVisible: { id: field-form }
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: unchanged, VERSION: "${output.version}", NAME: "web_site" }
+
+# The deleted name again: only the server knows it; its refusal stays in the form.
+- tapOn: { id: field-name }
+- eraseText: 20
+- inputText: "website"
+- assertNotVisible: { id: field-name-error }
+- tapOn: { id: field-form-submit }
+- extendedWaitUntil:
+    visible: { id: field-form-error }
+    timeout: 15000
+- assertVisible: "The server refused the change"
+- assertVisible: ".*already exists.*"
+- assertVisible: { id: field-form }
+- runScript:
+    file: scripts/schema.js
+    env: { STEP: unchanged, VERSION: "${output.version}", NAME: "website" }
+- tapOn: { id: field-form-cancel }
+- tapOn: { id: fields-close }
+
+# files does not allow schema edits: its menu has no Fields entry.
+- openLink: "jsudc://udc/files?tab=table"
+- extendedWaitUntil:
+    visible: { id: row-count }
+    timeout: 30000
+- tapOn: { id: view-menu-button }
+- extendedWaitUntil:
+    visible: { id: view-menu-clear-filters }
+    timeout: 10000
+- assertNotVisible: { id: view-menu-fields }
+- back

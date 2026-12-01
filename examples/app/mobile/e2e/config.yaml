@@ -31,3 +31,5 @@ executionOrder:
     - chart-sources
     - files
     - doc-source
+    # Changes companies' schema (the run reseeds once): last.
+    - schema
