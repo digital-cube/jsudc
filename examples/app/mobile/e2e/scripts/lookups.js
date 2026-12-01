@@ -60,3 +60,17 @@ const drill = udc("list", {
 }).total;
 output.drillTotal = drill;
 output.drillShown = Math.min(drill, 50);
+
+// The assignees edit (lookups.cy "edits the assignees with the combobox"): a person who is not yet
+// on the ticket, by name; the ticket's id and assignees before, for check-assignees.js.
+const persons = udc("list", {
+  collection: "org",
+  filter: { field: "kind", op: "eq", value: "person" },
+  sort: [{ field: "name" }],
+  page: { limit: 100 },
+}).rows;
+const extra = persons.find((p) => !ticket.assignees.includes(p.__meta.id));
+output.ticketId = ticket.__meta.id;
+output.before = JSON.stringify(ticket.assignees);
+output.extraId = extra.__meta.id;
+output.extraName = extra.name;

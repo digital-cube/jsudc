@@ -1,0 +1,193 @@
+# The phone's edit.cy.ts (React Native 9/19): the web edits in table cells, the phone in the record
+# sheet. A tap on an editable cell opens the sheet on that field; Save sends only what changed,
+# with expected_version. What to expect comes from the backend (scripts/edit.js).
+#
+# Covered: a company's name is edited and persists after a restart ("edits name and the value
+# persists after reload"); a number field saves a number ("a number cell saves a number"); a
+# validation error stays in the sheet with the message under the field ("a validation error stays
+# in edit mode"); a write by another client while the sheet is open is a conflict: the toast and
+# the fresh value ("a version conflict shows the toast and the fresh value"). And boards (a
+# row_link view): a tap still drills down, "⋮" → Details opens the sheet and the name edits.
+# Then the sheet and the row menu again in the dark theme, for the screenshots. Save is tapped
+# with the keyboard up (the sheet's footer sits above it): Maestro's hideKeyboard is Android's
+# Back when the keyboard is already down, and Back closes the sheet.
+# Not here: "Tab moves to the next editable cell" (keyboard only: a phone has no Tab key).
+appId: dev.jsudc.mobile
+name: edit
+tags: [edit, record]
+---
+- runFlow: common/launch.yaml
+- runScript:
+    file: scripts/edit.js
+    env: { STEP: first }
+
+# The name, on the company searched by its PIB (its row the only one).
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 30000
+- tapOn: { id: cell-name, index: 0 }
+- extendedWaitUntil:
+    visible: { id: record-sheet }
+    timeout: 10000
+- assertVisible: { id: editor-name, text: "${output.name}" }
+- takeScreenshot: record-sheet
+- eraseText: 80
+- inputText: "maestro edit doo"
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 15000
+- assertVisible: "Maestro Edit Doo"
+- takeScreenshot: record-saved
+- runScript:
+    file: scripts/edit.js
+    env: { STEP: check-name, ID: "${output.id}", NAME: "maestro edit doo", VERSION: "${output.nextVersion}" }
+
+# It persists after a restart.
+- runFlow: common/relaunch.yaml
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: "Maestro Edit Doo"
+    timeout: 30000
+
+# A number field saves a number.
+# The employees column is a few drags right of the pinned PIB and name.
+- repeat:
+    times: 8
+    while:
+      notVisible: { id: cell-employees }
+    commands:
+      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+- tapOn: { id: cell-employees, index: 0 }
+- extendedWaitUntil:
+    visible: { id: editor-employees }
+    timeout: 10000
+- eraseText: 20
+- inputText: "4321"
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 15000
+- assertVisible: "4,321"
+- runScript:
+    file: scripts/edit.js
+    env: { STEP: check-number, ID: "${output.id}" }
+
+# A validation error stays in the sheet, the message under the field.
+- tapOn: { id: cell-name, index: 0 }
+- extendedWaitUntil:
+    visible: { id: editor-name }
+    timeout: 10000
+- eraseText: 80
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    visible: { id: record-error-name, text: ".*required.*" }
+    timeout: 15000
+- assertVisible: { id: record-sheet }
+- takeScreenshot: record-validation
+- tapOn: { id: record-cancel }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 10000
+- assertVisible: "Maestro Edit Doo"
+
+# A version conflict: another client writes the row while the sheet is open.
+- tapOn: { id: cell-name, index: 0 }
+- extendedWaitUntil:
+    visible: { id: editor-name, text: "maestro edit doo" }
+    timeout: 10000
+- runScript:
+    file: scripts/edit.js
+    env: { STEP: elsewhere, ID: "${output.id}" }
+- eraseText: 80
+- inputText: "mine"
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    visible: "Row was changed by someone else.*"
+    timeout: 15000
+- assertVisible: { id: editor-name, text: "changed elsewhere" }
+- takeScreenshot: record-conflict
+- tapOn: { id: record-cancel }
+- extendedWaitUntil:
+    visible: "Changed Elsewhere"
+    timeout: 15000
+
+# Boards: a row_link view. A tap drills down; "⋮" → Details opens the sheet, and the name edits.
+- openLink: "jsudc://udc/boards?q=${output.boardQ}"
+- extendedWaitUntil:
+    visible: "Showing 1 of 1"
+    timeout: 30000
+# The card, not its name: the search field holds the same text.
+- tapOn: { id: card, index: 0 }
+- extendedWaitUntil:
+    visible: { id: collection-tickets }
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible: { id: collection-boards }
+    timeout: 10000
+- tapOn: { id: row-menu-button, index: 0 }
+- extendedWaitUntil:
+    visible: { id: row-menu }
+    timeout: 10000
+- takeScreenshot: row-menu
+- tapOn: { id: row-menu-details }
+- extendedWaitUntil:
+    visible: { id: editor-name, text: "${output.boardName}" }
+    timeout: 10000
+- tapOn: { id: editor-name }
+- eraseText: 80
+- inputText: "Maestro board"
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 15000
+- openLink: "jsudc://udc/boards?q=Maestro%20board"
+- extendedWaitUntil:
+    visible: { id: card-title, text: "Maestro board" }
+    timeout: 30000
+- runScript:
+    file: scripts/edit.js
+    env: { STEP: check-board, BOARD: "${output.boardId}", NAME: "Maestro board" }
+
+# The dark theme: the sheet and the row menu again.
+# Back to the tabs (the collection screens sit over them).
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: tab-settings }
+    commands:
+      - back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: scheme-dark }
+- openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
+- extendedWaitUntil:
+    visible: { id: row }
+    timeout: 30000
+# From the PIB, which does not edit: the sheet opens unfocused, without the keyboard.
+- tapOn: { id: cell-pib, index: 0 }
+- extendedWaitUntil:
+    visible: { id: record-sheet }
+    timeout: 10000
+- takeScreenshot: record-sheet-dark
+- tapOn: { id: record-cancel }
+- openLink: "jsudc://udc/boards?q=Maestro%20board"
+- extendedWaitUntil:
+    visible: { id: card-title, text: "Maestro board" }
+    timeout: 30000
+- tapOn: { id: row-menu-button, index: 0 }
+- extendedWaitUntil:
+    visible: { id: row-menu }
+    timeout: 10000
+- takeScreenshot: row-menu-dark
+- back
+# Back to the tabs (the collection screens sit over them).
+- repeat:
+    times: 4
+    while:
+      notVisible: { id: tab-settings }
+    commands:
+      - back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: scheme-light }

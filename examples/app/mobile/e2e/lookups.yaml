@@ -8,8 +8,10 @@
 # ("the board chip offers board names"); the assignee chip searches people by name, org having
 # more than 50 ("the assignee chip searches people by name"); a tap on a boards row opens that
 # board's tickets (row_link "a click on a board row").
-# Not here: the combobox edit (the record sheet, 9/19); the filter builder's pill of the
-# drill-down's filter (8/19); the kanban landing on the clicked board (11/19).
+# And (React Native 9/19) the assignees edited with the record sheet's picker; the ids are saved
+# ("edits the assignees with the combobox; the ids are saved").
+# Not here: the filter builder's pill of the drill-down's filter (8/19); the kanban landing on the
+# clicked board (11/19).
 appId: dev.jsudc.mobile
 name: lookups
 tags: [lookups, links]
@@ -134,3 +136,46 @@ tags: [lookups, links]
       - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
 - assertVisible: "${output.drillBoardName}"
 - takeScreenshot: tickets-of-board
+
+# The assignees edit with the picker; the ids are saved (lookups.cy "edits the assignees with the
+# combobox"). A tap on the ticket's key opens its record sheet; the assignees' picker searches the
+# people on the server (org has more than 50 rows) and appends the one picked.
+- openLink: "jsudc://udc/tickets?tab=table"
+- extendedWaitUntil:
+    visible: "${output.key}"
+    timeout: 30000
+- tapOn: "${output.key}"
+- extendedWaitUntil:
+    visible: { id: record-sheet }
+    timeout: 10000
+- scrollUntilVisible:
+    element: { id: editor-assignees }
+    direction: DOWN
+- assertVisible: { id: "editor-assignees-picked-${output.personId}" }
+- tapOn: { id: editor-assignees }
+- extendedWaitUntil:
+    visible: { id: editor-assignees-picker-search }
+    timeout: 10000
+- tapOn: { id: editor-assignees-picker-search }
+- inputText: "${output.extraName}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: { id: "editor-assignees-picker-option-${output.extraId}" }
+    timeout: 15000
+- takeScreenshot: assignees-picker
+- tapOn: { id: "editor-assignees-picker-option-${output.extraId}" }
+- tapOn: { id: editor-assignees-done }
+- extendedWaitUntil:
+    visible: { id: "editor-assignees-picked-${output.extraId}" }
+    timeout: 10000
+- takeScreenshot: assignees-picked
+- tapOn: { id: record-save }
+- extendedWaitUntil:
+    notVisible: { id: record-sheet }
+    timeout: 15000
+- runScript:
+    file: scripts/check-assignees.js
+    env:
+      TICKET: "${output.ticketId}"
+      BEFORE: "${output.before}"
+      EXTRA: "${output.extraId}"
