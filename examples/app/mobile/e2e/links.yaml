@@ -15,7 +15,7 @@ tags: [links]
     env: { STEP: folders }
 - runScript:
     file: scripts/kanban.js
-    env: { STEP: seed }
+    env: { STEP: boards }
 # The menu's "Tickets board" address, on another board: the kanban on that board.
 - openLink: "jsudc://udc/tickets?tab=kanban&board=${output.board2Id}"
 - extendedWaitUntil:

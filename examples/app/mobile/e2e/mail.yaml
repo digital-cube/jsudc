@@ -91,6 +91,11 @@ tags: [actions, selection, mail]
 - runScript:
     file: scripts/actions.js
     env: { STEP: mail-seen, ID: "${output.id}", SEEN: "true" }
+# The write comes back to the list (its refetch and the change feed) and every card redraws; on
+# the software-GPU emulator that takes frames of 1–5 s, and a swipe sent into them was lost
+# (TCKDRFUCTY run 2, TCKTFNUT5Y run 1). Let the screen settle first.
+- waitForAnimationToEnd:
+    timeout: 10000
 - swipe:
     from: { id: card, index: 0 }
     direction: LEFT

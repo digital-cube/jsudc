@@ -1,6 +1,7 @@
 // What kanban.yaml asks of the backend, as kanban.cy.ts asks /udc/list, /udc/read and /udc/mutate.
 // STEP picks the question; a failed check throws, which fails the flow. Runs in Maestro's JS
 // (BACKEND_URL from the run).
+//   boards        the second board: id, name, first bucket (links.yaml)
 //   seed          the boards, the first board's buckets with their counts, the first Backlog card
 //   check-move    the card ID is in In progress, above the card that was first there (ORDER)
 //   collide       the first two In progress cards get orders 100 and 101 (no room between them)
@@ -30,7 +31,15 @@ const named = (name) => {
 };
 const cards = (bucket) => list("tickets", eq("bucket_id", bucket.__meta.id), [{ field: "order" }]);
 
-if (STEP === "seed") {
+if (STEP === "boards") {
+  // links.yaml: only the boards, whatever kanban.yaml did to the first board's buckets earlier in
+  // the same run (it renames Ready and adds a bucket).
+  output.board2Id = boards[1].__meta.id;
+  output.board2Name = boards[1].name;
+  output.board2First = list("buckets", eq("board_id", boards[1].__meta.id), [
+    { field: "order" },
+  ])[0].name;
+} else if (STEP === "seed") {
   output.boardName = board.name;
   output.board2Id = boards[1].__meta.id;
   output.board2Name = boards[1].name;

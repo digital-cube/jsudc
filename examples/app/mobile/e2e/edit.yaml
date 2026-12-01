@@ -52,13 +52,14 @@ tags: [edit, record]
     timeout: 30000
 
 # A number field saves a number.
-# The employees column is a few drags right of the pinned PIB and name.
-- repeat:
-    times: 8
-    while:
-      notVisible: { id: cell-employees }
-    commands:
-      - swipe: { start: "75%, 55%", end: "45%, 55%", duration: 800 }
+# The employees column starts just right of the pinned PIB and name, its first ~20 dp showing
+# beside the pinned "⋮" (React Native 10/19), which covers the rest; Maestro taps the centre of a
+# cell's whole bounds, and that centre is under "⋮" (it opened the row menu, not the editor). One
+# slow drag of ~75 dp brings the centre into the open part. It drags the header: below the one
+# row there is nothing to drag, and a drag on the row would open its swipe tray.
+- swipe: { start: "62%, 37%", end: "44%, 37%", duration: 1500 }
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: { id: cell-employees, index: 0 }
 - extendedWaitUntil:
     visible: { id: editor-employees }

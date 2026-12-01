@@ -19,6 +19,18 @@
 appId: dev.jsudc.mobile
 name: calendar
 tags: [calendar]
+# The full run reseeds once: calendar-zone.yaml, next, needs the demo appointment where the seed
+# put it (08:00 Belgrade), and this flow leaves it at 10:00–10:30 in another room. Put it back,
+# whether the flow passed or not.
+onFlowComplete:
+  - runScript:
+      file: scripts/calendar.js
+      env:
+        STEP: restore
+        ID: "${output.id}"
+        START: "${output.seedStart}"
+        END: "${output.seedEnd}"
+        ROOM: "${output.seedRoom}"
 ---
 - runFlow: common/launch.yaml
 - runScript:

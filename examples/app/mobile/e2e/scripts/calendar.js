@@ -8,6 +8,7 @@
 //   check     the row ID has START and END (and ROOM when given), read again while a write lands
 //   elsewhere another client moves ID to 10:00–10:30 (what the screen does not know yet)
 //   gone      the row ID no longer exists
+//   restore   the row ID back at START–END in ROOM, the seed's (calendar.yaml's onFlowComplete)
 const H = { "content-type": "application/json", "x-demo-user": "ana" };
 function udc(action, body) {
   const res = http.post(`${BACKEND_URL}/udc/${action}`, { headers: H, body: JSON.stringify(body) });
@@ -30,6 +31,10 @@ if (STEP === "seed") {
   if (!demo) throw new Error("no 08:00 appointment on the seed day");
   output.id = demo.__meta.id;
   output.title = demo.title;
+  // Where the seed has it, for `restore`.
+  output.seedStart = demo.start;
+  output.seedEnd = demo.end;
+  output.seedRoom = demo.room ?? "";
   output.room = demo.room === "B2" ? "C1" : "B2";
   const week = between("start", "2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00");
   output.weekCount = String(count("appointments", week));
@@ -99,6 +104,25 @@ if (STEP === "elsewhere") {
     row: { start: "2026-10-27T10:00:00+01:00", end: "2026-10-27T10:30:00+01:00" },
     expected_version: row.__meta.version,
   });
+}
+
+if (STEP === "restore") {
+  // calendar.yaml's onFlowComplete: the demo row back where the seed had it (when the flow got as
+  // far as the seed step at all), for the flows after it in the same run.
+  const given = (v) => typeof v === "string" && v !== "" && v !== "undefined" && v !== "null";
+  if (typeof ID !== "undefined" && given(ID) && given(START) && given(END)) {
+    const room = typeof ROOM !== "undefined" && given(ROOM) ? ROOM : null;
+    const row = read(ID);
+    if (row.start !== START || row.end !== END || (row.room ?? null) !== room) {
+      udc("mutate", {
+        collection: "appointments",
+        op: "update",
+        id: ID,
+        row: { start: START, end: END, room },
+        expected_version: row.__meta.version,
+      });
+    }
+  }
 }
 
 if (STEP === "gone") {
