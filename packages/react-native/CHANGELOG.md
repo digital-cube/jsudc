@@ -10,6 +10,31 @@ release that ships it.
 
 ### Added
 
+The record sheet and editing, the lookup picker, the row menu (React Native 9/19, TCKCC2UNMW).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `RecordSheet`: the package's first write path. A bottom sheet over one row with the view's
+  visible columns as label and value (`RecordFields`, every value by `CellValue`); a column with
+  `editable: true` of a source with `capabilities.mutate` has the editor of its type
+  (`FieldEditor`, by headless' `editorKind`): a numeric field (the number keyboard for integer and
+  year, the decimal pad otherwise), a switch, the platform's date and date-and-time pickers (a
+  datetime's wall time in the chosen zone: `wallDate`, `wallDateIso`), an enum's picker, the
+  lookup picker, text. Save sends only the changed fields (`recordPatch`: `fromEditorValue`,
+  `sameValue`) with `expected_version` through `useUdcMutate`, optimistic. A value that is not one
+  ("must be a whole number") and a `validation_error` (`saveProblems`: `fieldProblem` per field)
+  show under their fields and keep the sheet open; a `version_conflict` shows the web's toast and
+  the row as it is now; `busy` and any other failure are toasts with the web's words.
+  `useRecordEditor` is that state and those save paths for a surface with its own frame.
+- `LookupPicker`: a lookup's editor, a searchable sheet over the target's rows (the first 50 by
+  label, searched on the server past them), `extra_fields` as each option's second line,
+  multi-select for `lookup_array` with the picked values kept at the top while a search hides
+  them.
+- The row gesture rules (`useRowGestures`, spec §5.2): a tap activates, drills down, or opens the
+  record sheet (rule 5), on the tapped field when the table cell edits; a long-press opens the row
+  menu, whose only entry is "Details" for now; the "⋮" button (a 44 dp pinned-right column in the
+  table, the card's corner) opens it when activation or a `row_link` takes the tap. `UdcDataView`
+  mounts the sheet and the menu (`RecordHost`, `useRowSurface`).
+
 The filter builder: groups, negated operators, the text mode, pills (React Native 8/19,
 TCK5DT2H7H). **Experimental: it may change until `@jsudc/react-native` ships.**
 
@@ -152,6 +177,10 @@ Everything is **experimental: it may change until `@jsudc/react-native` ships.**
 
 ### Changed
 
+- A row of a view without `onRowActivate` or `row_link` (or without the host's `links`) is now
+  pressable: it opens the record sheet (React Native 9/19; it was not pressable before).
+- The kit's `Sheet` takes `scrollRef`, the scrolling body's ref (the record sheet scrolls the
+  focused field into view). `tableLayout` takes the width the renderer keeps for itself.
 - The device smoke test, run on the Android emulator (React Native 4/19, TCK9C7M75T): Hermes has
   no `Intl.DateTimeFormat#formatRange` and no `Intl.supportedValuesOf`. Those two checks now
   exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing

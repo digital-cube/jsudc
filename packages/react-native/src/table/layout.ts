@@ -50,6 +50,8 @@ const idOf = (c: ColumnConfig) => c.id ?? c.field;
 export function tableLayout(
   describe: Pick<DescribeResponse, "view" | "schema">,
   paneWidth: number | null,
+  /** Width the renderer keeps for itself (the "⋮" column), dp; `fill` columns leave it free. */
+  reserved = 0,
 ): TableLayout {
   const { view, schema } = describe;
   const defaultWidth = view.default_column_width ?? 160;
@@ -61,7 +63,7 @@ export function tableLayout(
   );
   const first = layoutColumnWidths(
     shown.map((c) => ({ id: idOf(c), config: sizing(c) })),
-    { paneWidth, reserved: 0, defaultWidth },
+    { paneWidth, reserved, defaultWidth },
   );
 
   // The pinned columns, held to their share of the pane.
@@ -76,7 +78,7 @@ export function tableLayout(
       const w = fitted.widths[idOf(c)];
       return { id: idOf(c), config: w === undefined ? sizing(c) : { width: w } };
     }),
-    { paneWidth, reserved: 0, defaultWidth },
+    { paneWidth, reserved, defaultWidth },
   );
 
   const col = (c: ColumnConfig): TableColumn => ({

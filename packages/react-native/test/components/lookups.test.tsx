@@ -184,7 +184,7 @@ describe("row_link (tap rule 4)", () => {
     expect(decodeF(went[0] as string)).toEqual({ field: "board_id", op: "eq", value: "b3" });
   });
 
-  it("the cards drill down too; a view without row_link has no pressable rows", async () => {
+  it("the cards drill down too; a view without row_link opens the record sheet instead (rule 5)", async () => {
     const server = fakeServer(
       collections({
         row_link: { collection: "tickets", filter: { field: "board_id", value_from: "id" } },
@@ -205,7 +205,9 @@ describe("row_link (tap rule 4)", () => {
 
     await renderServer(<UdcDataView collection="tickets" />, fakeServer(collections()), { links });
     await screen.findByText("Showing 8 of 8");
-    expect(rows()[0]?.props.accessibilityRole).toBeUndefined();
+    await fireEvent.press(cell(0, "title"));
+    expect(went).toHaveLength(1);
+    expect(screen.getByTestId("record-sheet")).toBeOnTheScreen();
   });
 });
 

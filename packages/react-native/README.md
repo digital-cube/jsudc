@@ -244,6 +244,36 @@ import { createExpoRouterLinks, UdcExpoRouterUrlState } from "@jsudc/react-nativ
   the device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list
   them for a picker.
 
+### The record sheet, editing and the row menu
+
+The web edits in table cells; a phone edits in one place, the record sheet. `UdcDataView` draws it
+for its renderer's rows, by the row gesture rules (spec §5.2), first match wins:
+
+- **Tap**: the host's `onRowActivate` activates the row; a view with `row_link` drills down;
+  otherwise the record sheet opens, on the tapped field when the tap landed on an editable table
+  cell. An editable cell never outranks activation or the drill-down.
+- **Long-press**: the row menu (a bottom sheet). Its only entry for now is "Details" (the sheet);
+  the row actions join it later.
+- **"⋮"**: a narrow pinned-right column of the table, the corner of a card; drawn when activation
+  or a drill-down takes the tap, so "Details" stays reachable (`boards`: `row_link` and editable
+  columns).
+
+The sheet lists the view's visible columns, each drawn as the table draws it (`CellValue`, a
+lookup with its `extra_fields` as the second line). A column with `editable: true` of a source
+with `capabilities.mutate` gets the editor of its type (`editorKind`): integer, decimal, year and
+rating a numeric field; bool a switch; date and datetime the platform's pickers (a datetime's wall
+time in the chosen zone); enum a picker of its values; lookup and lookup_array the lookup picker
+(`LookupPicker`: a searchable sheet over the target's rows, multi-select for arrays); anything else
+text. Save sends only the changed fields with `expected_version` through `useUdcMutate`
+(optimistic); a validation error shows under its field and keeps the sheet open, a version
+conflict shows the web's toast and the row as it is now, `busy` and other failures are toasts.
+
+The parts are exported for a surface that draws a row's fields itself (the calendar's event
+detail, the map's card): `RecordFields` (the list), `FieldEditor` (one editor), `useRecordEditor`
+(the drafts, the problems and the save paths), `recordFields`, `recordPatch`, `saveProblems`;
+`RecordHost` and `useRowSurface` (open the sheet or the menu of a row), `useRowGestures` (the
+rules above, for a host renderer).
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -301,14 +331,14 @@ or `not yet`. A feature's ticket updates its rows.
 | Cells | `string_array`, blank values | done |
 | Cells | Transforms (`titlecase`, `truncate`, `date_format`) | done |
 | Cells | Column `color`, `bg`, `align`; `row_color` | done (`CellValue rowTone`; the cards' edge) |
-| Editing | Field editors (the record sheet) | not yet |
-| Editing | Lookup editor | not yet |
+| Editing | Field editors (the record sheet) | differs: the web edits in table cells (double-click, Enter / Tab / Escape); the phone edits in the record sheet, a bottom sheet of the view's visible columns with the editor of each editable field's type (`editorKind`): a numeric field with the number keyboard, a switch, the platform's date and date-and-time pickers (the wall time of the chosen zone), a picker of an enum's values, the lookup picker, text. Save sends only the changed fields with `expected_version` (`useUdcMutate`, optimistic); a validation error stays under its field, the sheet open; a conflict shows the web's toast and the fresh value in the sheet; `busy` and failures are toasts with the web's words. No Tab to the next cell |
+| Editing | Lookup editor | differs: a searchable picker sheet over the target's rows (the first 50 by label, searched on the server past them), `extra_fields` as each option's second line, multi-select for `lookup_array` (appended in the order picked) |
 | Selection | Selection, range, "all that match" | not yet |
 | Actions | Bulk actions | not yet |
 | Actions | Row actions | not yet |
 | Actions | Host actions | not yet |
 | Actions | Row activation | not yet (a tap calls `onRowActivate`, tap rule 3; the active row and its highlight come with 10/19) |
-| Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); without `links` the row is not pressable (no `window.history` to fall back on); no middle-click |
+| Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); the "⋮" button (a narrow pinned-right column, the card's corner) and a long-press open the row menu, whose "Details" opens the record sheet; without `links` the tap opens the record sheet (no `window.history` to fall back on); no middle-click |
 | Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
@@ -316,8 +346,8 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
-| Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | not yet (the record sheet, row actions, selection and the schema editor) |
-| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card is tappable for `row_link` and `onRowActivate` (no selection, row menu or folders yet) |
+| Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | differs: a row tap follows rules 3 to 5 (§5.2), a tap on an editable cell opens the record sheet on that field; the "⋮" column when rule 3 or 4 takes the tap; a long-press opens the row menu ("Details"). Not yet: selection, row actions (10/19), the header menu and add-column (17/19) |
+| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card tap follows rules 3 to 5 (activate, `row_link`, else the record sheet, which the web's cards do not have); "⋮" in the corner when rule 3 or 4 takes the tap; a long-press opens the row menu (no selection or folders yet) |
 | Renderers | Kanban | not yet |
 | Renderers | Calendar | not yet |
 | Renderers | Tree | not yet |

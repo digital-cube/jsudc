@@ -39,6 +39,7 @@ export function Sheet({
   children,
   maxHeight = 0.85,
   footer,
+  scrollRef,
   testID,
 }: SheetProps) {
   const theme = useUdcTheme();
@@ -121,7 +122,11 @@ export function Sheet({
               {title}
             </Text>
           ) : null}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+          <ScrollView
+            ref={scrollRef}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.sheetBody}
+          >
             {children}
           </ScrollView>
           {footer ? (

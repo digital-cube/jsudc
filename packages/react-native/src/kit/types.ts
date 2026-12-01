@@ -2,7 +2,8 @@
 // primitive the package's components draw with, typed by the props they pass. The package's own
 // kit is the default; a host replaces any primitive through `UdcProvider kit`. Every control has
 // an accessibility role and label, and a touch target of at least 44 dp.
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, ReactNode, Ref } from "react";
+import type { ScrollViewInstance } from "react-native";
 
 /** An icon: lucide-react-native's components fit, as does any component taking these two. */
 export type NativeIcon = ComponentType<{ size?: number; color?: string }>;
@@ -122,6 +123,8 @@ export interface SheetProps extends Base {
   maxHeight?: number;
   /** Fixed content under the scrolling body (a sheet's Apply / Cancel row). */
   footer?: ReactNode;
+  /** The scrolling body, to scroll a part of it into view (the record sheet's focused field). */
+  scrollRef?: Ref<ScrollViewInstance>;
 }
 
 export interface MenuItem {

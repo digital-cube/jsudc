@@ -7,8 +7,10 @@
 // measured pane. Every value is drawn by `CellValue`; a sortable header cycles asc → desc → none
 // on a tap (`onSort`, headless' `cycleSort`), multi-sort stays in the sort sheet. Both paging
 // modes, skeleton rows, the empty and error states of the shell. Lookup cells read their labels
-// from one batch per lookup column for the rows loaded (`useLookupBatch`). A row is tappable when
-// a tap rule claims it (`useRowTap`: `onRowActivate`, a `row_link` drill-down).
+// from one batch per lookup column for the rows loaded (`useLookupBatch`). The row gesture rules
+// (`useRowGestures`, §5.2): a tap activates, drills down, or opens the record sheet, on the
+// tapped field when that cell edits; a long-press opens the row menu; a narrow pinned-right "⋮"
+// column opens it too when activation or a drill-down claims the tap.
 import type { Row, SortKey } from "@jsudc/core";
 import {
   columnSortable,
@@ -20,7 +22,12 @@ import {
 } from "@jsudc/react/headless";
 import { tableSection, useI18n } from "@jsudc/react/i18n";
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from "@shopify/flash-list";
-import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react-native";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
+  EllipsisVerticalIcon,
+} from "lucide-react-native";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -37,9 +44,10 @@ import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { CellValue } from "../cells/CellValue.js";
 import { cellTone, toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
+import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
-import { useRowTap } from "../rows/rowTap.js";
+import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
 import type { UdcTheme } from "../theme/css.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { type TableColumn, type TableLayout, tableLayout } from "./layout.js";
@@ -51,6 +59,8 @@ const SKELETON_ROWS = 12;
 const CELL_PAD = 12;
 /** How far the edge shadow reaches over the scrolled columns, dp. */
 const SHADOW = 10;
+/** The "⋮" column's width, dp (a touch target). */
+export const ROW_MENU_COLUMN_WIDTH = 44;
 
 type Item = Row | number;
 type AnimatedX = Animated.AnimatedInterpolation<number> | number;
@@ -66,8 +76,10 @@ interface RowContext {
   rowColor: RendererProps["describe"]["view"]["row_color"];
   theme: UdcTheme;
   contentWidth: number;
-  /** What a tap on a row does; `null`: the rows are not pressable. */
-  tap: ((row: Row) => void) | null;
+  /** What a tap, a long-press and the "⋮" button do. */
+  gestures: RowGestures;
+  /** The "⋮" column's width; 0 without it. */
+  menuWidth: number;
 }
 
 /**
@@ -87,16 +99,21 @@ export function TableRenderer(props: RendererProps) {
   const list = useRef<FlashListRef<Item>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
 
-  const layout = useMemo(() => tableLayout(describe, paneWidth), [describe, paneWidth]);
-  const tap = useRowTap(props);
+  const gestures = useRowGestures(props);
+  const menuWidth = gestures.menuButton ? ROW_MENU_COLUMN_WIDTH : 0;
+  const layout = useMemo(
+    () => tableLayout(describe, paneWidth, menuWidth),
+    [describe, paneWidth, menuWidth],
+  );
   // One lookup batch per lookup column for the rows loaded, not one call per cell.
   const lookupFields = useMemo(
     () => describe.view.columns.map((c) => c.field),
     [describe.view.columns],
   );
   const lookups = useLookupBatch(data.rows, describe.schema, lookupFields);
-  const contentWidth = Math.max(layout.totalWidth, paneWidth);
-  const maxScroll = Math.max(0, layout.totalWidth - paneWidth);
+  const totalWidth = layout.totalWidth + menuWidth;
+  const contentWidth = Math.max(totalWidth, paneWidth);
+  const maxScroll = Math.max(0, totalWidth - paneWidth);
   const { leftX, rightX, leftShadow, rightShadow } = useMemo(() => {
     if (maxScroll <= 0) return { leftX: 0, rightX: 0, leftShadow: 0, rightShadow: 0 };
     const range = [0, maxScroll];
@@ -159,7 +176,8 @@ export function TableRenderer(props: RendererProps) {
       rowColor: describe.view.row_color,
       theme,
       contentWidth,
-      tap,
+      gestures,
+      menuWidth,
     }),
     [
       layout,
@@ -170,7 +188,8 @@ export function TableRenderer(props: RendererProps) {
       describe.view.row_color,
       theme,
       contentWidth,
-      tap,
+      gestures,
+      menuWidth,
     ],
   );
   const renderItem = useCallback(
@@ -298,8 +317,13 @@ export function TableRenderer(props: RendererProps) {
         {layout.leftWidth > 0 && maxScroll > 0 ? (
           <EdgeShadow side="left" at={layout.leftWidth} opacity={leftShadow} theme={theme} />
         ) : null}
-        {layout.rightWidth > 0 && maxScroll > 0 ? (
-          <EdgeShadow side="right" at={layout.rightWidth} opacity={rightShadow} theme={theme} />
+        {layout.rightWidth + menuWidth > 0 && maxScroll > 0 ? (
+          <EdgeShadow
+            side="right"
+            at={layout.rightWidth + menuWidth}
+            opacity={rightShadow}
+            theme={theme}
+          />
         ) : null}
       </View>
     </LookupBatchContext.Provider>
@@ -311,12 +335,15 @@ function Groups({
   ctx,
   cell,
   background,
+  menu,
 }: {
   ctx: RowContext;
   cell: (c: TableColumn) => ReactNode;
   background: string;
+  /** What the "⋮" column holds in this row (the button, or the header's blank). */
+  menu?: ReactNode;
 }) {
-  const { layout } = ctx;
+  const { layout, menuWidth } = ctx;
   return (
     <>
       {layout.left.length ? (
@@ -333,17 +360,22 @@ function Groups({
         </Animated.View>
       ) : null}
       <View style={styles.group}>{layout.center.map(cell)}</View>
-      {layout.right.length ? (
+      {/* Narrower than the pane, the pinned-right group still sits at its right edge. */}
+      <View style={styles.spacer} />
+      {layout.right.length || menuWidth ? (
         <Animated.View
           testID="pinned-right"
           style={[
             styles.group,
             styles.pinned,
-            { width: layout.rightWidth, backgroundColor: background },
+            { width: layout.rightWidth + menuWidth, backgroundColor: background },
             { transform: [{ translateX: ctx.rightX }] },
           ]}
         >
           {layout.right.map(cell)}
+          {menuWidth ? (
+            <View style={[styles.menuCell, { width: menuWidth }]}>{menu ?? null}</View>
+          ) : null}
         </Animated.View>
       ) : null}
     </>
@@ -455,11 +487,12 @@ const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContex
       borderBottomColor: theme.colors.border,
     },
   ];
-  const { tap } = ctx;
-  if (!tap) {
+  const { tap, longPress } = ctx.gestures;
+  const menu = ctx.menuWidth ? <RowMenuButton row={row} ctx={ctx} /> : null;
+  if (!tap && !longPress) {
     return (
       <View testID="row" style={style}>
-        <Groups ctx={ctx} cell={cell} background={theme.colors.surface} />
+        <Groups ctx={ctx} cell={cell} background={theme.colors.surface} menu={menu} />
       </View>
     );
   }
@@ -467,7 +500,8 @@ const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContex
     <Pressable
       testID="row"
       accessibilityRole="button"
-      onPress={() => tap(row)}
+      {...(tap ? { onPress: () => tap(row) } : {})}
+      {...(longPress ? { onLongPress: () => longPress(row) } : {})}
       style={({ pressed }) => [style, pressed ? { backgroundColor: theme.colors.hover } : null]}
     >
       {({ pressed }) => (
@@ -475,11 +509,29 @@ const TableRow = memo(function TableRow({ row, ctx }: { row: Row; ctx: RowContex
           ctx={ctx}
           cell={cell}
           background={pressed ? theme.colors.hover : theme.colors.surface}
+          menu={menu}
         />
       )}
     </Pressable>
   );
 });
+
+/** The "⋮" button at a row's end: the row menu. */
+function RowMenuButton({ row, ctx }: { row: Row; ctx: RowContext }) {
+  const { IconButton } = useNativeUiKit();
+  const kt = useKitT();
+  const open = ctx.gestures.longPress;
+  if (!open) return null;
+  return (
+    <IconButton
+      testID="row-menu-button"
+      icon={EllipsisVerticalIcon}
+      label={kt("ROW_MENU")}
+      variant="ghost"
+      onPress={() => open(row)}
+    />
+  );
+}
 
 function BodyCell({
   row,
@@ -496,20 +548,38 @@ function BodyCell({
   // text colour.
   const { bg } = cellTone(col.config, tone);
   const fill = bg && bg !== "default" ? toneFill(ctx.theme, bg).bg : undefined;
+  const { tap, longPress, editsOnTap } = ctx.gestures;
+  const edits = tap !== null && editsOnTap(col.field);
+  const value = (
+    <CellValue
+      value={row[col.field]}
+      column={{ ...col.config, bg: undefined }}
+      def={col.def}
+      row={row}
+      collection={ctx.collection}
+      rowTone={tone ? { ...tone, bg: undefined } : null}
+      editable={edits}
+    />
+  );
+  const style = [styles.td, { width: col.width }, fill ? { backgroundColor: fill } : null];
+  if (!edits) {
+    return (
+      <View testID={`cell-${col.field}`} style={style}>
+        {value}
+      </View>
+    );
+  }
+  // Tap rule 5 on an editable cell: the record sheet, on this field.
   return (
-    <View
+    <Pressable
       testID={`cell-${col.field}`}
-      style={[styles.td, { width: col.width }, fill ? { backgroundColor: fill } : null]}
+      accessibilityRole="button"
+      onPress={() => tap?.(row, col.field)}
+      {...(longPress ? { onLongPress: () => longPress(row) } : {})}
+      style={({ pressed }) => [style, pressed ? { backgroundColor: ctx.theme.colors.hover } : null]}
     >
-      <CellValue
-        value={row[col.field]}
-        column={{ ...col.config, bg: undefined }}
-        def={col.def}
-        row={row}
-        collection={ctx.collection}
-        rowTone={tone ? { ...tone, bg: undefined } : null}
-      />
-    </View>
+      {value}
+    </Pressable>
   );
 }
 
@@ -592,6 +662,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   row: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth },
   group: { flexDirection: "row", height: "100%" },
+  spacer: { flex: 1 },
+  menuCell: { height: "100%", alignItems: "center", justifyContent: "center" },
   pinned: { zIndex: 2 },
   th: { height: "100%" },
   thInner: {

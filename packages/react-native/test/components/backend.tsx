@@ -47,11 +47,15 @@ export function describeOf(
   collection: string,
   fields: Record<string, unknown>,
   view: Record<string, unknown>,
-  extra: { live?: boolean; source?: Record<string, unknown> } = {},
+  extra: { live?: boolean; mutate?: boolean; source?: Record<string, unknown> } = {},
 ): DescribeResponse {
   return {
     collection,
-    capabilities: { ...CAPS, ...(extra.live ? { changes: true } : {}) },
+    capabilities: {
+      ...CAPS,
+      ...(extra.live ? { changes: true } : {}),
+      ...(extra.mutate ? { mutate: true } : {}),
+    },
     schema: SchemaDocSchema.parse({ version: "v1", fields }),
     view: ViewConfigSchema.parse({
       available_renderers: ["table", "cards"],
@@ -85,9 +89,23 @@ const json = (action: string, ok: boolean, payload: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
+/**
+ * What a fake `mutate` answers instead of writing: an error (`code`, `message`, `details`), or
+ * nothing to write it. Asked before the version check.
+ */
+export type MutateHook = (req: {
+  collection: string;
+  id: string;
+  row: Record<string, unknown>;
+  expected_version?: number;
+}) => { code: string; message: string; details?: unknown } | undefined;
+
 export function fakeServer(
   collections: Record<string, FakeCollection>,
-  { changes = "no-stream" as ChangesMode } = {},
+  {
+    changes = "no-stream" as ChangesMode,
+    onMutate,
+  }: { changes?: ChangesMode; onMutate?: MutateHook } = {},
 ) {
   const calls: Call[] = [];
   const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
@@ -144,6 +162,36 @@ export function fakeServer(
         ...(target.listExtra ?? {}),
       });
     }
+    if (action === "read") {
+      const row = target.rows.find((r) => r.__meta.id === body.id);
+      if (!row) return json(action, false, { code: "not_found", message: "no such row" });
+      return json(action, true, { row });
+    }
+    if (action === "mutate" && body.op === "update") {
+      const at = target.rows.findIndex((r) => r.__meta.id === body.id);
+      const current = target.rows[at];
+      if (!current) return json(action, false, { code: "not_found", message: "no such row" });
+      const req = {
+        collection: String(body.collection),
+        id: String(body.id),
+        row: (body.row ?? {}) as Record<string, unknown>,
+        ...(typeof body.expected_version === "number"
+          ? { expected_version: body.expected_version }
+          : {}),
+      };
+      const refused = onMutate?.(req);
+      if (refused) return json(action, false, refused);
+      if (req.expected_version !== undefined && req.expected_version !== current.__meta.version) {
+        return json(action, false, { code: "version_conflict", message: "version mismatch" });
+      }
+      const next = {
+        ...current,
+        ...req.row,
+        __meta: { ...current.__meta, version: current.__meta.version + 1 },
+      } as Row;
+      target.rows[at] = next;
+      return json(action, true, { row: next });
+    }
     throw new Error(`no fake for ${action}`);
   });
   /** Push a change event down every open stream. */
@@ -179,7 +227,11 @@ export async function renderServer(
 ) {
   const client = new UdcClient({ httpUrl: "http://udc.test", fetch: server.fetch });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      // No GC timer left behind by a mutation (5 min by default): Jest exits when the tests do.
+      mutations: { gcTime: Number.POSITIVE_INFINITY },
+    },
   });
   const storage = props.storage ?? memoryStorage();
   const utils = await render(

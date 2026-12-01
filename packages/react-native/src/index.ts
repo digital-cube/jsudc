@@ -101,6 +101,11 @@ export { type ToastApi, UdcToastProvider, useToast } from "./kit/feedback.js";
 export type * from "./kit/types.js";
 export { MIN_TOUCH } from "./kit/types.js";
 // Lookups and links (React Native 7/19): a lookup value, and what a tap on a row does.
+export {
+  LOOKUP_PICKER_DEBOUNCE_MS,
+  LookupPicker,
+  type LookupPickerProps,
+} from "./lookup/LookupPicker.js";
 export { LookupValue, type LookupValueProps, lookupHref } from "./lookup/LookupValue.js";
 export {
   type AppStateLike,
@@ -118,6 +123,34 @@ export {
   type UdcProviderI18n,
   type UdcProviderProps,
 } from "./provider/UdcProvider.js";
+// The record sheet and editing (React Native 9/19): the sheet, its field list and editors (the
+// calendar's event detail and the map's card draw fields with them), the row menu's host.
+export { FieldEditor, type FieldEditorProps } from "./record/editors.js";
+export {
+  initialDraft,
+  isEditableColumn,
+  type RecordDraft,
+  type RecordField,
+  recordFields,
+  recordPatch,
+  saveProblems,
+  wallDate,
+  wallDateIso,
+} from "./record/model.js";
+export { RecordFields, type RecordFieldsProps } from "./record/RecordFields.js";
+export {
+  RecordHost,
+  type RecordHostProps,
+  type RowSurface,
+  useRowSurface,
+} from "./record/RecordHost.js";
+export {
+  type RecordEditor,
+  RecordSheet,
+  type RecordSheetProps,
+  useRecordEditor,
+  useRecordTitle,
+} from "./record/RecordSheet.js";
 export {
   createRendererRegistry,
   type RendererDefinition,
@@ -125,7 +158,13 @@ export {
   type RendererProps,
   type RendererRegistry,
 } from "./renderers/types.js";
-export { rowLinkHref, useRowTap } from "./rows/rowTap.js";
+export {
+  type RowGestures,
+  type RowTapRule,
+  rowLinkHref,
+  useRowGestures,
+  useRowTap,
+} from "./rows/rowTap.js";
 // Storage.
 export { createAsyncStorageUdcStorage } from "./storage/asyncStorage.js";
 export {

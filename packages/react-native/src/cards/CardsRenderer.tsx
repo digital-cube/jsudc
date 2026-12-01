@@ -4,8 +4,10 @@
 // Slots, initials, avatar tones and the metric's text are headless' card model; every value is
 // drawn by `CellValue`, so a card shows it as the table does. Both paging modes: `infinite`
 // loads the next page near the end and refreshes on a pull; `pages` shows the page the data view's
-// pager picked. Lookups read their labels from one batch per field for the cards loaded; a card
-// is tappable when a tap rule claims it (`useRowTap`: `onRowActivate`, a `row_link` drill-down).
+// pager picked. Lookups read their labels from one batch per field for the cards loaded. The row
+// gesture rules (`useRowGestures`, §5.2): a tap activates, drills down, or opens the record
+// sheet; a long-press opens the row menu, and so does the "⋮" in the card's corner when
+// activation or a drill-down claims the tap.
 import { type DescribeResponse, lookupOf, type Row } from "@jsudc/core";
 import {
   avatarTone,
@@ -25,6 +27,7 @@ import {
   useTimezone,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
+import { EllipsisVerticalIcon } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -41,9 +44,10 @@ import { CellValue } from "../cells/CellValue.js";
 import { Sparkline } from "../cells/Sparkline.js";
 import { toneFill } from "../cells/tone.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
+import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { RendererProps } from "../renderers/types.js";
-import { useRowTap } from "../rows/rowTap.js";
+import { type RowGestures, useRowGestures } from "../rows/rowTap.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
 /** Under this width the cards are one column, dp (the spec's phone breakpoint). */
@@ -77,7 +81,7 @@ export function CardsRenderer(props: RendererProps) {
   const { t, intlLocale } = useI18n();
   const theme = useUdcTheme();
   const slots = useMemo(() => cardSlots(view), [view]);
-  const tap = useRowTap(props);
+  const gestures = useRowGestures(props);
   // One lookup batch per field a card shows, for the cards loaded.
   const lookupFields = useMemo(
     () =>
@@ -151,7 +155,7 @@ export function CardsRenderer(props: RendererProps) {
                   collection={collection}
                   width={cardWidth}
                   tone={resolveRowColor(item, view.row_color)}
-                  tap={tap}
+                  gestures={gestures}
                 />
               )
             }
@@ -206,7 +210,7 @@ function Card({
   collection,
   width,
   tone,
-  tap,
+  gestures,
 }: {
   row: Row;
   slots: CardSlots;
@@ -214,8 +218,10 @@ function Card({
   collection: string;
   width: number;
   tone: RowTone | null;
-  tap: ((row: Row) => void) | null;
+  gestures: RowGestures;
 }) {
+  const { IconButton } = useNativeUiKit();
+  const kt = useKitT();
   const theme = useUdcTheme();
   const c = theme.colors;
   const { t, locale, intlLocale } = useI18n();
@@ -263,6 +269,7 @@ function Card({
     ? Math.max(40, Math.min(slots.sparkline.width, width - 32))
     : 0;
 
+  const withMenu = gestures.menuButton && gestures.longPress !== null;
   const cardStyle = [
     styles.card,
     {
@@ -289,7 +296,7 @@ function Card({
           accessibilityIgnoresInvertColors
         />
       ) : null}
-      <View style={styles.head}>
+      <View style={[styles.head, withMenu ? styles.headWithMenu : null]}>
         {hasImage && !cover ? (
           <Image
             testID="card-image-avatar"
@@ -380,7 +387,21 @@ function Card({
       ) : null}
     </>
   );
-  if (!tap) {
+  const { tap, longPress } = gestures;
+  // The "⋮" in the corner: the row menu, when activation or a drill-down takes the tap.
+  const menu =
+    withMenu && longPress ? (
+      <View style={styles.menu}>
+        <IconButton
+          testID="row-menu-button"
+          icon={EllipsisVerticalIcon}
+          label={kt("ROW_MENU")}
+          variant="ghost"
+          onPress={() => longPress(row)}
+        />
+      </View>
+    ) : null;
+  if (!tap && !longPress) {
     return (
       <View testID="card" style={cardStyle}>
         {content}
@@ -391,10 +412,12 @@ function Card({
     <Pressable
       testID="card"
       accessibilityRole="button"
-      onPress={() => tap(row)}
+      {...(tap ? { onPress: () => tap(row) } : {})}
+      {...(longPress ? { onLongPress: () => longPress(row) } : {})}
       style={({ pressed }) => [cardStyle, pressed ? { backgroundColor: c.hover } : null]}
     >
       {content}
+      {menu}
     </Pressable>
   );
 }
@@ -451,6 +474,8 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 13, fontWeight: "600" },
   imageAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 1 },
   titles: { flex: 1, minWidth: 0 },
+  headWithMenu: { paddingRight: 36 },
+  menu: { position: "absolute", top: 2, right: 2 },
   title: { fontSize: 15, fontWeight: "600", letterSpacing: -0.1 },
   subtitle: { fontSize: 12, marginTop: 1, fontVariant: ["tabular-nums"] },
   metric: {

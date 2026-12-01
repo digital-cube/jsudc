@@ -64,6 +64,11 @@ export const NATIVE_TERMS = {
     "Gruppen, Verneinung, der Filter als Text",
     "Gruppi, negazione, il filtro come testo",
   ),
+  // The record sheet and the row menu (React Native 9/19).
+  DONE: term("Done", "Gotovo", "Fertig", "Fatto"),
+  DETAILS: term("Details", "Detalji", "Details", "Dettagli"),
+  ROW_MENU: term("Row menu", "Meni reda", "Zeilenmenü", "Menu della riga"),
+  RECORD: term("Record", "Zapis", "Datensatz", "Record"),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

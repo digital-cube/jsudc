@@ -11,6 +11,9 @@
 // quick filters and the root's members, and the builder screen, opened by "Advanced" in the
 // filter sheet (or by the Filters chip when the view has no quick filters).
 //
+// The record sheet and the row menu (React Native 9/19): a `RecordHost` around the renderer, so a
+// row's tap (rule 5), long-press and "⋮" reach them.
+//
 // Not here yet, each in its own ticket: the bulk bar (10), the chart window control (15), folders,
 // the Doc and Source tabs (16), the Fields screen (17).
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
@@ -48,6 +51,7 @@ import { resolveIcon, useIconRegistry } from "../icons/registry.js";
 import { useNativeUiKit } from "../kit/context.js";
 import { useToast } from "../kit/feedback.js";
 import type { MenuItem } from "../kit/types.js";
+import { RecordHost } from "../record/RecordHost.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
@@ -417,32 +421,34 @@ function DataViewBody(props: UdcDataViewProps) {
 
       <View style={styles.body}>
         {live && entry ? (
-          <entry.component
-            key={state.tab}
-            collection={collection}
-            describe={live}
-            data={data}
-            filter={m.filter}
-            baseFilter={m.baseFilter}
-            chartWindow={m.chartWindow}
-            unwindowedFilter={m.unwindowedFilter}
-            search={state.search}
-            {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
-            sort={m.sort}
-            onSort={m.onSort}
-            mode={state.mode}
-            page={m.page}
-            limit={m.limit}
-            onPage={state.setPage}
-            filtered={m.filtered}
-            onClearFilters={m.clearFilters}
-            resetKey={m.resetKey}
-            onSchemaAction={undefined}
-            onCount={m.onCount}
-            folder={m.folderNav}
-            {...m.activation}
-            {...(m.rowActions ? { rowActions: m.rowActions } : {})}
-          />
+          <RecordHost collection={collection} describe={live}>
+            <entry.component
+              key={state.tab}
+              collection={collection}
+              describe={live}
+              data={data}
+              filter={m.filter}
+              baseFilter={m.baseFilter}
+              chartWindow={m.chartWindow}
+              unwindowedFilter={m.unwindowedFilter}
+              search={state.search}
+              {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
+              sort={m.sort}
+              onSort={m.onSort}
+              mode={state.mode}
+              page={m.page}
+              limit={m.limit}
+              onPage={state.setPage}
+              filtered={m.filtered}
+              onClearFilters={m.clearFilters}
+              resetKey={m.resetKey}
+              onSchemaAction={undefined}
+              onCount={m.onCount}
+              folder={m.folderNav}
+              {...m.activation}
+              {...(m.rowActions ? { rowActions: m.rowActions } : {})}
+            />
+          </RecordHost>
         ) : live ? (
           <NoRendererState name={state.tab} />
         ) : (

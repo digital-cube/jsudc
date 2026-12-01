@@ -202,7 +202,11 @@ export async function renderWith(
   });
   const client = new UdcClient({ httpUrl: "http://udc.test", fetch: backend.fetch });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      // No GC timer left behind by a mutation (5 min by default): Jest exits when the tests do.
+      mutations: { gcTime: Number.POSITIVE_INFINITY },
+    },
   });
   const utils = await render(
     <UdcProvider
