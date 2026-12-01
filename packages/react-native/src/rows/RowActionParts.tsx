@@ -169,7 +169,11 @@ export interface SwipeRowProps {
 export function SwipeRow({ row, gestures, enabled = true, style, children }: SwipeRowProps) {
   const actions = gestures.actions;
   const defs = gestures.swipes && enabled ? swipeActionsOf(actions, row) : [];
-  if (!actions || defs.length === 0) {
+  // One wrapper for the row's whole life while the view has row actions, the tray empty when
+  // there is nothing to swipe (selecting, a `when` that no longer holds, a table scrolling
+  // sideways): another wrapper would remount the row, and a long-press that starts selection
+  // still holds the touch on it; the next tap then went nowhere on the device.
+  if (!actions) {
     return (
       <View testID="swipe-row" style={style}>
         {children}
@@ -246,6 +250,7 @@ function SwipeTrayRow({
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponderCapture: (_, g) =>
+          latest.current.tray > 0 &&
           Math.abs(g.dx) > SWIPE_SLOP &&
           Math.abs(g.dx) > Math.abs(g.dy) * 1.5 &&
           (g.dx < 0 || offset.current < 0),
@@ -279,12 +284,12 @@ function SwipeTrayRow({
     <View
       testID="swipe-row"
       style={[style, styles.clip]}
-      accessibilityActions={[{ name: SHOW_ACTIONS, label: kt("SHOW_ACTIONS") }]}
+      accessibilityActions={tray > 0 ? [{ name: SHOW_ACTIONS, label: kt("SHOW_ACTIONS") }] : []}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === SHOW_ACTIONS) settle("open");
+        if (tray > 0 && e.nativeEvent.actionName === SHOW_ACTIONS) settle("open");
       }}
     >
-      {shown ? (
+      {shown && tray > 0 ? (
         <View testID="row-actions" style={[styles.tray, { width: tray }]}>
           {defs.map((def, i) => {
             const Icon = iconOf(def);

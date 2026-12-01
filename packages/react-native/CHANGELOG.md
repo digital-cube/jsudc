@@ -425,6 +425,10 @@ Everything is **experimental: it may change until `@jsudc/react-native` ships.**
 
 ### Fixed
 
+- A long-press that starts selection no longer remounts the rows (TCKTFNUT5Y): `SwipeRow` keeps
+  one wrapper while the view has row actions, its tray empty when there is nothing to swipe. The
+  row under the finger was remounted while it still held the touch, and on the device the next
+  tap (the one meant to select a second row) went nowhere.
 - `UdcDataView` registers the schema's field labels (`fielddef.label`, EN and SR) as i18n terms,
   as the web's does (`schemaLabelTerms`): a label typed in the field form, or set in a schema,
   now names the column, the record sheet's field and every other label on the phone.

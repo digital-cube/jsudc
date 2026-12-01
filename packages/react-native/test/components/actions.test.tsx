@@ -175,6 +175,24 @@ describe("selection mode", () => {
     expect(screen.getByTestId("record-sheet")).toBeOnTheScreen();
   });
 
+  it("starting it keeps every card mounted, the long-pressed one too (it still holds the touch)", async () => {
+    // A row with swipe actions used to change its wrapper when selection turned the swipe off:
+    // every card remounted under the finger, and on the device the next tap went nowhere.
+    await open(server());
+    const before = cards();
+    const wrappers = swipeRows();
+    await fireEvent(before[0] as never, "longPress");
+    expect(countText()).toBe("1 selected");
+    const after = cards();
+    expect(after).toHaveLength(before.length);
+    after.forEach((card, i) => {
+      expect(card).toBe(before[i]);
+    });
+    swipeRows().forEach((row, i) => {
+      expect(row).toBe(wrappers[i]);
+    });
+  });
+
   it("unticking the last row ends it", async () => {
     await open(server());
     await fireEvent(cards()[1] as never, "longPress");
