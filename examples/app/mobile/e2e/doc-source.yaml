@@ -1,0 +1,63 @@
+# The Doc and Source tabs (React Native 16/19): the Doc title of sources.cy.ts ("the Doc tab renders
+# the README, in the chosen language") on quakes, and the Source title of menu.cy.ts ("the Source
+# tab shows the YAML as written") on /udc/menu. The README is drawn from marked's tokens as native
+# text (no WebView): its blocks carry `md-h1`, `md-li`, `md-p`. The language is switched in
+# Settings, as on a phone.
+appId: dev.jsudc.mobile
+name: doc-source
+tags: [doc, source]
+---
+- runFlow: common/launch.yaml
+
+# quakes' Doc tab: the README, its three list items and the code span, without the toolbar.
+- openLink: "jsudc://udc/quakes"
+- extendedWaitUntil:
+    visible: { id: tab-doc }
+    timeout: 30000
+- tapOn: { id: tab-doc }
+- extendedWaitUntil:
+    visible: { id: md-h1, text: "Earthquakes" }
+    timeout: 15000
+- assertVisible: { id: tab-doc, checked: true }
+- assertNotVisible: { id: toolbar }
+- assertNotVisible: { id: row-count }
+- assertVisible: { id: md-li, index: 2 }
+- takeScreenshot: doc-quakes
+- scrollUntilVisible:
+    element: { text: ".*the position is geometry\\.coordinates as \\[longitude, latitude, depth\\].*" }
+    direction: DOWN
+
+# In Serbian, the Serbian README.
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-sr }
+- openLink: "jsudc://udc/quakes?tab=doc"
+- extendedWaitUntil:
+    visible: { id: md-h1, text: "Zemljotresi" }
+    timeout: 15000
+- back
+- runFlow: common/tab-settings.yaml
+- tapOn: { id: locale-en }
+- assertVisible: { id: locale-en, selected: true }
+
+# /udc/menu's Source tab: the file as written, with its path, time, line count and numbered lines.
+- openLink: "jsudc://udc/menu"
+- extendedWaitUntil:
+    visible: { id: tab-source }
+    timeout: 30000
+- tapOn: { id: tab-source }
+- extendedWaitUntil:
+    visible: { id: source-path, text: "menu/data/menu\\.yaml" }
+    timeout: 15000
+- assertVisible: { id: tab-source, checked: true }
+- assertVisible: { id: source-mtime, text: "Modified .*" }
+- assertVisible: { id: source-lines, text: "157 lines" }
+- assertNotVisible: { id: toolbar }
+- assertNotVisible: { id: source-error }
+- takeScreenshot: source-menu
+- scrollUntilVisible:
+    element: { id: source-line-26, text: "- code: HOME" }
+    direction: DOWN
+- scrollUntilVisible:
+    element: { id: source-line-38, text: " *children: \"udc:collections\\?group=database\"" }
+    direction: DOWN

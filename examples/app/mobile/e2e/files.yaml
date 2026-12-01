@@ -1,0 +1,153 @@
+# The `files` part of sources.cy.ts, "files: a folder on disk" (React Native 16/19): the rows are
+# the entries of one folder of backend/collections/files/sample, read-only. The open folder is the
+# `f` parameter as on the web; a restart keeps it because the data view also remembers the open
+# folder per collection (a phone screen opens without its old parameters).
+#
+# Covered: "lists the sample root, folders first, sizes in bytes, read-only" (the order is read
+# from the folder and file labels' places on the screen; read-only: a tap on a file opens its
+# preview, not the record sheet); "enters a subfolder on click, keeps it on reload, and .. returns"
+# (a tap, a restart); "goes two levels down and back up by the breadcrumb"; "applies search and the
+# ext chip inside the open folder"; "previews a text file and an image" (the image's natural size,
+# 48 × 48, is in its accessible label once it has loaded); "shows the folders as cards too".
+# The open folder is read off the breadcrumb's accessible summary (`folder-summary`).
+appId: dev.jsudc.mobile
+name: files
+tags: [files, folders]
+---
+- runFlow: common/launch.yaml
+
+# The sample root on the table tab (a phone opens the view on its cards).
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: FILES, NAME: files }
+- assertVisible: { id: folder-summary, text: "Folder: Root" }
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: table-header }
+    timeout: 15000
+# Folders first, by name, then the files.
+- assertVisible: { id: folder-link-data }
+- assertVisible: { id: folder-link-docs, below: { id: folder-link-data } }
+- assertVisible: { id: folder-link-images, below: { id: folder-link-docs } }
+- assertVisible: { id: "file-link-budget\\.csv", below: { id: folder-link-images } }
+- assertVisible: { id: "file-link-CHANGELOG\\.txt", below: { id: "file-link-budget\\.csv" } }
+- assertVisible: { id: crumb-root, selected: true }
+# Sizes in bytes: the size column is to the right of the screen.
+- repeat:
+    times: 4
+    while:
+      notVisible: "167 B"
+    commands:
+      - swipe: { start: "75%, 45%", end: "40%, 45%", duration: 800 }
+- assertVisible: "167 B"
+- swipe: { start: "30%, 45%", end: "90%, 45%", duration: 600 }
+- takeScreenshot: files-root
+
+# A tap on a folder opens it; the breadcrumb follows.
+- tapOn: { id: folder-link-images }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: images" }
+    timeout: 15000
+- assertVisible: { id: "folder-link-\\.\\." }
+- assertVisible: { id: "file-link-images/gradient\\.png" }
+- assertVisible: { id: crumb-images, selected: true }
+
+# A restart keeps the open folder; `..` goes back to the root.
+- runFlow: common/relaunch.yaml
+- runFlow:
+    file: common/open-collection.yaml
+    env: { GROUP: FILES, NAME: files }
+- assertVisible: { id: folder-summary, text: "Folder: images" }
+- assertVisible: { id: "file-link-images/checker\\.png" }
+- tapOn: { id: "folder-link-\\.\\." }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: Root" }
+    timeout: 15000
+- assertVisible: { id: folder-link-data }
+
+# Two levels down, and back up by the breadcrumb.
+- tapOn: { id: tab-table }
+- extendedWaitUntil:
+    visible: { id: table-header }
+    timeout: 15000
+- tapOn: { id: folder-link-docs }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: docs" }
+    timeout: 15000
+- tapOn: { id: "folder-link-docs/archive" }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: docs/archive" }
+    timeout: 15000
+- assertVisible: { id: "file-link-docs/archive/2025-notes\\.md" }
+- tapOn: { id: crumb-docs }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: docs" }
+    timeout: 15000
+- assertVisible: { id: "folder-link-docs/archive" }
+- tapOn: { id: crumb-root }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: Root" }
+    timeout: 15000
+
+# A text file and an image, previewed in a sheet.
+- tapOn: { id: "file-link-notes\\.md" }
+- extendedWaitUntil:
+    visible: { id: preview-text }
+    timeout: 15000
+- assertVisible: "- The filesystem source lists one folder at a time\\."
+- back
+- extendedWaitUntil:
+    notVisible: { id: preview-text }
+    timeout: 5000
+- tapOn: { id: "file-link-logo\\.png" }
+- extendedWaitUntil:
+    visible: { id: preview-image, text: "logo\\.png, 48 × 48" }
+    timeout: 15000
+- takeScreenshot: files-preview-image
+- back
+- extendedWaitUntil:
+    notVisible: { id: preview-image }
+    timeout: 5000
+
+# The folders as cards; a folder card opens the folder.
+- tapOn: { id: tab-cards }
+- extendedWaitUntil:
+    visible: { id: card }
+    timeout: 15000
+- assertVisible: { id: folder-link-docs }
+- tapOn: { id: folder-link-docs }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: docs" }
+    timeout: 15000
+- assertVisible: { id: "folder-link-\\.\\." }
+- assertVisible: { id: "folder-link-docs/archive" }
+- tapOn: { id: crumb-root }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: Root" }
+    timeout: 15000
+
+# Search and the ext chip apply inside the open folder.
+- tapOn: { id: tab-table }
+- tapOn: { id: folder-link-data }
+- extendedWaitUntil:
+    visible: { id: folder-summary, text: "Folder: data" }
+    timeout: 15000
+- assertVisible: { id: "file-link-data/config\\.json" }
+- tapOn: { id: filters-chip }
+- tapOn: { id: filter-toggle-ext }
+- tapOn: { id: chip-option-csv }
+- tapOn: { id: chip-apply }
+- extendedWaitUntil:
+    notVisible: { id: "file-link-data/config\\.json" }
+    timeout: 15000
+- assertVisible: { id: "file-link-data/cities\\.csv" }
+- assertVisible: { id: "file-link-data/sales-2026\\.csv" }
+- assertVisible: { id: "folder-link-\\.\\." }
+- tapOn: { id: search-input }
+- inputText: "sales"
+- hideKeyboard
+- extendedWaitUntil:
+    notVisible: { id: "file-link-data/cities\\.csv" }
+    timeout: 15000
+- assertVisible: { id: "file-link-data/sales-2026\\.csv" }
+- assertVisible: { id: folder-summary, text: "Folder: data" }

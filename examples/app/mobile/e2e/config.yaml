@@ -29,3 +29,5 @@ executionOrder:
     - flights
     - chart
     - chart-sources
+    - files
+    - doc-source
