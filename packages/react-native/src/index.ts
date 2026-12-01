@@ -47,6 +47,17 @@ export {
 } from "./cells/Sparkline.js";
 export { cellTone, toneFill } from "./cells/tone.js";
 // The data view (React Native 5/19): the shell over headless' `useDataViewModel`.
+export { ChartWindowControl } from "./data-view/ChartWindowControl.js";
+export {
+  instantToPickerDate,
+  pickerDateToWall,
+  rememberWindow,
+  WINDOW_PARAMS,
+  wallToPickerDate,
+  windowParams,
+  windowStorageKey,
+  windowSummary,
+} from "./data-view/chartWindow.js";
 export {
   appliedChips,
   boundOf,

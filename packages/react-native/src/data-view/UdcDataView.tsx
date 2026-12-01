@@ -19,8 +19,14 @@
 // gets the selection, the row actions (asking through the kit's dialog, reporting through the
 // toast) and the activation props; the row menu lists the actions and "Select to here".
 //
-// Not here yet, each in its own ticket: the chart window control (15), folders, the Doc and Source
-// tabs (16), the Fields screen (17).
+// The chart window (React Native 15/19): its control under the tabs on every tab once a window
+// applies (the chart's default preset on the chart tab; a picked one everywhere), with a button
+// that drops it on the other tabs. A picked window is also remembered per collection
+// (`rememberWindow`), so a screen opened again, after a restart too, applies it, as a reloaded URL
+// does on the web.
+//
+// Not here yet, each in its own ticket: folders, the Doc and Source tabs (16), the Fields screen
+// (17).
 import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
 import {
   andWindow,
@@ -60,6 +66,8 @@ import { RecordHost } from "../record/RecordHost.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { SwipeGroup } from "../rows/RowActionParts.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import { ChartWindowControl } from "./ChartWindowControl.js";
+import { rememberWindow, windowStorageKey } from "./chartWindow.js";
 import { appliedChips, chipSummary, sortableColumns, sortSummary, withChip } from "./chips.js";
 import { type DraftCount, FilterSheet, useLookupChipSummary } from "./FilterSheet.js";
 import { FilterBuilderScreen } from "./filter/FilterBuilderScreen.js";
@@ -131,7 +139,7 @@ function withDefaultTab(inner: UrlStateAdapter, tab: string): UrlStateAdapter {
  * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcDataView(props: UdcDataViewProps) {
-  const { urlState, urlPrefix, defaultRenderer, initialParams } = props;
+  const { collection, urlState, urlPrefix, defaultRenderer, initialParams } = props;
   const inEffect = useUrlStateAdapter();
   // One memory store per mounted view, seeded once.
   const [memory] = useState(() =>
@@ -147,8 +155,9 @@ export function UdcDataView(props: UdcDataViewProps) {
         : inEffect;
   const adapter = useMemo(() => {
     const scoped = urlPrefix ? prefixUrlStateAdapter(base, urlPrefix) : base;
-    return defaultRenderer ? withDefaultTab(scoped, defaultRenderer) : scoped;
-  }, [base, urlPrefix, defaultRenderer]);
+    const remembered = rememberWindow(scoped, windowStorageKey(collection));
+    return defaultRenderer ? withDefaultTab(remembered, defaultRenderer) : remembered;
+  }, [base, urlPrefix, defaultRenderer, collection]);
   const body = props.cells ? (
     <UdcCellsProvider cells={props.cells}>
       <DataViewBody {...props} />
@@ -338,6 +347,11 @@ function DataViewBody(props: UdcDataViewProps) {
       {entry?.toolbar && live && !m.onPage ? (
         <View style={styles.rendererToolbar}>
           <entry.toolbar collection={collection} describe={live} />
+        </View>
+      ) : null}
+      {m.chartWindow && !m.onPage ? (
+        <View style={styles.rendererToolbar}>
+          <ChartWindowControl win={m.chartWindow} clearable={state.tab !== "chart"} />
         </View>
       ) : null}
 

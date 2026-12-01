@@ -204,6 +204,59 @@ export const NATIVE_TERMS = {
     "Details der Markierung",
     "Dettagli del indicatore",
   ),
+  // The chart renderer (React Native 15/19): its marks are outside the accessibility tree, so the
+  // root says what is drawn (spec §7.8).
+  CHART_SUMMARY: term(
+    "{type} chart, {points} points",
+    "grafikon {type}, {points} tačaka",
+    "{type}-Diagramm, {points} Punkte",
+    "grafico {type}, {points} punti",
+  ),
+  CHART_SUMMARY_SERIES: term(
+    "{name} on the {side} axis: {points} points, last {last}",
+    "{name} na {side} osi: {points} tačaka, poslednja {last}",
+    "{name} auf der {side} Achse: {points} Punkte, zuletzt {last}",
+    "{name} sull'asse {side}: {points} punti, ultimo {last}",
+  ),
+  CHART_SUMMARY_HIDDEN: term(
+    "{name} on the {side} axis: hidden",
+    "{name} na {side} osi: skrivena",
+    "{name} auf der {side} Achse: ausgeblendet",
+    "{name} sull'asse {side}: nascosta",
+  ),
+  CHART_SUMMARY_TICKS: term("x axis {ticks}", "x osa {ticks}", "x-Achse {ticks}", "asse x {ticks}"),
+  CHART_SUMMARY_AXIS: term(
+    "{side} axis {from} to {to}",
+    "osa na {side} strani od {from} do {to}",
+    "{side} Achse {from} bis {to}",
+    "asse {side} da {from} a {to}",
+  ),
+  CHART_SUMMARY_PIE: term(
+    "pie, {slices} slices",
+    "pita, {slices} isečaka",
+    "Kreis, {slices} Segmente",
+    "torta, {slices} fette",
+  ),
+  CHART_LEFT: term("left", "levoj", "linken", "sinistro"),
+  CHART_RIGHT: term("right", "desnoj", "rechten", "destro"),
+  CHART_PLOT: term(
+    "Chart: press and drag to read the values",
+    "Grafikon: pritisnite i prevucite za vrednosti",
+    "Diagramm: drücken und ziehen, um die Werte zu lesen",
+    "Grafico: tieni premuto e trascina per leggere i valori",
+  ),
+  CHART_READOUT_CLOSE: term(
+    "Hide the values",
+    "Sakrij vrednosti",
+    "Werte ausblenden",
+    "Nascondi i valori",
+  ),
+  CHART_WINDOW_RANGE: term(
+    "From {from} to {to}",
+    "Od {from} do {to}",
+    "Von {from} bis {to}",
+    "Da {from} a {to}",
+  ),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

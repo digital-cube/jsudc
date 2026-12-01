@@ -10,6 +10,34 @@ release that ships it.
 
 ### Added
 
+The chart renderer, `@jsudc/react-native/chart`, and the chart window control (React Native 15/19,
+TCKEUFNJWU). **Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `chartRenderer` (`paging: false`, it loads its own rows, at most `max_rows`, and counts them
+  against the filter without the window: "N points in window of M"), drawn with `react-native-svg`
+  by the package: no chart library. Line, area and bar over a time or a category axis (`x_field`,
+  `series[]` with `field`, `label`, `color`, `axis`, `stack`, `agg`); a pie (a donut) with "Other"
+  (`category_field`, `value_field`, `max_slices`); two y axes with `baseline` and `format` from
+  `y_axis`; stacks; down-sampling to the plot's width (`maxPointsFor`); `height_px` as dp, at most
+  the space the screen leaves; `empty_label`. Colours through `resolveToken` (`var(--chart-7)`),
+  else the theme's chart palette.
+- The legend toggles a series. A press and a drag across the plot shows the read-out of the point
+  under the finger (the web's hover tooltip); on a pie a tap on a slice or its legend row.
+- The geometry is exported: `cartesianGeometry` (the plot, the scales, the ticks, the marks),
+  `monotonePath` (d3's `curveMonotoneX`), `linePath`, `areaPath`, `stackSpans`, `barSlots`,
+  `pieArcs`, `arcAt`, `nearestIndex`, `cartesianSummary`, `pieSummary`.
+- The renderer root's accessible summary (`chart-summary`): per series its name, axis, points and
+  last value, the x labels and the y axes; per slice its label and value (spec §7.8).
+- `ChartWindowControl` in the package root: the data view draws it under the tabs once a window
+  applies, as on the web: the presets as a segmented control, and with `allow_custom` from / to on
+  the platform pickers, wall times in the header's zone; the state in `win` / `from` / `to`
+  (`useChartWindow`); on the other tabs a button drops it. A picked window is remembered per
+  collection (`rememberWindow`, `windowStorageKey`), so a screen opened again applies it. Its
+  accessible summary (`chart-window-summary`) states the condition the lists carry.
+- Tests: `chart.test.tsx` (the phone's chart.cy.ts over the fake server, whose filters now compare
+  instants written with an offset as instants), `chartModel.test.ts`; the parity rows of every
+  `chart_options` key.
+
 The map renderer, `@jsudc/react-native/map` (React Native 14/19, TCK6DF3UF9).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 

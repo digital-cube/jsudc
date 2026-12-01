@@ -28,6 +28,7 @@ npx expo install @react-native-community/netinfo @react-native-community/datetim
   @react-native-community/slider
 # the table (@jsudc/react-native/table)
 npx expo install @shopify/flash-list
+# the chart (@jsudc/react-native/chart) needs nothing more: react-native-svg is a peer of the root
 # the map (@jsudc/react-native/map): a native module, so a development build
 npx expo install @maplibre/maplibre-react-native
 ```
@@ -366,6 +367,36 @@ A view's `zoom` and a region's `zoom` are the web's (Leaflet's 256-px tiles); Ma
 one zoom lower for the same scale, and the renderer converts, so a region looks on a phone as it
 does on the web.
 
+### The chart
+
+`@jsudc/react-native/chart` draws a view's `chart_options` with `react-native-svg` (a peer of the
+root already), by the package itself: the series model, the y frames, the time ticks, the palette
+and the window are headless' (`cartesianData`, `maxPointsFor`, `axisFrames`, `timeTicks`,
+`seriesColor`, `useChartWindow`), and `@jsudc/react-native/chart` exports the geometry it places
+them with (`cartesianGeometry`, `monotonePath`, `stackSpans`, `pieArcs`, `arcAt`, …).
+
+```tsx
+import { chartRenderer } from "@jsudc/react-native/chart";
+
+const renderers = createRendererRegistry(chartRenderer, tableRenderer);
+```
+
+Line, area and bar over a time or a category axis, and a pie (a donut) whose slices past
+`max_slices` fold into "Other". Two y axes, each framed on what it draws (`baseline`, `format`);
+stacks; at most a point per 2 dp of plot. The legend toggles a series. A press on the plot, and a
+drag across it, shows the read-out of the point under the finger; on a pie a tap on a slice (or on
+its legend row) reads that slice. The chart is `height_px` dp tall when the screen has that much
+room under the toolbar, else what is left.
+
+**The window** is not in `/chart`: a view with `chart_options.window` gets its control from the data
+view (the package root, `ChartWindowControl`) under the tabs, on the chart tab with the default
+preset and on every tab once one is picked, with a button there that drops it. The presets, and with
+`allow_custom` "Custom" with from / to on the platform pickers, wall times in the header's zone. The
+state is the web's `win` / `from` / `to`; a picked window is also remembered per collection, so a
+screen opened again (after a restart too) applies it. The control states the condition the lists
+carry as its accessible summary (`chart-window-summary`: `ts between <from> and <to>` in the zone's
+offset).
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -519,7 +550,23 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Map: search, chips, the filter tree, the empty state, the count | done (the shell's; the count in the map's unit, "N on map of M"; the empty state over the map) |
 | Renderers | Map: clustering | differs: none, as on the web |
 | Renderers | Map: hover | differs: none on a phone; the map's accessible summary says what it draws (markers, aeroplanes, trails, sizes, the view, the selection) |
-| Renderers | Chart | not yet |
+| Renderers | Chart: drawing | differs: drawn by the package with `react-native-svg` (no chart library: the web's is recharts); the marks are outside the accessibility tree, so the renderer root says what it draws as its accessible summary (`chart-summary`: per series its name, axis, points and last value; the x labels; the y axes; per slice its label and value) |
+| Renderers | Chart: `type` `line`, `area`, `bar` | done (monotone curves, d3's `curveMonotoneX` as recharts draws them; a missing value breaks a line; bars in bands on a category axis, 2–8 dp wide on a time axis, `barSize`) |
+| Renderers | Chart: `type` `pie`, `category_field`, `value_field`, `max_slices` | differs: a donut from 12 o'clock clockwise (recharts starts at 3 o'clock, counter-clockwise); the slices' names and shares are in the legend, not beside the slices (no room on a phone); "Other" folds the rest (`foldSlices`) in the muted tone |
+| Renderers | Chart: `x_field` (a time or a category axis) | done (`chartXKind`; a time axis spans the window, else the rows) |
+| Renderers | Chart: `series[]` (`field`, `label`, `color`, `axis`, `stack`, `agg`) | done (`color` through `resolveToken`, `var(--chart-7)` included, else the theme's chart palette by position, `seriesColor`; stacks positive up and negative down; `agg` by `cartesianData`) |
+| Renderers | Chart: `y_axis.left` / `right` (`baseline`, `format`) | done (two axes framed per side, `axisFrames`; `percent`, `bytes` and numbers by `formatAxisValue`) |
+| Renderers | Chart: the time axis' ticks | differs: the zone's round wall times as on the web (`timeTicks`, `formatTimeTick`), about one per 46 dp, so a phone shows fewer than a desktop (6-hour steps over 24 hours on a 412 dp phone, the web's 3-hour steps from about 560 dp) |
+| Renderers | Chart: down-sampling | done (`maxPointsFor` of the plot's width: at most a point per 2 dp) |
+| Renderers | Chart: `legend` | differs: a tap toggles a series (the web's click); a series hidden is struck through; one series has no legend, as on the web |
+| Renderers | Chart: the tooltip | differs: a press, and a drag across the plot, shows the read-out of the point under the finger (its x and every visible series' value, formatted as the table formats them, and the rows a bucket stands for), which stays when the finger lifts until its × or another press; on a pie a tap on a slice or its legend row reads it (the web: hover) |
+| Renderers | Chart: `height_px` | differs: dp, and never more than the space the screen leaves under the toolbar (at least 180 dp; the tab scrolls then) |
+| Renderers | Chart: `max_rows` | done (`useUdcAllRows` with `max`, in x order so a cut keeps the window's start; a pie keeps its largest; `AllRowsStatus` while it reads) |
+| Renderers | Chart: `empty_label` | done (the empty state's text when the window holds no rows) |
+| Renderers | Chart: `window` (`field`, `presets`, `default`, `allow_custom`) | differs: the control is the package root's and sits under the tabs (the web's toolbar): the presets as a segmented control, "Custom" with from / to on the platform's date and time pickers (a typed field without `@react-native-community/datetimepicker`), wall times in the header's zone; the state in `win` / `from` / `to` as on the web, computed by `useChartWindow` |
+| Renderers | Chart: the window on the other tabs | differs: as on the web it applies on every tab once picked, with a button that drops it; a picked window is also remembered per collection (`udc-chart-window:<collection>`, `rememberWindow`), so a screen opened again, after a restart too, applies it (the web keeps it in the URL, which a reload keeps) |
+| Renderers | Chart: the count | done ("N points in window of M" against `unwindowedFilter`) |
+| Renderers | Chart: a poll (`refresh_interval_ms`) | done (the window's instant moves with the poll, `useChartWindow`; the read-out goes with the old points) |
 | Around | Folders and file preview | not yet |
 | Around | Schema editor | not yet |
 | Navigation | expo-router links and URL state | done (`@jsudc/react-native/expo-router`: `createExpoRouterLinks`, `href` `/udc/<collection>?<search>`, `navigate` a router push; `UdcExpoRouterUrlState` keeps a screen's state in its route parameters, written with `setParams`) |

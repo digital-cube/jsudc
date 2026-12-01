@@ -60,6 +60,10 @@
       "types": "./dist/map/index.d.ts",
       "default": "./dist/map/index.js"
     },
+    "./chart": {
+      "types": "./dist/chart/index.d.ts",
+      "default": "./dist/chart/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"
