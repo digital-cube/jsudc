@@ -10,6 +10,32 @@ release that ships it.
 
 ### Added
 
+The map renderer, `@jsudc/react-native/map` (React Native 14/19, TCK6DF3UF9).
+**Experimental: it may change until `@jsudc/react-native` ships.**
+
+- `mapRenderer` (`paging: false`, it loads its own rows, at most `max_rows`, and counts them in the
+  map's unit: "N on map of M") on MapLibre, `@maplibre/maplibre-react-native` (an optional peer;
+  the subpath fails at its import without it). `createMapRenderer({ tiles })` draws over another
+  raster tile source; the default is OpenStreetMap's, with the attribution visible over the map
+  (the README has the tile usage policy).
+- The markers are layers over GeoJSON sources: a circle layer (`radius_field`, `radius_min`,
+  `radius_scale`, `radius_max` and the `row_color` tone as data), a symbol layer of an SDF
+  aeroplane for `icon: airplane` (turned by `rotate_field`, `icon_size` dp, generated from
+  headless' `AIRPLANE_PATH` by `scripts/plane-icon.mjs` and kept in step by a test), a line layer
+  of trails (all up to 300 markers, then the selected one's). The model is headless' (`toMarkers`,
+  `trailMarkers`, `boundsOf`, `initialView`, `regionById`, `regionAt`); `markerCollection`,
+  `trailCollection`, `fitView`, `rasterStyle` and `mapSummary` are exported.
+- A tap on a marker opens a card over the map (`popup_fields` by `CellValue`), a tap elsewhere
+  closes it. The view's regions are chips that fly there, "Fit all" frames every marker,
+  `fit_bounds` fits once on the first rows; a view's zooms are the web's (Leaflet's), converted
+  for MapLibre's camera.
+- A poll moves the markers in place; the camera and the selection stay.
+- The renderer root's accessible summary (`map-summary`): markers, aeroplanes and how many are
+  turned, trails, the smallest and largest circle, the zoom and region, the selected row and its
+  trail, for a screen reader and a flow (spec §7.8).
+- Tests: `map.test.tsx` (19, MapLibre mocked), `mapModel.test.ts` (23); the parity rows of every
+  `map_options` key.
+
 The tree renderer, `@jsudc/react-native/tree` (React Native 13/19, TCK3EPUMRN).
 **Experimental: it may change until `@jsudc/react-native` ships.**
 

@@ -166,6 +166,44 @@ export const NATIVE_TERMS = {
     "Lange drücken zum Verschieben oder für das Menü",
     "Tieni premuto per spostarlo o per il menu",
   ),
+  // The map renderer (React Native 14/19): its layers are outside the accessibility tree, so the
+  // root says what is drawn (spec §7.8).
+  MAP_SUMMARY: term(
+    "{shown} markers, {planes} aeroplanes ({turned} turned), {trails} trails",
+    "{shown} markera, {planes} aviona ({turned} okrenutih), {trails} putanja",
+    "{shown} Markierungen, {planes} Flugzeuge ({turned} gedreht), {trails} Spuren",
+    "{shown} indicatori, {planes} aerei ({turned} ruotati), {trails} tracce",
+  ),
+  MAP_SUMMARY_SIZES: term(
+    "sizes {min} to {max}",
+    "veličine od {min} do {max}",
+    "Größen {min} bis {max}",
+    "dimensioni da {min} a {max}",
+  ),
+  MAP_SUMMARY_VIEW: term(
+    "zoom {zoom}, region {region}",
+    "uvećanje {zoom}, region {region}",
+    "Zoom {zoom}, Region {region}",
+    "zoom {zoom}, regione {region}",
+  ),
+  MAP_SUMMARY_SELECTED: term(
+    "selected {id}, trail of {points}",
+    "izabran {id}, putanja od {points}",
+    "ausgewählt {id}, Spur aus {points}",
+    "selezionato {id}, traccia di {points}",
+  ),
+  MAP_SUMMARY_NONE: term(
+    "nothing selected",
+    "ništa nije izabrano",
+    "nichts ausgewählt",
+    "nessuna selezione",
+  ),
+  MAP_CARD: term(
+    "Marker details",
+    "Detalji markera",
+    "Details der Markierung",
+    "Dettagli del indicatore",
+  ),
 } as const satisfies Record<string, Four>;
 
 export type NativeTerm = keyof typeof NATIVE_TERMS;

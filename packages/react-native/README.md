@@ -28,6 +28,8 @@ npx expo install @react-native-community/netinfo @react-native-community/datetim
   @react-native-community/slider
 # the table (@jsudc/react-native/table)
 npx expo install @shopify/flash-list
+# the map (@jsudc/react-native/map): a native module, so a development build
+npx expo install @maplibre/maplibre-react-native
 ```
 
 | Peer | Why |
@@ -36,6 +38,7 @@ npx expo install @shopify/flash-list
 | `react-native-svg`, `lucide-react-native` | icons (views name `lucide:<name>`) |
 | `react-native-gesture-handler`, `react-native-reanimated` | row swipes, sheets and drags (the renderers) |
 | `@shopify/flash-list` (optional) | the table's rows (`@jsudc/react-native/table` imports it) |
+| `@maplibre/maplibre-react-native` (optional) | the map (`@jsudc/react-native/map` imports it; add `"@maplibre/maplibre-react-native"` to the app's Expo `plugins` and rebuild the development build) |
 | `@react-native-async-storage/async-storage` | the preferences, hydrated before the first render |
 | `expo` (optional) | `expo/fetch`, a `fetch` whose body streams: the live change feed |
 | `@react-native-community/netinfo` (optional) | TanStack Query's online state |
@@ -314,6 +317,54 @@ platform's pickers and steps of `snap_minutes`, the path without a drag; Delete 
 `detail.delete`); a tap on empty time opens the new-event sheet. On a kanban collection the board
 switcher stays in the toolbar.
 
+### The map
+
+`@jsudc/react-native/map` draws a view's `map_options` on MapLibre (`@maplibre/maplibre-react-native`,
+an optional peer: this subpath fails at its import without it, nothing else of the package does):
+
+```tsx
+import { mapRenderer } from "@jsudc/react-native/map";
+
+const renderers = createRendererRegistry(mapRenderer, tableRenderer);
+```
+
+The markers are layers over GeoJSON sources, not one view per marker: a circle layer whose radius
+(`radius_field`, `radius_min`, `radius_scale`, `radius_max`) and colour (`row_color`'s tone in the
+theme) are data, a symbol layer of an aeroplane (`icon: airplane`) turned by `rotate_field` and
+drawn `icon_size` dp, and a line layer of trails (every marker's up to 300 markers, above that the
+selected one's). A tap on a marker opens a card over the foot of the map with `popup_fields`, drawn
+by `CellValue`; a tap elsewhere or its × closes it. The view's `regions` are chips that fly there
+and show which region the map is on; "Fit all" frames every marker. A poll (`refresh_interval_ms`)
+moves the markers in place and leaves the camera and the selection alone. The map's layers are
+outside the accessibility tree, so the renderer root says what it draws as its accessible summary
+(`map-summary`: the markers, the aeroplanes and how many are turned, the trails, the smallest and
+the largest circle, the zoom and region, the selected row and its trail).
+
+**The tiles.** `mapRenderer` draws over OpenStreetMap's standard tiles
+(`tile.openstreetmap.org`), with "© OpenStreetMap contributors" visible over the map and linked to
+the copyright page, as their licence asks. Those tiles are run by volunteers for OpenStreetMap's own
+editing and are free to use only within the
+[tile usage policy](https://operations.osmfoundation.org/policies/tiles/): moderate use, no bulk
+downloading or prefetching, a User-Agent that identifies the app (MapLibre sends its own), and no
+guarantee of service. That fits a demo, a development build and an internal tool. An app in a
+store, or anything with real traffic, should take the tiles from a provider or its own tile server:
+
+```tsx
+import { createMapRenderer } from "@jsudc/react-native/map";
+
+const map = createMapRenderer({
+  tiles: {
+    tiles: ["https://tiles.example.com/{z}/{x}/{y}.png"],
+    attribution: "© Example, © OpenStreetMap contributors",
+    attributionUrl: "https://example.com/attribution",
+  },
+});
+```
+
+A view's `zoom` and a region's `zoom` are the web's (Leaflet's 256-px tiles); MapLibre's camera is
+one zoom lower for the same scale, and the renderer converts, so a region looks on a phone as it
+does on the web.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -335,7 +386,9 @@ icon names, the chips' and the sort sheet's helpers) and **Jest with `jest-expo`
 Testing Library** for components (every kit primitive in light and dark, the provider and the
 platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards,
 the kanban: its gesture-to-plan wiring with the responder events of a real drag; the calendar: its
-gesture-to-`dragResult` wiring, the lanes at a phone's width, the sheets, the zone).
+gesture-to-`dragResult` wiring, the lanes at a phone's width, the sheets, the zone; the map with
+MapLibre mocked: the GeoJSON and the layers it is handed, presses, the camera, a poll). The map's
+GeoJSON, its fit and the aeroplane image (regenerated and compared, as the theme) are Vitest's.
 
 ## Parity with `@jsudc/react`
 
@@ -448,7 +501,23 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Tree: the node menu | differs: a bottom sheet from the "⋮" at the line's end or a long-press let go without moving (the web: a hover button): Details (the record sheet), Rename, Reply, "Move to…", each when the view and the source allow it |
 | Renderers | Tree: orphans, `row_color`, the count in nodes | done (the orphan marker with its label for a screen reader; the row colour as the line's left edge; "N nodes" / "N of M nodes" in the footer) |
 | Renderers | Tree: keyboard (arrows, Enter, F2) | differs: none on a phone; every node also states "N nodes shown, K open, M matches" as the tree's accessible summary |
-| Renderers | Map | not yet |
+| Renderers | Map: MapLibre over raster tiles | differs: MapLibre (`@maplibre/maplibre-react-native`) in place of Leaflet, over the same OpenStreetMap tiles; the attribution is text over the map's bottom right, a tap opens OSM's copyright page; `createMapRenderer({ tiles })` takes another source |
+| Renderers | Map: markers | differs: layers over GeoJSON sources (a circle layer, a symbol layer, a line layer), not one element per marker; biggest drawn first, the selected on top, as on the web |
+| Renderers | Map: `lat_field`, `lng_field` | done (`coordsOf`: a row without a usable position is not placed) |
+| Renderers | Map: `radius_field`, `radius_min`, `radius_scale`, `radius_max` | done (`markerRadius`, in dp, the circle layer's `circle-radius` read from the data) |
+| Renderers | Map: `row_color` | done (`markerTone`, the tone's colour in the theme, light or dark) |
+| Renderers | Map: `popup_fields` | differs: a card over the foot of the map (the web's popup at the marker), the first field its title, each drawn by `CellValue`; without `popup_fields`, the first four columns; a tap elsewhere or × closes it |
+| Renderers | Map: `center`, `zoom` | done (the web's zooms: MapLibre's camera is one lower for the same scale, converted) |
+| Renderers | Map: `fit_bounds` | done (once, on the first rows; later filters leave the view; at most zoom 12, 32 dp of padding, as on the web) |
+| Renderers | Map: `max_rows` | done (`useUdcAllRows` with `max`; `AllRowsStatus` while it reads) |
+| Renderers | Map: `regions`, `default_region` | differs: chips over the map (the web's segmented buttons); the chip of the region the map is on is selected, a pan or a zoom by hand leaves all of them off (`regionAt`) |
+| Renderers | Map: "Fit all" | done |
+| Renderers | Map: `icon: airplane`, `rotate_field`, `icon_size` | differs: a symbol layer of an SDF image of headless' `AIRPLANE_PATH` (generated, `scripts/plane-icon.mjs`), turned with the map, `icon_size` dp, coloured by the tone (the web turns an SVG by CSS); a row without a track is a circle |
+| Renderers | Map: `trail` (`true` and the block) | differs: every marker's trail up to 300 markers, above that only the selected one's (a phone has no hover); the selected one's is wider |
+| Renderers | Map: a poll (`refresh_interval_ms`) | done (the sources' data replaced; the markers move in place, the camera and the selection stay; a selection the filter took away goes) |
+| Renderers | Map: search, chips, the filter tree, the empty state, the count | done (the shell's; the count in the map's unit, "N on map of M"; the empty state over the map) |
+| Renderers | Map: clustering | differs: none, as on the web |
+| Renderers | Map: hover | differs: none on a phone; the map's accessible summary says what it draws (markers, aeroplanes, trails, sizes, the view, the selection) |
 | Renderers | Chart | not yet |
 | Around | Folders and file preview | not yet |
 | Around | Schema editor | not yet |

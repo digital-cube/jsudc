@@ -56,6 +56,10 @@
       "types": "./dist/tree/index.d.ts",
       "default": "./dist/tree/index.js"
     },
+    "./map": {
+      "types": "./dist/map/index.d.ts",
+      "default": "./dist/map/index.js"
+    },
     "./expo-router": {
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"
@@ -75,11 +79,13 @@
     "theme": "node scripts/gen-theme.mjs",
     "test": "npm run test:unit && npm run test:components",
     "test:unit": "vitest run",
-    "test:components": "jest"
+    "test:components": "jest",
+    "plane-icon": "node scripts/plane-icon.mjs"
   },
   "peerDependencies": {
     "@jsudc/core": "^0.11.0",
     "@jsudc/react": "^0.11.0",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-native-community/datetimepicker": "^9.3.0",
     "@react-native-community/netinfo": "^12.0.1",
@@ -97,6 +103,9 @@
     "react-native-svg": "^15.16.1"
   },
   "peerDependenciesMeta": {
+    "@maplibre/maplibre-react-native": {
+      "optional": true
+    },
     "@react-native-community/datetimepicker": {
       "optional": true
     },
@@ -123,6 +132,7 @@
     "@biomejs/biome": "^2.5.15",
     "@jsudc/core": "^0.11.0",
     "@jsudc/react": "^0.11.0",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-native-community/datetimepicker": "^9.3.0",
     "@react-native-community/netinfo": "^12.0.1",
@@ -130,6 +140,7 @@
     "@shopify/flash-list": "~2.3.2",
     "@tanstack/react-query": "^5.104.4",
     "@testing-library/react-native": "^14.1.0",
+    "@types/geojson": "^7946.0.16",
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
     "@types/react": "^19.3.0",
