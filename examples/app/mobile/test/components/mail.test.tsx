@@ -173,9 +173,13 @@ describe("Messages: the embedded view", () => {
     const s = mailServer();
     await renderApp(<MessagesHost />, s);
     await screen.findAllByTestId("card");
-    // Without "Select" a long-press selects nothing.
+    // Without "Select" a long-press selects nothing: it opens the row's menu, closed again (as
+    // mailbox-050.yaml does) before "Select". Left open, its sheet draws the toast below over
+    // itself (TCKE6XNXJN) as well as the app does under it: two "Archived: 3".
     await fireEvent(cards()[0] as never, "longPress");
     expect(screen.queryByTestId("selection-header")).toBeNull();
+    await fireEvent.press(screen.getByTestId("sheet-handle"));
+    await waitFor(() => expect(screen.queryByTestId("row-menu")).toBeNull());
     await fireEvent.press(screen.getByTestId("mail-select-mode"));
     const ids = s.world.messages
       .filter((m) => m.folder_id === folderOf(s, "ana", "inbox").__meta.id)
