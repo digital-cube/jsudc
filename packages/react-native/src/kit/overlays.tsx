@@ -133,21 +133,23 @@ export function Sheet({
               {title}
             </Text>
           ) : null}
-          <ScrollView
-            ref={scrollRef}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.sheetBody}
-          >
-            {children}
-          </ScrollView>
+          <View style={styles.sheetBodyBox}>
+            <ScrollView
+              ref={scrollRef}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.sheetBody}
+            >
+              {children}
+            </ScrollView>
+            {/* The app's toasts are under this window: drawn again over the sheet. Inside the
+                modal panel, so VoiceOver announces them and their Dismiss is reachable (on iOS
+                a sibling of the panel is out of the accessibility tree); and over the body, at
+                its bottom, not over the footer, whose Save and Cancel stay tappable. */}
+            <UdcToastOutlet />
+          </View>
           {footer ? (
             <View style={[styles.footer, { borderTopColor: c.border }]}>{footer}</View>
           ) : null}
-          {/* The app's toasts are under this window: drawn again over the sheet, inside the
-              modal panel (absolute, over its footer), so VoiceOver announces them and their
-              Dismiss is reachable (found on iOS: a conflict's toast was on screen but missing
-              from the accessibility tree). */}
-          <UdcToastOutlet />
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -413,6 +415,8 @@ export function Picker<T>({
 const styles = StyleSheet.create({
   sheetRoot: { flex: 1, justifyContent: "flex-end" },
   sheet: { paddingBottom: 24, overflow: "hidden", flexShrink: 1 },
+  /** The ScrollView's own flex (it grows and shrinks), and the toasts' box over the body. */
+  sheetBodyBox: { flexGrow: 1, flexShrink: 1 },
   handleArea: { alignItems: "center", justifyContent: "center", height: MIN_TOUCH },
   handle: { width: 40, height: 5, borderRadius: 3 },
   title: { fontSize: 18, fontWeight: "600", paddingHorizontal: 16, paddingBottom: 8 },

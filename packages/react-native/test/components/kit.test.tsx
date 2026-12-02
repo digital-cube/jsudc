@@ -63,6 +63,16 @@ function insideModal(el: { parent: unknown; props: Record<string, unknown> }): b
   return false;
 }
 
+type Node = { parent: Node | null; props: Record<string, unknown> };
+
+/** The nearest element both are inside. */
+function meet(a: Node, b: Node): Node | null {
+  const above = new Set<Node>();
+  for (let at: Node | null = a; at; at = at.parent) above.add(at);
+  for (let at: Node | null = b; at; at = at.parent) if (above.has(at)) return at;
+  return null;
+}
+
 describe.each([
   ["light", lightTheme],
   ["dark", darkTheme],
@@ -220,6 +230,7 @@ describe.each([
       theme,
       <UdcToastProvider>
         <kit.Sheet open title="Edit" onClose={noop} footer={<kit.Button label="Save" />}>
+          <kit.TextField label="Name" value="mine" onChangeText={noop} />
           <ShowsToast message="Row was changed by someone else" />
         </kit.Sheet>
       </UdcToastProvider>,
@@ -228,6 +239,13 @@ describe.each([
     expect(texts.some(insideModal)).toBe(true);
     const dismiss = screen.getAllByRole("button", { name: "Dismiss" });
     expect(dismiss.some(insideModal)).toBe(true);
+    // Over the body, not over the footer: Save stays tappable while it shows. The toast meets
+    // the body's field below the panel, and the footer's button only at the panel.
+    const toast = texts.find(insideModal) as unknown as Node;
+    const field = screen.getByText("Name") as unknown as Node;
+    const save = screen.getByRole("button", { name: "Save" }) as unknown as Node;
+    expect(meet(toast, field)?.props.accessibilityViewIsModal).toBeFalsy();
+    expect(meet(toast, save)?.props.accessibilityViewIsModal).toBe(true);
   });
 
   it("Menu", async () => {
