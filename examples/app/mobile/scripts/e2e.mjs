@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- *   npm run e2e:mobile [-- <flow file or folder>] [-- --keep] [-- --ios]
+ *   npm run e2e:mobile [-- <flow file or folder>] [-- --keep] [-- --ios | --both]
  *
  * The phone's end-to-end run, what examples/app/scripts/e2e.mjs does for the web (spec
  * 2026-11-30 §9.5): migrate and reseed the TEST database (SEED_TODAY, default 2026-10-27),
@@ -19,11 +19,14 @@
  *   iOS 26.4), booted headless; the Debug .app built by xcodebuild when there is none
  *   (ios/build/e2e/), installed when the app is not (E2E_REINSTALL=1 rebuilds incrementally and
  *   reinstalls). No forwarding: the simulator shares the Mac's network.
+ * - both (`--both`, a Mac): the whole run on iOS, then the whole run on Android, each in its own
+ *   folder of the output (ios/, android/: its own reseed, backend, Metro and phone), and
+ *   matrix.md: a row per flow, a column per platform, ✅ or ❌ with the step that failed.
  * The flows are the same on both; the steps that must differ branch on Maestro's `platform`
  * (e2e/common/back.yaml, launch.yaml, dismiss.yaml).
  *
- * Output: .thilo/e2e-mobile/ (Maestro's report, logs and every flow's screenshots, the backend's
- * and Metro's logs). Ports: E2E_BACKEND_PORT (5110), E2E_METRO_PORT (8091), so `npm run dev`
+ * Output: .thilo/e2e-mobile/ (E2E_OUT): Maestro's report, logs and every flow's screenshots, a
+ * failed flow's last screen under failures/, the backend's and Metro's logs, matrix.md. Ports: E2E_BACKEND_PORT (5110), E2E_METRO_PORT (8091), so `npm run dev`
  * and `npm run dev:mobile` (Metro on 8081) may keep running. TEST_DATABASE_URL comes from the
  * environment, else backend/.env, else the backend's default.
  */
@@ -35,11 +38,14 @@ import {
   mkdirSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
+import { connect } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { expectedFlows, matrixMarkdown, readPlatform } from "./e2e-matrix.mjs";
 
 const MOBILE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EXAMPLE = join(MOBILE, "..");
@@ -61,12 +67,14 @@ const IOS_APP = join(
 const envFile = join(EXAMPLE, "backend", ".env");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-// The Android toolchain (JDK 17 for Maestro and Gradle, adb, the emulator) is user-space:
-// ~/Android/env.sh puts it on the PATH. Read once, so every child of the run has it.
-const androidEnv = join(homedir(), "Android", "env.sh");
-if (existsSync(androidEnv)) {
-  const out = spawnSync("bash", ["-c", `source "${androidEnv}" && env -0`], { encoding: "utf8" });
-  for (const line of out.stdout?.split("\0") ?? []) {
+// The Android toolchain (the JDK for Maestro and Gradle, adb, the emulator) is not on the PATH:
+// scripts/android.sh knows where it is (on the VM ~/Android/env.sh, on a Mac Android Studio's SDK
+// and /usr/libexec/java_home). Read once, so every child of the run has it.
+{
+  const out = spawnSync("bash", ["-c", `eval "$("${ANDROID_SH}" env 2>/dev/null)" && env -0`], {
+    encoding: "utf8",
+  });
+  for (const line of out.status === 0 ? (out.stdout?.split("\0") ?? []) : []) {
     const eq = line.indexOf("=");
     const key = line.slice(0, eq);
     if (eq > 0 && ["PATH", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"].includes(key)) {
@@ -80,17 +88,23 @@ const backendPort = Number(process.env.E2E_BACKEND_PORT || 5110);
 const metroPort = Number(process.env.E2E_METRO_PORT || 8091);
 const SEED_TODAY = process.env.SEED_TODAY || "2026-10-27";
 const HTTP_FIXTURES = join(EXAMPLE, "backend", "test", "fixtures", "http");
-const OUT = join(REPO, ".thilo", "e2e-mobile");
+const OUT = process.env.E2E_OUT ? resolve(process.env.E2E_OUT) : join(REPO, ".thilo", "e2e-mobile");
 const SERIAL = `emulator-${process.env.JSUDC_EMULATOR_PORT || 5560}`;
 const MAESTRO = process.env.MAESTRO_BIN || join(homedir(), ".maestro", "bin", "maestro");
 
 const argv = process.argv.slice(2);
 const keep = argv.includes("--keep");
-const PLATFORM = argv.includes("--ios") ? "ios" : process.env.E2E_PLATFORM || "android";
-if (!["android", "ios"].includes(PLATFORM)) {
-  console.error(`[e2e:mobile] E2E_PLATFORM is android or ios, not ${PLATFORM}`);
+const PLATFORM = argv.includes("--both")
+  ? "both"
+  : argv.includes("--ios")
+    ? "ios"
+    : process.env.E2E_PLATFORM || "android";
+if (!["android", "ios", "both"].includes(PLATFORM)) {
+  console.error(`[e2e:mobile] E2E_PLATFORM is android, ios or both, not ${PLATFORM}`);
   process.exit(2);
 }
+/** The columns of the matrix, in the order a `--both` run runs them. */
+const PLATFORM_NAMES = { ios: "iOS", android: "Android" };
 const flows = argv.filter((a) => !a.startsWith("--")).map((a) => resolve(a));
 const target = flows.length > 0 ? flows : [join(MOBILE, "e2e")];
 
@@ -276,6 +290,83 @@ function collectScreenshots(dir) {
   return shots;
 }
 
+/**
+ * matrix.md of the run in OUT: one column per platform (`runs`: `[{ platform, out, error }]`),
+ * and each failed flow's screen at the failing step as `<out>/failures/<flow>.png`.
+ */
+function writeMatrix(runs) {
+  const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: REPO,
+    encoding: "utf8",
+  });
+  const platforms = runs.map(({ platform, out, error }) => {
+    const result = readPlatform(out, error);
+    const failures = join(out, "failures");
+    for (const [flow, r] of result.flows) {
+      if (!r.screenshot || !existsSync(r.screenshot)) continue;
+      mkdirSync(failures, { recursive: true });
+      const png = join(failures, `${flow}.png`);
+      copyFileSync(r.screenshot, png);
+      r.screenshot = png;
+    }
+    return { name: PLATFORM_NAMES[platform], result };
+  });
+  const md = matrixMarkdown(platforms, expectedFlows(target), OUT, {
+    when: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+    commit: commit.stdout?.trim(),
+  });
+  writeFileSync(join(OUT, "matrix.md"), md);
+  log(`matrix ${relative(REPO, join(OUT, "matrix.md"))}`);
+  console.log(`\n${md}`);
+}
+
+/** Resolves once nothing listens on 127.0.0.1:`port` (the previous platform's backend, Metro). */
+async function portFree(port, timeoutMs = 30_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const busy = await new Promise((ok) => {
+      const s = connect(port, "127.0.0.1");
+      s.once("connect", () => {
+        s.destroy();
+        ok(true);
+      });
+      s.once("error", () => ok(false));
+    });
+    if (!busy) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/**
+ * `--both`: this script once per platform, iOS first, each in its own folder of OUT, one after
+ * the other (they share the ports and the test database); then the matrix of the two.
+ */
+async function runBoth() {
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  const self = fileURLToPath(import.meta.url);
+  const passOn = argv.filter((a) => a !== "--both" && a !== "--ios");
+  const runs = [];
+  for (const platform of ["ios", "android"]) {
+    const out = join(OUT, platform);
+    log(`--both: ${PLATFORM_NAMES[platform]} (output ${relative(REPO, out)})`);
+    await portFree(backendPort);
+    await portFree(metroPort);
+    let error = null;
+    try {
+      await run(process.execPath, [self, ...passOn], {
+        env: { ...process.env, E2E_PLATFORM: platform, E2E_OUT: out, E2E_MATRIX: "0" },
+      });
+    } catch {
+      error = `the ${PLATFORM_NAMES[platform]} run failed (see its log)`;
+    }
+    runs.push({ platform, out, error });
+  }
+  writeMatrix(runs);
+  const failed = runs.filter((r) => r.error).map((r) => PLATFORM_NAMES[r.platform]);
+  if (failed.length > 0) throw new Error(`failed on ${failed.join(" and ")}`);
+}
+
 async function main() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
@@ -371,12 +462,16 @@ async function main() {
   }
   const shots = collectScreenshots(join(OUT, "maestro"));
   log(`screenshots in ${relative(REPO, shots)}, report ${relative(REPO, join(OUT, "report.xml"))}`);
+  if (process.env.E2E_MATRIX !== "0") {
+    writeMatrix([{ platform: PLATFORM, out: OUT, error: null }]);
+  }
   if (failed) throw failed;
 }
 
 let status = 0;
 try {
-  await main();
+  if (PLATFORM === "both") await runBoth();
+  else await main();
   log("all flows passed");
 } catch (error) {
   console.error(`\n[e2e:mobile] FAILED: ${error instanceof Error ? error.message : error}`);
