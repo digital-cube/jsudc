@@ -145,6 +145,9 @@ function Navigation() {
           headerStyle: { backgroundColor: c.surface },
           headerTintColor: c.foreground,
           headerShadowVisible: false,
+          // iOS titles the back button with the screen below, and the tabs have no title of
+          // their own: it read "(tabs)". The chevron alone; Android has no back title anyway.
+          headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: c.background },
         }}
       >

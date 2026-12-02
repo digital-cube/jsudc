@@ -124,7 +124,7 @@ export * from "./data-view/filterTextMessage.js";
 // The words of a draft as tokens (the "Reads as" sentence and the pills) and the debounced
 // "4 of 12 rows match" request.
 export * from "./data-view/filterWords.js";
-export * from "./data-view/freshness.js";
+export * from "./data-view/freshnessText.js";
 export * from "./data-view/useDataViewModel.js";
 // Icon names: `lucide:<name>` → a name, and a registry looked up by name.
 export * from "./icons/names.js";

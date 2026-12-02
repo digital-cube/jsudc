@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { ageText, ttlText } from "./freshness.js";
+import { ageText, ttlText } from "./freshnessText.js";
 
 export { ageText, ttlText };
 

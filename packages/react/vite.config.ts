@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import pkg from "./package.json" with { type: "json" };
@@ -44,6 +44,9 @@ function entryTypes(): Plugin {
     name: "jsudc-entry-types",
     apply: "build",
     closeBundle() {
+      // Rolldown calls this after a failed build too: no `dist/` then, and an ENOENT here
+      // would hide the build's own error.
+      if (!existsSync("dist")) return;
       for (const [entry, mod] of Object.entries(ENTRIES)) {
         if (entry === mod) continue;
         writeFileSync(`dist/${entry}.d.ts`, `export * from "./${mod}.js";\n`);

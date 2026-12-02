@@ -2,7 +2,7 @@
 // `Intl.NumberFormat` (Hermes, found on the Android emulator, React Native 7/19): the fallback says
 // what the runtime says where it has them, in the four built-in locales.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ageText, ttlText } from "../src/data-view/freshness";
+import { ageText, ttlText } from "../src/data-view/freshnessText";
 
 const NOW = Date.parse("2026-11-30T12:00:00Z");
 const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
@@ -57,5 +57,29 @@ describe("freshness words without Intl.RelativeTimeFormat", () => {
     } as never);
     expect(ttlText(1000, "en-US")).toBe("1 sec");
     expect(ttlText(90_000, "de-DE")).toBe("1,5 Min.");
+  });
+
+  it("ttlText says the words where the unit style answers something else", () => {
+    const want = LOCALES.map((l) => TTLS.map((ms) => ttlText(ms, l)));
+    const Real = Intl.NumberFormat;
+    // Hermes on iOS (found on the simulator, iOS 26.4): Foundation's measurement formatter
+    // answers `style: "unit"` in seconds, narrow — 1 second "1s", 4 minutes "240 s".
+    const seconds = { minute: 60, hour: 3600 } as Record<string, number>;
+    // biome-ignore lint/complexity/useArrowFunction: the mock is called with `new`
+    vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+      locale?: string,
+      opts?: Intl.NumberFormatOptions,
+    ) {
+      if (opts?.style !== "unit") return new Real(locale, opts);
+      const plain = new Real(locale);
+      const k = seconds[opts.unit ?? ""] ?? 1;
+      return { format: (n: number) => (k === 1 ? `${plain.format(n)}s` : `${plain.format(n * k)} s`) };
+    } as never);
+    const got = LOCALES.map((l) => TTLS.map((ms) => ttlText(ms, l)));
+    expect(ttlText(1000, "en-US")).toBe("1 sec");
+    expect(ttlText(240_000, "it-IT")).toBe("4 min");
+    expect(got[0]).toEqual(want[0]);
+    expect(got[2]).toEqual(want[2]);
+    expect(got[3]).toEqual(want[3]);
   });
 });

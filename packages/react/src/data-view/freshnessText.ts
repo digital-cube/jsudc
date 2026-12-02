@@ -58,15 +58,29 @@ export function ttlText(ms: number, intlLocale: string): string {
         ? [Math.round(s / 6) / 10, "minute"]
         : [Math.round(s / 360) / 10, "hour"];
   try {
-    const out = new Intl.NumberFormat(intlLocale, {
-      style: "unit",
-      unit,
-      unitDisplay: "short",
-    }).format(n);
-    // A runtime that ignores `style: "unit"` answers the bare number.
-    if (/\p{L}/u.test(out)) return out;
+    if (unitStyleWorks()) return unitFormat(intlLocale, unit).format(n);
   } catch {
     // A runtime that refuses it: the fallback below.
   }
   return words(UNITS, intlLocale, unit).replace("{n}", number(n, intlLocale));
+}
+
+const unitFormat = (intlLocale: string, unit: Unit) =>
+  new Intl.NumberFormat(intlLocale, { style: "unit", unit, unitDisplay: "short" });
+
+/**
+ * Does the runtime's `style: "unit"` say what ICU says? A runtime may refuse it (throws), ignore
+ * it (the bare number), or answer otherwise: Hermes on iOS hands it to Foundation's measurement
+ * formatter, which rescales to seconds and goes narrow ("1s", 4 minutes as "240 s"; found on the
+ * simulator, iOS 26.4). Asked on every call: the mocks of the tests swap `Intl.NumberFormat`.
+ */
+function unitStyleWorks(): boolean {
+  try {
+    return (
+      unitFormat("en-US", "second").format(1) === "1 sec" &&
+      unitFormat("en-US", "minute").format(4) === "4 min"
+    );
+  } catch {
+    return false;
+  }
 }
