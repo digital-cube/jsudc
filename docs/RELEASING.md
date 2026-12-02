@@ -1,10 +1,9 @@
-# Releasing @jsudc/core, @jsudc/server and @jsudc/react
+# Releasing @jsudc/core, @jsudc/server, @jsudc/react and @jsudc/react-native
 
-One version for all three packages, always released together, even when one of them did
-not change. The fourth workspace, `@jsudc/react-native`, takes the same version in every
-bump although it is `private: true` (not published) until the React Native release ticket:
-every command below names it, so a release of the others cannot leave its version or its
-ranges of `@jsudc/core` and `@jsudc/react` behind. The order is fixed: **bump, CHANGELOG, pull request, merge, and only then the
+One version for all four packages, always released together, even when one of them did
+not change. Every command below names all four, so a release cannot leave a version or an
+internal range behind (`@jsudc/core` in server, react and react-native; `@jsudc/react` in
+react-native). The order is fixed: **bump, CHANGELOG, pull request, merge, and only then the
 tag `v<version>` on `main`.** A tag made before the merge points at a commit that is not on
 `main`: that broke Publish on 0.7.0, 0.8.0 and 0.8.1 in the old repositories, and
 `publish.yml` now refuses it. The examples use `0.11.0`.
@@ -35,10 +34,10 @@ there is nothing to commit for it.
 
 In `packages/{core,server,react,react-native}/CHANGELOG.md`, rename `## [Unreleased]` to
 `## [0.11.0] - <date>` and open a new empty `## [Unreleased]` above it. A package with no
-change says so ("No change; released with core and react."). While `@jsudc/react-native`
-is private its entries stay under `## [Unreleased]`: it has no release of its own yet. At the bottom, point
+change says so ("No change; released with core and react."). At the bottom, point
 `[Unreleased]` at `compare/v0.11.0...HEAD` and add
-`[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0`.
+`[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0` (a package's
+first release links its tag instead: `[0.12.0]: https://github.com/digital-cube/jsudc/releases/tag/v0.12.0`).
 
 ## 3. Check, commit, pull request, merge
 
@@ -55,6 +54,10 @@ gh pr create --base main --title "release: 0.11.0" --body "Bump and CHANGELOG fo
 Merge when CI is green (every job, the e2e too). Who merges is the project's PR merge
 setting, as for any pull request.
 
+CI has no Android emulator: before a release that changes `@jsudc/react-native`, the
+mobile example's Maestro suite (`npm run e2e:mobile`, about two hours on the dev VM) has
+run on the release's code, and the pull request names the run and any flow still red.
+
 ## 4. Tag `main` after the merge
 
 Igor pushes the tag. A thilo ticket session never does; the Planning chat may do it on
@@ -64,6 +67,7 @@ his explicit go-ahead, with his `gh` login, which is how `v0.10.0` went out.
 cd /home/digital/work/jsudc-monorepo
 git checkout main && git pull --ff-only origin main
 grep '"version"' packages/core/package.json packages/server/package.json packages/react/package.json packages/react-native/package.json   # 0.11.0 four times, else stop
+npm view @jsudc/react-native name   # must answer; else "A new package" below first
 git tag v0.11.0
 env -u GH_CONFIG_DIR -u GH_TOKEN -u GITHUB_TOKEN git \
   -c credential.https://github.com.helper= \
@@ -77,32 +81,57 @@ of a thilo checkout; elsewhere `git push origin v0.11.0` is enough.
 ## 5. What Publish does
 
 [`publish.yml`](../.github/workflows/publish.yml) runs on the pushed tag and, before it
-builds anything, checks that the tag is `v` + the version of all three `package.json`, that
-`@jsudc/core` is `^<version>` in every field of server and react, and that the tagged
-commit is on `main`. Then `npm ci`, build, the tests (the server on its own database),
-`check:types` of react, and `npm publish --provenance --access public` of **core, then
-server, then react**, each skipped when npm already has that version. There is no npm
+builds anything, checks that the tag is `v` + the version of all four `package.json`, that
+`@jsudc/core` is `^<version>` in every field of server, react and react-native and
+`@jsudc/react` in react-native, that none of them is `private`, that the tagged commit is
+on `main`, and that npm already knows each of the four packages. Then `npm ci`, build, the
+tests (the server on its own database; react-native's Vitest and Jest), `check:types` of
+react, and `npm publish --provenance --access public` of **core, then server, then react,
+then react-native**, each skipped when npm already has that version. There is no npm
 token: npm trusts the workflow through OIDC (trusted publisher `digital-cube` / `jsudc` /
 `publish.yml`, no environment, on each package's npm access page, saved with **Set up
 connection**).
+
+## A new package (the first publish of `@jsudc/react-native`)
+
+npm's trusted publishing publishes a new version of a package that exists; it cannot
+create one. So a package's first version goes out by hand, from `main` after the release
+pull request is merged and **before** the tag, by the owner of the npm org `@jsudc`
+(as `@jsudc/core`'s first version did):
+
+```sh
+cd /home/digital/work/jsudc-monorepo
+git checkout main && git pull --ff-only origin main
+npm ci && npm run build
+npm publish -w @jsudc/react-native --access public
+```
+
+Then on npmjs.com, on the package's access page, add the trusted publisher `digital-cube` /
+`jsudc` / `publish.yml` (no environment) and save with **Set up connection**. Push the tag as
+in step 4: Publish puts out the other three and skips `@jsudc/react-native`, whose version
+npm already has. From the next release on it goes out with the others. Should the tag be
+pushed first, Publish stops at "Every package exists on npm" before it publishes anything;
+publish by hand as above and **Re-run failed jobs**.
 
 ## 6. Verify
 
 ```sh
 cd /home/digital/work/jsudc-monorepo
-npm view @jsudc/core version && npm view @jsudc/server version && npm view @jsudc/react version
+npm view @jsudc/core version && npm view @jsudc/server version && npm view @jsudc/react version && npm view @jsudc/react-native version
 node scripts/verify-published.mjs 0.11.0
 ```
 
-The script installs the three packages and every peer they declare from npm into an
+The script installs core, server and react and every peer they declare from npm into an
 empty directory under `TMPDIR`, and imports every subpath of their `exports` (on this
 machine `/tmp` has a quota that the tests fill; `TMPDIR=$HOME/.cache/jsudc-verify` helps).
+`@jsudc/react-native` cannot be imported by Node (React Native ships Flow sources): the
+check for it is `npm pack --dry-run` before the release and `npm view` after it.
 
 ## When Publish fails part-way
 
 Fix the cause (on npm's side, usually the trusted publisher), then **Re-run failed jobs**
 on the same run under Actions → Publish. It skips what is already on npm, so core out
-and server not means only server and react go out. Never delete or move the tag, and
+and server not means only server, react and react-native go out. Never delete or move the tag, and
 never bump for a retry. Only when the tagged code itself is wrong, which the tests catch
 before anything is published, does the fix become a new version (0.11.1), through this
 page from step 1.
