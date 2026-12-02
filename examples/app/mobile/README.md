@@ -106,12 +106,21 @@ Verified on 2026-12-02 (ticket TCKCWYHR79): macOS with Xcode 26.4.1, the iOS 26.
 
 **The database, once.** `db:create` connects as the backend's own user, so on a Homebrew
 Postgres (whose superuser is your login) the `jsudc` role comes first; the defaults
-(`postgresql://jsudc:123@localhost/jsudc` and `_test`) then fit and `backend/.env` is not needed:
+(`postgresql://jsudc:123@localhost/jsudc` and `_test`) then fit and `backend/.env` is not needed.
+A Homebrew cluster is also initialised with the `C` locale and the Mac's time zone, and every
+database it creates inherits both: `lower('Č')` stays `Č` (the server's case-insensitive filter
+tests fail on non-ASCII) and timestamps come back as `+01:00` (a server test expects UTC). Create
+the two databases yourself with a Unicode ctype (Postgres 17's builtin `C.UTF-8`) and UTC;
+`db:create` then finds them:
 
 ```bash
 psql -d postgres -c "create role jsudc login password '123' createdb"
+for db in jsudc jsudc_test; do
+  psql -d postgres -c "create database $db owner jsudc template template0 encoding 'UTF8' locale_provider builtin builtin_locale 'C.UTF-8' locale 'C'"
+  psql -d postgres -c "alter database $db set timezone to 'UTC'"
+done
 npm ci                         # at the repository root; its `prepare` builds the packages
-npm run db:setup               # creates jsudc and jsudc_test, migrates both
+npm run db:setup               # finds jsudc and jsudc_test, migrates both
 npm run seed
 ```
 
