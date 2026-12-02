@@ -76,7 +76,11 @@ if (STEP === "folders") {
   });
 } else if (STEP === "in-folder") {
   for (const id of IDS.split(",")) {
-    expect(`folder of ${id}`, udc("read", { collection: "mail_messages", id }).row.folder_name, NAME);
+    expect(
+      `folder of ${id}`,
+      udc("read", { collection: "mail_messages", id }).row.folder_name,
+      NAME,
+    );
   }
 } else if (STEP === "archive-unread") {
   const rows = all("Archive");
