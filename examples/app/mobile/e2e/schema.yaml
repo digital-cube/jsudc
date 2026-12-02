@@ -37,12 +37,16 @@ tags: [schema]
 - extendedWaitUntil:
     visible: { id: field-form-note, text: "The new column goes after Name." }
     timeout: 10000
+# The SR label first: with the keyboard up the footer sits above it and the form scrolls under
+# it, so the SR field (low on the iPhone) is behind Add column, where a tap by its id would land.
+- tapOn: { id: field-label-sr }
+- inputText: "Veb sajt"
 # The name follows the EN label.
 - tapOn: { id: field-label-en }
 - inputText: "Website"
 - assertVisible: { id: field-name, text: "website" }
-- tapOn: { id: field-label-sr }
-- inputText: "Veb sajt"
+- assertVisible: { id: field-label-sr, text: "Veb sajt" }
+# The keyboard is up: Add column is above it, whole.
 - takeScreenshot: field-form-add
 - tapOn: { id: field-form-submit }
 - extendedWaitUntil:

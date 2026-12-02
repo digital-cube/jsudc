@@ -40,6 +40,7 @@ import {
 import { useNativeUiKit } from "../kit/context.js";
 import { MIN_TOUCH } from "../kit/types.js";
 import { useScreenInsets } from "../platform/insets.js";
+import { useSheetKeyboardOffset } from "../platform/keyboard.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { positionNote } from "./model.js";
 import { TagInput } from "./TagInput.js";
@@ -106,6 +107,7 @@ function FormBody({
   const c = theme.colors;
   const { t, locale } = useI18n();
   const insets = useScreenInsets();
+  const sheetKeyboard = useSheetKeyboardOffset();
   const top = Platform.OS === "ios" ? 0 : insets.top;
   const scroll = useRef<ScrollViewInstance>(null);
   const mode = target.mode;
@@ -175,6 +177,8 @@ function FormBody({
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      // On iOS a page sheet starts below the status bar: lifted by its top as well.
+      {...sheetKeyboard}
       style={[styles.screen, { backgroundColor: c.background }]}
     >
       <View testID="field-form" style={[styles.screen, { paddingTop: top }]}>

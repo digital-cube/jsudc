@@ -69,6 +69,7 @@ import { useNativeUiKit } from "../../kit/context.js";
 import { isoText, parseIsoText } from "../../kit/pickers.js";
 import { type MenuItem, MIN_TOUCH } from "../../kit/types.js";
 import { useScreenInsets } from "../../platform/insets.js";
+import { useSheetKeyboardOffset } from "../../platform/keyboard.js";
 import { fontFamilyOf, useUdcTheme } from "../../theme/theme.js";
 import { FilterTextMode, SuggestionChips, useSuggestions } from "./FilterTextMode.js";
 import {
@@ -574,6 +575,7 @@ export function FilterBuilderScreen({
   const win = useWindowDimensions();
   // A page sheet on iOS sits below the status bar by itself; Android draws edge to edge.
   const insets = useScreenInsets();
+  const sheetKeyboard = useSheetKeyboardOffset();
   const top = Platform.OS === "ios" ? 0 : insets.top;
   const [measured, setWidth] = useState(0);
   const width = measured || win.width;
@@ -755,6 +757,8 @@ export function FilterBuilderScreen({
     >
       <KeyboardAvoidingView
         behavior="padding"
+        // On iOS a page sheet starts below the status bar: lifted by its top as well.
+        {...sheetKeyboard}
         style={[styles.screen, { backgroundColor: c.background }]}
       >
         <View testID="fb-screen" style={[styles.screen, { paddingTop: top }]}>
