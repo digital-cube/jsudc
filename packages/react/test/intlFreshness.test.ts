@@ -73,7 +73,9 @@ describe("freshness words without Intl.RelativeTimeFormat", () => {
       if (opts?.style !== "unit") return new Real(locale, opts);
       const plain = new Real(locale);
       const k = seconds[opts.unit ?? ""] ?? 1;
-      return { format: (n: number) => (k === 1 ? `${plain.format(n)}s` : `${plain.format(n * k)} s`) };
+      return {
+        format: (n: number) => (k === 1 ? `${plain.format(n)}s` : `${plain.format(n * k)} s`),
+      };
     } as never);
     const got = LOCALES.map((l) => TTLS.map((ms) => ttlText(ms, l)));
     expect(ttlText(1000, "en-US")).toBe("1 sec");
