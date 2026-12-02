@@ -433,6 +433,12 @@ describe("org: a lazy tree", () => {
     await menu("t2", "rename");
     const input = screen.getByTestId("tree-rename-input");
     expect(input.props.value).toBe("Podaci");
+    // A field VoiceOver reaches: named, and not inside the row's button (iOS leaves a field inside
+    // an accessible element out of the accessibility tree).
+    expect(input.props.accessibilityLabel).toBe("Rename");
+    for (let p = input.parent; p; p = p.parent) {
+      expect(p.props.accessible === true && p.props.accessibilityRole === "button").toBe(false);
+    }
     await act(async () => {
       fireEvent.changeText(input, "Podaci i analitika");
     });

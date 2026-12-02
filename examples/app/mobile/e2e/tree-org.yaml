@@ -32,58 +32,30 @@ tags: [tree]
     id: tree-summary
     text: "${output.firstLines} nodes shown, 1 open, 0 matches"
 - assertNotVisible: { id: tree-expand-all }
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - assertVisible: { id: tree-icon, childOf: { id: "tree-node:${output.companyId}" } }
-      - assertVisible:
-          id: tree-count
-          text: "${output.engCount}"
-          childOf: { id: "tree-node:${output.engId}" }
-# iOS reports a node's parts beside the node (its toggle, row and "⋮" are not under it); the row,
-# a button named after the node, holds the icon, the label and the count.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - assertVisible: { id: tree-icon, childOf: { id: tree-row, text: "${output.companyName}" } }
-      - assertVisible:
-          id: tree-count
-          text: "${output.engCount}"
-          childOf: { id: tree-row, text: "Inženjering" }
+# A node's parts by its row, a button named after the node that holds the icon, the label and the
+# count: iOS reports the toggle, the row and the "⋮" beside the node, not under it.
+- assertVisible: { id: tree-icon, childOf: { id: tree-row, text: "${output.companyName}" } }
+- assertVisible:
+    id: tree-count
+    text: "${output.engCount}"
+    childOf: { id: tree-row, text: "Inženjering" }
 - takeScreenshot: tree-org
 
 # Inženjering opens: its teams are read and drawn under it.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn:
-          id: tree-toggle
-          childOf: { id: "tree-node:${output.engId}" }
-      - extendedWaitUntil:
-          visible: { text: "Platforma", childOf: { id: "tree-node:${output.teamId}" } }
-          timeout: 15000
-# iOS: the "Expand" nearest below the top of Inženjering's line (the node, reported as a leaf, is
-# the line's full width; its toggle starts just under its top); Platforma as a node's label.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: tree-toggle
-          text: "Expand"
-          below: { id: "tree-node:${output.engId}" }
-      - extendedWaitUntil:
-          visible: { id: tree-label, text: "Platforma" }
-          timeout: 15000
+# Its toggle: the "Expand" nearest left of its row.
+- tapOn:
+    id: tree-toggle
+    text: "Expand"
+    leftOf: { id: tree-row, text: "Inženjering" }
+- extendedWaitUntil:
+    visible: { id: tree-label, text: "Platforma" }
+    timeout: 15000
 - assertVisible: { id: "tree-node:${output.dataId}", below: { id: "tree-node:${output.engId}" } }
 
 # A department into its own team: greyed in the picker, a tap does nothing, the server unchanged.
 - runFlow:
     file: common/tree-menu.yaml
-    env: { ID: "${output.engId}", NAME: "Inženjering" }
+    env: { NAME: "Inženjering" }
 - tapOn: { id: tree-node-menu-move }
 - extendedWaitUntil:
     visible: { id: tree-move-sheet }
@@ -105,7 +77,7 @@ tags: [tree]
 # Rename Podaci inline from its menu; the server has it at version 2.
 - runFlow:
     file: common/tree-menu.yaml
-    env: { ID: "${output.dataId}", NAME: "Podaci" }
+    env: { NAME: "Podaci" }
 - tapOn: { id: tree-node-menu-rename }
 - extendedWaitUntil:
     visible: { id: tree-rename-input }
@@ -113,20 +85,9 @@ tags: [tree]
 - eraseText: 30
 - inputText: "Podaci i analitika"
 - pressKey: Enter
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - extendedWaitUntil:
-          visible: { text: ".*Podaci i analitika.*", childOf: { id: "tree-node:${output.dataId}" } }
-          timeout: 15000
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - extendedWaitUntil:
-          visible: { id: tree-label, text: ".*Podaci i analitika.*" }
-          timeout: 15000
+- extendedWaitUntil:
+    visible: { id: tree-label, text: ".*Podaci i analitika.*" }
+    timeout: 15000
 - runScript:
     file: scripts/tree.js
     env: { STEP: check-rename, ID: "${output.dataId}", NAME: "Podaci i analitika" }
@@ -137,7 +98,7 @@ tags: [tree]
     env: { STEP: sales, SALES: "${output.salesId}" }
 - runFlow:
     file: common/tree-menu.yaml
-    env: { ID: "${output.teamId}", NAME: "Platforma" }
+    env: { NAME: "Platforma" }
 - tapOn: { id: tree-node-menu-move }
 - extendedWaitUntil:
     visible: { id: tree-move-sheet }
@@ -162,20 +123,9 @@ tags: [tree]
 # A restart: the rename is the server's, the expansion (udc:tree:org) the phone's.
 - runFlow: common/relaunch.yaml
 - openLink: "jsudc://udc/org"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - extendedWaitUntil:
-          visible: { text: ".*Podaci i analitika.*", childOf: { id: "tree-node:${output.dataId}" } }
-          timeout: 30000
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - extendedWaitUntil:
-          visible: { id: tree-label, text: ".*Podaci i analitika.*" }
-          timeout: 30000
+- extendedWaitUntil:
+    visible: { id: tree-label, text: ".*Podaci i analitika.*" }
+    timeout: 30000
 - assertVisible: { id: "tree-node:${output.teamId}", below: { id: "tree-node:${output.salesId}" } }
 
 # The person chip plus a search: the matching people listed flat, each an orphan; the table tab
@@ -195,16 +145,7 @@ tags: [tree]
       id: tree-summary
       text: "${output.leads} nodes shown, 0 open, 0 matches"
     timeout: 15000
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - assertVisible: { id: tree-orphan, childOf: { id: "tree-node:${output.firstLead}" } }
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - assertVisible: { id: tree-orphan, childOf: { id: tree-row, text: "${output.firstLeadName}.*" } }
+- assertVisible: { id: tree-orphan, childOf: { id: tree-row, text: "${output.firstLeadName}.*" } }
 - extendedWaitUntil:
     visible: "${output.leads} nodes"
     timeout: 15000

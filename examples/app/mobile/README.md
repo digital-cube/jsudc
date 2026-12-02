@@ -258,7 +258,6 @@ through helpers in `e2e/common/`:
 | `back.yaml` | `back` | iOS has no Back: the control in front that closes it (a sheet's handle `sheet-handle`, the filter builder's Cancel, the Fields screen's ✕, the selection's Done, the header's back button), failing when there is none |
 | `hide-keyboard.yaml` | `hideKeyboard` | Return (Maestro's `hideKeyboard` fails where a list does not dismiss the keyboard on drag); a multi-line field keeps `hideKeyboard` |
 | `assert-checked.yaml` | `checked: true / false` | Maestro reads no checked state: the value React Native gives ("…, checked", "1" for a switch) |
-| `tree-menu.yaml`, tree parts | `childOf: tree-node:<id>` | a node's parts are beside it, not under it: found next to its row (`rightOf` / `leftOf` / `childOf` the row named after the node) |
 | pixel swipes (`table.yaml`, `edit.yaml`) | pixels | points (402 × 874) |
 | dates | "Sep 25, 2026, 6:30 AM" | "Sep 25, 2026 at 6:30 AM": the regexes take both |
 
@@ -269,9 +268,15 @@ frames), so a tap there lands on what covers it: scrolls centre their target
 element whose label reads its texts ("Projects, 1"; a card "DS, Dunav Soft Doo, …, CITY, Novi
 Sad, …"), its texts and images not reported apart.
 
+A tree node's parts are reported beside the node on iOS, not under it (`childOf: tree-node:<id>`
+finds nothing there), so the tree flows find them, on both platforms, by the row named after the
+node: `childOf` the `tree-row` with its name, the toggle `leftOf` it, the "⋮" by its label
+("Node menu: <name>", `common/tree-menu.yaml`), a label by `tree-label`.
+
 Where it stands (2026-12-02, iPhone 17 Pro, iOS 26.4): 27 of the 33 flows pass. Four stop on
 iOS bugs of the app, the flows left as they are: `edit` (a toast over a sheet is hidden from
-accessibility), `tree-org` (the inline rename field is hidden from accessibility), `flights` (the
+accessibility), `tree-org` (the inline rename field was hidden from accessibility; it passes
+since, on both platforms), `flights` (the
 map's 30 s poll does not fire), `schema` (the form's submit stays under the keyboard). Two are
 open on the flows' side: `mailbox-050` (the tap on the Inbox's fourth message, after the scroll,
 does not open it) and `tasks` (the server's first in Doing after "Move to… top").

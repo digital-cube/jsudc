@@ -75,7 +75,7 @@ tags: [tree]
     centerElement: true
 - runFlow:
     file: common/tree-menu.yaml
-    env: { ID: "${output.parentId}", NAME: "${output.parentBody}" }
+    env: { NAME: "${output.parentBody}" }
 - tapOn: { id: tree-node-menu-reply }
 - tapOn: { id: tree-reply-input }
 - inputText: "Odgovor sa telefona"

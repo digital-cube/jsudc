@@ -11,7 +11,7 @@ import {
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import { ChevronRightIcon, CornerLeftUpIcon, EllipsisVerticalIcon } from "lucide-react-native";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
   Pressable,
@@ -132,6 +132,39 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
   const before = over?.target.kind === "before";
   // While a node is lifted, a line it may not go into says so.
   const refused = over !== null && !over.ok;
+  const renaming = ctx.renaming === id;
+  // What the line shows between its chevron and its "⋮", around the label (or the rename field).
+  const parts = (text: ReactNode) => (
+    <>
+      {typeof avatar === "string" && avatar ? (
+        <View testID="tree-avatar" style={[styles.avatar, { backgroundColor: c.semInfoBg }]}>
+          <Text style={[styles.avatarText, { color: c.semInfo }]}>{avatar}</Text>
+        </View>
+      ) : Icon ? (
+        <View testID="tree-icon" style={styles.icon}>
+          <Icon size={16} color={c.mutedForeground} />
+        </View>
+      ) : null}
+      {orphan ? (
+        <View
+          testID="tree-orphan"
+          accessible
+          accessibilityLabel={t("APP", "TREE_ORPHAN")}
+          style={styles.icon}
+        >
+          <CornerLeftUpIcon size={14} color={c.mutedForeground} />
+        </View>
+      ) : null}
+      <View style={styles.text}>{text}</View>
+      {count > 0 ? (
+        <View style={[styles.count, { backgroundColor: c.muted }]}>
+          <Text testID="tree-count" style={[styles.countText, { color: c.mutedForeground }]}>
+            {count}
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
 
   return (
     <View
@@ -188,43 +221,29 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
       ) : (
         <View style={styles.toggle} />
       )}
-      <Pressable
-        testID="tree-row"
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={ctx.can.reparent ? kt("TREE_DRAG_HINT") : undefined}
-        onPress={() => ctx.press(row, hasChildren, open)}
-        onLongPress={(e) => ctx.longPress(row, e)}
-        onPressOut={() => ctx.pressOut(row)}
-        delayLongPress={300}
-        style={({ pressed }) => [
-          styles.body,
-          pressed && !lifted ? { backgroundColor: c.hover } : null,
-        ]}
-      >
-        {typeof avatar === "string" && avatar ? (
-          <View testID="tree-avatar" style={[styles.avatar, { backgroundColor: c.semInfoBg }]}>
-            <Text style={[styles.avatarText, { color: c.semInfo }]}>{avatar}</Text>
-          </View>
-        ) : Icon ? (
-          <View testID="tree-icon" style={styles.icon}>
-            <Icon size={16} color={c.mutedForeground} />
-          </View>
-        ) : null}
-        {orphan ? (
-          <View
-            testID="tree-orphan"
-            accessible
-            accessibilityLabel={t("APP", "TREE_ORPHAN")}
-            style={styles.icon}
-          >
-            <CornerLeftUpIcon size={14} color={c.mutedForeground} />
-          </View>
-        ) : null}
-        <View style={styles.text}>
-          {ctx.renaming === id ? (
-            <RenameField initial={label} onDone={(v) => ctx.rename(row, v)} />
-          ) : (
+      {renaming ? (
+        // While it renames the line is no button: iOS leaves a field inside the row's button out of
+        // the accessibility tree (VoiceOver cannot reach it), even with the button not
+        // `accessible`.
+        <View testID="tree-row" style={styles.body}>
+          {parts(<RenameField initial={label} onDone={(v) => ctx.rename(row, v)} />)}
+        </View>
+      ) : (
+        <Pressable
+          testID="tree-row"
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={ctx.can.reparent ? kt("TREE_DRAG_HINT") : undefined}
+          onPress={() => ctx.press(row, hasChildren, open)}
+          onLongPress={(e) => ctx.longPress(row, e)}
+          onPressOut={() => ctx.pressOut(row)}
+          delayLongPress={300}
+          style={({ pressed }) => [
+            styles.body,
+            pressed && !lifted ? { backgroundColor: c.hover } : null,
+          ]}
+        >
+          {parts(
             // The testID on the outer text: a nested one is a span on Android, without an id.
             <Text testID="tree-label" numberOfLines={3}>
               <Label text={label} term={ctx.term} color={c.foreground} />
@@ -233,17 +252,10 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
                   {`  ${path}`}
                 </Text>
               ) : null}
-            </Text>
+            </Text>,
           )}
-        </View>
-        {count > 0 ? (
-          <View style={[styles.count, { backgroundColor: c.muted }]}>
-            <Text testID="tree-count" style={[styles.countText, { color: c.mutedForeground }]}>
-              {count}
-            </Text>
-          </View>
-        ) : null}
-      </Pressable>
+        </Pressable>
+      )}
       <IconButton
         testID="tree-menu"
         icon={EllipsisVerticalIcon}
@@ -257,6 +269,8 @@ function NodeLine({ item }: { item: Extract<TreeItem, { kind: "node" }> }) {
 
 /** The label as an inline field: the return key saves, leaving the field saves, an empty one cancels. */
 function RenameField({ initial, onDone }: { initial: string; onDone: (v: string | null) => void }) {
+  const { t } = useI18n();
+  const label = t("APP", "TREE_RENAME");
   const theme = useUdcTheme();
   const c = theme.colors;
   const [value, setValue] = useState(initial);
@@ -270,6 +284,7 @@ function RenameField({ initial, onDone }: { initial: string; onDone: (v: string 
   return (
     <TextInput
       testID="tree-rename-input"
+      accessibilityLabel={label}
       value={value}
       onChangeText={setValue}
       autoFocus
