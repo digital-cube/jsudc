@@ -1,7 +1,8 @@
 // What tasks.yaml asks of the backend, as tasks.cy.ts asks /udc/list and /udc/read as the demo user
 // Ana. STEP picks the question; a failed check throws, which fails the flow. Runs in Maestro's JS.
 //   seed        Ana's Home board, its columns, the first To do card, her task total
-//   check-move  the task ID is first in Doing, at a position under 100, written once (version 2)
+//   check-move  the task ID is first in Doing, at a position under 100, written once (version 2);
+//               it waits for the write first (up to 10 s): the board draws a move before it lands
 const H = { "content-type": "application/json", "x-demo-user": "ana" };
 function udc(action, body) {
   const res = http.post(`${BACKEND_URL}/udc/${action}`, { headers: H, body: JSON.stringify(body) });
@@ -38,6 +39,15 @@ if (STEP === "seed") {
   output.doingFirstTitle = cards("Doing")[0].title;
   output.total = udc("list", { collection: "tasks", page: { limit: 1 } }).total;
 } else if (STEP === "check-move") {
+  // The board draws a move before the server has it (optimistic: the card is first in Doing, the
+  // counts are 2 and 3, before the request leaves), so the flow's UI steps cannot tell that the
+  // write landed. Read the row again until it has been written (its version moved), ten seconds
+  // at most, as calendar.js does for a drop; then every check below as it was. A write that
+  // landed in the wrong place still fails, at once.
+  const read = () => udc("read", { collection: "tasks", id: ID }).row;
+  const until = Date.now() + 10000;
+  let row = read();
+  while (row.__meta.version === 1 && Date.now() < until) row = read();
   const doing = cards("Doing");
   expect("first in Doing", doing[0].__meta.id, ID);
   if (!(doing[0].position < 100)) throw new Error(`position ${doing[0].position} is not under 100`);

@@ -400,7 +400,8 @@ async function main() {
       DATABASE_URL: testDb,
       TASKS_DB: tasksDb,
       PORT: String(backendPort),
-      LOG_LEVEL: "warn",
+      // E2E_BACKEND_LOG_LEVEL=info logs every request with its time (backend.log), for a race.
+      LOG_LEVEL: process.env.E2E_BACKEND_LOG_LEVEL ?? "warn",
       UDC_HTTP_FIXTURES: httpFixtures(),
       UDC_HTTP_SOURCES: "on",
       UDC_FLIGHTS_CACHE_TTL_MS: "1000",
