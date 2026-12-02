@@ -93,7 +93,9 @@ env:
 - assertNotVisible: { id: map-popup }
 - tapOn: { id: search-input }
 - eraseText: 20
-- runFlow: common/hide-keyboard.yaml
+# Return, not hideKeyboard: it blurs the field. On Android hideKeyboard leaves it focused, and when
+# the filter sheet below closes the field takes the focus back and the keyboard covers the count.
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "${TWO} on map of ${TWO}"
     timeout: 15000
