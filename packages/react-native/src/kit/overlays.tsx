@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
+import { useScreenInsets } from "../platform/insets.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { useNativeUiKit } from "./context.js";
 import { UdcToastOutlet } from "./feedback.js";
@@ -47,6 +48,7 @@ export function Sheet({
   const t = useKitT();
   const c = theme.colors;
   const { height } = useWindowDimensions();
+  const insets = useScreenInsets();
   const [drag, setDrag] = useState(0);
   const close = useRef(onClose);
   close.current = onClose;
@@ -76,7 +78,10 @@ export function Sheet({
         // A Modal is a window of its own: Android does not resize it for the keyboard, so the
         // sheet lifts itself on both platforms.
         behavior="padding"
-        style={styles.sheetRoot}
+        // The status bar stays clear: with the keyboard up the room left is less than
+        // `maxHeight`, and the sheet shrinks (its body scrolls) instead of running under the top
+        // (found on iOS, where the record sheet's first field sat under the Dynamic Island).
+        style={[styles.sheetRoot, { paddingTop: insets.top + 8 }]}
       >
         <Pressable
           accessibilityRole="button"
@@ -394,7 +399,7 @@ export function Picker<T>({
 
 const styles = StyleSheet.create({
   sheetRoot: { flex: 1, justifyContent: "flex-end" },
-  sheet: { paddingBottom: 24, overflow: "hidden" },
+  sheet: { paddingBottom: 24, overflow: "hidden", flexShrink: 1 },
   handleArea: { alignItems: "center", justifyContent: "center", height: MIN_TOUCH },
   handle: { width: 40, height: 5, borderRadius: 3 },
   title: { fontSize: 18, fontWeight: "600", paddingHorizontal: 16, paddingBottom: 8 },
