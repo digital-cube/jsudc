@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type HttpApiOptions, HttpApiOptionsSchema, SchemaDocSchema } from "@jsudc/core";
 import { describe, expect, it } from "vitest";
@@ -334,5 +335,42 @@ describe("HttpApiSource", () => {
     });
     const err = await rejectsWith(missing.list({}), "internal");
     expect(err.message).toMatch(/nothing\.json cannot be read/);
+  });
+
+  it("rewindFixtures: the next call reads .1 again, with the cache and the history forgotten", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "udc-fixtures-"));
+    const at = (lng: number) => ({
+      data: { items: [{ meta: { key: "a" }, geo: { coordinates: [lng, 44] } }] },
+    });
+    writeFileSync(join(dir, "things.1.json"), JSON.stringify(at(20)));
+    writeFileSync(join(dir, "things.2.json"), JSON.stringify(at(21)));
+    const t = clock();
+    const src = new HttpApiSource({
+      name: "things",
+      schema,
+      options: options({
+        cache_ttl_ms: 1000,
+        history: { fields: ["lng"], size: 10, ttl_polls: 3 },
+      }),
+      fixturesDir: dir,
+      now: t.now,
+    });
+    const lngs = async () => (await src.list({})).rows[0]?.lng_history;
+    expect(await lngs()).toEqual([20]);
+    t.advance(1001);
+    expect(await lngs()).toEqual([20, 21]);
+    // Cached: the rewind is what makes the next list call upstream again.
+    expect(src.rewindFixtures()).toBe(true);
+    expect(await lngs()).toEqual([20]);
+    t.advance(1001);
+    expect(await lngs()).toEqual([20, 21]);
+    // Without fixtures there is nothing to rewind: a real upstream is never reset.
+    const live = new HttpApiSource({
+      name: "things",
+      schema,
+      options: options(),
+      fetch: scripted(BODY).fetch,
+    });
+    expect(live.rewindFixtures()).toBe(false);
   });
 });

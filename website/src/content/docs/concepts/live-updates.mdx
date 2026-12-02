@@ -162,8 +162,10 @@ stream the server refused. `UdcChangeFeedContext` is exported, so a host can pro
 
 ## Polling is the fallback
 
-While the stream carries a collection, its `refresh_interval_ms` timer is suspended. The timer runs
-again while the stream reconnects, when the server refused it, and always without a feed. A
+While the stream carries a collection, the `fallbackPollMs` timer is suspended. It runs again while
+the stream reconnects, when the server refused it, and always without a feed. The view's own
+`refresh_interval_ms` keeps polling while live: the feed announces the writes the server knows of,
+and an upstream's changes (an `http_api` source such as live flights) arrive without one. A
 provider without `changes` opens no connection, and a collection whose `describe` does not say
 `capabilities.changes: true` is never subscribed: every view polls exactly as before.
 

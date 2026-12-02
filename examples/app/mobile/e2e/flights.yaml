@@ -2,9 +2,11 @@
 # history. The run's backend answers its first upstream call with
 # backend/test/fixtures/http/flights.1.json (66 aircraft) and every later one with flights.2.json
 # (70: 52 of the first, each about 0.85° further along, and 18 new), with a 1 s cache
-# (UDC_FLIGHTS_CACHE_TTL_MS, scripts/e2e.mjs). The numbers are the fixtures', not the backend's:
-# asking it would make the upstream call the app's first view must make. 69 of the second are
-# airborne, 65 of those between 9 and 13 km.
+# (UDC_FLIGHTS_CACHE_TTL_MS, scripts/e2e.mjs). Other flows open flights before this one (cards,
+# table, freshness), so the flow first starts the recordings over (scripts/rewind-fixtures.js, the
+# backend's e2e hook): what follows holds after any of them, as on a fresh backend. The numbers
+# are the fixtures', not the backend's: asking it would make the upstream call the app's first
+# view must make. 69 of the second are airborne, 65 of those between 9 and 13 km.
 #
 # Covered: "opens on the map with turned aeroplanes; after the next poll a hovered one has a trail"
 # (selected here: a phone has no hover); "the on-ground and altitude chips narrow the aeroplanes".
@@ -25,6 +27,9 @@ env:
   ICAO: 4bc8e1
   CALLSIGN: PGT67JA
 ---
+- runScript:
+    file: scripts/rewind-fixtures.js
+    env: { COLLECTION: flights }
 - runFlow: common/launch.yaml
 
 # The first recording: every aircraft a turned aeroplane over the Balkans, no trail yet (one
@@ -45,7 +50,8 @@ env:
 - takeScreenshot: map-flights
 
 # The page's next poll (30 s) reads the second recording: the aeroplanes move, the 52 seen twice
-# have a trail of two positions; the view stays on the Balkans.
+# have a trail of two positions; the view stays on the Balkans. The view's own poll, while the
+# change feed is live too: no event ever says the upstream changed (TCKDF362WN).
 - extendedWaitUntil:
     visible: "${TWO} on map of ${TWO}"
     timeout: 60000

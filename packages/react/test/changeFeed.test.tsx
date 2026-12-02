@@ -326,7 +326,9 @@ describe("one stream per provider", () => {
 });
 
 describe("polling is the fallback", () => {
-  it("while live the timer does not fire; when the stream drops it resumes; reconnected refetches", async () => {
+  it("the view's own timer keeps firing while live, while reconnecting and after (TCKDF362WN)", async () => {
+    // The fallback timer is what stops while live (fallbackPoll.test.tsx); the view's
+    // refresh_interval_ms is its own, for an upstream whose changes the feed never sees.
     const d = describeWith({ refresh_interval_ms: 40 }, { changes: true });
     const { calls, fake } = mount(
       <UdcDataView collection="messages" />,
@@ -345,19 +347,19 @@ describe("polling is the fallback", () => {
     expect(feedStatus()).toBe("live");
     await sleep(100);
     const live = lists(calls);
-    await sleep(300);
-    expect(lists(calls)).toBe(live);
+    await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(live + 3), { timeout: 2000 });
 
     fake.last.fail();
     expect(feedStatus()).toBe("reconnecting");
-    await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(live + 2), { timeout: 2000 });
+    const dropped = lists(calls);
+    await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(dropped + 2), {
+      timeout: 2000,
+    });
 
     fake.last.open(true);
     expect(feedStatus()).toBe("live");
-    await sleep(100);
     const back = lists(calls);
-    await sleep(300);
-    expect(lists(calls)).toBe(back);
+    await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(back + 3), { timeout: 2000 });
   });
 
   it("reconnected refetches every subscribed collection", async () => {

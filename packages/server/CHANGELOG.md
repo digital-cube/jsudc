@@ -7,6 +7,14 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `HttpApiSource.rewindFixtures()` (TCKTX6KHXK): with `UDC_HTTP_FIXTURES`, starts a collection's
+  recordings over as a restarted server would. The next upstream call reads `<name>.1.json` again,
+  and the cached snapshot and the `history` windows are forgotten. It answers `false` and changes
+  nothing for a source that calls its real upstream. A test run's hook: the example backend serves
+  it as `POST /e2e/http-fixtures/<collection>/rewind`, but only under `UDC_HTTP_FIXTURES`.
+
 ## [0.11.0] - 2026-11-30
 
 No change; released with core and react.

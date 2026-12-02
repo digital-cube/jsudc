@@ -1,4 +1,10 @@
-import { buildApp, createChangeFeed, createDispatcher, loadRegistry } from "@jsudc/server";
+import {
+  buildApp,
+  createChangeFeed,
+  createDispatcher,
+  HttpApiSource,
+  loadRegistry,
+} from "@jsudc/server";
 import { connect } from "@jsudc/server/postgres";
 import { COLLECTIONS_DIR, config } from "./config.js";
 import { registerMailActions } from "./mail/actions.js";
@@ -49,6 +55,22 @@ const app = await buildApp({
   context: demoContext,
   logger: { level: config.logLevel },
 });
+
+// A test run's hook (only with UDC_HTTP_FIXTURES): start one http_api collection's recordings over,
+// as a fresh backend would, so a flow that asserts the first recording and then the next poll's
+// (the phone's flights.yaml) does not depend on the flows that opened the collection before it.
+if (process.env.UDC_HTTP_FIXTURES) {
+  app.post<{ Params: { collection: string } }>(
+    "/e2e/http-fixtures/:collection/rewind",
+    async (req, reply) => {
+      const found = registry.list().find((c) => c.name === req.params.collection);
+      if (!(found?.source instanceof HttpApiSource) || !found.source.rewindFixtures()) {
+        return reply.code(404).send({ error: `${req.params.collection} reads no fixtures` });
+      }
+      return { rewound: req.params.collection };
+    },
+  );
+}
 
 app.addHook("onClose", async () => {
   await changes.close();

@@ -33,7 +33,7 @@ export interface UseUdcChangesOptions {
 export interface UdcChangesResult {
   /** Where the feed stands for this collection (see `UdcChangeFeedStatus`). */
   status: UdcChangeFeedStatus;
-  /** `status === "live"`: the stream carries the collection, timer polling is suspended. */
+  /** `status === "live"`: the stream carries the collection, the `fallbackPollMs` timer is suspended. */
   live: boolean;
   /**
    * The feed's `fallbackPollMs` while the collection is subscribed and the feed is not live:
@@ -101,7 +101,8 @@ function useFeedSubscriptions(
  * are refetched when the server says its rows changed, and `onEvent` (if
  * given) hears each `ChangeEvent` as it arrives (e.g. a badge counter).
  * Answers where the feed stands; `live` is when the views of the collection
- * stop polling. Without a feed in the provider, or for a collection that does
+ * stop the `fallbackPollMs` timer (their own `refresh_interval_ms` keeps
+ * polling). Without a feed in the provider, or for a collection that does
  * not offer `capabilities.changes`, it does nothing and answers `off`.
  */
 export function useUdcChanges(

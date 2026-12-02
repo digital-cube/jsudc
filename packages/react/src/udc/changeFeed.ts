@@ -11,7 +11,8 @@ import { notifyUnauthenticated } from "./unauthenticated.js";
  * - `off`: no feed (the provider has none, or the collection does not offer
  *   `capabilities.changes`); the view polls as it always did.
  * - `connecting`: subscribed, the stream that carries it is not open yet.
- * - `live`: the stream is open; timer polling is suspended.
+ * - `live`: the stream is open; the `fallbackPollMs` timer is suspended (a view's own
+ *   `refresh_interval_ms` keeps polling).
  * - `reconnecting`: the stream dropped and is being reopened; polling resumes.
  * - `down`: the server refused the stream (signed out, forbidden, unknown
  *   collection); no reconnecting, polling only.

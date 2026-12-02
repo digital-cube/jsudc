@@ -58,8 +58,9 @@ and so does a block that names a field the schema does not have.
 - `page_size_default`, `pagination` (`infinite` or `pages`);
 - `default_sort`: the order the rows come in until the user picks one, see
   [Table columns and order](/concepts/table-columns/);
-- `refresh_interval_ms`: poll the rows, for live data (suspended while the
-  [change feed](/concepts/live-updates/) carries the collection);
+- `refresh_interval_ms`: poll the rows, for live data (it keeps polling while the
+  [change feed](/concepts/live-updates/) carries the collection: the feed does not see an
+  upstream's changes);
 - `row_link`: a click on a row opens another collection filtered by one of the row's values, see
   [Lookups and drill-down](/concepts/lookups/#drill-down-row_link).
 

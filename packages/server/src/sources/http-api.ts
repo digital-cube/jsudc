@@ -173,6 +173,11 @@ export class HistoryWindow {
 
   constructor(private readonly cfg: HttpApiHistory) {}
 
+  /** Forget every window, as after a restart. */
+  clear(): void {
+    this.ids.clear();
+  }
+
   apply(rows: Row[]): Row[] {
     const seen = new Set<string>();
     const out = rows.map((row) => {
@@ -348,6 +353,19 @@ export class HttpApiSource extends ArraySource {
       ? new OAuthClient(args.options.auth, this.env, this.fetch, this.now, args.options.timeout_ms)
       : null;
     this.oauth = oauth?.active ? oauth : null;
+  }
+
+  /**
+   * With `fixturesDir` (a test run): start the recordings over, as a restarted server would. The
+   * next upstream call reads `<name>.1.json` again, the cached snapshot and the history are
+   * forgotten. Answers `false` and changes nothing for a source that calls its real upstream.
+   */
+  rewindFixtures(): boolean {
+    if (this.fixturesDir === undefined) return false;
+    this.fixturePoll = 0;
+    this.snapshot = null;
+    this.history?.clear();
+    return true;
   }
 
   /** `oauth2` while the client is configured and its last poll used it; else `anonymous`. */

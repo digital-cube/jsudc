@@ -9,6 +9,14 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Fixed
 
+- A view's `refresh_interval_ms` keeps polling while the change feed carries its collection
+  (TCKTX6KHXK, decision TCKDF362WN). Only the `fallbackPollMs` timer stops while the feed is live
+  (`listPollInterval`). Before, the view's own timer stopped as well. But a server with a feed says
+  `capabilities.changes` for every collection, `http_api` ones included, and their upstream's
+  changes never arrive as an event. So the flights map on the phone (and on the web) stayed on its
+  first answer for good once the stream opened. A collection whose rows only jsudc writes makes no
+  more requests than its view asks for: a view without `refresh_interval_ms` still polls on nothing
+  while live.
 - The change feed reports `reconnecting` when its first attempt to open the stream failed and is
   being retried (React Native 7/19, TCKKUFYFW6). It stayed `connecting` for good with a `fetch`
   that cannot stream a body, so the live indicator drew nothing while the lists polled on

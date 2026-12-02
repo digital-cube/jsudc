@@ -949,9 +949,12 @@ What happens:
   carries is refetched: changes made meanwhile were not sent. A collection
   that joins the stream is refetched when its data was fetched before the
   stream was asked for.
-- **Polling is the fallback.** While the stream carries a collection its
-  `refresh_interval_ms` timer is suspended; it runs again while the stream
-  reconnects, when the server refused it, and always without a feed. An
+- **Polling is the fallback.** While the stream carries a collection the
+  `fallbackPollMs` timer is suspended; it runs again while the stream
+  reconnects, when the server refused it, and always without a feed. The
+  view's own `refresh_interval_ms` keeps polling while live: the server
+  announces jsudc's writes, not an upstream's (an `http_api` source's rows
+  change without an event). An
   unauthenticated stream goes to `createUdcQueryClient`'s
   `onUnauthenticated` (in the same burst as failed queries) and is not
   reopened until the set of collections changes.

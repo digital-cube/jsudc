@@ -105,15 +105,17 @@ export function pollInterval(ms: number | undefined): number | false {
 }
 
 /**
- * The timer a list polls on: none while the change feed is live; else the shorter of the view's
- * `refresh_interval_ms` and the feed's `fallbackPollMs` (each `false` when off).
+ * The timer a list polls on: the shorter of the view's `refresh_interval_ms` and the feed's
+ * `fallbackPollMs` (each `false` when off). While the change feed is live only the fallback stops:
+ * the view's own interval stays, because a live feed does not mean the source's rows announce
+ * themselves (an `http_api` source's upstream never pushes; TCKDF362WN).
  */
 export function listPollInterval(
   feed: Pick<UdcChangesResult, "live" | "fallbackPollMs">,
   refreshMs: number | undefined,
 ): number | false {
-  if (feed.live) return false;
   const own = pollInterval(refreshMs);
+  if (feed.live) return own;
   const fallback = feed.fallbackPollMs;
   if (own === false) return fallback;
   return fallback === false ? own : Math.min(own, fallback);

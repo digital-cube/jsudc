@@ -10,6 +10,10 @@ name: flights-poll-recording
 env:
   SIGNAL_URL: http://127.0.0.1:5199/ready
 ---
+# The first recording again, whatever opened flights before (the backend's e2e hook).
+- runScript:
+    file: ../scripts/rewind-fixtures.js
+    env: { COLLECTION: flights }
 - runFlow: ../common/launch.yaml
 - openLink: "jsudc://udc/flights"
 - extendedWaitUntil:

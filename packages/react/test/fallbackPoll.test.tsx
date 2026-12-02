@@ -58,8 +58,12 @@ function mount(ui: ReactNode, changes: UdcChangeFeedOptions, opts: { stream?: bo
 const pane = () => screen.getByTestId("pane");
 
 describe("listPollInterval", () => {
-  it("is off while live, else the shorter of the view's timer and the fallback", () => {
-    expect(listPollInterval({ live: true, fallbackPollMs: false }, 500)).toBe(false);
+  it("is the view's own timer while live, else the shorter of it and the fallback", () => {
+    // Live: the fallback is off, the view's refresh_interval_ms stays (a source whose upstream
+    // never pushes, as an http_api one, is still polled; TCKDF362WN, answer A).
+    expect(listPollInterval({ live: true, fallbackPollMs: false }, 500)).toBe(500);
+    expect(listPollInterval({ live: true, fallbackPollMs: false }, undefined)).toBe(false);
+    expect(listPollInterval({ live: true, fallbackPollMs: 200 }, 500)).toBe(500);
     expect(listPollInterval({ live: false, fallbackPollMs: false }, 500)).toBe(500);
     expect(listPollInterval({ live: false, fallbackPollMs: 200 }, undefined)).toBe(200);
     expect(listPollInterval({ live: false, fallbackPollMs: 200 }, 500)).toBe(200);
@@ -109,6 +113,21 @@ describe("changes.fallbackPollMs", () => {
     fake?.last.fail();
     expect(pane().getAttribute("data-status")).toBe("reconnecting");
     await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(live + 2), { timeout: 2000 });
+  });
+
+  it("while live, a view with its own refresh interval keeps polling on it", async () => {
+    const { calls, fake } = mount(
+      <Pane refresh={60} />,
+      { ...FAST, fallbackPollMs: 40 },
+      { stream: true },
+    );
+    await screen.findByText("2");
+    await waitFor(() => expect(fake?.open).toHaveLength(1));
+    fake?.last.open();
+    expect(pane().getAttribute("data-status")).toBe("live");
+    await sleep(100);
+    const live = lists(calls);
+    await waitFor(() => expect(lists(calls)).toBeGreaterThanOrEqual(live + 3), { timeout: 2000 });
   });
 
   it("a collection without capabilities.changes is not subscribed and does not poll on it", async () => {
