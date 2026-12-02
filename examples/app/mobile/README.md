@@ -97,18 +97,60 @@ same network, start the backend on a reachable address and type it in Settings (
 `EXPO_PUBLIC_UDC_URL=http://<host-ip>:5100 npm run dev:mobile`). Every request carries
 `x-demo-user` (none for Nobody).
 
-## Run on iOS (a Mac)
+## Run on iOS (a Mac, the simulator)
 
-Nothing here is verified on iOS by a ticket session; this is how to run it on a Mac with Xcode:
+Verified on 2026-12-02 (ticket TCKCWYHR79): macOS with Xcode 26.4.1, the iOS 26.4 simulator
+(iPhone 17 Pro), CocoaPods 1.17.0, Node 26.8.2 (the root's `engines` is `>=24`; nothing needed
+24 itself), Postgres 17 and Redis from Homebrew. The device smoke test is all green there
+(iOS 26.4.1, Hermes).
+
+**The database, once.** `db:create` connects as the backend's own user, so on a Homebrew
+Postgres (whose superuser is your login) the `jsudc` role comes first; the defaults
+(`postgresql://jsudc:123@localhost/jsudc` and `_test`) then fit and `backend/.env` is not needed:
 
 ```bash
-npm ci                         # at the repository root, Node 24
-npm run dev:backend            # the backend on :5100
-npm run ios                    # expo run:ios: prebuild, pods, build, the simulator
+psql -d postgres -c "create role jsudc login password '123' createdb"
+npm ci                         # at the repository root; its `prepare` builds the packages
+npm run db:setup               # creates jsudc and jsudc_test, migrates both
+npm run seed
 ```
 
-The simulator shares the Mac's network, so `http://localhost:5100` reaches the backend without
-any reverse. For a device, `npx expo run:ios --device` and a backend URL the phone can reach.
+**Run it.**
+
+```bash
+npm run dev:backend                                   # the backend on :5100 (another terminal)
+xcrun simctl boot "iPhone 17 Pro"; open -a Simulator
+cd examples/app/mobile
+npx expo run:ios --device "iPhone 17 Pro" --no-bundler   # prebuild, pods, xcodebuild, install
+npm run dev:mobile                                    # Metro on :8081 + the native package's watch
+xcrun simctl openurl booted "jsudc://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+xcrun simctl io booted screenshot "$PWD/out.png"      # an absolute path: simctl does not take a relative one
+```
+
+`npm run ios` (`expo run:ios`) does the build and starts Metro in one go; the split above keeps
+the native package's watch (`dev:mobile`) running beside Metro.
+
+- **The first build** takes about 5 minutes (pod install about 70 s, 120 pods) and 1.4 GB under
+  `ios/`. Later builds are incremental. `ios/` is generated and ignored: delete it after changing
+  `app.json` or adding a native module.
+- **The network.** The simulator shares the Mac's, so `http://localhost:5100` reaches the backend
+  on its `127.0.0.1` bind without any reverse. For a device, `npx expo run:ios --device` and a
+  backend URL the phone can reach (Settings, or `EXPO_PUBLIC_UDC_URL`).
+- **iOS asks before a deep link**: `simctl openurl` shows *Open in "jsudc"?* every time. Maestro
+  (`tapOn: "Open"`) or a click answers it.
+- **The dev client's floating button** sits over the header's right corner; open the bundle with
+  `&__expo_disable_fab=1` appended to the `expo-development-client` link for clean screenshots.
+- **`CI=1` turns Metro's watcher off** ("reloads are disabled"): a rebuilt `dist` or an edited
+  screen is not picked up until Metro restarts. Start Metro without it.
+- **A case-insensitive disk** (APFS, the macOS default): two modules whose names differ only in
+  case resolve to one and the build fails. `@jsudc/react` had `freshness.ts` beside
+  `Freshness.tsx` (now `freshnessText.ts`); keep such names distinct.
+- **What differs from Android** (found here, fixed in the packages): Hermes on iOS answers
+  `Intl.NumberFormat`'s `style: "unit"` through Foundation, which rescales and goes narrow ("1s",
+  4 minutes as "240 s"), so headless uses its own words there too; the back button read
+  "(tabs)", the tabs having no title (chevron only now); a sheet with the keyboard up ran under
+  the status bar (it now shrinks below it). Open: an edge swipe over the kanban columns pages the
+  board instead of going back (it goes back above the board).
 
 ## End to end: `npm run e2e:mobile`
 

@@ -709,7 +709,7 @@ screenshots; a feature ticket attaches those of its flows.
 | Resources | 48 cores, 31 GB RAM (about 11 free), 50 GB disk free; a first Gradle build of the dev client is long and several GB |
 | Node | the default on `PATH` is 22; the repository needs ≥ 24 (`nvm use 24`) |
 | Maestro | not installed |
-| iOS | Igor's Mac only; nothing here is verified on iOS by a ticket session |
+| iOS | Igor's Mac only; the simulator verified by TCKCWYHR79 (2026-12-02, Xcode 26.4.1, iOS 26.4): the mobile README, "Run on iOS" |
 
 ## 11. Verification of the whole
 
