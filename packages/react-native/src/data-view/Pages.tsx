@@ -15,8 +15,6 @@ import { ErrorState } from "./states.js";
 
 /**
  * The collection's README as native text.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function DocTab({ markdown }: { markdown: string }) {
   const { colors: c } = useUdcTheme();
@@ -38,8 +36,6 @@ export function sourceLines(text: string): string[] {
 
 /**
  * The file a `source_yaml` collection is read from, as written.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function SourceTab({ collection }: { collection: string }) {
   const { Skeleton } = useNativeUiKit();

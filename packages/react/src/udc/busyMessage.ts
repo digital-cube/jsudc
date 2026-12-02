@@ -11,7 +11,6 @@ export interface BusyMessage {
  * What to tell the reader about a write the server refused with `busy` (@jsudc/core 0.7.0):
  * another writer held the data's lock longer than the server waits. `null` for any other error.
  * The web's `busyToast` shows it as a toast; a native host as its own.
- * @experimental
  */
 export function busyMessage(
   err: unknown,

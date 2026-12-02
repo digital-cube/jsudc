@@ -28,7 +28,6 @@ import { FieldForm, type FieldFormTarget } from "./FieldForm.js";
 import { type FieldRow, fieldRows } from "./model.js";
 import { useFieldsEditor } from "./useFieldsEditor.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface FieldsScreenProps {
   open: boolean;
   onClose: () => void;
@@ -46,8 +45,6 @@ export interface FieldsScreenProps {
 /**
  * The collection's fields and the schema edits, a full-screen sheet. `UdcDataView` opens it from
  * "Fields" in its "⋯" menu when the schema may be edited; a host may mount it on its own.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FieldsScreen(props: FieldsScreenProps) {
   return (

@@ -4,7 +4,6 @@ import { idOf, sortSiblings } from "./model.js";
 
 /**
  * A node moved in this session, drawn at its new place until the lists are read again.
- * @experimental
  */
 export interface Moved {
   row: Row;
@@ -14,7 +13,6 @@ export interface Moved {
 
 /**
  * Rows as drawn under `parent`: the loaded ones minus those moved away, plus those moved here.
- * @experimental
  */
 export function withMoves(
   rows: readonly Row[],

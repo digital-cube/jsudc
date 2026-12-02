@@ -62,8 +62,6 @@ function useTreeRow(): TreeRowCtx {
 /**
  * The label of a node as text: with `label_i18n` the `<SECTION>_<TERM>` key read through `t`,
  * else the value.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useNodeLabel(): (row: Row, opts: TreeOptions) => string {
   const { tMaybe } = useI18n();

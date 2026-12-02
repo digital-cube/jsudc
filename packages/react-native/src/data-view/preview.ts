@@ -12,7 +12,6 @@ const SVG = /\.svg$/i;
 /** What a file previews as, by its content type when the server sent one, else by its name. */
 export type PreviewKind = "image" | "svg" | "text";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export function previewKind(path: string, contentType: string | null): PreviewKind {
   const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
   if (type === "image/svg+xml" || (!type && SVG.test(path))) return "svg";
@@ -23,14 +22,14 @@ export function previewKind(path: string, contentType: string | null): PreviewKi
 /** Why a file has no preview: over the server's limit (HTTP 413), or anything else. */
 export type PreviewFailure = "too_large" | "unavailable";
 
-/** A refused or failed read of a file, with the reason the sheet tells. @experimental */
+/** A refused or failed read of a file, with the reason the sheet tells. */
 export class PreviewError extends Error {
   constructor(readonly reason: PreviewFailure) {
     super(reason === "too_large" ? "PREVIEW_TOO_LARGE" : "PREVIEW_UNAVAILABLE");
   }
 }
 
-/** What the sheet draws: a text, an image as a data URI, or an SVG's markup. @experimental */
+/** What the sheet draws: a text, an image as a data URI, or an SVG's markup. */
 export type FilePreviewContent =
   | { kind: "text"; text: string }
   | { kind: "image"; uri: string }
@@ -38,7 +37,7 @@ export type FilePreviewContent =
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/** `bytes` as base64 (RFC 4648, padded), with no `btoa` and no binary string. @experimental */
+/** `bytes` as base64 (RFC 4648, padded), with no `btoa` and no binary string. */
 export function bytesToBase64(bytes: Uint8Array): string {
   const out: string[] = [];
   let i = 0;
@@ -66,8 +65,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
  * Read one file of `collection` for its preview, through `client` (its `fetch`, headers and
  * credentials). Throws `PreviewError`: `too_large` on HTTP 413, `unavailable` on any other
  * refusal or a failed read.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export async function readPreview(
   client: Pick<UdcClient, "getRaw" | "httpUrl">,

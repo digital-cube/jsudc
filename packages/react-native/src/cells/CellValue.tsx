@@ -56,8 +56,6 @@ const NUMERIC: ReadonlySet<RenderKind> = new Set(["number_format", "number", "by
  * `color`, `bg` and `align` (the row's `row_color` where the column has none). A blank value is
  * "—". A lookup is its target's label (from the renderer's batch), a tappable link with the host's
  * `links`; a `lookup_array` is chips coloured by `lookup.color_field`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function CellValue(props: CellValueProps): ReactNode {
   const { value, column, def, row, collection, surface = "table", editable = false } = props;
@@ -208,8 +206,6 @@ function BoolValue({ on, style, label }: { on: boolean; style: unknown; label: s
 /**
  * One pill per value (a `string_array` is several), toned by `render_options.map`, else
  * `render_options.default`, else muted.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function Badges({ value, column }: { value: unknown; column: ColumnConfig }) {
   const justify =

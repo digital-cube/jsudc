@@ -13,7 +13,6 @@ import { withDeletedFields } from "./model.js";
 export const answeredSchemaKey = (collection: string) =>
   ["udc", "schema-answer", collection] as const;
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface FieldsEditor {
   /** `schema` with the soft-deleted fields an edit of this session answered. */
   listed: SchemaDoc | undefined;
@@ -25,8 +24,6 @@ export interface FieldsEditor {
 
 /**
  * The Fields screen's schema and its three edits. `schema` is `describe`'s.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useFieldsEditor(collection: string, schema: SchemaDoc | undefined): FieldsEditor {
   const qc = useQueryClient();

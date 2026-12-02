@@ -111,8 +111,6 @@ const EDGE_EVERY_MS = 60;
 
 /**
  * The `tree` tab.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function TreeRenderer(props: RendererProps) {
   const opts = props.describe.view.tree_options;

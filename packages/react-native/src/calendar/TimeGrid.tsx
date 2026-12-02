@@ -90,8 +90,6 @@ export interface TimeGridProps {
 
 /**
  * Day / work week / week / two weeks: a column per day, an hour row per hour of the zone's clock.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function TimeGrid(props: TimeGridProps) {
   const { win, opts, timeZone, today, now, readOnly, creatable } = props;

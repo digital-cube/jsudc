@@ -3,7 +3,6 @@
 
 /**
  * `t(section, term, vars)`: a term in the reader's language.
- * @experimental
  */
 export type Translate = (
   section: string,

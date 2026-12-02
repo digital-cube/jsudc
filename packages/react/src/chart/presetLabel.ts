@@ -1,7 +1,7 @@
 import { parseWindowPreset } from "@jsudc/core";
 import type { Translate } from "../lib/translate.js";
 
-/** `24h` → "24h" / "24 č", `7d` → "7d" / "7 d". @experimental */
+/** `24h` → "24h" / "24 č", `7d` → "7d" / "7 d". */
 export function presetLabel(preset: string, t: Translate): string {
   const p = parseWindowPreset(preset);
   if (!p) return preset;

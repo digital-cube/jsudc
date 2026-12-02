@@ -9,24 +9,22 @@ import {
 } from "@jsudc/react/headless";
 import type { NativeIcon } from "../kit/types.js";
 
-/** What `UdcDataView` hands every native renderer. @experimental */
+/** What `UdcDataView` hands every native renderer. */
 export type RendererProps = RendererPropsBase;
 
-/** One renderer in a registry: `component`, `icon` (takes `size` and `color`), `labelKey`, `paging`, `editMode`, `toolbar?`. @experimental */
+/** One renderer in a registry: `component`, `icon` (takes `size` and `color`), `labelKey`, `paging`, `editMode`, `toolbar?`. */
 export type RendererEntry = RendererEntryBase<RendererProps, NativeIcon>;
 
-/** One renderer as a subpath exports it: an entry and its `name`. @experimental */
+/** One renderer as a subpath exports it: an entry and its `name`. */
 export type RendererDefinition = RendererDefinitionBase<RendererProps, NativeIcon>;
 
-/** Renderer name → entry. @experimental */
+/** Renderer name → entry. */
 export type RendererRegistry = Readonly<Record<string, RendererEntry>>;
 
 /**
  * Renderer name → its component and tab, from the renderers a host imports:
  * `createRendererRegistry(cardsRenderer, tableRenderer)`. A later definition of a name replaces
  * an earlier one.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function createRendererRegistry(...renderers: RendererDefinition[]): RendererRegistry {
   return createRegistry<RendererProps, NativeIcon>(...renderers);

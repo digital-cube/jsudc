@@ -55,8 +55,6 @@ function CalendarToolbar(props: { collection: string; describe: DescribeResponse
 /**
  * `createRendererRegistry(calendarRenderer, …)`: the `calendar` tab, with the board switcher as
  * its toolbar on a kanban collection. Loads its own rows (`paging: false`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const calendarRenderer: RendererDefinition = {
   name: "calendar",

@@ -31,8 +31,6 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 /**
  * The executor's `confirm` as the kit's `Dialog`: `confirm(request)` shows it and settles with the
  * answer; `dialog` is the element to mount.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useActionConfirm(): { confirm: ActionConfirm; dialog: ReactNode } {
   const { Dialog } = useNativeUiKit();
@@ -68,7 +66,6 @@ export function useActionConfirm(): { confirm: ActionConfirm; dialog: ReactNode 
   return { confirm, dialog };
 }
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface SelectionHeaderProps {
   selection: RowSelection;
   /** More rows match than are loaded: "All" selects every row that matches, by filter. */
@@ -82,8 +79,6 @@ export interface SelectionHeaderProps {
 /**
  * The header of selection mode: Done (select nothing, leave the mode), the count, and "All".
  * Android's back button leaves the mode too.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function SelectionHeader({
   selection,
@@ -164,7 +159,6 @@ const VARIANT: Record<NonNullable<ActionDef["variant"]>, ButtonVariant> = {
   destructive: "danger",
 };
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface BulkBarProps {
   collection: string;
   /** The collection's i18n section (`TBL_<COLLECTION>`). */
@@ -183,8 +177,6 @@ export interface BulkBarProps {
 /**
  * The bar of bulk actions above the footer, one button per `view.bulk_actions` entry. A button
  * whose `when` does not hold for every selected row stays dimmed and says so on a tap.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function BulkBar({
   collection,

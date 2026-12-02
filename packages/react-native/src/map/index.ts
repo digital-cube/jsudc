@@ -35,8 +35,6 @@ export {
 /**
  * A `map` tab over another raster tile source: a host's own tile server or a provider's, with
  * the attribution its licence asks for. `mapRenderer` is this over OpenStreetMap's tiles.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function createMapRenderer(options: { tiles?: MapTiles } = {}): RendererDefinition {
   return {
@@ -53,7 +51,5 @@ export function createMapRenderer(options: { tiles?: MapTiles } = {}): RendererD
  * `createRendererRegistry(mapRenderer, …)`: the `map` tab over OpenStreetMap's tiles. Loads its
  * own rows (`paging: false`, at most `max_rows`) and counts them in the map's unit ("N on map of
  * M").
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const mapRenderer: RendererDefinition = createMapRenderer();

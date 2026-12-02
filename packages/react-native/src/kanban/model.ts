@@ -32,8 +32,6 @@ export interface BoardLayout {
 /**
  * The columns against the measured pane: about 85 % of a phone's width, so the next column peeks;
  * on a tablet as many columns of at least `min_width_px` (read as dp) as fit, sharing the width.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function boardLayout(pane: number, minWidth: number): BoardLayout {
   if (pane <= 0) return { columnWidth: minWidth, step: minWidth + COLUMN_GAP, perPage: 1 };
@@ -132,8 +130,6 @@ export function slotOfPosition(
 /**
  * The plan of a card put at `slot` of `toBucket`, by a drag or by "Move to…": headless'
  * `planDrop` over the drawn columns. `null` when it lands on its own slot (no request).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function planCardMove(args: {
   id: string;
@@ -158,8 +154,6 @@ export function planCardMove(args: {
 /**
  * The plan of a column moved to `toIndex` of the board (the web's header drag, the phone's header
  * drag and "Move left / right"): its order between its new neighbours. `null` when it stays.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function planBucketMove(
   buckets: readonly Bucket[],

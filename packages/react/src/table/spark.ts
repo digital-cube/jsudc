@@ -1,7 +1,6 @@
-// The arithmetic of the sparkline and the heading glyph, without their SVG (React Native 2/19,
-// @experimental).
+// The arithmetic of the sparkline and the heading glyph, without their SVG (React Native 2/19).
 
-/** The finite numbers of a value that should be an array (a history); anything else drops out. @experimental */
+/** The finite numbers of a value that should be an array (a history); anything else drops out. */
 export function sparkValues(v: unknown): number[] {
   if (!Array.isArray(v)) return [];
   return v
@@ -20,7 +19,6 @@ export interface SparkGeometry {
  * A line framed on its own values: the lowest at the bottom, the highest at
  * the top, inside `pad` px of the box (a flat line sits in the middle).
  * Oldest left, newest right; one value is a single point at the right edge.
- * @experimental
  */
 export function sparkGeometry(
   values: readonly number[],
@@ -43,7 +41,7 @@ export function sparkGeometry(
   return { points, min, max };
 }
 
-/** Degrees clockwise from north as `[0, 360)`; `null` for anything that is not a number. @experimental */
+/** Degrees clockwise from north as `[0, 360)`; `null` for anything that is not a number. */
 export function headingDegrees(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
   return Number.isFinite(n) ? ((n % 360) + 360) % 360 : null;

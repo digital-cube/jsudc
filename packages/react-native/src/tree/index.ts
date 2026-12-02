@@ -24,8 +24,6 @@ export { useNodeLabel } from "./TreeRow.js";
 /**
  * `createRendererRegistry(treeRenderer, …)`: the `tree` tab. Loads its own rows (`paging: false`)
  * and counts them in nodes.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const treeRenderer: RendererDefinition = {
   name: "tree",

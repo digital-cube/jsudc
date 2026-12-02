@@ -7,8 +7,6 @@ const KitContext = createContext<NativeUiKit | null>(null);
 /**
  * Sets the kit below: `kit`'s primitives over the outer kit's (else the package's). `UdcProvider
  * kit` mounts one.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function NativeUiKitProvider({
   kit,

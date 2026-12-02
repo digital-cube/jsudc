@@ -237,8 +237,6 @@ export class UdcClient {
    * `GET /udc/files/blob`) through this client's `fetch`, with its `headers` (evaluated per
    * call) and `credentials`, as every action goes. The `Response` is returned as it is, whatever
    * its status: what a status means is the route's (413 for a file over the preview limit).
-   *
-   * @experimental may change until `@jsudc/react-native` ships.
    */
   async getRaw(url: string, opts: { signal?: AbortSignal } = {}): Promise<Response> {
     const extra = typeof this.headers === "function" ? await this.headers() : this.headers;

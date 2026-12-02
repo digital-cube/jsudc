@@ -25,8 +25,6 @@ export interface PagerProps {
 
 /**
  * Page navigation for `pages` mode.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function Pager({ page, limit, total, shown = 0, onPage }: PagerProps) {
   const { IconButton } = useNativeUiKit();

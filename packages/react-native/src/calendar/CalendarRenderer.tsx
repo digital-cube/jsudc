@@ -74,8 +74,6 @@ type Sheet =
 
 /**
  * The `calendar` tab.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function CalendarRenderer(props: RendererProps) {
   const opts = props.describe.view.calendar_options;

@@ -6,8 +6,6 @@ import { type ChipState, type ChipValue, columnSortable, isEmptyChip } from "@js
 /**
  * What an applied chip says after its label, as the web's chip trigger: `Beograd`,
  * `Beograd +2`, `100–200`, `≥ 100`, `≤ 200`, `Yes` / `No`; `null` when the chip is not set.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function chipSummary(
   value: ChipValue | undefined,
@@ -65,8 +63,6 @@ export function selectOptions(cfg: FilterChipConfig, needle = ""): string[] {
 /**
  * The columns the sort sheet lists: the view's columns a header would offer a sort on
  * (`columnSortable`: in the schema, not json, taken by the source, not `sortable: false`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function sortableColumns(
   columns: readonly ColumnConfig[],

@@ -117,8 +117,6 @@ export function useDataViewState(
     /**
      * The tab to open when the URL state names none (or one that is not available): instead of
      * the view's `default_renderer`. A React Native screen opens on `cards` this way.
-     *
-     * @experimental may change until `@jsudc/react-native` ships.
      */
     defaultRenderer?: string | undefined;
     /** The paging mode to open in, instead of the view's `pagination`. */

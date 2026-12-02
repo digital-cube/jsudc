@@ -9,8 +9,6 @@ import { useUdcTheme } from "../theme/theme.js";
 
 /**
  * The loading bar and the capped notice of an all-rows renderer.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function AllRowsStatus({ result }: { result: UdcAllRowsResult }) {
   const theme = useUdcTheme();

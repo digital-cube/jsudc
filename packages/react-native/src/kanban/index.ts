@@ -42,8 +42,6 @@ export {
 /**
  * `createRendererRegistry(kanbanRenderer, …)`: the `kanban` tab, with the board switcher as its
  * toolbar. Loads its own rows (`paging: false`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const kanbanRenderer: RendererDefinition = {
   name: "kanban",

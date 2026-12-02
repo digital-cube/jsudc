@@ -19,8 +19,6 @@ const text = (parts: Parts) => parts.map((p) => p.value).join("");
 /**
  * The range from `start` to `end` with `fmt`'s options: the runtime's `formatRange` when it has
  * one; otherwise {@link formatRangeFallback}.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function formatDateRange(fmt: Intl.DateTimeFormat, start: Date, end: Date): string {
   const f = fmt as unknown as RangeFormatter;
@@ -34,8 +32,6 @@ export function formatDateRange(fmt: Intl.DateTimeFormat, start: Date, end: Date
  * its first: `Oct 26 – 30, 2026`, `Oct 30 – Nov 3, 2026`, `Dec 28, 2026 – Jan 3, 2027`; the same
  * day is one date. Close to ICU, not always identical (ICU drops the spaces around a day-only
  * range in some locales: `26.–30. Okt. 2026` here reads `26 – 30. Okt. 2026`).
- *
- * @experimental
  */
 export function formatRangeFallback(fmt: RangeFormatter, start: Date, end: Date): string {
   const a = fmt.formatToParts(start);

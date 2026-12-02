@@ -67,8 +67,6 @@ export const SHOW_ACTIONS = "showActions";
 /**
  * The icons a mailbox's actions name most, beyond the bundled `LUCIDE_ICONS`: the web's
  * `ACTION_ICONS` (its `BulkBar`), by bare name.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const ACTION_ICONS: Readonly<Record<string, NativeIcon>> = {
   archive: ArchiveIcon,
@@ -87,8 +85,6 @@ export const ACTION_ICONS: Readonly<Record<string, NativeIcon>> = {
  * The icon of an action's `icon` name: the host's registered icon (`UdcProvider icons`), then
  * `ACTION_ICONS`, then the bundled `lucide:` one; `null` for a name none of them knows (a button
  * draws no fallback circle).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function actionIcon(
   name: string | undefined,
@@ -107,8 +103,6 @@ export function actionIcon(
 /**
  * The icon a row or bulk action is drawn with (`actionIcon` with the host's icons); the bin for
  * the kind `delete` without one.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useActionIcon(): (def: ActionDef) => NativeIcon | null {
   const icons = useIconRegistry();
@@ -128,8 +122,6 @@ const SwipeGroupContext = createContext<SwipeGroup | null>(null);
 
 /**
  * One open tray per list: a renderer mounts it around its rows.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function SwipeGroup({ children }: { children?: ReactNode }) {
   const open = useRef<(() => void) | null>(null);
@@ -148,7 +140,6 @@ export function SwipeGroup({ children }: { children?: ReactNode }) {
   return <SwipeGroupContext.Provider value={group}>{children}</SwipeGroupContext.Provider>;
 }
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface SwipeRowProps {
   row: Row;
   gestures: RowGestures;
@@ -163,8 +154,6 @@ export interface SwipeRowProps {
  * A row that shows its swipe actions when swiped left: icon and label buttons under the row,
  * destructive ones in the danger tone. A tap on a button runs it and closes the tray; a tap on the
  * row while the tray shows only closes it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function SwipeRow({ row, gestures, enabled = true, style, children }: SwipeRowProps) {
   const actions = gestures.actions;
@@ -349,8 +338,6 @@ function SwipeTrayRow({
 /**
  * The controls at a row's end: the `inline` icon buttons, and the "⋮" button (a spinner while an
  * action runs on the row). Nothing when the row has neither.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function RowEndActions({ row, gestures }: { row: Row; gestures: RowGestures }) {
   const { IconButton } = useNativeUiKit();
@@ -406,8 +393,6 @@ export function RowEndActions({ row, gestures }: { row: Row; gestures: RowGestur
 
 /**
  * The checkbox of a row in selection mode.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function RowCheckbox({ row, gestures }: { row: Row; gestures: RowGestures }) {
   const { Checkbox } = useNativeUiKit();

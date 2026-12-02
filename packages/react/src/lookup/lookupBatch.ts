@@ -25,7 +25,6 @@ export interface BatchEntry extends UdcLookupResult {
 /**
  * The batch the cells below read their labels from (the web's `<UdcLookupBatch value>`
  * provides it).
- * @experimental
  */
 export const LookupBatchContext = createContext<LookupBatch | null>(null);
 
@@ -34,7 +33,6 @@ export const LookupBatchContext = createContext<LookupBatch | null>(null);
  * given) over the keys `rows` hold. Put the answer in a
  * `<UdcLookupBatch value>` around the cells: each `LookupValue` then reads its
  * labels from it.
- * @experimental
  */
 export function useLookupBatch(
   rows: readonly Row[],
@@ -71,7 +69,6 @@ export function useLookupBatchContext(): LookupBatch | null {
  * The batch's result for `field` when it asked for every key of `keys`;
  * `undefined` otherwise (a row added since the batch ran, a cell outside the
  * batch's fields), and the cell then resolves its keys itself.
- * @experimental
  */
 export function batchCovers(
   batch: LookupBatch | null,

@@ -17,8 +17,6 @@ export { TABLE_HEADER_HEIGHT, TableRenderer } from "./TableRenderer.js";
 
 /**
  * `createRendererRegistry(tableRenderer, …)`: the `table` tab, paged.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const tableRenderer: RendererDefinition = {
   name: "table",

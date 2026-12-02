@@ -46,8 +46,6 @@ export {
  * `createRendererRegistry(chartRenderer, …)`: the `chart` tab. Loads its own rows (`paging:
  * false`, at most `max_rows`) and counts them against the filter without the window ("N points in
  * window of M").
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const chartRenderer: RendererDefinition = {
   name: "chart",

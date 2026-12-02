@@ -35,7 +35,6 @@ import {
 } from "./model.js";
 import { RecordFields } from "./RecordFields.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface RecordEditor {
   /** The row the sheet edits: as opened, then as each save or conflict left it. */
   row: Row;
@@ -54,8 +53,6 @@ export interface RecordEditor {
  * save paths (validation, conflict, busy, failure) of the record sheet. A surface that draws its
  * own frame around `RecordFields` (the calendar's detail, the map's card) uses it as the sheet
  * does.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useRecordEditor(
   collection: string,
@@ -154,7 +151,6 @@ export function useRecordEditor(
   return { row, drafts, errors, saving, dirty, setDraft, save };
 }
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface RecordSheetProps {
   open: boolean;
   onClose: () => void;
@@ -167,8 +163,6 @@ export interface RecordSheetProps {
 
 /**
  * The record sheet of one row: every visible column, the editable ones editable, Save / Cancel.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function RecordSheet(props: RecordSheetProps) {
   // A sheet per opening: the drafts of the last one are not carried over.
@@ -250,8 +244,6 @@ function OpenRecordSheet({
 /**
  * What a row is called: its card title (`card_options.title_field`), else its first column, as
  * the view draws it; "Record" when that is blank or not text.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useRecordTitle(
   describe: Pick<DescribeResponse, "view" | "schema">,

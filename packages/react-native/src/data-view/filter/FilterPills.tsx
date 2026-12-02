@@ -21,8 +21,6 @@ import { useNodeTokens, WordTokens } from "./words.js";
 
 /**
  * The pills' props: the web `FilterPills`'s, and what a long-press shows (the whole text).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface FilterPillsProps {
   fields: readonly FilterableField[];
@@ -39,8 +37,6 @@ export interface FilterPillsProps {
 
 /**
  * The applied tree as pills.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FilterPills({
   fields,

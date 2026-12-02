@@ -17,7 +17,7 @@ import {
 
 export const WINDOW_PARAMS = [WIN_PARAM, FROM_PARAM, TO_PARAM] as const;
 
-/** Where the window of `collection` is remembered. @experimental */
+/** Where the window of `collection` is remembered. */
 export function windowStorageKey(collection: string): string {
   return `udc-chart-window:${collection}`;
 }
@@ -52,8 +52,6 @@ export function windowParams(params: URLSearchParams): string {
  * `inner` that remembers the window under `key`: a state without `win`, `from` and `to` reads the
  * remembered one; a write that carries a window remembers it, and one that drops it (the clear
  * button) forgets it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function rememberWindow(inner: UrlStateAdapter, key: string): UrlStateAdapter {
   const read = (): URLSearchParams => {

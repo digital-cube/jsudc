@@ -18,8 +18,6 @@ const injectedListeners = new Set<() => void>();
  * platform without a hovering pointer and without `matchMedia` (React Native), so the `hover`
  * row actions display becomes `menu` there. `null` restores the media query. Components on
  * screen re-render with the new answer.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function setUdcCanHover(canHover: boolean | null): void {
   if (injected === canHover) return;

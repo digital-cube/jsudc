@@ -16,8 +16,6 @@ import { hasWindowLocation } from "./env.js";
  * there is an address bar (`window.location` and `history`), else one in-memory query string
  * shared by every view without a provider (React Native, a worker, a server render), so the view
  * works and nothing touches a `window` that is not there. Decided once, when the module loads.
- *
- * @experimental the fallback may change until `@jsudc/react-native` ships.
  */
 export const defaultUrlStateAdapter: UrlStateAdapter = hasWindowLocation()
   ? windowLocationAdapter

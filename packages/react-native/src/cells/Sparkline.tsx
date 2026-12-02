@@ -24,8 +24,6 @@ export interface SparklineProps {
 
 /**
  * A number array as a line, the newest value a dot. "—" for no values.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function Sparkline({
   value,
@@ -69,8 +67,6 @@ export function Sparkline({
 
 /**
  * An arrow pointing where the value says (north up); its degrees are its label.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function HeadingGlyph({ value }: { value: unknown }) {
   const theme = useUdcTheme();

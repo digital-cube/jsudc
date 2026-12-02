@@ -21,8 +21,6 @@ import { type FilePreviewContent, PreviewError, readPreview } from "./preview.js
 
 /**
  * The preview sheet of one file row (`row: null`: closed). The title is the file's path.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FilePreview({
   collection,

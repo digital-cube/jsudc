@@ -4,7 +4,6 @@ import type { Translate } from "../lib/translate.js";
 
 /**
  * A parse error in the reader's language: the message, and what was found where one was expected.
- * @experimental
  */
 export function filterTextMessage(t: Translate, e: FilterTextError): string {
   const msg = t("APP", `FT_${e.code}`, e.params);

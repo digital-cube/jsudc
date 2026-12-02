@@ -58,8 +58,6 @@ export interface FieldFormSave {
 /**
  * The field form, a full-screen sheet while `target` is set. `schema` is `describe`'s: the active
  * fields, against which a new name is checked.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FieldForm(props: {
   target: FieldFormTarget | null;

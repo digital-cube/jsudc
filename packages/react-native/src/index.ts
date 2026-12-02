@@ -1,7 +1,7 @@
 // @jsudc/react-native: the provider, storage, theme, i18n, the native kit, icons and the renderer
 // registry (React Native 3/19, spec 2026-11-30 §7). Reaches `@jsudc/react` only through
 // `@jsudc/react/headless` and `@jsudc/react/i18n`, never `react-dom` (test/imports.test.ts walks
-// it). Everything here is @experimental until the package ships.
+// it).
 
 // Cells: one native `CellValue` for every surface, and the cell registry (headless') a host
 // fills with native components.

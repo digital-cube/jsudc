@@ -29,7 +29,7 @@ export * from "./kanban/useKanbanBoard.js";
 // A date range: `formatRange` where the runtime has it, a fallback where it does not (Hermes).
 export { formatDateRange, formatRangeFallback, RANGE_SEPARATOR } from "./lib/intlRange.js";
 // Where preferences are kept (paging mode, tree expand, time zone, theme, locale): `localStorage`
-// unless a host replaces it, e.g. on React Native (experimental).
+// unless a host replaces it, e.g. on React Native.
 export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";
 export * from "./lookup/label.js";
 export * from "./lookup/options.js";
@@ -103,8 +103,7 @@ export * from "./url-state/UrlState.js";
 
 // ---------------------------------------------------------------------------------------------
 // React Native 2/19 (spec 2026-11-30 §6.2): the logic the web components held, lifted out so a
-// host without a DOM draws on the same code. All of it @experimental: it may change until
-// @jsudc/react-native ships.
+// host without a DOM draws on the same code.
 
 // The action executor: a bulk or row action run with injected `confirm` and `notify`, and the
 // row actions a renderer gets over it.

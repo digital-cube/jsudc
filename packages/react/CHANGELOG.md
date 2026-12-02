@@ -24,7 +24,6 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 Fallbacks for Hermes, React Native's engine (React Native 4/19, TCK9C7M75T): the device smoke
 test on the Android emulator found two `Intl` members missing there. Where the runtime has them
 (every browser, Node) they answer as before, so the web's output does not change.
-**Experimental.**
 
 - `formatDateRange(fmt, start, end)` (and `formatRangeFallback`, `RANGE_SEPARATOR`) in
   `@jsudc/react/headless`: `Intl.DateTimeFormat#formatRange` when present, otherwise the range
@@ -35,8 +34,7 @@ test on the Android emulator found two `Intl` members missing there. Where the r
 
 Platform seams for a host without a DOM (React Native ticket 1, TCKTRWUCJH): each place the
 headless layer assumed a browser is now injectable, with the browser as the default, so
-nothing changes for a web host. Everything below is **experimental: it may change until
-`@jsudc/react-native` ships**, and is marked `@experimental` in its doc comment.
+nothing changes for a web host.
 
 - `setUdcStorage({ get, set })` (and `getUdcStorage`, the `UdcStorage` type), on the root and
   `@jsudc/react/headless`: replaces the `localStorage` behind every preference (paging mode,
@@ -75,7 +73,7 @@ nothing changes for a web host. Everything below is **experimental: it may chang
 
 The logic the web components held, lifted into `@jsudc/react/headless` (React Native ticket 2,
 TCKHXQX3K3), so a native package reuses it instead of copying it. The web components import
-it back: nothing changes for a web host. Also **experimental** and marked `@experimental`:
+it back: nothing changes for a web host:
 
 - Cell editing: `editorKind`, `toEditorValue`, `fromEditorValue`, `sameValue` (and the
   `EditorKind` / `EditorRaw` types), `fieldProblem`; the pager's `pageWindow`;

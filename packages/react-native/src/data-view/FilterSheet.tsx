@@ -59,8 +59,6 @@ export interface FilterSheetProps {
 /**
  * How the sheet counts a draft: the collection, the draft composed into the list's filter, and
  * the search the source answers (`ListRequest.search`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface DraftCount {
   collection: string;
@@ -118,8 +116,6 @@ function rangeValue(rt: RangeText | undefined): ChipValue | null {
 
 /**
  * The quick filters as a bottom sheet.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FilterSheet(props: FilterSheetProps) {
   const { open, onClose, configs, chips, onApply, label, focus } = props;
@@ -424,8 +420,6 @@ const LOOKUP_SEARCH_DEBOUNCE_MS = 300;
 /**
  * What a lookup chip says after its label: the names of the chosen keys (`Ana`, `Ana +2`), the
  * key itself until its name arrives; `null` when nothing is chosen.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useLookupChipSummary(
   lookup: LookupDef | undefined,

@@ -8,8 +8,6 @@ import type { UdcTheme } from "../theme/css.js";
 /**
  * A tone's text colour and its background. `default` is the foreground on the muted fill, as the
  * web's default badge.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function toneFill(theme: UdcTheme, tone: UdcTone): { fg: string; bg: string } {
   if (tone === "default") return { fg: theme.colors.foreground, bg: theme.colors.muted };
@@ -19,8 +17,6 @@ export function toneFill(theme: UdcTheme, tone: UdcTone): { fg: string; bg: stri
 /**
  * The tones one cell is drawn in: the column's `color` / `bg`, else the row's (`row_color`), as
  * the web's table cell takes them. `undefined` paints nothing of its own.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function cellTone(
   column: { color?: UdcTone | undefined; bg?: UdcTone | undefined },

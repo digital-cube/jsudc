@@ -52,8 +52,6 @@ export interface UdcThemeProviderProps {
  * The theme for everything under it. The scheme is the stored choice, else `scheme`; `system`
  * follows `useColorScheme()`. Read the storage after it is hydrated (`UdcProvider` mounts this
  * below its storage gate).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcThemeProvider({
   theme,

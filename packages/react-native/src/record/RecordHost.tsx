@@ -16,7 +16,7 @@ import { isDestructiveAction } from "../rows/rowTap.js";
 import { recordFields } from "./model.js";
 import { RecordSheet, useRecordTitle } from "./RecordSheet.js";
 
-/** What a renderer's rows open. @experimental may change until `@jsudc/react-native` ships. */
+/** What a renderer's rows open. */
 export interface RowSurface {
   /** The record sheet of `row`, focused on `field` when given. */
   openRecord: (row: Row, field?: string) => void;
@@ -29,14 +29,11 @@ const RowSurfaceContext = createContext<RowSurface | null>(null);
 /**
  * The record sheet and the row menu of the host around, or `null` outside one (a renderer drawn
  * by a host on its own: tap rule 5 and the menu are then not offered).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useRowSurface(): RowSurface | null {
   return useContext(RowSurfaceContext);
 }
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface RecordHostProps {
   collection: string;
   /** The live describe (`null` while it loads: nothing opens yet). */
@@ -50,8 +47,6 @@ export interface RecordHostProps {
 
 /**
  * The record sheet and the row menu for the rows drawn inside it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function RecordHost({
   collection,

@@ -38,8 +38,6 @@ type DescribeLike = Pick<DescribeResponse, "view" | "schema" | "capabilities">;
 /**
  * Whether a column edits: the source mutates, the column says `editable: true`, and its field is
  * in the schema (and not soft-deleted). The web's table asks the same.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function isEditableColumn(describe: DescribeLike, config: ColumnConfig): boolean {
   const def = describe.schema.fields[config.field];
@@ -55,8 +53,6 @@ export function isEditableColumn(describe: DescribeLike, config: ColumnConfig): 
  * The fields the sheet lists: the view's visible columns, in their order, one per field
  * (soft-deleted fields and `hidden: true` columns left out; `hide_below` is the table's width
  * rule and does not apply to a sheet).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function recordFields(describe: DescribeLike): RecordField[] {
   const seen = new Set<string>();
@@ -75,8 +71,6 @@ export function recordFields(describe: DescribeLike): RecordField[] {
  * What a field's editor starts from: the input's text (`toEditorValue`), the switch's state, or
  * the stored value itself (`{picked}`) for a lookup and a datetime, whose editors pick a value
  * rather than type it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function initialDraft(value: unknown, def: FieldDef | undefined): RecordDraft {
   const kind = editorKind(def);
@@ -90,8 +84,6 @@ const capitalize = (s: string) => (s ? s[0]?.toUpperCase() + s.slice(1) : s);
  * The patch a save sends: each edited field whose value differs from the row's (`sameValue`),
  * as `fromEditorValue` reads it; and the fields whose input is not a value yet ("must be a
  * number"), with the message to show under them.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function recordPatch(
   row: Row,
@@ -116,8 +108,6 @@ export function recordPatch(
  * The messages a refused save shows under its fields: a `validation_error`'s problem for each
  * field it names (`fieldProblem`); when it names none of `fields`, its message under the first.
  * Empty for any other error.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function saveProblems(err: unknown, fields: readonly string[]): Record<string, string> {
   if (!isUdcError(err) || err.code !== "validation_error") return {};
@@ -141,8 +131,6 @@ export function saveProblems(err: unknown, fields: readonly string[]): Record<st
 /**
  * A stored datetime as the platform picker's `Date`: a device-local `Date` whose wall time is the
  * instant's wall time in `timeZone`. `null` for a blank or unreadable value.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function wallDate(value: unknown, timeZone: string): Date | null {
   if (typeof value !== "string" || value === "") return null;
@@ -155,8 +143,6 @@ export function wallDate(value: unknown, timeZone: string): Date | null {
 /**
  * The picker's `Date` back to the instant it names, its wall time read in `timeZone`, as an ISO
  * string in UTC (what the web's datetime editor stores).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function wallDateIso(date: Date, timeZone: string): string {
   const at = zonedToInstant(

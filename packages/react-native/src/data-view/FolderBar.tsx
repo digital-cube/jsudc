@@ -32,8 +32,6 @@ export const UP_LABEL = "..";
  * Where the listing is: the root, then each folder down to the open one; each opens on a tap. It
  * scrolls sideways, kept at its end, and says the open folder to a screen reader and a flow
  * (`folder-summary`: "Folder: docs/archive", the root as its word).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FolderBar({
   folder,
@@ -110,8 +108,6 @@ export function FolderBar({
 /**
  * A row's label in a folder listing: a folder (or `..`) with its icon in the info tone, a file
  * with a file icon. `testID` names it by path for a flow.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FolderLabel({
   row,

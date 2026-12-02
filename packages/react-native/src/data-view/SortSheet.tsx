@@ -22,8 +22,6 @@ export interface SortSheetProps {
 
 /**
  * The sort keys as a bottom sheet.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function SortSheet({
   open,

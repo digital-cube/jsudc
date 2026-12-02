@@ -17,8 +17,6 @@ let bound = false;
  * to the foreground, a timer stops in the background) and its `onlineManager` to NetInfo when it
  * is installed. Global, like the managers: the first call binds, later calls do nothing unless
  * `force`. Returns whether it bound.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function bindQueryManagers({
   appState = AppState as AppStateLike,
@@ -46,8 +44,6 @@ export function bindQueryManagers({
 /**
  * Closes `feed`'s stream when the app goes to the background and reopens it on its return (the
  * server's `ready` then makes the feed refetch what changed meanwhile). Returns the unbinding.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function bindChangeFeedToAppState(
   feed: Pick<UdcChangeFeed, "close" | "reconnect">,

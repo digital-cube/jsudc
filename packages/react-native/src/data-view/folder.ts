@@ -14,7 +14,7 @@ import {
   type UrlStateAdapter,
 } from "@jsudc/react/headless";
 
-/** Where the open folder of `collection` is remembered. @experimental */
+/** Where the open folder of `collection` is remembered. */
 export function folderStorageKey(collection: string): string {
   return `udc-folder:${collection}`;
 }
@@ -50,8 +50,6 @@ export interface FolderFieldRef {
  * its describe is known (`null` before, and for a view without folders: `inner` as it is). A
  * state that names no folder reads the remembered one into `f`; a write remembers the folder it
  * names, and one at the root forgets it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function rememberFolder(
   inner: UrlStateAdapter,

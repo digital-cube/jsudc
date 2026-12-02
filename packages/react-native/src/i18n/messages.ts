@@ -6,7 +6,6 @@ type Four = { en: string; sr: string; de: string; it: string };
 
 const term = (en: string, sr: string, de: string, it: string): Four => ({ en, sr, de, it });
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export const NATIVE_TERMS = {
   CLOSE: term("Close", "Zatvori", "Schließen", "Chiudi"),
   CANCEL: term("Cancel", "Otkaži", "Abbrechen", "Annulla"),

@@ -6,8 +6,6 @@ import { lightTheme } from "./themes.generated.js";
  * (`var(--x, <fallback>)` falls back when `--x` is not a theme colour), `oklch(…)` → hex; any
  * other colour (`#2a78d6`, `red`, `rgb(…)`) passes through. An unknown token without a fallback
  * draws as the theme's `foreground`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function resolveToken(value: string, theme: UdcTheme = lightTheme): string {
   const v = value.trim();

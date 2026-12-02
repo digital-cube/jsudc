@@ -4,16 +4,12 @@ import { COLUMN_COLORS, type ColumnColor, type RowColorConfig } from "@jsudc/cor
  * A tone of the palette by name (`"success"`, `"danger"`, …): what the models answer, platform
  * neutral. The web draws a tone with the class maps below (`TEXT_COLOR`, `BG_COLOR`, and
  * `BADGE_TONE` of format.ts); another platform maps the name to its theme's `sem*` colours.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export type UdcTone = ColumnColor;
 
 /**
  * Every tone name, in the palette's order. The names `badgeTone`, `resolveRowColor` and
  * `markerTone` answer are always among these.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const UDC_TONES: readonly UdcTone[] = COLUMN_COLORS;
 

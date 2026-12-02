@@ -1,4 +1,4 @@
-// The words of a filter draft as data (React Native 2/19, @experimental): the "Reads as"
+// The words of a filter draft as data (React Native 2/19): the "Reads as"
 // sentence of the filter builder and its pills, as a list of tokens each platform draws its
 // own way. The web's `NodeWords` (filterParts.tsx) renders these tokens; so will a native
 // builder. Also the debounced "4 of 12 rows match" request.
@@ -24,7 +24,6 @@ import {
 
 /**
  * The words of an operator: "does not contain", "is before" (a date), "is" (yes/no).
- * @experimental
  */
 export function opLabel(
   t: Translate,
@@ -42,7 +41,6 @@ export function opLabel(
 
 /**
  * What a sentence needs to know about the fields.
- * @experimental
  */
 export interface FilterWords {
   fields: readonly FilterableField[];
@@ -52,7 +50,6 @@ export interface FilterWords {
 
 /**
  * Whether a node shows anything in a sentence (a finished condition somewhere in it).
- * @experimental
  */
 export function saysSomething(n: DraftNode, words: Pick<FilterWords, "fields">): boolean {
   if (n.kind === "cond") return draftConditionNode(n, words.fields) !== null;
@@ -62,13 +59,11 @@ export function saysSomething(n: DraftNode, words: Pick<FilterWords, "fields">):
 /**
  * What a token of the sentence is: a field's name, an operator's words, a value, a group's
  * AND / OR between its members, a parenthesis around a group, the NOT before a negated group.
- * @experimental
  */
 export type FilterWordKind = "field" | "operator" | "value" | "connective" | "paren" | "not";
 
 /**
  * One token of a draft's sentence.
- * @experimental
  */
 export interface FilterWordToken {
   kind: FilterWordKind;
@@ -94,9 +89,6 @@ export interface FilterWordToken {
   lookup?: { def: FieldDef; keys: readonly unknown[] };
 }
 
-/**
- * @experimental
- */
 export interface FilterWordsOptions {
   words: FilterWords;
   t: Translate;
@@ -143,7 +135,6 @@ function valueWords(
  * A draft node as a sentence, token by token: unfinished conditions and empty groups say
  * nothing (unless `all`); a group is in parentheses when it is negated (NOT in front) or, below
  * the root, has more than one member; members are joined by the group's AND / OR.
- * @experimental
  */
 export function filterWordTokens(node: DraftNode, opts: FilterWordsOptions): FilterWordToken[] {
   const { words, t, intlLocale, all } = opts;
@@ -211,7 +202,6 @@ export function filterWordTokens(node: DraftNode, opts: FilterWordsOptions): Fil
 
 /**
  * The sentence as one string (the tokens' text with their spaces): a pill's tooltip, a test.
- * @experimental
  */
 export function filterWordsText(tokens: readonly FilterWordToken[]): string {
   return tokens.map((tok) => (tok.space ? ` ${tok.text}` : tok.text)).join("");
@@ -219,7 +209,6 @@ export function filterWordsText(tokens: readonly FilterWordToken[]): string {
 
 /**
  * What the footer says the draft would leave: `count` of `total` rows (either may be unknown).
- * @experimental
  */
 export interface FilterMatchCount {
   count: number | null;
@@ -230,16 +219,12 @@ export interface FilterMatchCount {
  * Asks how many rows a draft would leave: the draft in place of the applied tree, composed with
  * the search, the chips and the host's filter (`useDataViewModel` returns one as
  * `countMatches`).
- * @experimental
  */
 export type CountMatches = (
   draft: FilterNode | null,
   signal: AbortSignal,
 ) => Promise<FilterMatchCount>;
 
-/**
- * @experimental
- */
 export interface UseFilterMatchCountOptions {
   /** Ask at all: the builder is open, the host turned counting on, the draft reads. */
   enabled: boolean;
@@ -254,7 +239,6 @@ export interface UseFilterMatchCountOptions {
  * The builder's "4 of 12 rows match": `countMatches` asked for the draft once it stays the same
  * for `delayMs`, the request before it aborted. `null` until the first answer; the last answer
  * stays while a newer one is on its way.
- * @experimental
  */
 export function useFilterMatchCount({
   enabled,

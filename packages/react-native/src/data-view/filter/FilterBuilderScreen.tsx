@@ -83,8 +83,6 @@ import { useNodeTokens, WordTokens } from "./words.js";
 
 /**
  * The builder screen's props: the web `FilterBuilder`'s, with `open` / `onClose` for the screen.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface FilterBuilderScreenProps {
   open: boolean;
@@ -536,8 +534,6 @@ function AddButton({
 /**
  * The filter builder as a pushed screen: groups (match / do not match, all / any), conditions
  * stacked field / operator / value, "⋯" actions, the text mode, and the footer.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FilterBuilderScreen({
   open,

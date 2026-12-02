@@ -45,8 +45,6 @@ export interface UdcChangeFeedOptions {
    * no `refresh_interval_ms` (the shorter of the two wins). For a platform whose `fetch` cannot
    * stream a response body, where the feed never becomes live (React Native without
    * `expo/fetch`). Default `0`: off, as before.
-   *
-   * @experimental may change until `@jsudc/react-native` ships.
    */
   fallbackPollMs?: number;
 }
@@ -96,7 +94,7 @@ export class UdcChangeFeed {
   private readonly listeners = new Set<() => void>();
   /**
    * `fallbackPollMs`: how often the lists of a subscribed collection refetch while the feed is
-   * not live; `0` for never. @experimental
+   * not live; `0` for never.
    */
   readonly fallbackPollMs: number;
 

@@ -8,7 +8,6 @@ import { useUdcLookup, valueKeys } from "./useUdcLookup.js";
  * The labels of a lookup value, from the batch around (`UdcLookupBatch`) or,
  * outside one, from a `useUdcLookup` of its own. `field` names the batch
  * entry. A key not (yet) resolved maps to `undefined`.
- * @experimental
  */
 export function useLookupRows(
   def: FieldDef | undefined,
@@ -26,7 +25,7 @@ export function useLookupRows(
   return { lookup, keys, row: (key) => res.row(key) };
 }
 
-/** The labels of a lookup value as strings, the bare key where no label is known. @experimental */
+/** The labels of a lookup value as strings, the bare key where no label is known. */
 export function useLookupLabels(
   def: FieldDef | undefined,
   value: unknown,

@@ -12,7 +12,7 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 - `UdcClient.getRaw(url, { signal })` (TCKMUPDWPC): a GET of one of the server's plain routes
   (`GET /udc/files/blob`) through the client's `fetch`, with its `headers` (evaluated per call)
   and `credentials`; the `Response` as it is. React Native's file preview reads a file with it,
-  so a host's auth header reaches the blob as it reaches every action. Experimental.
+  so a host's auth header reaches the blob as it reaches every action.
 
 ## [0.11.0] - 2026-11-30
 

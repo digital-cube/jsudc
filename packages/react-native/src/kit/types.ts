@@ -240,8 +240,6 @@ export interface ToasterProps extends Base {
 /**
  * Every primitive the package draws with. `UdcProvider kit` takes a partial kit: what it leaves
  * out is the package's own.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface NativeUiKit {
   Button: ComponentType<ButtonProps>;

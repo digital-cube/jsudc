@@ -16,7 +16,6 @@ import { initialDraft, type RecordDraft, type RecordField } from "./model.js";
 /** The editors that draw their field's label themselves. */
 const OWN_LABEL: ReadonlySet<string> = new Set(["checkbox", "date", "datetime"]);
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface RecordFieldsProps {
   collection: string;
   /** The fields, in order (`recordFields(describe)`). */
@@ -37,8 +36,6 @@ export interface RecordFieldsProps {
 
 /**
  * The fields of one row, each as a label over its value or its editor.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function RecordFields({
   collection,

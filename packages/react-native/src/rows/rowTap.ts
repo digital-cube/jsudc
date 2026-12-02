@@ -37,22 +37,18 @@ export const INLINE_ACTIONS_MAX = 3;
 /**
  * The address a `row_link` drills down to from `row`; `null` without links or a view of the
  * target (the row is then not tappable by this rule).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function rowLinkHref(links: UdcLinks | null, rowLink: RowLink, row: Row): string | null {
   if (!links) return null;
   return filterHref(links, rowLink.collection, rowLinkCondition(row, rowLink));
 }
 
-/** Which tap rule a renderer's rows follow (rule 1, selecting, outranks each). @experimental */
+/** Which tap rule a renderer's rows follow (rule 1, selecting, outranks each). */
 export type RowTapRule = "activate" | "row_link" | "record" | null;
 
 /**
  * The actions a swipe left shows on `row`: the `hover` bar's (`split(row).bar`: eligible, not
  * `placement: menu`, up to `row_actions_max`), never more than three.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function swipeActionsOf(actions: RowActions | undefined, row: Row): ActionDef[] {
   if (!actions) return [];
@@ -62,8 +58,6 @@ export function swipeActionsOf(actions: RowActions | undefined, row: Row): Actio
 /**
  * An `inline` row's icon buttons and whether the rest need the "⋮": every eligible action when
  * the view declares at most three, else the first two and the "⋮".
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function inlineActionsOf(
   actions: RowActions | undefined,
@@ -76,12 +70,12 @@ export function inlineActionsOf(
   return { buttons: eligible.slice(0, INLINE_ACTIONS_MAX - 1), more: true };
 }
 
-/** A row action drawn in red: `variant: destructive`, or the built-in delete. @experimental */
+/** A row action drawn in red: `variant: destructive`, or the built-in delete. */
 export function isDestructiveAction(def: ActionDef): boolean {
   return def.variant === "destructive" || def.kind === "delete";
 }
 
-/** What a renderer's rows do on a tap, a long-press, a swipe and the "⋮" button. @experimental */
+/** What a renderer's rows do on a tap, a long-press, a swipe and the "⋮" button. */
 export interface RowGestures {
   /** The rule that claims a tap outside selection mode; `null`: no rule (nor selection). */
   rule: RowTapRule;
@@ -116,8 +110,6 @@ export interface RowGestures {
 
 /**
  * The tap, long-press, swipe and "⋮" rules of a renderer's rows (§5.2).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useRowGestures(
   props: Pick<
@@ -229,8 +221,6 @@ export function useRowGestures(
 /**
  * Tap rule 2 over `next` (rules 3 to 5): a folder row (`..` too) opens its folder, a file row its
  * preview when the view has one; any other row, and a file without a preview, goes on to `next`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function folderTap(
   nav: FolderNav,
@@ -252,8 +242,6 @@ export function folderTap(
 /**
  * The tap handler of a renderer's rows, or `null` when no rule claims a tap (the row is then not
  * pressable at all).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useRowTap(
   props: Pick<

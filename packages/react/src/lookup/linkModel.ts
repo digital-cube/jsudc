@@ -8,7 +8,6 @@ import { encodeFilterParam, PARAM } from "../data-view/urlState.js";
  * `row_link`): the address of a collection's view, and how to go there
  * without a reload. The library knows no routes of its own, so the host says
  * where `<UdcDataView collection>` is mounted.
- * @experimental
  */
 export interface UdcLinks {
   /**
@@ -25,7 +24,6 @@ export interface UdcLinks {
 /**
  * The address of `collection` opened with `filter` as its filter tree (`?f=`);
  * `null` when the host has no view of `collection` (`UdcLinks.href`).
- * @experimental
  */
 export function filterHref(links: UdcLinks, collection: string, filter: FilterNode): string | null {
   const search = new URLSearchParams();

@@ -40,8 +40,6 @@ export interface MonthViewProps {
 
 /**
  * The `month` preset.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function MonthView({
   describe,

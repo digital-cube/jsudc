@@ -71,8 +71,6 @@ const SAMPLE_FILTER: FilterNode = {
 
 /**
  * Runs every check and returns one line per check, in a fixed order. Never throws.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function runDeviceSmokeTest(): SmokeCheck[] {
   const instant = new Date(Date.UTC(2026, 10, 30, 12, 34, 0));

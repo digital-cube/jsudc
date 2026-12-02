@@ -72,8 +72,6 @@ const FLY_MS = 600;
 
 /**
  * The `map` tab over `tiles` (OpenStreetMap's by default).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function MapRenderer(props: RendererProps & { tiles?: MapTiles | undefined }) {
   const opts = props.describe.view.map_options;
@@ -89,7 +87,7 @@ export function MapRenderer(props: RendererProps & { tiles?: MapTiles | undefine
   return <MapView {...props} opts={opts} tiles={props.tiles ?? OSM_TILE_SOURCE} />;
 }
 
-/** The component of a definition drawing over `tiles`. @experimental */
+/** The component of a definition drawing over `tiles`. */
 export function mapComponentFor(tiles: MapTiles): ComponentType<RendererProps> {
   // biome-ignore lint/correctness/noComponentHookFactories: made once per definition (module scope), not per render.
   const Component = (props: RendererProps) => <MapRenderer {...props} tiles={tiles} />;

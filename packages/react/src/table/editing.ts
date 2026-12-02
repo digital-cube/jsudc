@@ -1,15 +1,14 @@
-// Cell editing without its input (React Native 2/19, @experimental): which editor a field gets,
+// Cell editing without its input (React Native 2/19): which editor a field gets,
 // what it shows for a stored value, the value it commits, and the message a validation error
 // carries for one field. The web's `CellEditor` and the calendar's detail draw on these.
 import { type FieldDef, lookupOf, type UdcError } from "@jsudc/core";
 
-/** @experimental */
 export type EditorKind = "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "lookup";
 
 /** What an editor commits: the input's text or checkbox state, or a picked lookup key (list). */
 export type EditorRaw = string | boolean | { picked: unknown };
 
-/** Which editor a field gets. @experimental */
+/** Which editor a field gets. */
 export function editorKind(def: FieldDef | undefined): EditorKind {
   if (lookupOf(def)) return "lookup";
   switch (def?.type) {
@@ -31,7 +30,7 @@ export function editorKind(def: FieldDef | undefined): EditorKind {
   }
 }
 
-/** What the editor's input shows for a stored value. @experimental */
+/** What the editor's input shows for a stored value. */
 export function toEditorValue(v: unknown, kind: EditorKind): string | boolean {
   if (kind === "checkbox") return v === true;
   if (v === null || v === undefined) return "";
@@ -41,7 +40,7 @@ export function toEditorValue(v: unknown, kind: EditorKind): string | boolean {
 
 /**
  * The stored value for the editor's input, or `{error}` when the input
- * cannot be one (the server validates the rest: range, required, length). @experimental
+ * cannot be one (the server validates the rest: range, required, length).
  */
 export function fromEditorValue(
   raw: EditorRaw,
@@ -64,7 +63,7 @@ export function fromEditorValue(
   return { value: s };
 }
 
-/** Whether an edit changed nothing (`undefined`, `""` and `null` are one). @experimental */
+/** Whether an edit changed nothing (`undefined`, `""` and `null` are one). */
 export function sameValue(a: unknown, b: unknown): boolean {
   const norm = (v: unknown) => (v === undefined || v === "" ? null : v);
   if (Array.isArray(a) || Array.isArray(b))
@@ -72,7 +71,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return norm(a) === norm(b);
 }
 
-/** The message a `validation_error` carries for one field, else its overall message. @experimental */
+/** The message a `validation_error` carries for one field, else its overall message. */
 export function fieldProblem(err: UdcError, field: string): string {
   const problems = err.details?.problems;
   if (Array.isArray(problems)) {

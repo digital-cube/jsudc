@@ -1,4 +1,4 @@
-// The data view's composition without its markup (React Native 2/19, @experimental): what
+// The data view's composition without its markup (React Native 2/19): what
 // `UdcDataView` computes before it draws anything — describe and the live view, the URL state,
 // the composed filters, the paged list, the count, the selection, the row actions, the tabs.
 // The web's `UdcDataView` is its first consumer; a native data view draws the same model.
@@ -48,7 +48,6 @@ type ModelEntry = Pick<RendererEntryBase<never, unknown>, "paging" | "editMode" 
 
 /**
  * What a data view is given: the props of `UdcDataView` that are not markup.
- * @experimental
  */
 export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
   collection: string;
@@ -118,7 +117,6 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
 
 /**
  * The platform's words and drawing for the model.
- * @experimental
  */
 export interface DataViewModelPlatform {
   t: Translate;
@@ -135,14 +133,12 @@ export interface DataViewModelPlatform {
   notify: ActionNotify;
 }
 
-/** @experimental */
 export type UseDataViewModelOptions<E extends ModelEntry = RendererEntryBase> =
   DataViewModelProps<E> & DataViewModelPlatform;
 
 /**
  * One tab of the view: a renderer (`entry` when this platform registered it) or the Doc /
  * Source page (`doc`).
- * @experimental
  */
 export interface DataViewTab<E> {
   name: string;
@@ -158,7 +154,6 @@ export interface DataViewTab<E> {
 /**
  * The row count: `text` is what it says, `null` while a skeleton shows (`pending`) or when
  * there is nothing to say (a failed first page).
- * @experimental
  */
 export interface DataViewCount {
   shown: number;
@@ -182,7 +177,6 @@ function validPageSize(n: number | undefined): number | undefined {
 
 /**
  * Everything a data view computes before it draws: `UdcDataView`'s composition as data.
- * @experimental
  */
 export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   opts: UseDataViewModelOptions<E>,
@@ -662,7 +656,6 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
 
 /**
  * Everything `useDataViewModel` returns.
- * @experimental
  */
 export type DataViewModel<E extends ModelEntry = RendererEntryBase> = ReturnType<
   typeof useDataViewModel<E>

@@ -99,8 +99,6 @@ const sameOver = (a: Over | null, b: Over | null) =>
 
 /**
  * The `kanban` tab.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function KanbanRenderer(props: RendererProps) {
   const opts = props.describe.view.kanban_options;

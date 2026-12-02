@@ -13,8 +13,6 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
 /**
  * The board select of the kanban tab.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function KanbanBoardSwitcher({
   describe,

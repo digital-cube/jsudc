@@ -17,8 +17,6 @@ const CUSTOM = "custom";
 /**
  * The window of a chart: presets, "Custom" with from / to, and (`clearable`) a button that drops
  * the window.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ChartWindowControl({
   win,

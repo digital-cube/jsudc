@@ -17,7 +17,6 @@ import { LookupPicker } from "../lookup/LookupPicker.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { type RecordDraft, wallDate, wallDateIso } from "./model.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface FieldEditorProps {
   field: string;
   def: FieldDef | undefined;
@@ -36,8 +35,6 @@ const NUMERIC_KEYBOARD = new Set(["integer", "year"]);
 
 /**
  * The editor of `def`'s type over a draft.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FieldEditor(props: FieldEditorProps) {
   const { field, def, label, draft, onChange, disabled = false, autoFocus = false } = props;

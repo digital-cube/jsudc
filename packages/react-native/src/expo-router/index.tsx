@@ -36,8 +36,6 @@ export const defaultCollectionPath = (collection: string): string =>
 /**
  * `UdcProvider links` for an Expo Router app: `href` is `<path>?<search>`, `navigate` a router
  * push (a new screen on the stack, so "back" returns).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function createExpoRouterLinks({
   path = defaultCollectionPath,
@@ -97,8 +95,6 @@ export interface UdcExpoRouterUrlStateProps {
  * Keeps the URL state of the data views below in this screen's route parameters: they read
  * their initial state from the route (a menu link's `?tab=…`, a drill-down's `?f=…`) and write
  * every change back with `setParams` (the screen's entry is updated, no new one is pushed).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcExpoRouterUrlState({
   children,

@@ -82,8 +82,6 @@ const MIN_HEIGHT = 180;
 
 /**
  * The `chart` tab.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ChartRenderer(props: RendererProps) {
   const opts = props.describe.view.chart_options;
@@ -236,8 +234,6 @@ export interface ChartViewProps {
 
 /**
  * The chart over rows already loaded: cartesian or pie.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ChartView(props: ChartViewProps) {
   return props.opts.type === "pie" ? <PieView {...props} /> : <CartesianView {...props} />;

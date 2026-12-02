@@ -38,8 +38,6 @@ export interface UdcChangesResult {
   /**
    * The feed's `fallbackPollMs` while the collection is subscribed and the feed is not live:
    * how often its lists refetch meanwhile. `false` when live, off, or not set.
-   *
-   * @experimental may change until `@jsudc/react-native` ships.
    */
   fallbackPollMs: number | false;
 }

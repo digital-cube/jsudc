@@ -90,8 +90,6 @@ export interface UdcProviderProps {
 /**
  * The root of `@jsudc/react-native`. Renders `fallback` until the storage is read, then calls
  * `setUdcStorage` and mounts everything below.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcProvider({ storage, fallback = null, ...rest }: UdcProviderProps) {
   const [store] = useState<UdcStorage>(() => storage ?? createAsyncStorageUdcStorage());

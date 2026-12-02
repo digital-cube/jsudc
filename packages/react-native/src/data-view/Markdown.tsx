@@ -10,7 +10,7 @@ import { Image, Linking, ScrollView, StyleSheet, Text, type TextStyle, View } fr
 import type { UdcTheme } from "../theme/css.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
-/** The block tokens of `markdown` (GFM), as the renderer draws them. @experimental */
+/** The block tokens of `markdown` (GFM), as the renderer draws them. */
 export function markdownTokens(markdown: string): Token[] {
   return marked.lexer(markdown, { gfm: true });
 }
@@ -24,7 +24,7 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
-/** `text` with its character references resolved (`&amp;`, `&#39;`, `&#x27;`). @experimental */
+/** `text` with its character references resolved (`&amp;`, `&#39;`, `&#x27;`). */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, ref: string) => {
     if (ref[0] === "#") {
@@ -36,7 +36,7 @@ export function decodeEntities(text: string): string {
   });
 }
 
-/** Whether `href` may be opened by `Linking` (an absolute URL with a scheme). @experimental */
+/** Whether `href` may be opened by `Linking` (an absolute URL with a scheme). */
 export function isOpenableHref(href: string): boolean {
   return /^(https?|mailto|tel):/i.test(href);
 }
@@ -53,8 +53,6 @@ interface Ctx {
  * `markdown` drawn as native views. `testID` names the root; each block names its kind for a test
  * and a flow (`md-h1`…`md-h6`, `md-p`, `md-li`, `md-code`, `md-quote`, `md-hr`, `md-table`,
  * `md-tr`, `md-img`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function Markdown({ markdown, testID }: { markdown: string; testID?: string }) {
   const theme = useUdcTheme();

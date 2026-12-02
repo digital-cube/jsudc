@@ -1,4 +1,4 @@
-// The action executor (React Native 2/19, @experimental): what runs a bulk action on a
+// The action executor (React Native 2/19): what runs a bulk action on a
 // selection or a row action on one row — the host's handler for its `kind`, else `delete`, a
 // `set` patch or the server action the def names, by ids or by filter with `except_ids` — and
 // tells the reader through callbacks the platform injects: `confirm` asks before a built-in
@@ -39,7 +39,6 @@ import {
 
 /**
  * `t` that answers `null` where there is no translation (`useI18n().tMaybe` on the web).
- * @experimental
  */
 export type TranslateMaybe = (
   section: string,
@@ -50,7 +49,6 @@ export type TranslateMaybe = (
 /**
  * What the executor asks before it runs a built-in path whose def says `confirm`: the words of
  * the question, ready to show. `destructive` is the built-in delete.
- * @experimental
  */
 export interface ActionConfirmRequest {
   /** A bulk action on the selection, or a row action on one row. */
@@ -67,13 +65,11 @@ export interface ActionConfirmRequest {
 
 /**
  * Shows a request and answers whether to go on. The web bridges its dialog state to it.
- * @experimental
  */
 export type ActionConfirm = (request: ActionConfirmRequest) => Promise<boolean>;
 
 /**
  * An outcome to show: the web's toast takes it as it is.
- * @experimental
  */
 export interface ActionNotice {
   variant: "success" | "warning" | "danger";
@@ -81,10 +77,8 @@ export interface ActionNotice {
   description?: string;
 }
 
-/** @experimental */
 export type ActionNotify = (notice: ActionNotice) => void;
 
-/** @experimental */
 export interface UseActionExecutorOptions {
   collection: string;
   /** The collection's i18n section (`TBL_<COLLECTION>`). */
@@ -103,14 +97,12 @@ export interface UseActionExecutorOptions {
 
 /**
  * What runs now: the action's `kind`, and the row it runs on (`null` for a bulk action).
- * @experimental
  */
 export interface ActionRunning {
   kind: string;
   rowId: string | null;
 }
 
-/** @experimental */
 export interface ActionExecutor {
   /** The words for an action: the collection's term, the `ACTIONS` term, the def's `label`. */
   label: (def: ActionDef) => string;
@@ -132,7 +124,6 @@ const NOOP = () => {};
 
 /**
  * One executor for the bulk bar or the row actions of a view.
- * @experimental
  */
 export function useActionExecutor(opts: UseActionExecutorOptions): ActionExecutor {
   const { collection, section, t, tMaybe } = opts;
@@ -374,13 +365,11 @@ function invalidate(qc: ReturnType<typeof useQueryClient>, collection: string) {
 /**
  * Does a row action draw as an icon button, given the platform's answer for a name: a known
  * `icon`, else the bin of the kind `delete`. What `splitRowActions` is given as `hasIcon`.
- * @experimental
  */
 export function rowActionHasIconBy(def: ActionDef, hasIcon: (name: string) => boolean): boolean {
   return (def.icon ? hasIcon(def.icon) : false) || def.kind === "delete";
 }
 
-/** @experimental */
 export interface UseRowActionsOptions extends Omit<UseActionExecutorOptions, "capabilities"> {
   /** What the view declares (`rowActionDefs(view)`); empty: no row actions. */
   defs: readonly ActionDef[];
@@ -400,7 +389,6 @@ export interface UseRowActionsOptions extends Omit<UseActionExecutorOptions, "ca
 /**
  * The `RowActions` a data view hands its renderer (`undefined` when the view declares none),
  * run by the executor.
- * @experimental
  */
 export function useRowActions(opts: UseRowActionsOptions): RowActions | undefined {
   const { defs, display, max = DEFAULT_ROW_ACTIONS_MAX, hasIcon, selection } = opts;

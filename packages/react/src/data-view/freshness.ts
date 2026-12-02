@@ -40,7 +40,7 @@ function ago(n: number, unit: Unit, intlLocale: string): string {
   return words(AGO, intlLocale, unit).replace("{n}", number(n, intlLocale));
 }
 
-/** "12 s ago", "3 min ago", "pre 12 s": the age of a fetched copy. @experimental */
+/** "12 s ago", "3 min ago", "pre 12 s": the age of a fetched copy. */
 export function ageText(fetchedAt: string, now: number, intlLocale: string): string {
   const s = Math.max(0, Math.round((now - Date.parse(fetchedAt)) / 1000));
   if (s < 60) return ago(s, "second", intlLocale);
@@ -48,7 +48,7 @@ export function ageText(fetchedAt: string, now: number, intlLocale: string): str
   return ago(Math.floor(s / 3600), "hour", intlLocale);
 }
 
-/** A cache TTL as people read it: "15 s", "4 min", "2 h". @experimental */
+/** A cache TTL as people read it: "15 s", "4 min", "2 h". */
 export function ttlText(ms: number, intlLocale: string): string {
   const s = Math.round(ms / 1000);
   const [n, unit]: [number, Unit] =

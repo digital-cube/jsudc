@@ -96,8 +96,6 @@ interface RowContext {
 
 /**
  * The rows as a table, from `view.columns`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function TableRenderer(props: RendererProps) {
   const { collection, describe, data, mode, sort } = props;

@@ -8,8 +8,6 @@ import { FALLBACK_ICON, LEGACY_ICONS, LUCIDE_ICONS } from "./lucide.js";
 /**
  * Icon name → component, as `UdcProvider icons={…}` takes it: `{ "user-x": UserXIcon }` from
  * lucide-react-native. A key written with the prefix (`"lucide:user-x"`) means the same name.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export type NativeIconRegistry = Readonly<Record<string, NativeIcon>>;
 
@@ -52,8 +50,6 @@ export function useIconRegistry(): NativeIconRegistry {
 /**
  * The icon a value names: the host's registered icon of that name, else `lucide:<name>` from
  * the bundled map, a legacy bare name, else the fallback circle. `null` for no name at all.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function resolveIcon(name: unknown, icons?: NativeIconRegistry): NativeIcon | null {
   const named = iconNameOf(name);

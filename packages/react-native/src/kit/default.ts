@@ -7,8 +7,6 @@ import type { NativeUiKit } from "./types.js";
 
 /**
  * The package's own kit: `StyleSheet` over the theme, no UI library.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const defaultNativeUiKit: NativeUiKit = {
   Button,

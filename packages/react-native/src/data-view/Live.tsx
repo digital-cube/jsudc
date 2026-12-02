@@ -29,8 +29,6 @@ export const FRESHNESS_TICK_MS = 5000;
  * amber "reconnecting" while it is reopened or cannot stream (the view polls meanwhile), red
  * "offline" when the server refused it. Nothing while there is no feed or it is still connecting.
  * A tap says what the state means.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function LiveDot({ status }: { status: UdcChangeFeedStatus }) {
   const theme = useUdcTheme();
@@ -78,8 +76,6 @@ export function LiveDot({ status }: { status: UdcChangeFeedStatus }) {
  * stale pill when the last refresh failed. A tap opens what the web's tooltip says: when it was
  * fetched (in the chosen zone), the credential the server uses upstream and how long the server
  * keeps a copy (`describe.source`), and why a stale copy is shown. Nothing for a live source.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function FreshnessPill({
   fetchedAt,

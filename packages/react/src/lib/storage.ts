@@ -4,8 +4,6 @@
  * Where the library keeps a user's preferences (the paging mode, a tree's expanded nodes, the
  * time zone, the theme, the locale): read synchronously, during render. The browser's
  * `localStorage` unless a host sets another with `setUdcStorage`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface UdcStorage {
   /** The stored value, `null` when there is none. */
@@ -38,14 +36,12 @@ let backend: UdcStorage = localStorageBackend;
  * platform without `localStorage` (React Native: an in-memory copy of AsyncStorage, MMKV).
  * Both calls must be synchronous and should not throw. `null` restores `localStorage`. Call it
  * before the first render that reads a preference: what is already on screen is not re-read.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function setUdcStorage(next: UdcStorage | null): void {
   backend = next ?? localStorageBackend;
 }
 
-/** The storage in effect (see `setUdcStorage`). @experimental */
+/** The storage in effect (see `setUdcStorage`). */
 export function getUdcStorage(): UdcStorage {
   return backend;
 }

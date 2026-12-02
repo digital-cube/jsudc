@@ -109,8 +109,6 @@ export const AIRPLANE_PATH =
  * An aeroplane marker as data, for a platform that draws its own SVG (React Native): the path
  * in a `viewBox` box, nose up, turned `rotation` degrees clockwise about its centre and drawn
  * `size` units square. `airplaneHtml` is the same glyph as Leaflet's HTML.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface AirplaneGlyph {
   path: string;
@@ -119,7 +117,7 @@ export interface AirplaneGlyph {
   size: number;
 }
 
-/** The aeroplane marker of a row: `airplaneHtml` without the HTML. @experimental */
+/** The aeroplane marker of a row: `airplaneHtml` without the HTML. */
 export function airplaneGlyph(rotation: number, size: number): AirplaneGlyph {
   return { path: AIRPLANE_PATH, viewBox: "0 0 24 24", rotation, size };
 }

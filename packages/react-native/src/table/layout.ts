@@ -44,8 +44,6 @@ const idOf = (c: ColumnConfig) => c.id ?? c.field;
  * The view's columns laid out for a pane `paneWidth` dp wide (`null` before the first measure:
  * nothing is hidden and a `fill` column is its floor). Soft-deleted fields and `hidden: true`
  * columns are left out; `hide_below` drops a column on a narrower pane.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function tableLayout(
   describe: Pick<DescribeResponse, "view" | "schema">,
@@ -115,8 +113,6 @@ export function tableLayout(
  * below `PIN_FLOOR` (nor below its own width when that is narrower). When the floors alone are
  * over the budget, the last pinned columns are unpinned until the rest fits. An unmeasured pane
  * changes nothing.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function fitPinned(
   pinned: readonly { id: string; width: number }[],

@@ -11,7 +11,6 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { INDENT, type MoveChoice } from "./model.js";
 import { useNodeLabel } from "./TreeRow.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface MoveToNodeSheetProps {
   /** The node to move; `undefined` closes the sheet. */
   row: Row | undefined;
@@ -24,8 +23,6 @@ export interface MoveToNodeSheetProps {
 
 /**
  * The node picker of "Move to…".
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function MoveToNodeSheet({ row, choices, opts, onClose, onMove }: MoveToNodeSheetProps) {
   const { Sheet } = useNativeUiKit();

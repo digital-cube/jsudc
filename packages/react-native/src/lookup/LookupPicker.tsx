@@ -25,7 +25,6 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 /** How long the picker waits after the last keystroke before it searches the server, ms. */
 export const LOOKUP_PICKER_DEBOUNCE_MS = 300;
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface LookupPickerProps {
   def: FieldDef;
   lookup: LookupDef;
@@ -54,8 +53,6 @@ const asList = (value: unknown): unknown[] =>
 
 /**
  * A lookup's editor: the picked labels, and the searchable sheet over the target's rows.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function LookupPicker({
   def,

@@ -115,7 +115,7 @@ export {
 } from "./icons/registry.js";
 export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
-// Where preferences are kept: `localStorage` unless a host replaces it (experimental).
+// Where preferences are kept: `localStorage` unless a host replaces it.
 export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";
 export { THEME_STORAGE_KEY, type Theme, ThemeProvider, useTheme } from "./lib/theme.js";
 export { cn, humanize, storage } from "./lib/utils.js";

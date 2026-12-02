@@ -153,8 +153,6 @@ let seq = 0;
 /**
  * Holds the toasts and draws them with the kit's `Toaster` over `children`. `UdcProvider` mounts
  * one.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcToastProvider({ children }: { children?: ReactNode }) {
   const { Toaster: KitToaster } = useNativeUiKit();
@@ -205,8 +203,6 @@ export function UdcToastProvider({ children }: { children?: ReactNode }) {
  * The provider's toasts drawn again where it stands: inside a `Modal`, which is a window over the
  * app's and would hide them (a conflict's toast while the record sheet is open). The kit's
  * `Sheet` has one; a host's own modal screen may add one. Nothing outside a provider.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcToastOutlet() {
   const { Toaster: KitToaster } = useNativeUiKit();

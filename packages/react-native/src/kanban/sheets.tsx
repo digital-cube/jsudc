@@ -30,8 +30,6 @@ export interface MoveToSheetProps {
 /**
  * "Move to…": the columns as a row of chips (the card's own first chosen), then the positions in
  * the chosen column. A tap on a position moves the card and closes the sheet.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function MoveToSheet({
   row,
@@ -155,8 +153,6 @@ export interface CardDetailSheetProps {
 
 /**
  * A card, read-only: its title and body, then every live field as the table formats it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function CardDetailSheet({
   row,

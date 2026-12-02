@@ -13,7 +13,6 @@ export const SCROLL_TAP_GUARD_MS = 250;
 /** How far a finger may move between press and release and still tap, dp. */
 export const TAP_SLOP = 10;
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export interface ScrollTapGuard {
   /** Call from the list's `onScroll` (and a sideways scroll's). */
   onScroll: () => void;
@@ -27,8 +26,6 @@ const at = (e: GestureResponderEvent) => ({ x: e.nativeEvent?.pageX, y: e.native
 
 /**
  * Tell a row's taps from swipes.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function useScrollTapGuard(): ScrollTapGuard {
   const last = useRef(Number.NEGATIVE_INFINITY);

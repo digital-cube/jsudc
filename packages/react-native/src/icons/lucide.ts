@@ -32,7 +32,6 @@ import {
 } from "lucide-react-native";
 import type { NativeIcon } from "../kit/types.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export const LUCIDE_ICONS: Readonly<Record<string, NativeIcon>> = {
   activity: ActivityIcon,
   "book-open": BookOpenIcon,

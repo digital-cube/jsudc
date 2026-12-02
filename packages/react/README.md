@@ -134,7 +134,7 @@ table.
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
 | `@jsudc/react/headless`      | hooks and models, no markup (below)                           | none: `react`, `@tanstack/react-query`, `@jsudc/core` only |
-| `@jsudc/react/i18n`          | `UdcI18nProvider`, `useI18n`, `makeT`, the dictionary         | none: `react` only (experimental)                          |
+| `@jsudc/react/i18n`          | `UdcI18nProvider`, `useI18n`, `makeT`, the dictionary         | none: `react` only                                         |
 
 A subpath whose peer is not installed fails at that import and nowhere else:
 Node stops with `ERR_MODULE_NOT_FOUND` for `leaflet`; Vite, which knows the
@@ -287,13 +287,13 @@ URL state.
   `createMemoryUrlStateAdapter`), so its hooks behave exactly as inside
   `UdcDataView`.
 
-### Platform seams (experimental)
+### Platform seams
 
 For a host without a DOM (React Native: `@jsudc/react-native` builds on
 headless), every place the headless layer assumed a browser can be replaced;
-the browser stays the default, so a web host changes nothing. These are
-**experimental: they may change until `@jsudc/react-native` ships**, and are
-not covered by the stability promises above.
+the browser stays the default, so a web host changes nothing. They are part of
+headless like the rest of it (they were experimental until
+`@jsudc/react-native` shipped):
 
 - `setUdcStorage({ get, set })`: where preferences are kept (the paging mode,
   a tree's expanded nodes, the time zone, the theme, the locale). Synchronous;
@@ -324,12 +324,11 @@ not covered by the stability promises above.
   `TRANSLATIONS` without the rest of the root; `<html lang>` is not written
   where there is no `document`.
 
-### Logic lifted out of the components (experimental)
+### Logic lifted out of the components
 
 What the web components computed is in headless too, so a platform that draws
 its own components (React Native) reuses it rather than copying it; the web
-components import it back. Also **experimental** until `@jsudc/react-native`
-ships:
+components import it back:
 
 - `useDataViewModel(props)`: everything `UdcDataView` computes before it
   draws — describe and the live view, the state, the composed `filter` /
@@ -387,7 +386,7 @@ interface UrlStateAdapter {
 `history.pushState` / `replaceState`, the path and the hash left alone, read
 again on `popstate`. That is all a plain React page needs. Where there is no
 `window.location` (React Native, a server render) the default is an in-memory
-query string instead (`defaultUrlStateAdapter`, experimental).
+query string instead (`defaultUrlStateAdapter`).
 
 **On react-router** (^7), mount the adapter from the subpath inside your
 router, around the views. It is the only module of the package that imports
@@ -2101,8 +2100,8 @@ with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zon
 
 The subpaths: one per renderer and `@jsudc/react/all` (see
 [Renderers](#renderers)), `@jsudc/react/headless` (see [Headless](#headless)),
-`@jsudc/react/i18n` (the i18n exports alone, experimental: see
-[Platform seams](#platform-seams-experimental)),
+`@jsudc/react/i18n` (the i18n exports alone: see
+[Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
 `Toaster`, `TooltipProvider`, …), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,

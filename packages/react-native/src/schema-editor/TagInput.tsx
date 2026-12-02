@@ -7,7 +7,6 @@ import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import { addValues, splitValues } from "./model.js";
 
-/** @experimental may change until `@jsudc/react-native` ships. */
 export function TagInput({
   value,
   onChange,

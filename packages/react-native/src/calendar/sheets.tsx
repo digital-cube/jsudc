@@ -132,8 +132,6 @@ export interface EventDetailSheetProps {
 /**
  * A tapped event: its time, `detail.fields` (the editable ones with their editors and Save),
  * "Move…", and Delete with a confirmation when `detail.delete`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function EventDetailSheet({
   ev,
@@ -244,8 +242,6 @@ export interface MoveSheetProps {
 /**
  * "Move…": the no-drag path. The date (a picker, or a day either way), the start (the length
  * kept) and the end, each a picker or a step of `snap_minutes`; Move writes `movePatch`'s fields.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function MoveSheet({ ev: opened, opts, timeZone, onClose, onMove }: MoveSheetProps) {
   const { Sheet, Button, DatePicker, IconButton } = useNativeUiKit();
@@ -397,8 +393,6 @@ export interface NewEventSheetProps {
 
 /**
  * A tap on empty time: the title of the new event, at the tapped time.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function NewEventSheet({
   day,
@@ -473,8 +467,6 @@ export function NewEventSheet({
  * The zone label's picker: the device's zone (it follows the device), the common zones, then
  * every zone, each with its offset now. The choice is the provider's (stored under `udc-tz`), so
  * every instant on screen follows it.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ZonePicker({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { Picker } = useNativeUiKit();

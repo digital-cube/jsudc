@@ -61,8 +61,6 @@ const SKELETON_CARDS = 6;
 /**
  * How many columns of cards fit `width` dp: one under 600 dp, else as many as the web's minimum
  * card width for `size` allows (at least one).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function cardColumns(width: number, size: CardSlots["size"]): number {
   if (width < CARDS_ONE_COLUMN_BELOW) return 1;
@@ -72,8 +70,6 @@ export function cardColumns(width: number, size: CardSlots["size"]): number {
 
 /**
  * The rows as cards, from `view.card_options`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function CardsRenderer(props: RendererProps) {
   const { collection, describe, data, mode } = props;

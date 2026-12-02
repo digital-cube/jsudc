@@ -25,8 +25,6 @@ export const FIT_PADDING = 32;
 
 /**
  * A raster tile source the map is drawn over.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface MapTiles {
   /** `{z}/{x}/{y}` URL templates. */
@@ -39,7 +37,7 @@ export interface MapTiles {
   maxZoom?: number | undefined;
 }
 
-/** OpenStreetMap's standard tiles. Mind their usage policy (the package README). @experimental */
+/** OpenStreetMap's standard tiles. Mind their usage policy (the package README). */
 export const OSM_TILE_SOURCE: MapTiles = {
   tiles: [OSM_TILES],
   attribution: OSM_ATTRIBUTION,
@@ -52,8 +50,6 @@ export const OSM_TILE_SOURCE: MapTiles = {
  * A MapLibre style of one raster layer: the tiles under the markers, no labels or glyphs of its
  * own (the markers are drawn as circles and an image, not text). The background is the theme's,
  * seen while tiles load and where there are none.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function rasterStyle(source: MapTiles, background: string) {
   return {
@@ -93,8 +89,6 @@ export interface MarkerProps {
  * The markers as one GeoJSON source: a point per marker, `[lng, lat]`, with its radius, colour and
  * turn as properties a circle layer and a symbol layer read by expression. `colorOf` paints a
  * tone in the theme.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function markerCollection(
   markers: readonly MapMarker[],
@@ -132,8 +126,6 @@ export interface TrailProps {
  * The trails as one GeoJSON source of lines: every marker's up to `TRAILS_FOR_ALL_MAX` markers,
  * above that only the selected one's (a phone has no hover), each from its first position to its
  * current one.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function trailCollection(
   markers: readonly MapMarker[],
@@ -189,8 +181,6 @@ export const PLANE_SELECTED_SCALE = 1.25;
  * clockwise from north, for a fill layer coloured by the tone. Drawn as geometry, not as a
  * symbol's image: a polygon is sized for one zoom, so the renderer builds them again when the
  * zoom settles. Circles (a row without a track) are not here.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function planeCollection(
   markers: readonly MapMarker[],
@@ -232,9 +222,9 @@ export function planeCollection(
   return { type: "FeatureCollection", features };
 }
 
-/** The MapLibre camera zoom showing a view's `zoom` at the web's scale. @experimental */
+/** The MapLibre camera zoom showing a view's `zoom` at the web's scale. */
 export const toCameraZoom = (viewZoom: number) => viewZoom - 1;
-/** A MapLibre camera zoom in the view's terms. @experimental */
+/** A MapLibre camera zoom in the view's terms. */
 export const fromCameraZoom = (cameraZoom: number) => cameraZoom + 1;
 
 const mercY = (lat: number) => {
@@ -248,8 +238,6 @@ const latOfY = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180
  * `height` dp view with `padding` dp around, at most `maxZoom` (Leaflet's `fitBounds` with the
  * web's padding and cap). Computed here, not by MapLibre's own fit, so a fit of one marker stops
  * at the cap and the zoom it lands on is known. `null` for no bounds or no size.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function fitView(
   bounds: [LatLng, LatLng] | null,
@@ -289,8 +277,6 @@ function round(x: number, digits: number): number {
 /**
  * The view as a test and the region chips read it: the centre to 4 decimals and the zoom to 2 (a
  * fly lands a hair off a whole zoom), and the region whose view that is (`regionAt`).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function viewState(
   opts: MapOptions,
@@ -307,8 +293,6 @@ export function viewState(
  * outside the accessibility tree): how many markers are drawn, of which aeroplanes and how many of
  * those are turned, the trails, the smallest and the largest circle, the view, and the selected
  * row with its trail.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface MapSummary {
   shown: number;
@@ -323,7 +307,6 @@ export interface MapSummary {
   selectedTrail: number;
 }
 
-/** @experimental */
 export function mapSummary(
   markers: readonly MapMarker[],
   trails: FeatureCollection<LineString, TrailProps>,

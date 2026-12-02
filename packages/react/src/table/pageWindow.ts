@@ -1,8 +1,7 @@
-// The pager's arithmetic, without its buttons (React Native 2/19, @experimental).
+// The pager's arithmetic, without its buttons (React Native 2/19).
 
 /**
  * Page numbers to show: first, last, and a window around the current one; `null` is a gap.
- * @experimental
  */
 export function pageWindow(page: number, pages: number, radius = 1): (number | null)[] {
   const out: (number | null)[] = [];

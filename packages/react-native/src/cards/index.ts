@@ -8,8 +8,6 @@ export { CARDS_ONE_COLUMN_BELOW, CardsRenderer, cardColumns } from "./CardsRende
 
 /**
  * `createRendererRegistry(cardsRenderer, …)`: the `cards` tab, paged.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export const cardsRenderer: RendererDefinition = {
   name: "cards",

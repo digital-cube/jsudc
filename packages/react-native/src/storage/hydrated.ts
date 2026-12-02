@@ -13,8 +13,6 @@ export interface AsyncKeyValueStore {
 /**
  * A `UdcStorage` that must be hydrated before it is read: `UdcProvider storage` awaits
  * `hydrate()` and renders nothing until then.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface HydratingUdcStorage extends UdcStorage {
   /** Reads the keys into memory; the same promise for every call. Never rejects. */
@@ -37,8 +35,6 @@ export function isHydrating(storage: UdcStorage): storage is HydratingUdcStorage
 /**
  * The in-memory, write-through storage over `store`. A read before `hydrate()` resolved sees
  * only what was written since; a key the store could not read counts as absent.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function createHydratedUdcStorage(
   store: AsyncKeyValueStore,

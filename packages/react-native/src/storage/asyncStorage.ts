@@ -10,8 +10,6 @@ import {
  * AsyncStorage: every `udc*` key read into memory once, writes going through. `UdcProvider`
  * uses one when the host passes no `storage`; it hydrates it before the first render and then
  * calls `setUdcStorage`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function createAsyncStorageUdcStorage(
   options: HydratedStorageOptions = {},

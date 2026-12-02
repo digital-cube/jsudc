@@ -43,8 +43,6 @@ export function isFolderRow(row: Row, nav: FolderNav): boolean {
 /**
  * What a data view hands every renderer, on any platform: every member of the web's
  * `RendererProps` but `virtualize`. Each renderer takes the parts it uses.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface RendererPropsBase {
   collection: string;
@@ -130,8 +128,6 @@ export interface RendererProps extends RendererPropsBase {
 /**
  * One renderer in a registry, on any platform: `P` is the props its component takes, `I` its
  * tab icon (the web: lucide-react's `LucideIcon`; React Native: a component of its own).
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface RendererEntryBase<P = RendererPropsBase, I = unknown> {
   component: ComponentType<P>;
@@ -148,8 +144,6 @@ export interface RendererEntryBase<P = RendererPropsBase, I = unknown> {
 
 /**
  * One renderer as a platform's subpath exports it: an entry and its `name`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface RendererDefinitionBase<P = RendererPropsBase, I = unknown>
   extends RendererEntryBase<P, I> {
@@ -160,7 +154,5 @@ export interface RendererDefinitionBase<P = RendererPropsBase, I = unknown>
 /**
  * Any registry of renderer names: what resolving a tab needs (only the names count), so a
  * platform's own registry type passes.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export type RendererNames = Readonly<Record<string, unknown>>;

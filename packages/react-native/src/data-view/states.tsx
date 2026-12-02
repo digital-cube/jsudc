@@ -78,8 +78,6 @@ function Panel({
 
 /**
  * No rows: "Clear filters" when the user filtered.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function EmptyState({
   filtered,
@@ -126,8 +124,6 @@ export function EmptyState({
 /**
  * A failed load: "signed out" when the session is gone (no Retry, it would be refused again),
  * else the message and Retry.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const { Button } = useNativeUiKit();
@@ -165,8 +161,6 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => vo
 
 /**
  * A tab whose renderer the host did not register: a setup error, not missing data.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function NoRendererState({ name }: { name: string }) {
   const { t } = useI18n();
@@ -182,8 +176,6 @@ export function NoRendererState({ name }: { name: string }) {
 
 /**
  * Placeholder lines while describe loads.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function ListSkeleton({ lines = 8 }: { lines?: number }) {
   const { Skeleton } = useNativeUiKit();
