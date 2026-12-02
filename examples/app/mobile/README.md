@@ -57,10 +57,10 @@ changed version, so the fallback (the app out of the workspaces with its own loc
 `file:` links) was not needed. If a later dependency breaks a web workspace, that fallback is
 the way out.
 
-## Run on Android (the dev VM, an emulator)
+## Run on Android (the dev VM or a Mac, an emulator)
 
 The toolchain is user-space: `source ~/Android/env.sh` (JDK 17, the SDK; `scripts/android.sh`
-sources it). Node 24 (`nvm use 24`).
+sources it). Node 24 (`nvm use 24`). On a Mac see [On a Mac](#on-a-mac-apple-silicon) below.
 
 ```bash
 npm run dev:backend                                # the backend on :5100 (another terminal)
@@ -86,6 +86,31 @@ examples/app/mobile/scripts/android.sh stop
 - **The first Gradle build** takes about 7 minutes and a few GB under `~/.gradle`; later ones
   are incremental. `android/` is generated: delete it (or `JSUDC_PREBUILD=clean`) after changing
   `app.json` or adding a native module.
+
+### On a Mac (Apple Silicon)
+
+The same commands; `scripts/android.sh` branches on `uname`. Verified on 2026-12-02 (ticket
+TCK93WMD3R): an M3 Max with Android Studio's SDK, JDK 21 (Temurin) and Maestro 2.11.
+
+- **The toolchain** is Android Studio's SDK: `ANDROID_HOME`, else `~/Library/Android/sdk`
+  (no `~/Android/env.sh`). The script puts its `platform-tools` (adb), `emulator` and
+  `cmdline-tools` on the PATH for itself; `eval "$(examples/app/mobile/scripts/android.sh env)"`
+  does the same for your shell. Android Studio does not install `cmdline-tools` (`sdkmanager`,
+  `avdmanager`): `android.sh avd` downloads them into the SDK when they are missing.
+- **The JDK** is `/usr/libexec/java_home`'s: 17 when installed, else the newest (21 here). Gradle
+  9 and Maestro both run on 21; no JDK 17 is needed.
+- **The AVD** `jsudc`: Pixel 7, API 35 `google_apis`, **arm64-v8a** (the same API level as the
+  VM; an x86_64 image does not run on Apple Silicon). Android Studio's own AVD (`Medium_Phone`)
+  is left alone: the script refuses it as it refuses `belville`.
+- **No KVM**: the emulator uses Hypervisor.framework, built into macOS (no `/dev/kvm`, no
+  `sg kvm`, no `setsid`: `nohup` keeps it running after the script ends).
+- **Headless**: `-no-window -gpu host` (the Mac's GPU through Metal; `JSUDC_EMULATOR_GPU` picks
+  another mode, e.g. `swiftshader_indirect`). It boots in about 25 seconds. To watch a run,
+  `JSUDC_EMULATOR_WINDOW=1` boots it with its window (on the VM too); an emulator that is already
+  up keeps how it was booted (`android.sh stop` first). Or mirror the headless one:
+  `brew install scrcpy && scrcpy -s emulator-5560`.
+- **Gradle** builds `arm64-v8a` only on an arm64 host (`-PreactNativeArchitectures`; x86_64 on
+  the VM).
 
 ## Against a local backend
 
@@ -177,8 +202,29 @@ npm run e2e:mobile -- examples/app/mobile/e2e/menu.yaml    # one flow
 E2E_REINSTALL=1 npm run e2e:mobile                         # reinstall the APK first
 ```
 
-Output in `.thilo/e2e-mobile/`: `report.xml` (JUnit), Maestro's logs, `screenshots/`, and the
-backend's and Metro's logs.
+Output in `.thilo/e2e-mobile/` (`E2E_OUT`): `report.xml` (JUnit), `matrix.md` (below), Maestro's
+logs, `screenshots/`, `failures/<flow>.png` (a failed flow's screen at the step that failed), and
+the backend's and Metro's logs.
+
+### Both platforms: `--both` and the matrix
+
+On a Mac, `--both` (or `E2E_PLATFORM=both`) runs the whole suite on iOS, then the whole suite on
+Android, one after the other, each with its own reseed, backend, Metro and phone (they share the
+ports and the test database), and then writes `.thilo/e2e-mobile/matrix.md`: one row per flow, a
+column per platform, ✅ or ❌ with the step that failed (its number in the flow, the command and
+Maestro's message) and a link to that step's screenshot. A flow or a folder narrows it as usual.
+This is the command a round of mobile work finishes with.
+
+```bash
+npm run e2e:mobile -- --both                                       # every flow, iOS then Android
+npm run e2e:mobile -- --both examples/app/mobile/e2e/menu.yaml     # one flow on both
+```
+
+Output: `.thilo/e2e-mobile/matrix.md`, and `ios/` and `android/` beside it, each what a
+one-platform run writes (`report.xml`, `failures/`, `screenshots/`, logs). The run fails when
+either platform does; a platform whose run broke before Maestro (a build, a boot) gets a
+"not run" column with the reason. A one-platform run writes the same `matrix.md` with its one
+column. The full suite takes about 75 minutes on iOS and about 80 on Android on an M3 Max.
 
 ### On iOS (a Mac, the simulator)
 

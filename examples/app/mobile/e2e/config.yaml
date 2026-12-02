@@ -21,7 +21,6 @@ executionOrder:
     - mailbox
     # Before mailbox-050, which moves messages between folders.
     - mailbox-051
-    - mailbox-050
     - kanban
     - tasks
     - calendar
@@ -38,5 +37,10 @@ executionOrder:
     - doc-source
     - brand
     - links
-    # Changes companies' schema (the run reseeds once): last.
+    # Changes companies' schema (the run reseeds once): after every flow that reads companies.
     - schema
+    # Last, after mailbox-051 and every other flow: on the Android emulator its long folder (5,000
+    # newsletters, flung to the oldest) grows the app's native memory until the 4 GB guest kills
+    # the app and reboots (TCK93WMD3R), and every flow after it would fail in milliseconds. Nothing
+    # after mailbox-051 reads the mail it moves.
+    - mailbox-050

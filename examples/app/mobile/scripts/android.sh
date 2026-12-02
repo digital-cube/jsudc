@@ -15,7 +15,8 @@
 #   scripts/android.sh env                 the toolchain's variables, as `export` lines (for `eval`)
 #
 # Environment: JSUDC_AVD (default jsudc), JSUDC_EMULATOR_PORT (5560), JSUDC_AVD_IMAGE,
-# JSUDC_EMULATOR_GPU (macOS: host; Linux: swiftshader_indirect).
+# JSUDC_EMULATOR_GPU (macOS: host; Linux: swiftshader_indirect), JSUDC_EMULATOR_WINDOW=1 (boot
+# with the emulator's window, to watch a run; headless otherwise).
 # The AVDs `belville` (another project's) and `Medium_Phone` (Android Studio's) are never touched.
 #
 # Linux (the VM): the toolchain from ~/Android/env.sh, an x86_64 image under KVM.
@@ -144,12 +145,15 @@ cmd_boot() {
     log "$SERIAL already booted"
     return
   fi
-  log "booting $AVD headless on $SERIAL"
+  # Headless unless JSUDC_EMULATOR_WINDOW=1: the window is for watching, the flows do not need it.
+  local window=(-no-window) how="headless"
+  [ "${JSUDC_EMULATOR_WINDOW:-}" = "1" ] && window=() && how="with its window"
+  log "booting $AVD $how on $SERIAL"
   # setsid (Linux) / nohup (macOS, which has no setsid): the emulator outlives this script; its
   # pid is kept for `stop`.
   local detach=(setsid)
   [ "$OS" = "Darwin" ] && detach=(nohup)
-  with_kvm "${detach[@]}" emulator -avd "$AVD" -port "$PORT" -no-window -gpu "$GPU" \
+  with_kvm "${detach[@]}" emulator -avd "$AVD" -port "$PORT" ${window[@]+"${window[@]}"} -gpu "$GPU" \
     -no-audio -no-boot-anim -no-snapshot-save -camera-back none -camera-front none \
     >"$STATE/emulator.log" 2>&1 </dev/null &
   echo $! >"$STATE/emulator.pid"
@@ -274,7 +278,7 @@ reverse) cmd_reverse "$@" ;;
 screenshot) cmd_screenshot "$@" ;;
 env) cmd_env ;;
 *)
-  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
   ;;
 esac

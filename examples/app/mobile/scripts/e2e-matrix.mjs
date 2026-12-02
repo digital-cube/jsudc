@@ -76,6 +76,8 @@ function flowDir(maestroDir, flow) {
  * One platform's results: `{ ran, note, flows: Map<name, { ok, text, screenshot }> }`, read from
  * `<out>/report.xml` and `<out>/maestro/`. `ran` is false when the run made no report (it failed
  * before Maestro); `note` then says why, from `error` when the caller has it.
+ * @param {string} out
+ * @param {string | null} [error]
  */
 export function readPlatform(out, error = null) {
   const report = join(out, "report.xml");

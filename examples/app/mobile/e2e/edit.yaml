@@ -78,8 +78,16 @@ tags: [edit, record]
 - extendedWaitUntil:
     notVisible: { id: record-sheet }
     timeout: 15000
-# On the iPhone the columns right of the pinned pair are wider: employees is past the right edge
-# until the strip is dragged as in table.yaml (two drags of 280 pt through the row).
+# Employees is the column after Reg. no., at the right edge or past it (on the VM's emulator its
+# first ~20 dp showed beside "⋮"; on the Mac's arm64 emulator and the iPhone none): the strip is
+# dragged as in table.yaml, two drags of 280 dp through the row (pixels on Android, Pixel 7 at
+# 2.625 px/dp, the drag starting left of the pinned "⋮"; points on iOS).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe: { start: "940, 1010", end: "204, 1010", duration: 2000 }
+      - swipe: { start: "940, 1010", end: "204, 1010", duration: 2000 }
 - runFlow:
     when:
       platform: iOS
