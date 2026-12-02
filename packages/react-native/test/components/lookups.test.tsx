@@ -5,7 +5,9 @@
 // and searches a large target on the server.
 import type { Row } from "@jsudc/core";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { UdcDataView } from "../../src/data-view/UdcDataView";
+import { lightTheme } from "../../src/theme/themes.generated";
 import { decodeF, describeOf, fakeServer, recordingLinks, renderServer } from "./backend";
 
 const boards: Row[] = [1, 2, 3].map((i) => ({
@@ -119,6 +121,30 @@ describe("lookups in the table", () => {
     expect(chips.map((c) => c.props["data-key"])).toEqual(["p1", "p2"]);
     expect(chips.map((c) => c.props["data-color"])).toEqual(["danger", "success"]);
     expect(chips.every((c) => c.props["data-resolved"] === true)).toBe(true);
+  });
+
+  it("a colour name outside the palette is the theme's to map (theme.chips), else the default chip", async () => {
+    const c = collections();
+    c.org.rows = people.map((p, i) =>
+      i === 0 ? { ...p, tone: "red" } : i === 1 ? { ...p, tone: "plum" } : p,
+    );
+    const server = fakeServer(c);
+    const theme = { ...lightTheme, chips: { red: { bg: "#fde8e8", fg: "#9b1c1c" } } };
+    await renderServer(<UdcDataView collection="tickets" />, server, { theme });
+    await screen.findByText("Showing 8 of 8");
+    await waitFor(() => expect(within(cell(0, "assignees")).getByText("Person 01")).toBeTruthy());
+    const [red, plum] = within(cell(0, "assignees")).getAllByTestId("lookup-link");
+    expect(red?.props["data-color"]).toBe("red");
+    expect(StyleSheet.flatten(red?.props.style)).toMatchObject({ backgroundColor: "#fde8e8" });
+    expect(
+      StyleSheet.flatten(within(red as never).getByText("Person 01").props.style),
+    ).toMatchObject({
+      color: "#9b1c1c",
+    });
+    expect(plum?.props["data-color"]).toBe("plum");
+    expect(StyleSheet.flatten(plum?.props.style)).toMatchObject({
+      backgroundColor: lightTheme.colors.muted,
+    });
   });
 
   it("without links a lookup is plain text and a row_link row is not pressable", async () => {

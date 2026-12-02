@@ -36,8 +36,6 @@ export interface LookupValueProps {
 /**
  * The address a lookup value links to: its target collection filtered by the key (`?f=` with
  * `{field: <key field>, op: eq}`), `null` without links or a view of the target.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function lookupHref(
   links: ReturnType<typeof useUdcLinks>,
@@ -55,8 +53,6 @@ export function lookupHref(
 
 /**
  * A `lookup` or `lookup_array` value: labels, chips and links.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function LookupValue({ def, value, field, extras = false, color }: LookupValueProps) {
   const { lookup, keys, row } = useLookupRows(def, value, field);
@@ -111,9 +107,13 @@ function LookupLink({
   const label = lookupLabel(row, lookup);
   const href = lookupHref(links, lookup, keyValue);
   // A chip takes the colour of its row (`lookup.color_field`): a tone draws as that tone's
-  // badge; any other name draws as the default chip.
+  // badge, another name as the theme maps it (`theme.chips`), else as the default chip.
   const named = chip ? lookupColor(row, lookup) : undefined;
-  const fill = chip ? toneFill(theme, isTone(named) ? named : "default") : null;
+  const fill = !chip
+    ? null
+    : isTone(named)
+      ? toneFill(theme, named)
+      : ((named !== undefined ? theme.chips?.[named] : undefined) ?? toneFill(theme, "default"));
   const second = extras ? lookupExtras(row, lookup)?.split("\n").join(" · ") : undefined;
   const text = (
     <Text

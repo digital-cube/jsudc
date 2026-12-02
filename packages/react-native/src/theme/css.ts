@@ -49,8 +49,6 @@ export type UdcThemeColors = Record<UdcColorToken, string>;
 
 /**
  * A native theme: what `tokens.css` says, in values React Native takes.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface UdcTheme {
   /** The dark variant: the status bar, the keyboard and the native pickers follow it. */
@@ -67,6 +65,12 @@ export interface UdcTheme {
   fontSans: string | null;
   /** The monospace family; `null` for the platform's (Menlo on iOS, `monospace` on Android). */
   fontMono: string | null;
+  /**
+   * A lookup chip's colour by name, for the names of `lookup.color_field` outside the palette's
+   * tones (the web's `--udc-chip-bg` / `--udc-chip-fg` on `.udc-lookup-chip[data-color]`). A
+   * name it does not map draws the default chip. One map per theme, so dark has its own.
+   */
+  chips?: Readonly<Record<string, { bg: string; fg: string }>>;
 }
 
 /** `surface-raised` → `surfaceRaised`, `chart-7` → `chart7`. */

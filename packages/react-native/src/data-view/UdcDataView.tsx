@@ -1,7 +1,7 @@
 // `UdcDataView` on React Native (spec 2026-11-30 §5.1, §7.5, §8.1): the web's data view drawn with
 // native parts over the same model (`useDataViewModel` of `@jsudc/react/headless`). Top to
-// bottom: the header (title, description, the "⋯" menu with the paging mode and Clear filters),
-// the renderer tabs, the search, the chips row (the applied quick filters, "Filters", the sort
+// bottom: the header (title, description, the "⋯" menu with the paging mode, Clear filters, Doc,
+// Source and Fields as they apply), the renderer tabs, the search, the chips row (the applied quick filters, "Filters", the sort
 // chip), the renderer, and the footer (the count; the pager in `pages` mode).
 //
 // The header carries the live dot (the change feed's state), the chips row the freshness pill of
@@ -106,8 +106,6 @@ export type UdcInitialParams = string | Record<string, string>;
 /**
  * `UdcDataView`'s props: the web's, with native types, plus `defaultRenderer` and
  * `initialParams`.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   /** The renderers this view draws its tabs with; the provider's registry when absent. */
@@ -155,8 +153,6 @@ function withDefaultTab(inner: UrlStateAdapter, tab: string): UrlStateAdapter {
 /**
  * One collection on a phone: tabs, search, quick filters, sort, paging and count over the
  * active renderer.
- *
- * @experimental may change until `@jsudc/react-native` ships.
  */
 export function UdcDataView(props: UdcDataViewProps) {
   const { collection, urlState, urlPrefix, defaultRenderer, initialParams } = props;

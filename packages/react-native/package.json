@@ -1,9 +1,9 @@
 {
   "name": "@jsudc/react-native",
   "version": "0.11.0",
-  "private": true,
+  "private": false,
   "type": "module",
-  "description": "React Native components for UDC collections: the provider, theme, i18n and native kit the renderers stand on, over the same headless layer as @jsudc/react.",
+  "description": "React Native components for UDC collections: the data view, its table, cards, kanban, calendar, tree, map (MapLibre) and chart renderers (one subpath each), the record sheet, the schema editor, expo-router links, theme, i18n and a native kit, over the same headless layer as @jsudc/react.",
   "keywords": [
     "udc",
     "jsudc",
@@ -72,6 +72,10 @@
       "types": "./dist/expo-router/index.d.ts",
       "default": "./dist/expo-router/index.js"
     },
+    "./all": {
+      "types": "./dist/all/index.d.ts",
+      "default": "./dist/all/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -79,6 +83,9 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",

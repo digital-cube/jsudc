@@ -81,6 +81,15 @@ describe("the package's imports", () => {
     expect(named.filter((s) => s.startsWith("@jsudc/react"))).toEqual(["@jsudc/react/headless"]);
   });
 
+  it("of /all (every renderer subpath) name no web peer and no navigation library either", () => {
+    const all = walk(resolve(SRC, "all/index.ts"), resolveTs);
+    const bad = [...all.bare.keys()].filter(
+      (s) => WEB_ONLY.test(s) || s.endsWith(".css") || /expo-router|@react-navigation/.test(s),
+    );
+    expect(bad).toEqual([]);
+    expect([...all.bare.keys()]).toContain("@maplibre/maplibre-react-native");
+  });
+
   it("do not touch window, document or localStorage", () => {
     const hits: string[] = [];
     for (const file of files) {
