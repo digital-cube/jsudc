@@ -32,7 +32,7 @@ tags: [mail, selection]
     visible: { id: row-menu }
     timeout: 10000
 - assertNotVisible: { id: selection-header }
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: row-menu }
     timeout: 10000
@@ -70,7 +70,7 @@ tags: [mail, selection]
 - assertNotVisible: { id: card-title, text: "${output.s3}" }
 
 # Select all that match in the Archive (no total): no number; Mark unread goes by filter.
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: mail-folder-archive }
 - extendedWaitUntil:
     visible: { id: card }
@@ -94,7 +94,7 @@ tags: [mail, selection]
     env: { STEP: archive-unread, MIN: "63" }
 
 # Move to…: the typed host action from the message; its own folder is not offered.
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: mail-folder-inbox }
 - runScript:
     file: scripts/mailbox.js
@@ -107,6 +107,8 @@ tags: [mail, selection]
     direction: DOWN
     visibilityPercentage: 100
     centerElement: true
+# The list settled first: on iOS a tap while it still glides only stops it.
+- waitForAnimationToEnd
 - tapOn: { id: card-title, text: "${output.s1}" }
 - extendedWaitUntil:
     visible: { id: mail-folder-name, text: "Inbox" }
@@ -124,7 +126,7 @@ tags: [mail, selection]
 - runScript:
     file: scripts/mailbox.js
     env: { STEP: in-folder, IDS: "${output.id1}", NAME: Projects }
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: card-title, text: "${output.s1}" }
     timeout: 20000
@@ -160,7 +162,7 @@ tags: [mail, selection]
     env: { STEP: search }
 - tapOn: { id: search-input }
 - inputText: invoices
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.searchFirst}" }
     timeout: 30000
@@ -168,7 +170,7 @@ tags: [mail, selection]
 - takeScreenshot: mail-search
 
 # The long folder: 5,000 newsletters, newest first, scrolled to the oldest.
-- back
+- runFlow: common/back.yaml
 - runScript:
     file: scripts/mailbox.js
     env: { STEP: newsletters }

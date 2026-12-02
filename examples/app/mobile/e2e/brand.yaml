@@ -26,7 +26,7 @@ tags: [brand, examples]
 - takeScreenshot: companies-default-table
 
 # Acme from Settings: the table repaints.
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: tab-settings }
 - assertVisible: { id: brand-default, selected: true }
 - tapOn: { id: brand-acme }
@@ -53,7 +53,7 @@ tags: [brand, examples]
 - takeScreenshot: companies-acme-after-restart
 
 # Default puts it back.
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: tab-settings }
 - tapOn: { id: brand-default }
 - assertVisible: { id: brand-default, selected: true }
@@ -81,7 +81,7 @@ tags: [brand, examples]
     visible: { id: row-count }
     timeout: 30000
 - takeScreenshot: companies-acme
-- back
+- runFlow: common/back.yaml
 - scrollUntilVisible:
     element: { id: examples-link-mail }
     direction: DOWN
@@ -106,8 +106,8 @@ tags: [brand, examples]
 - extendedWaitUntil:
     visible: { id: collection-companies }
     timeout: 30000
-- back
-- back
+- runFlow: common/back.yaml
+- runFlow: common/back.yaml
 - tapOn: { id: tab-settings }
 - assertVisible: { id: brand-default, selected: true }
 
@@ -116,7 +116,7 @@ tags: [brand, examples]
 - extendedWaitUntil:
     visible: { id: collection-companies }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: tab-settings }
 - assertVisible: { id: brand-acme, selected: true }
 - tapOn: { id: brand-default }

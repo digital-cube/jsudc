@@ -1,0 +1,13 @@
+# Android's back. iOS has no back button: the control that closes what Android's back would close
+# is tapped instead (back-ios.yaml). Flows say `runFlow: common/back.yaml` where they mean "back".
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    file: back-ios.yaml

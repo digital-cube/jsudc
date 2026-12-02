@@ -40,7 +40,7 @@ tags: [tree]
     env: { STEP: comments-search, TERM: Beograd }
 - tapOn: { id: search-input }
 - inputText: "Beograd"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible:
       id: tree-summary
@@ -54,7 +54,7 @@ tags: [tree]
 - takeScreenshot: tree-comments-search
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible:
       id: tree-summary
@@ -73,9 +73,9 @@ tags: [tree]
     element: { id: "tree-node:${output.parentId}" }
     direction: DOWN
     centerElement: true
-- tapOn:
-    id: tree-menu
-    childOf: { id: "tree-node:${output.parentId}" }
+- runFlow:
+    file: common/tree-menu.yaml
+    env: { ID: "${output.parentId}", NAME: "${output.parentBody}" }
 - tapOn: { id: tree-node-menu-reply }
 - tapOn: { id: tree-reply-input }
 - inputText: "Odgovor sa telefona"

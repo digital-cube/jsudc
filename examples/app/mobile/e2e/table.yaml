@@ -65,9 +65,21 @@ tags: [data-view, table]
     env: { COLLECTION: companies, FIELD: employees }
 # Two slow drags (no fling) of 280 dp each bring employees into the strip right of the pinned
 # pair (Pixel 7, 411 dp: the pinned columns take 246 dp). Maestro cannot tell a header under the
-# pinned group from one beside it, so the column is placed rather than searched for.
-- swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
-- swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+# pinned group from one beside it, so the column is placed rather than searched for. Maestro's
+# coordinates are pixels on Android and points on iOS (iPhone 17 Pro, 402 pt): the same 280 dp
+# drags, started inside the scrolling strip.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+      - swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe: { start: "330, 571", end: "50, 571", duration: 2000 }
+      - swipe: { start: "330, 571", end: "50, 571", duration: 2000 }
 - assertVisible: { id: sort-employees }
 - tapOn: { id: sort-employees }
 - extendedWaitUntil:
@@ -95,7 +107,7 @@ tags: [data-view, table]
       FILTER: '{"or":[{"field":"name","op":"contains","value":"Beograd","case_insensitive":true},{"field":"pib","op":"contains","value":"Beograd","case_insensitive":true},{"field":"mb","op":"contains","value":"Beograd","case_insensitive":true},{"field":"city","op":"contains","value":"Beograd","case_insensitive":true}]}'
 - tapOn: { id: search-input }
 - inputText: "Beograd"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "Showing ${output.shown} of ${output.total}"
     timeout: 15000
@@ -108,7 +120,7 @@ tags: [data-view, table]
 - assertVisible: { id: search-input, text: "Beograd" }
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "Showing 50 of 200"
     timeout: 15000
@@ -191,7 +203,7 @@ tags: [data-view, table]
 - extendedWaitUntil:
     visible: "Showing 50 of 200"
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 
 # The SR locale changes the headers.
 - runFlow: common/tab-settings.yaml
@@ -206,7 +218,7 @@ tags: [data-view, table]
 - assertVisible: "Prikazano \\d+ od 200"
 - assertVisible: { id: sort-mb, text: "Matični broj" }
 - takeScreenshot: companies-table-sr
-- back
+- runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: locale-en }
 
@@ -289,7 +301,7 @@ tags: [data-view, table]
 - assertNotVisible: { id: th-preview }
 - assertNotVisible: { id: th-body }
 - takeScreenshot: mail-table
-- back
+- runFlow: common/back.yaml
 
 # The 5,000-row Newsletters folder (a link with the folder as the filter), scrolled fast.
 - openLink: "jsudc://udc/mail_messages?tab=table&f=eyJmaWVsZCI6ImZvbGRlcl9uYW1lIiwib3AiOiJlcSIsInZhbHVlIjoiTmV3c2xldHRlcnMifQ"

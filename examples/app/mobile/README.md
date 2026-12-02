@@ -180,6 +180,56 @@ E2E_REINSTALL=1 npm run e2e:mobile                         # reinstall the APK f
 Output in `.thilo/e2e-mobile/`: `report.xml` (JUnit), Maestro's logs, `screenshots/`, and the
 backend's and Metro's logs.
 
+### On iOS (a Mac, the simulator)
+
+`E2E_PLATFORM=ios` (or `-- --ios`) runs the same flows, on the same reseed, fixtures and backend,
+on the iOS simulator; Android stays the default. Set up the Mac first as in *Run on iOS* above
+(Xcode, the iOS 26.4 runtime, a Homebrew Postgres and its databases).
+
+```bash
+E2E_PLATFORM=ios npm run e2e:mobile                              # every flow
+npm run e2e:mobile -- --ios examples/app/mobile/e2e/menu.yaml    # one flow
+E2E_IOS_DEVICE="iPhone 17" npm run e2e:mobile -- --ios           # another simulator (name or UDID)
+E2E_REINSTALL=1 E2E_PLATFORM=ios npm run e2e:mobile              # rebuild and reinstall the app
+```
+
+What changes against Android, all in `scripts/ios.sh` (`udid`, `boot`, `build`, `install`, …):
+the simulator is picked by `E2E_IOS_DEVICE` (default iPhone 17 Pro) on `E2E_IOS_RUNTIME`
+(default iOS 26.4), created if missing and booted with `simctl`; the dev client is built with
+`xcodebuild` into `ios/build/e2e/` when that `.app` is missing (`expo prebuild` first when there
+is no `ios/`; a few minutes) and installed with `simctl install`, kept between runs until
+`E2E_REINSTALL=1`; no `adb reverse` (the simulator shares the Mac's `localhost`); Maestro gets
+`--device <udid>`; the simulator is shut down only if the run booted it (`--keep` leaves it up).
+Maestro needs Java on the Mac (`brew install openjdk@21`, or Xcode's bundled one).
+
+The flows branch only the steps that must differ, with `runFlow` `when: platform`, mostly
+through helpers in `e2e/common/`:
+
+| Helper / step | Android | iOS |
+|---|---|---|
+| `launch.yaml`, `relaunch.yaml` | the dev client's deep link | the same link with `__expo_disable_fab=1` (the dev menu's floating gear covers the header's right corner and takes the taps), then "Open in jsudc?" confirmed (`ios-link-prompt.yaml`) |
+| `dismiss.yaml` | Back closes the dev menu | its ✕ (`xmark`) |
+| `back.yaml` | `back` | iOS has no Back: the control in front that closes it (a sheet's handle `sheet-handle`, the filter builder's Cancel, the Fields screen's ✕, the selection's Done, the header's back button), failing when there is none |
+| `hide-keyboard.yaml` | `hideKeyboard` | Return (Maestro's `hideKeyboard` fails where a list does not dismiss the keyboard on drag); a multi-line field keeps `hideKeyboard` |
+| `assert-checked.yaml` | `checked: true / false` | Maestro reads no checked state: the value React Native gives ("…, checked", "1" for a switch) |
+| `tree-menu.yaml`, tree parts | `childOf: tree-node:<id>` | a node's parts are beside it, not under it: found next to its row (`rightOf` / `leftOf` / `childOf` the row named after the node) |
+| pixel swipes (`table.yaml`, `edit.yaml`) | pixels | points (402 × 874) |
+| dates | "Sep 25, 2026, 6:30 AM" | "Sep 25, 2026 at 6:30 AM": the regexes take both |
+
+Two things hold on iOS that a flow must not rely on: Maestro reports an element the list has
+scrolled under the toolbar, the tab bar or the keyboard as visible (iOS does not clip the
+frames), so a tap there lands on what covers it: scrolls centre their target
+(`centerElement`) or bound it (`below` / `above` a fixed part); and an accessible control is one
+element whose label reads its texts ("Projects, 1"; a card "DS, Dunav Soft Doo, …, CITY, Novi
+Sad, …"), its texts and images not reported apart.
+
+Where it stands (2026-12-02, iPhone 17 Pro, iOS 26.4): 27 of the 33 flows pass. Four stop on
+iOS bugs of the app, the flows left as they are: `edit` (a toast over a sheet is hidden from
+accessibility), `tree-org` (the inline rename field is hidden from accessibility), `flights` (the
+map's 30 s poll does not fire), `schema` (the form's submit stays under the keyboard). Two are
+open on the flows' side: `mailbox-050` (the tap on the Inbox's fourth message, after the scroll,
+does not open it) and `tasks` (the server's first in Doing after "Move to… top").
+
 Maestro: `curl -fsSL https://get.maestro.mobile.dev | bash` (it needs Java: `source
 ~/Android/env.sh` first); the runner looks for `~/.maestro/bin/maestro` (or `MAESTRO_BIN`).
 

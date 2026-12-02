@@ -1,15 +1,26 @@
 #!/usr/bin/env node
 /**
- *   npm run e2e:mobile [-- <flow file or folder>] [-- --keep]
+ *   npm run e2e:mobile [-- <flow file or folder>] [-- --keep] [-- --ios]
  *
  * The phone's end-to-end run, what examples/app/scripts/e2e.mjs does for the web (spec
  * 2026-11-30 §9.5): migrate and reseed the TEST database (SEED_TODAY, default 2026-10-27),
  * start the backend on it with the http_api collections answered from the recorded fixtures
- * (UDC_HTTP_FIXTURES; for quakes the second upstream call fails, see httpFixtures), boot the emulator (scripts/android.sh), install the dev client when it is
- * not installed, `adb reverse` the backend's and Metro's ports, start Metro with
- * EXPO_PUBLIC_UDC_URL pointing at the backend, run the Maestro flows of e2e/, and stop
- * everything it started, whatever happens. The emulator is stopped only when this run booted it
- * (`--keep` leaves it running either way).
+ * (UDC_HTTP_FIXTURES; for quakes the second upstream call fails, see httpFixtures), boot the
+ * phone, install the dev client when it is not installed, start Metro with EXPO_PUBLIC_UDC_URL
+ * pointing at the backend, run the Maestro flows of e2e/ on that phone, and stop everything it
+ * started, whatever happens. The phone is stopped only when this run booted it (`--keep` leaves
+ * it running either way).
+ *
+ * The phone (E2E_PLATFORM, or `--ios`):
+ * - android (the default): the emulator of scripts/android.sh (JSUDC_EMULATOR_PORT); the APK
+ *   built when there is none, installed when the app is not (E2E_REINSTALL=1 reinstalls);
+ *   the backend's and Metro's ports `adb reverse`d onto it.
+ * - ios (a Mac): the simulator of scripts/ios.sh (E2E_IOS_DEVICE, default iPhone 17 Pro on
+ *   iOS 26.4), booted headless; the Debug .app built by xcodebuild when there is none
+ *   (ios/build/e2e/), installed when the app is not (E2E_REINSTALL=1 rebuilds incrementally and
+ *   reinstalls). No forwarding: the simulator shares the Mac's network.
+ * The flows are the same on both; the steps that must differ branch on Maestro's `platform`
+ * (e2e/common/back.yaml, launch.yaml, dismiss.yaml).
  *
  * Output: .thilo/e2e-mobile/ (Maestro's report, logs and every flow's screenshots, the backend's
  * and Metro's logs). Ports: E2E_BACKEND_PORT (5110), E2E_METRO_PORT (8091), so `npm run dev`
@@ -34,6 +45,19 @@ const MOBILE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EXAMPLE = join(MOBILE, "..");
 const REPO = join(EXAMPLE, "..", "..");
 const ANDROID_SH = join(MOBILE, "scripts", "android.sh");
+const IOS_SH = join(MOBILE, "scripts", "ios.sh");
+const APK = join(MOBILE, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+/** Where scripts/ios.sh builds the dev client (its own derived data under the generated ios/). */
+const IOS_APP = join(
+  MOBILE,
+  "ios",
+  "build",
+  "e2e",
+  "Build",
+  "Products",
+  "Debug-iphonesimulator",
+  "jsudc.app",
+);
 const envFile = join(EXAMPLE, "backend", ".env");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -62,11 +86,18 @@ const MAESTRO = process.env.MAESTRO_BIN || join(homedir(), ".maestro", "bin", "m
 
 const argv = process.argv.slice(2);
 const keep = argv.includes("--keep");
+const PLATFORM = argv.includes("--ios") ? "ios" : process.env.E2E_PLATFORM || "android";
+if (!["android", "ios"].includes(PLATFORM)) {
+  console.error(`[e2e:mobile] E2E_PLATFORM is android or ios, not ${PLATFORM}`);
+  process.exit(2);
+}
 const flows = argv.filter((a) => !a.startsWith("--")).map((a) => resolve(a));
 const target = flows.length > 0 ? flows : [join(MOBILE, "e2e")];
 
 const children = [];
 let bootedHere = false;
+/** The phone of the run: the Android emulator or the iOS simulator (`androidDevice`, `iosDevice`). */
+let device = null;
 
 function log(msg) {
   console.log(`\n[e2e:mobile] ${msg}`);
@@ -175,6 +206,60 @@ function emulatorBooted() {
 }
 
 /**
+ * The emulator (scripts/android.sh): the dev client installed when it is not (the APK built when
+ * there is none), and the backend's and Metro's ports `adb reverse`d onto the device.
+ */
+function androidDevice() {
+  return {
+    id: SERIAL,
+    booted: emulatorBooted,
+    boot: () => android("boot"),
+    async install() {
+      const installed = adb("shell", "pm", "list", "packages", "dev.jsudc.mobile").stdout ?? "";
+      if (!installed.includes("dev.jsudc.mobile") || process.env.E2E_REINSTALL === "1") {
+        if (!existsSync(APK)) await android("build");
+        await android("install");
+      }
+    },
+    forward: (...ports) => android("reverse", ...ports.map(String)),
+    stop: () => spawnSync(ANDROID_SH, ["stop"], { stdio: "inherit" }),
+  };
+}
+
+function ios(...args) {
+  return run(IOS_SH, args);
+}
+
+function simctl(...args) {
+  return spawnSync("xcrun", ["simctl", ...args], { encoding: "utf8" });
+}
+
+/**
+ * The simulator (scripts/ios.sh, E2E_IOS_DEVICE): the dev client built when there is no .app
+ * (or E2E_REINSTALL=1, an incremental xcodebuild) and installed when it is not. No forwarding:
+ * the simulator shares the Mac's network, `localhost` on it is the Mac's.
+ */
+function iosDevice() {
+  const udid = spawnSync(IOS_SH, ["udid"], { encoding: "utf8" }).stdout?.trim();
+  if (!udid) throw new Error("no simulator: scripts/ios.sh udid found none");
+  return {
+    id: udid,
+    booted: () => /\(Booted\)/.test(simctl("list", "devices", udid).stdout ?? ""),
+    boot: () => ios("boot"),
+    async install() {
+      const installed = simctl("get_app_container", udid, "dev.jsudc.mobile").status === 0;
+      const rebuild = process.env.E2E_REINSTALL === "1";
+      if (!installed || rebuild) {
+        if (!existsSync(IOS_APP) || rebuild) await ios("build");
+        await ios("install");
+      }
+    },
+    forward: async () => {},
+    stop: () => spawnSync(IOS_SH, ["stop"], { stdio: "inherit" }),
+  };
+}
+
+/**
  * Every flow's `takeScreenshot`, gathered from Maestro's output
  * (`maestro/<run>/<flow>/takeScreenshot/<name>.png`) as `screenshots/<flow>-<name>.png`.
  */
@@ -233,15 +318,12 @@ async function main() {
   });
   await waitFor(`${backendUrl}/healthz`, "backend");
 
-  bootedHere = !emulatorBooted();
-  await android("boot");
-  const installed = adb("shell", "pm", "list", "packages", "dev.jsudc.mobile").stdout ?? "";
-  if (!installed.includes("dev.jsudc.mobile") || process.env.E2E_REINSTALL === "1") {
-    const apk = join(MOBILE, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
-    if (!existsSync(apk)) await android("build");
-    await android("install");
-  }
-  await android("reverse", String(backendPort), String(metroPort));
+  log(`platform ${PLATFORM}`);
+  device = PLATFORM === "ios" ? iosDevice() : androidDevice();
+  bootedHere = !device.booted();
+  await device.boot();
+  await device.install();
+  await device.forward(backendPort, metroPort);
 
   const metroUrl = `http://localhost:${metroPort}`;
   log(`metro on ${metroUrl}, EXPO_PUBLIC_UDC_URL=http://localhost:${backendPort}`);
@@ -260,7 +342,7 @@ async function main() {
       MAESTRO,
       [
         "--device",
-        SERIAL,
+        device.id,
         "test",
         ...target,
         "--format",
@@ -301,6 +383,6 @@ try {
   status = 1;
 } finally {
   stopAll();
-  if (bootedHere && !keep) spawnSync(ANDROID_SH, ["stop"], { stdio: "inherit" });
+  if (device && bootedHere && !keep) device.stop();
 }
 process.exit(status);

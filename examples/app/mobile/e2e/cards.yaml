@@ -48,15 +48,26 @@ tags: [data-view, cards]
       FILTER: '{"or":[{"field":"name","op":"contains","value":"Beograd","case_insensitive":true},{"field":"pib","op":"contains","value":"Beograd","case_insensitive":true},{"field":"mb","op":"contains","value":"Beograd","case_insensitive":true},{"field":"city","op":"contains","value":"Beograd","case_insensitive":true}]}'
 - tapOn: { id: search-input }
 - inputText: "Beograd"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "Showing ${output.shown} of ${output.total}"
     timeout: 15000
-- assertVisible: { text: "Beograd", below: { id: card-avatar } }
+# A card's field values: on Android each is a text of its own; iOS gives Maestro the card as one
+# element, its label reading every field ("NM, Napredak Mlekara Doo, …, CITY, Beograd, …").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: { text: "Beograd", below: { id: card-avatar } }
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: { id: card, text: ".*, Beograd,.*" }
 - takeScreenshot: companies-search
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 
 # Chip active = false: the filter sheet, Any / Yes / No; the count is the server's; no card is active.
 - runScript:
@@ -98,10 +109,10 @@ tags: [data-view, cards]
     direction: DOWN
 - tapOn: { id: chip-min-employees }
 - inputText: "100"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: chip-max-employees }
 - inputText: "200"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: chip-apply }
 - extendedWaitUntil:
     visible: "Showing ${output.shown} of ${output.total}"
@@ -120,7 +131,7 @@ tags: [data-view, cards]
 - tapOn: { id: sort-field-employees }
 - assertVisible: { id: sort-dir-employees-desc }
 - takeScreenshot: sort-sheet
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: sort-sheet }
     timeout: 5000
@@ -151,7 +162,7 @@ tags: [data-view, cards]
     commands:
       - swipe: { start: "50%, 80%", end: "50%, 15%", duration: 150 }
 - assertVisible: "Showing 100 of 200"
-- back
+- runFlow: common/back.yaml
 
 # The locale switch: SR, then German, changes the chrome.
 - runFlow: common/tab-settings.yaml
@@ -164,7 +175,7 @@ tags: [data-view, cards]
     timeout: 15000
 - assertVisible: { id: filters-chip, text: "Filteri" }
 - takeScreenshot: companies-sr
-- back
+- runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: locale-de }
 - runFlow:
@@ -176,11 +187,11 @@ tags: [data-view, cards]
 - assertVisible: { id: filters-chip, text: "Filter" }
 - tapOn: { id: sort-chip }
 - assertVisible: "Sortieren nach"
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: sort-sheet }
     timeout: 5000
-- back
+- runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: locale-en }
 
@@ -197,7 +208,7 @@ tags: [data-view, cards]
     file: common/open-collection.yaml
     env: { GROUP: DATABASE, NAME: companies }
 - takeScreenshot: companies-dark-after-restart
-- back
+- runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: scheme-light }
 
@@ -205,7 +216,20 @@ tags: [data-view, cards]
 - runFlow:
     file: common/open-collection.yaml
     env: { GROUP: INTERNET, NAME: repos }
-- assertVisible: { id: card-image-avatar }
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: { id: card-image-avatar }
+# iOS does not report an image inside a card (the card is one element; its texts and views with
+# an id are, an Image is not): the avatar shows as the initials' absence, the card drawing the
+# image in their place.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: { id: card-title }
+      - assertNotVisible: { id: card-avatar }
 - assertVisible: { id: card-meta-topics }
 - assertVisible: { id: "badge-accent" }
 - takeScreenshot: repos-cards
@@ -231,7 +255,7 @@ tags: [data-view, cards]
 - assertVisible: { id: card-metric-value }
 - assertVisible: { id: card-sparkline }
 - takeScreenshot: flights-cards
-- back
+- runFlow: common/back.yaml
 
 # `/` (the menu's Home) opens the first collection.
 - runScript:

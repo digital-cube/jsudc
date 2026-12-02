@@ -1,0 +1,12 @@
+# iOS may ask before it opens a deep link from outside the app (Open in "jsudc"?): answered.
+appId: dev.jsudc.mobile
+---
+- extendedWaitUntil:
+    visible: 'Open in .*jsudc.*'
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Open in .*jsudc.*'
+    commands:
+      - tapOn: "Open"

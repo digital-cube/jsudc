@@ -33,12 +33,14 @@ tags: [mail]
 - takeScreenshot: mail-messages
 
 # The folders, under the list: the Inbox's unread badge.
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     visible: { id: mail-folder-inbox }
     timeout: 15000
 - assertVisible: { id: mail-folder-unread, childOf: { id: mail-folder-inbox } }
-- assertVisible: "Projects"
+# A folder by its name: the name's text on Android; on iOS the row is one element, its label
+# the name and the unread count ("Projects, 1").
+- assertVisible: "Projects(, .*)?"
 - takeScreenshot: mail-folders
 
 # Each folder filters the list: its own newest message first.
@@ -46,17 +48,17 @@ tags: [mail]
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.sentFirst}" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: mail-folder-custom }
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.customFirst}" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: mail-folder-archive }
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.archiveFirst}" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 
 # Unread only, ANDed into the folder: no read message is left.
 - tapOn: { id: mail-folder-inbox }
@@ -108,16 +110,16 @@ tags: [mail]
 - extendedWaitUntil:
     visible: { id: mail-not-found }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "Welcome to the jsudc mailbox, Marko" }
     timeout: 30000
 - assertNotVisible: { id: card-title, text: "Welcome to the jsudc mailbox, Ana" }
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
-    visible: "Travel"
+    visible: "Travel(, .*)?"
     timeout: 30000
-- assertNotVisible: "Projects"
+- assertNotVisible: "Projects(, .*)?"
 
 # Nobody: the mailbox is signed out (and Settings says so); the other collections still answer.
 - tapOn: { id: tab-settings }
@@ -138,7 +140,7 @@ tags: [mail]
     file: common/open-collection.yaml
     env: { GROUP: DATABASE, NAME: companies }
 - assertVisible: { id: card }
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: tab-settings }
 - tapOn: { id: demo-user-ana }
 - tapOn: { id: tab-mail }

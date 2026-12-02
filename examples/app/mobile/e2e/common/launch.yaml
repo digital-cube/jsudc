@@ -6,8 +6,21 @@ appId: dev.jsudc.mobile
 # launcher before it is ready and is dropped.
 - stopApp
 - clearState
-- openLink:
-    link: "jsudc://expo-development-client/?url=${METRO_URL}&disableOnboarding=1"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink:
+          link: "jsudc://expo-development-client/?url=${METRO_URL}&disableOnboarding=1"
+# iOS: without the dev client's floating button, which sits over the header's right corner (the
+# view menu's "⋯", the selection's "All") and takes their taps; and the system may ask first.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - openLink:
+          link: "jsudc://expo-development-client/?url=${METRO_URL}&disableOnboarding=1&__expo_disable_fab=1"
+      - runFlow: ios-link-prompt.yaml
 - runFlow:
     file: dismiss.yaml
 # On the first launch after a cleared state the dev client opens its menu over the app once the

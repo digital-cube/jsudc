@@ -60,7 +60,7 @@ tags: [lookups, links]
     timeout: 15000
 - assertVisible: "${output.boardName}"
 - takeScreenshot: boards-from-lookup-link
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     visible: { id: collection-tickets }
     timeout: 10000
@@ -92,7 +92,7 @@ tags: [lookups, links]
     timeout: 15000
 - tapOn: { id: chip-search-assignees }
 - inputText: "${output.person1}"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: { id: "chip-option-${output.personId}", text: "${output.person1}" }
     timeout: 15000
@@ -113,7 +113,7 @@ tags: [lookups, links]
 - assertVisible: "${output.person1}"
 - takeScreenshot: tickets-assignee-chip
 - tapOn: { id: chip-assignees-remove }
-- back
+- runFlow: common/back.yaml
 
 # row_link: a tap on a board opens that board's tickets (the boards open on their cards here).
 - openLink: "jsudc://udc/boards"
@@ -155,7 +155,7 @@ tags: [lookups, links]
     timeout: 10000
 - tapOn: { id: editor-assignees-picker-search }
 - inputText: "${output.extraName}"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: { id: "editor-assignees-picker-option-${output.extraId}" }
     timeout: 15000

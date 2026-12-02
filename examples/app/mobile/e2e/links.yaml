@@ -28,12 +28,12 @@ tags: [links]
     visible: { id: "kanban-column:${output.board2First}" }
     timeout: 15000
 - takeScreenshot: link-tickets-kanban
-- back
+- runFlow: common/back.yaml
 - openLink: "jsudc://mail?folder=${output.archiveId}"
 - extendedWaitUntil:
     visible: { id: card-title, index: 0, text: "${output.archiveFirst}" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     visible: { id: mail-folder-archive }
     timeout: 15000
@@ -44,12 +44,12 @@ tags: [links]
 - extendedWaitUntil:
     visible: { id: mail-subject, text: "${output.subject}" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - openLink: "jsudc://examples"
 - extendedWaitUntil:
     visible: { id: examples-kit }
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 - openLink: "jsudc://about"
 - extendedWaitUntil:
     visible: { id: about-lead }

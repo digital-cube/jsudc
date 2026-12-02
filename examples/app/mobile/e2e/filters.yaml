@@ -115,7 +115,7 @@ tags: [data-view, filters]
 - assertVisible: { id: fb-mode-builder, enabled: false }
 - assertVisible: { id: fb-fix-first }
 - takeScreenshot: mail-text-error
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: fb-mode-builder }
 - assertVisible: { id: fb-text }
 - tapOn: { id: fb-cancel }
@@ -132,7 +132,7 @@ tags: [data-view, filters]
 - assertVisible: { id: fb-text, text: "folder_id " }
 - assertVisible: { id: fb-sugg-0 }
 - takeScreenshot: mail-text-suggestions
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: fb-cancel }
 
 # A pill's × removes its member: the "any" group goes, two remain.
@@ -152,4 +152,4 @@ tags: [data-view, filters]
 - extendedWaitUntil:
     visible: { id: filters-chip, text: "Filters · 2" }
     timeout: 15000
-- back
+- runFlow: common/back.yaml

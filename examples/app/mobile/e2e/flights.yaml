@@ -33,7 +33,9 @@ env:
 - extendedWaitUntil:
     visible: "${ONE} on map of ${ONE}"
     timeout: 30000
-- assertVisible: { id: tab-map, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: tab-map, CHECKED: "true" }
 - assertVisible:
     id: map-summary
     text: "${ONE} markers, ${ONE} aeroplanes \\(${ONE} turned\\), 0 trails; zoom 6, region balkans; nothing selected"
@@ -55,7 +57,7 @@ env:
 # One aircraft alone, framed and tapped: its card is its callsign (trimmed), it has a trail.
 - tapOn: { id: search-input }
 - inputText: "${ICAO}"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "1 on map of 1"
     timeout: 15000
@@ -85,7 +87,7 @@ env:
 - assertNotVisible: { id: map-popup }
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "${TWO} on map of ${TWO}"
     timeout: 15000
@@ -103,10 +105,10 @@ env:
     direction: DOWN
 - tapOn: { id: chip-min-baro_alt }
 - inputText: "9000"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: chip-max-baro_alt }
 - inputText: "13000"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: chip-apply }
 - extendedWaitUntil:
     visible: "${CRUISE} on map of ${CRUISE}"

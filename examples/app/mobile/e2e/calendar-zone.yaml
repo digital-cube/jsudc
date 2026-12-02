@@ -23,7 +23,7 @@ tags: [calendar]
     timeout: 10000
 - tapOn: { id: cal-tz-search }
 - inputText: "Belgrade"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "cal-tz-option-Europe/Belgrade" }
 - extendedWaitUntil:
     visible: "Showing ${output.weekCount} of ${output.weekCount}"
@@ -35,7 +35,7 @@ tags: [calendar]
 - tapOn: { id: cal-zone }
 - tapOn: { id: cal-tz-search }
 - inputText: "New York"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "cal-tz-option-America/New_York" }
 - extendedWaitUntil:
     visible: { id: cal-zone-label, text: "New York · UTC−4" }
@@ -69,7 +69,7 @@ tags: [calendar]
 - tapOn: { id: cal-zone }
 - tapOn: { id: cal-tz-search }
 - inputText: "Belgrade"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "cal-tz-option-Europe/Belgrade" }
 - openLink: "jsudc://udc/tickets?tab=calendar&date=2026-10-27&board=${output.boardId}"
 - extendedWaitUntil:

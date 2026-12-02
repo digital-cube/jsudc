@@ -1,11 +1,13 @@
 # The calendar's time grid scrolled up until the event ${output.id} reads TEXT: a drag down inside
 # the grid (Maestro's own scroll swipes at the screen's centre, which is the calendar's toolbar).
+# "Visible" is inside the grid's scroll view: on iOS Maestro also reports an event the grid has scrolled
+# out of view (above its top edge, under the toolbar), and a tap there lands on the toolbar.
 appId: dev.jsudc.mobile
 ---
 - repeat:
     times: 5
     while:
-      notVisible: { id: "cal-event:${output.id}", text: "${TEXT}" }
+      notVisible: { id: "cal-event:${output.id}", text: "${TEXT}", below: { id: cal-scroll } }
     commands:
       - swipe: { start: "50%, 62%", end: "50%, 90%", duration: 600 }
-- assertVisible: { id: "cal-event:${output.id}", text: "${TEXT}" }
+- assertVisible: { id: "cal-event:${output.id}", text: "${TEXT}", below: { id: cal-scroll } }

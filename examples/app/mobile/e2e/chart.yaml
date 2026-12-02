@@ -33,7 +33,7 @@ tags: [chart]
     timeout: 15000
 - tapOn: { id: tz-search }
 - inputText: "Belgrade"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "tz-option-Europe/Belgrade" }
 - assertVisible: { id: tz-current, text: "Europe/Belgrade" }
 
@@ -48,8 +48,12 @@ tags: [chart]
 - extendedWaitUntil:
     visible: "${output.inDay} points in window of ${output.total}"
     timeout: 30000
-- assertVisible: { id: tab-chart, checked: true }
-- assertVisible: { id: chart-win-24h, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: tab-chart, CHECKED: "true" }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: chart-win-24h, CHECKED: "true" }
 - assertVisible:
     id: chart-window-summary
     text: "24h; ts between 2026-10-26T12:00:00.000\\+01:00 and 2026-10-27T12:00:00.000\\+01:00; Europe/Belgrade"
@@ -80,9 +84,13 @@ tags: [chart]
 - assertVisible:
     id: chart-summary
     text: ".*; Memory % on the left axis: hidden; .*"
-- assertVisible: { id: chart-legend-mem, checked: false }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: chart-legend-mem, CHECKED: "false" }
 - tapOn: { id: chart-legend-mem }
-- assertVisible: { id: chart-legend-mem, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: chart-legend-mem, CHECKED: "true" }
 
 # The host = db-1 chip, back on 24h: the read-out at the plot's right edge is db-1's noon sample.
 - tapOn: { id: chart-win-24h }
@@ -131,7 +139,7 @@ tags: [chart]
     timeout: 15000
 - tapOn: { id: tz-search }
 - inputText: "Tokyo"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "tz-option-Asia/Tokyo" }
 - assertVisible: { id: tz-current, text: "Asia/Tokyo" }
 - openLink: "jsudc://udc/metrics"
@@ -143,7 +151,8 @@ tags: [chart]
 - extendedWaitUntil:
     visible:
       id: chart-summary
-      text: ".*; x axis 14:00, 15:00, 16:00, 17:00, 18:00, 19:00, 20:00; .*"
+      # Every hour, or every other on a narrower plot (the iPhone's 402 pt), Tokyo's hours.
+      text: ".*; x axis 14:00, (15:00, )?16:00, (17:00, )?18:00, (19:00, )?20:00; .*"
     timeout: 30000
 - tapOn: { id: chart-win-7d }
 - extendedWaitUntil:
@@ -161,7 +170,9 @@ tags: [chart]
       id: chart-window-summary
       text: "7d; ts between 2026-10-21T00:00:00.000\\+09:00 and 2026-10-27T23:59:59.999\\+09:00; Asia/Tokyo"
     timeout: 60000
-- assertVisible: { id: chart-win-7d, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: chart-win-7d, CHECKED: "true" }
 
 # The table tab shows the same window, and its button drops it.
 - tapOn: { id: chart-win-6h }
@@ -169,7 +180,9 @@ tags: [chart]
 - extendedWaitUntil:
     visible: "Showing .* of ${output.in6h}"
     timeout: 30000
-- assertVisible: { id: chart-win-6h, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: chart-win-6h, CHECKED: "true" }
 - tapOn: { id: chart-win-clear }
 - extendedWaitUntil:
     visible: "Showing .* of ${output.total}"

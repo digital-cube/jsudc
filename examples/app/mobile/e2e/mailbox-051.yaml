@@ -18,7 +18,7 @@ tags: [mail]
     visible: { id: row-count, text: "Showing 50\\+" }
     timeout: 30000
 - assertNotVisible: { id: row-count-pending }
-- back
+- runFlow: common/back.yaml
 - tapOn: { id: mail-folder-custom }
 - extendedWaitUntil:
     visible: { id: row-count, text: "Showing 20" }

@@ -61,6 +61,13 @@ tags: [edit, record]
 - extendedWaitUntil:
     visible: { id: record-sheet }
     timeout: 10000
+# iOS: the sheet opens on the name, the keyboard up: closed first (Return), iOS reporting a field
+# under the keyboard as visible (the tap would land on a key).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 - scrollUntilVisible:
     element: { id: editor-employees }
     direction: DOWN
@@ -71,6 +78,14 @@ tags: [edit, record]
 - extendedWaitUntil:
     notVisible: { id: record-sheet }
     timeout: 15000
+# On the iPhone the columns right of the pinned pair are wider: employees is past the right edge
+# until the strip is dragged as in table.yaml (two drags of 280 pt through the row).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe: { start: "330, 390", end: "50, 390", duration: 2000 }
+      - swipe: { start: "330, 390", end: "50, 390", duration: 2000 }
 - assertVisible: "4,321"
 - runScript:
     file: scripts/edit.js
@@ -125,7 +140,7 @@ tags: [edit, record]
 - extendedWaitUntil:
     visible: { id: collection-tickets }
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     visible: { id: collection-boards }
     timeout: 10000
@@ -160,7 +175,7 @@ tags: [edit, record]
     while:
       notVisible: { id: tab-settings }
     commands:
-      - back
+      - runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: scheme-dark }
 - openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
@@ -183,13 +198,13 @@ tags: [edit, record]
     visible: { id: row-menu }
     timeout: 10000
 - takeScreenshot: row-menu-dark
-- back
+- runFlow: common/back.yaml
 # Back to the tabs (the collection screens sit over them).
 - repeat:
     times: 4
     while:
       notVisible: { id: tab-settings }
     commands:
-      - back
+      - runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: scheme-light }

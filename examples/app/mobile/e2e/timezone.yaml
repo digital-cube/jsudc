@@ -9,7 +9,8 @@ tags: [timezone]
 - runFlow: common/launch.yaml
 - runScript: scripts/appointment.js
 
-# UTC first, so the "before" does not depend on the emulator's zone.
+# UTC first, so the "before" does not depend on the emulator's zone. A date and its time are
+# joined by ", " on Android and by " at " on iOS (Foundation's ICU): both are accepted.
 - runFlow: common/tab-settings.yaml
 - scrollUntilVisible:
     element: { id: tz-trigger }
@@ -22,7 +23,7 @@ tags: [timezone]
 - takeScreenshot: tz-picker
 - tapOn: { id: tz-search }
 - inputText: "UTC"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: tz-option-UTC }
 - assertVisible: { id: tz-current, text: "UTC" }
 
@@ -31,10 +32,10 @@ tags: [timezone]
     visible: "${output.title}"
     timeout: 30000
 - assertVisible:
-    text: ".*, ${output.utc}"
+    text: ".*(,| at) ${output.utc}"
     leftOf: { text: "${output.title}" }
 - takeScreenshot: appointments-utc
-- back
+- runFlow: common/back.yaml
 
 # Asia/Tokyo: the same row, nine hours later.
 - runFlow: common/tab-settings.yaml
@@ -44,7 +45,7 @@ tags: [timezone]
 - tapOn: { id: tz-trigger }
 - tapOn: { id: tz-search }
 - inputText: "Tokyo"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "tz-option-Asia/Tokyo" }
 - assertVisible: { id: tz-current, text: "Asia/Tokyo" }
 - assertVisible: { id: tz-offset, text: "UTC\\+9" }
@@ -54,7 +55,7 @@ tags: [timezone]
     visible: "${output.title}"
     timeout: 30000
 - assertVisible:
-    text: ".*, ${output.tokyo}"
+    text: ".*(,| at) ${output.tokyo}"
     leftOf: { text: "${output.title}" }
 - takeScreenshot: appointments-tokyo
 
@@ -70,6 +71,6 @@ tags: [timezone]
     visible: "${output.title}"
     timeout: 30000
 - assertVisible:
-    text: ".*, ${output.tokyo}"
+    text: ".*(,| at) ${output.tokyo}"
     leftOf: { text: "${output.title}" }
 - takeScreenshot: appointments-tokyo-after-restart

@@ -62,7 +62,7 @@ tags: [map]
 # A marker opens its card: the first Niš company alone (its PIB), framed, tapped at the centre.
 - tapOn: { id: search-input }
 - inputText: "${output.nisPib}"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "1 on map of 1"
     timeout: 15000
@@ -91,7 +91,7 @@ tags: [map]
 - assertVisible: { id: map-summary, text: ".*nothing selected" }
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "${output.nis} on map of ${output.nis}"
     timeout: 15000
@@ -111,14 +111,16 @@ tags: [map]
 - extendedWaitUntil:
     visible: "${output.nis} on map of ${output.nis}"
     timeout: 30000
-- assertVisible: { id: tab-map, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: tab-map, CHECKED: "true" }
 - assertVisible: { id: chip-city }
 - assertVisible: { id: map-summary, text: "${output.nis} markers, .*" }
 
 # Nothing matching: the empty state over the map; its Clear brings every marker back.
 - tapOn: { id: search-input }
 - inputText: "no such company anywhere"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: { id: empty-filtered }
     timeout: 15000

@@ -45,7 +45,7 @@ tags: [settings]
     element: "Spinner · Skeleton"
     direction: DOWN
 - takeScreenshot: gallery-bottom
-- back
+- runFlow: common/back.yaml
 # Back from the gallery, Settings is still scrolled to its bottom (Device); the theme row is
 # above the fold since the Brand and Time zone sections were added.
 - scrollUntilVisible:

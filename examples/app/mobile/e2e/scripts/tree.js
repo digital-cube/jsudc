@@ -45,6 +45,8 @@ if (STEP === "comments") {
   output.open = String(parents.size);
   const parent = seed.find((r) => r.depth === 1);
   output.parentId = parent.__meta.id;
+  // Its row's name on iOS (the label is the body), as a pattern: the body read literally.
+  output.parentBody = String(parent.body).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 } else if (STEP === "comments-search") {
   const seed = all("comments");
   const byId = {};
@@ -96,6 +98,8 @@ if (STEP === "comments") {
   output.departments = String(departments.length);
   output.firstLines = String(1 + departments.length);
   output.companyId = company.__meta.id;
+  // iOS reports a node's parts beside its row, not under it: the flows find them by the names.
+  output.companyName = company.name;
   output.engId = eng.__meta.id;
   output.engCount = String(eng.children_count);
   output.salesId = sales.__meta.id;
@@ -129,6 +133,7 @@ if (STEP === "comments") {
   );
   output.leads = String(leads.length);
   output.firstLead = leads[0].__meta.id;
+  output.firstLeadName = leads[0].name;
 } else if (STEP === "check-drag") {
   const under = (parent) =>
     udc("list", {

@@ -48,7 +48,7 @@ onFlowComplete:
     timeout: 10000
 - tapOn: { id: cal-tz-search }
 - inputText: "Belgrade"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: "cal-tz-option-Europe/Belgrade" }
 - extendedWaitUntil:
     visible: { id: cal-zone-label, text: "Belgrade · UTC\\+1" }
@@ -219,7 +219,7 @@ onFlowComplete:
       START: "2026-10-27T10:00:00+01:00"
       END: "2026-10-27T10:30:00+01:00"
       ROOM: "${output.room}"
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: cal-detail }
     timeout: 5000

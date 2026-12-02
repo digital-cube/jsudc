@@ -1,6 +1,7 @@
 # Browse → COLLECTIONS → ${GROUP} → ${NAME}: the collection screen of NAME, its data view loaded.
 # Groups are opened only when their first entry is not found by scrolling (a group off the screen
-# is not a closed group).
+# is not a closed group). The entry is centred before the tap: on iOS Maestro reads a row the list
+# clips (under the tab bar) as visible, and the tap would land on the tab bar.
 appId: dev.jsudc.mobile
 ---
 # From another collection's screen: back to the tabs first.
@@ -8,7 +9,7 @@ appId: dev.jsudc.mobile
     when:
       visible: { id: data-view }
     commands:
-      - back
+      - runFlow: back.yaml
 - runFlow: tab-browse.yaml
 - scrollUntilVisible:
     element: { id: menu-COLLECTIONS }
@@ -25,6 +26,7 @@ appId: dev.jsudc.mobile
 - scrollUntilVisible:
     element: { id: "nav-${NAME}" }
     direction: DOWN
+    centerElement: true
     timeout: 8000
     optional: true
 - runFlow:
@@ -38,6 +40,7 @@ appId: dev.jsudc.mobile
       - scrollUntilVisible:
           element: { id: "nav-${NAME}" }
           direction: DOWN
+          centerElement: true
 - tapOn: { id: "nav-${NAME}" }
 - extendedWaitUntil:
     visible: { id: "collection-${NAME}" }

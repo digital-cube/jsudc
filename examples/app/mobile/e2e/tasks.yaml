@@ -45,7 +45,7 @@ tags: [kanban, tasks]
 - assertVisible: { id: kanban-bucket-rename }
 - assertNotVisible: { id: kanban-bucket-left }
 - assertNotVisible: { id: kanban-bucket-right }
-- back
+- runFlow: common/back.yaml
 
 # The first To do card to the top of Doing: one write of column_id and position.
 - repeat:

@@ -74,7 +74,7 @@ tags: [browse]
 - extendedWaitUntil:
     visible: { id: row-count }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 - assertVisible: { id: menu-tree }
 
 # Tickets under VIEWS opens the tickets on the kanban tab.
@@ -85,6 +85,7 @@ tags: [browse]
 - scrollUntilVisible:
     element: { id: menu-TICKETS_KANBAN }
     direction: DOWN
+    centerElement: true
 - tapOn: { id: menu-TICKETS_KANBAN, text: "Tickets board" }
 - assertVisible: { id: collection-tickets }
 # The kanban tab, as the menu asks, on its board.
@@ -94,7 +95,7 @@ tags: [browse]
 - extendedWaitUntil:
     visible: { id: "kanban-column:.*" }
     timeout: 30000
-- back
+- runFlow: common/back.yaml
 
 # Switching to SR translates the labels.
 - runFlow: common/tab-settings.yaml
@@ -110,6 +111,7 @@ tags: [browse]
 - scrollUntilVisible:
     element: { id: menu-VIEWS }
     direction: DOWN
+    centerElement: true
 - assertVisible: { id: menu-VIEWS, text: "Prikazi" }
 - scrollUntilVisible:
     element: { id: menu-ABOUT }
@@ -130,6 +132,7 @@ tags: [browse]
 - scrollUntilVisible:
     element: { id: menu-TICKETS_KANBAN }
     direction: DOWN
+    centerElement: true
 - assertVisible: { id: menu-TICKETS_KANBAN }
 - scrollUntilVisible:
     element: { id: nav-quakes }

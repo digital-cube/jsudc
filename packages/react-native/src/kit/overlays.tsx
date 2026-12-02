@@ -108,6 +108,9 @@ export function Sheet({
         >
           <View {...pan.panHandlers}>
             <Pressable
+              // One id for every sheet's close control: on iOS, which has no back button, the
+              // end-to-end flows close the sheet in front by it.
+              testID="sheet-handle"
               accessibilityRole="button"
               accessibilityLabel={t("CLOSE")}
               accessibilityHint={t("DRAG_TO_CLOSE")}

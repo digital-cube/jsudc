@@ -124,7 +124,7 @@ tags: [schema]
     while:
       notVisible: { id: tab-settings }
     commands:
-      - back
+      - runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: locale-sr }
 - openLink: "jsudc://udc/companies?tab=table&q=${output.pib}"
@@ -137,7 +137,7 @@ tags: [schema]
     while:
       notVisible: { id: tab-settings }
     commands:
-      - back
+      - runFlow: common/back.yaml
 - runFlow: common/tab-settings.yaml
 - tapOn: { id: locale-en }
 
@@ -225,4 +225,4 @@ tags: [schema]
     visible: { id: view-menu-clear-filters }
     timeout: 10000
 - assertNotVisible: { id: view-menu-fields }
-- back
+- runFlow: common/back.yaml

@@ -1,0 +1,30 @@
+# ${ID} visible and checked (CHECKED: "true") or not (CHECKED: "false"): a tab, a window preset, a
+# legend entry. Android: Maestro's `checked`. iOS: Maestro reads no checked state there; React
+# Native gives the element a value instead, matched: "radio button, checked" / "…, unchecked"
+# for a radio or checkbox, "1" / "0" for a switch.
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      platform: Android
+      true: ${CHECKED == "true"}
+    commands:
+      - assertVisible: { id: "${ID}", checked: true }
+- runFlow:
+    when:
+      platform: Android
+      true: ${CHECKED == "false"}
+    commands:
+      - assertVisible: { id: "${ID}", checked: false }
+- runFlow:
+    when:
+      platform: iOS
+      true: ${CHECKED == "true"}
+    commands:
+      - assertVisible: { id: "${ID}", text: "(.*, checked|1)" }
+- runFlow:
+    when:
+      platform: iOS
+      true: ${CHECKED == "false"}
+    commands:
+      - assertVisible: { id: "${ID}", text: "(.*, unchecked|0)" }

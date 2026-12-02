@@ -22,7 +22,9 @@ env:
 - extendedWaitUntil:
     visible: "${QUAKES} on map of ${QUAKES}"
     timeout: 30000
-- assertVisible: { id: tab-map, checked: true }
+- runFlow:
+    file: common/assert-checked.yaml
+    env: { ID: tab-map, CHECKED: "true" }
 - assertVisible:
     id: map-summary
     text: "${QUAKES} markers, 0 aeroplanes \\(0 turned\\), 0 trails; sizes 15.3 to 23.3; zoom 2, region world; nothing selected"
@@ -46,7 +48,7 @@ env:
     direction: DOWN
 - tapOn: { id: chip-min-mag }
 - inputText: "6"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - tapOn: { id: chip-apply }
 - extendedWaitUntil:
     visible: "${STRONG} on map of ${STRONG}"

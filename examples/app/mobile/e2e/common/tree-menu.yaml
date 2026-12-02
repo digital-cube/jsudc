@@ -1,0 +1,19 @@
+# The "⋮" of the tree node ${ID}, named ${NAME} (a pattern), tapped. Android: the menu under the
+# node. iOS reports a node's parts beside it, not under it: the "⋮" by its label, which names the
+# node ("Node menu: <name>").
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: tree-menu
+          childOf: { id: "tree-node:${ID}" }
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: tree-menu
+          text: ".*: ${NAME}"

@@ -1,0 +1,17 @@
+# The keyboard closed after typing into a single-line field. Android: Maestro's hideKeyboard. iOS:
+# Maestro's hideKeyboard drags the screen and gives up where the scroll view does not dismiss the
+# keyboard on a drag (the filter builder), so the keyboard's return key is pressed instead: a
+# single-line field blurs on it (and submits: for a search, what its debounce does anyway). Not
+# for a multiline field, where return is a new line.
+appId: dev.jsudc.mobile
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter

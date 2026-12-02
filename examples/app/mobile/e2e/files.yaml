@@ -95,7 +95,7 @@ tags: [files, folders]
     visible: { id: preview-text }
     timeout: 15000
 - assertVisible: "- The filesystem source lists one folder at a time\\."
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: preview-text }
     timeout: 5000
@@ -104,7 +104,7 @@ tags: [files, folders]
     visible: { id: preview-image, text: "logo\\.png, 48 × 48" }
     timeout: 15000
 - takeScreenshot: files-preview-image
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: preview-image }
     timeout: 5000
@@ -145,7 +145,7 @@ tags: [files, folders]
 - assertVisible: { id: "folder-link-\\.\\." }
 - tapOn: { id: search-input }
 - inputText: "sales"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     notVisible: { id: "file-link-data/cities\\.csv" }
     timeout: 15000

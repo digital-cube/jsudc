@@ -1,0 +1,48 @@
+# What Android's back closes, closed on iOS by its own control, the topmost first: a sheet (its
+# handle), the filter builder or the Fields screen (their close buttons), a selection (Done), else
+# the screen (the header's back button). iOS shows only the topmost modal to Maestro, so the first
+# one found is the one in front. Exactly one is tapped: `output.backBy` names it, and each later
+# step runs only while it is unset (after a tap the closing modal may still be found, or already
+# gone and the next one found in its place).
+appId: dev.jsudc.mobile
+---
+- evalScript: ${output.backBy = ''}
+- runFlow:
+    when:
+      visible: { id: sheet-handle }
+    commands:
+      - evalScript: ${output.backBy = 'sheet'}
+      - tapOn: { id: sheet-handle }
+- runFlow:
+    when:
+      true: ${output.backBy == ''}
+      visible: { id: fb-cancel }
+    commands:
+      - evalScript: ${output.backBy = 'filter builder'}
+      - tapOn: { id: fb-cancel }
+- runFlow:
+    when:
+      true: ${output.backBy == ''}
+      visible: { id: fields-close }
+    commands:
+      - evalScript: ${output.backBy = 'fields'}
+      - tapOn: { id: fields-close }
+- runFlow:
+    when:
+      true: ${output.backBy == ''}
+      visible: { id: selection-done }
+    commands:
+      - evalScript: ${output.backBy = 'selection'}
+      - tapOn: { id: selection-done }
+- runFlow:
+    when:
+      true: ${output.backBy == ''}
+      visible: { id: BackButton }
+    commands:
+      - evalScript: ${output.backBy = 'screen'}
+      - tapOn: { id: BackButton }
+- assertTrue:
+    condition: ${output.backBy != ''}
+    label: "back on iOS: nothing to close (no sheet, builder, Fields, selection or back button)"
+- waitForAnimationToEnd:
+    timeout: 2000

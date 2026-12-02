@@ -79,7 +79,7 @@ tags: [kanban]
 - assertVisible: { id: lookup-link, text: "${output.boardName}" }
 - assertNotVisible: { id: "editor-.*" }
 - takeScreenshot: kanban-detail
-- back
+- runFlow: common/back.yaml
 - extendedWaitUntil:
     notVisible: { id: kanban-detail }
     timeout: 5000
@@ -87,14 +87,14 @@ tags: [kanban]
 # Search narrows the cards on the board; the footer counts them against the board's.
 - tapOn: { id: search-input }
 - inputText: "export"
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "Showing 1 of ${output.total}"
     timeout: 15000
 - assertVisible: "Export the current view.*"
 - tapOn: { id: search-input }
 - eraseText: 20
-- hideKeyboard
+- runFlow: common/hide-keyboard.yaml
 - extendedWaitUntil:
     visible: "Showing ${output.total} of ${output.total}"
     timeout: 15000
@@ -108,7 +108,7 @@ tags: [kanban]
 - extendedWaitUntil:
     visible: { id: "kanban-column:${output.board2First}" }
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 - openLink: "jsudc://udc/tickets?board=${output.board3Id}"
 - extendedWaitUntil:
     visible: { id: board-switcher-value, text: "${output.board3Name}" }
@@ -116,7 +116,7 @@ tags: [kanban]
 - extendedWaitUntil:
     visible: { id: "kanban-column:${output.board3First}" }
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 
 # The first Backlog card to the top of In progress with "Move to…"; a restart keeps it there.
 - openLink: "jsudc://udc/tickets"
@@ -159,7 +159,7 @@ tags: [kanban]
       childOf: { id: "kanban-column:In progress" }
       above: { text: "${output.progressFirstTitle}" }
     timeout: 15000
-- back
+- runFlow: common/back.yaml
 
 # No room between the first two In progress cards (100, 101): a move between them reindexes the
 # bucket (100, 200, …), then lands at 150.
@@ -197,10 +197,30 @@ tags: [kanban]
 - inputText: "Maestro quick add"
 - pressKey: Enter
 # The new card is the column's last: scroll the column down to it.
-- scrollUntilVisible:
-    element: { text: "Maestro quick add", childOf: { id: "kanban-column:Review" } }
-    direction: DOWN
-    timeout: 15000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: { text: "Maestro quick add", childOf: { id: "kanban-column:Review" } }
+          direction: DOWN
+          timeout: 15000
+# iOS: drags inside the column (Maestro's own scroll did not move it), the keyboard first down.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - waitForAnimationToEnd
+      - repeat:
+          times: 6
+          while:
+            notVisible:
+              text: "Maestro quick add"
+              childOf: { id: "kanban-column:Review" }
+              above: { id: kanban-add-bottom }
+          commands:
+            - swipe: { start: "30%, 72%", end: "30%, 52%", duration: 800 }
+      - assertVisible: { text: "Maestro quick add", childOf: { id: "kanban-column:Review" } }
 - assertNotVisible: { id: kanban-pending-card }
 - runScript:
     file: scripts/kanban.js
