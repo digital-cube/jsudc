@@ -6,7 +6,7 @@ import { failedStep, matrixMarkdown, parseJunit, readPlatform } from "../scripts
 
 const REPORT = `<?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" tests="3" failures="2">
+  <testsuite name="Test Suite" tests="4" failures="3">
     <testcase id="smoke" name="smoke" classname="smoke" status="SUCCESS">
       <properties><property name="tags" value="device"/></properties>
     </testcase>
@@ -15,6 +15,11 @@ const REPORT = `<?xml version='1.0' encoding='UTF-8'?>
     </testcase>
     <testcase id="tasks" name="tasks" classname="tasks" status="ERROR">
       <failure>Unknown error</failure>
+    </testcase>
+    <testcase id="mailbox-050" name="mailbox-050" classname="mailbox-050" status="ERROR">
+      <failure>maestro.android.DeviceServerDiedException: Device server died
+	at maestro.android.AndroidDeviceConnection.onGrpcDeath(AndroidDeviceConnection.kt:319)
+	at maestro.android.AndroidDeviceConnection.mapTransport(AndroidDeviceConnection.kt:306)</failure>
     </testcase>
   </testsuite>
 </testsuites>`;
@@ -45,6 +50,11 @@ describe("the e2e matrix", () => {
       { name: "smoke", ok: true, failure: null },
       { name: "edit", ok: false, failure: EDIT_MESSAGE },
       { name: "tasks", ok: false, failure: "Unknown error" },
+      {
+        name: "mailbox-050",
+        ok: false,
+        failure: "maestro.android.DeviceServerDiedException: Device server died",
+      },
     ]);
   });
 
@@ -73,7 +83,7 @@ describe("the e2e matrix", () => {
       ["smoke", "edit", "tasks", "schema"],
       out,
     );
-    expect(md).toContain("- **iOS**: 1/3 passed");
+    expect(md).toContain("- **iOS**: 1/4 passed\n");
     expect(md).toContain("- **Android**: not run — the build failed");
     expect(md).toContain("| flow | iOS | Android |");
     expect(md).toContain("| smoke | ✅ | — not run |");

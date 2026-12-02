@@ -36,7 +36,15 @@ export function parseJunit(xml) {
     flows.push({
       name: attrs.name ?? attrs.id,
       ok,
-      failure: ok ? null : unescapeXml(fail?.[2]?.trim() || attrs.status || "failed"),
+      // The message, not a stack trace under it (Maestro puts one in for a driver error).
+      failure: ok
+        ? null
+        : unescapeXml(fail?.[2] ?? "")
+            .trim()
+            .split("\n")[0]
+            ?.trim() ||
+          attrs.status ||
+          "failed",
     });
   }
   return flows;
@@ -75,7 +83,8 @@ function flowDir(maestroDir, flow) {
 /**
  * One platform's results: `{ ran, note, flows: Map<name, { ok, text, screenshot }> }`, read from
  * `<out>/report.xml` and `<out>/maestro/`. `ran` is false when the run made no report (it failed
- * before Maestro); `note` then says why, from `error` when the caller has it.
+ * before Maestro); `note` then says why, from `error` when the caller has it. With a report the
+ * rows say what failed, and there is no note.
  * @param {string} out
  * @param {string | null} [error]
  */
@@ -106,7 +115,7 @@ export function readPlatform(out, error = null) {
       screenshot: step?.screenshot && dir ? join(dir, step.screenshot) : null,
     });
   }
-  return { ran: true, note: error, flows };
+  return { ran: true, note: null, flows };
 }
 
 function cell(s) {
