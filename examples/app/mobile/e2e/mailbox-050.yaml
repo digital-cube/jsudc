@@ -102,14 +102,28 @@ tags: [mail, selection]
 - extendedWaitUntil:
     visible: { id: card }
     timeout: 30000
-- scrollUntilVisible:
-    element: { id: card-title, text: "${output.s1}" }
-    direction: DOWN
-    visibilityPercentage: 100
-    centerElement: true
-# The list settled first: on iOS a tap while it still glides only stops it.
-- waitForAnimationToEnd
-- tapOn: { id: card-title, text: "${output.s1}" }
+# The card is tapped inside the list: below the chips, above the footer. The toolbar, the search
+# and the chips stay put over the list, and on iOS a card the list clips (under the footer, or
+# scrolled up under the toolbar) is still in the accessibility tree at its place on the screen, so
+# "visible" alone takes it there and the tap lands on the toolbar (TCKHEPJK3Q). Short, slow swipes
+# inside the list (no fling, as a centring swipe makes on iOS: it threw the card past the chips),
+# until the card is in it.
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: card-title
+        text: "${output.s1}"
+        below: { id: chips-row }
+        above: { id: data-view-footer }
+    commands:
+      - swipe: { start: "50%, 75%", end: "50%, 55%", duration: 1500 }
+      - waitForAnimationToEnd
+- tapOn:
+    id: card-title
+    text: "${output.s1}"
+    below: { id: chips-row }
+    above: { id: data-view-footer }
 - extendedWaitUntil:
     visible: { id: mail-folder-name, text: "Inbox" }
     timeout: 30000
@@ -188,5 +202,7 @@ tags: [mail, selection]
           end: 50%, 15%
           duration: 120
 - assertVisible: { id: card-title, text: "${output.last}" }
-- assertVisible: { id: row-count, text: "Showing 5000" }
+# Exactly 5,000, as the app's Intl.NumberFormat writes it: "5,000" on iOS (and on the web), "5000"
+# where the platform's Intl does not group a four-digit number.
+- assertVisible: { id: row-count, text: "Showing 5,?000" }
 - takeScreenshot: mail-long-folder-end
