@@ -1,13 +1,16 @@
 name: Publish
 
-# A pushed tag v* publishes @jsudc/core, @jsudc/server and @jsudc/react at that version to
-# npmjs.org, with provenance. npm trusts this workflow through OIDC (trusted publishing,
+# A pushed tag v* publishes @jsudc/core, @jsudc/server, @jsudc/react and @jsudc/react-native
+# at that version to npmjs.org, with provenance. npm trusts this workflow through OIDC (trusted publishing,
 # configured on each package's npm settings page for digital-cube/jsudc and exactly this
 # file name, publish.yml), so there is no NPM_TOKEN secret: the id-token permission is the
 # credential.
 #
 # Tag main AFTER the release is merged: the tag must point at a commit of main, and the
-# three package.json files must name the tag's version.
+# four package.json files must name the tag's version. Trusted publishing cannot create a
+# package, so a new package's first version goes out by hand before the tag (docs/RELEASING.md,
+# "A new package"); this workflow refuses to start publishing while one of the four is unknown
+# to npm.
 on:
   push:
     tags: ["v*"]
@@ -23,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    name: check, build, test, publish core, server, react
+    name: check, build, test, publish core, server, react, react-native
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -63,12 +66,12 @@ jobs:
       - run: npm --version
 
       # Before anything is built, and long before anything is published.
-      - name: The tag names the version of all three packages
+      - name: The tag names the version of all four packages
         run: |
           node -e '
             const tag = process.env.GITHUB_REF_NAME;
             const bad = [];
-            for (const p of ["core", "server", "react"]) {
+            for (const p of ["core", "server", "react", "react-native"]) {
               const { name, version } = require(`./packages/${p}/package.json`);
               console.log(`${name} ${version}`);
               if (`v${version}` !== tag) bad.push(`${name} is ${version}`);
@@ -84,11 +87,16 @@ jobs:
             const version = require("./packages/core/package.json").version;
             const want = `^${version}`;
             const bad = [];
-            for (const p of ["server", "react"]) {
+            // @jsudc/core in server, react and react-native; @jsudc/react in react-native.
+            const internal = { server: ["@jsudc/core"], react: ["@jsudc/core"], "react-native": ["@jsudc/core", "@jsudc/react"] };
+            for (const [p, deps] of Object.entries(internal)) {
               const pkg = require(`./packages/${p}/package.json`);
-              for (const field of ["dependencies", "peerDependencies", "devDependencies"]) {
-                const range = pkg[field]?.["@jsudc/core"];
-                if (range !== undefined && range !== want) bad.push(`${pkg.name} ${field} @jsudc/core ${range}`);
+              if (pkg.private) bad.push(`${pkg.name} is private`);
+              for (const dep of deps) {
+                for (const field of ["dependencies", "peerDependencies", "devDependencies"]) {
+                  const range = pkg[field]?.[dep];
+                  if (range !== undefined && range !== want) bad.push(`${pkg.name} ${field} ${dep} ${range}`);
+                }
               }
             }
             if (bad.length) {
@@ -103,6 +111,19 @@ jobs:
             echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on main. Merge the release first, then tag main."
             exit 1
           }
+      # Trusted publishing (OIDC) can publish a new version of a package, not create one: a
+      # package npm does not know would fail half-way, after the others are out.
+      - name: Every package exists on npm
+        run: |
+          missing=""
+          for p in core server react react-native; do
+            name=$(node -p "require('./packages/$p/package.json').name")
+            npm view "$name" name >/dev/null 2>&1 || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::not on npm yet:$missing. Publish its first version by hand (docs/RELEASING.md, \"A new package\"), add its trusted publisher, then re-run this job."
+            exit 1
+          fi
 
       # `npm ci` also runs the root `prepare`, which builds the three packages' dist.
       - run: npm ci
@@ -111,21 +132,23 @@ jobs:
         run: npm test -w @jsudc/server
         env:
           TEST_DATABASE_URL: ${{ env.SERVER_TEST_DATABASE_URL }}
-      - name: Test core, react, the example's backend and frontend
+      - name: Test core, react, react-native, the example's backend and frontend
         run: >-
           npm test
           -w @jsudc/core
           -w @jsudc/react
+          -w @jsudc/react-native
           -w @jsudc/backend
           -w @jsudc/frontend
       - run: npm run check:types -w @jsudc/react
 
-      # Core first: server and react peer-depend on it. A version that is already on npm
-      # is skipped, so a rerun after a partial failure (core out, server not) publishes
-      # only the rest. Rerun the same run; do not move the tag or bump the version.
-      - name: Publish core, server, react
+      # Core first: server and react peer-depend on it, react-native on both. A version that
+      # is already on npm is skipped, so a rerun after a partial failure (core out, server
+      # not) publishes only the rest. Rerun the same run; do not move the tag or bump the
+      # version.
+      - name: Publish core, server, react, react-native
         run: |
-          for p in core server react; do
+          for p in core server react react-native; do
             name=$(node -p "require('./packages/$p/package.json').name")
             version=$(node -p "require('./packages/$p/package.json').version")
             # Empty for a version npm does not have (an unknown package exits non-zero).

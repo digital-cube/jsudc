@@ -75,8 +75,7 @@ jobs:
           -w @jsudc/frontend
       # The published .d.ts of @jsudc/react as a host sees them (NodeNext and Bundler).
       - run: npm run check:types -w @jsudc/react
-      # What each tarball would hold: dist, README and LICENSE (react-native is private until
-      # its release, but packs the same way).
+      # What each tarball would hold: dist, README and LICENSE.
       - run: npm pack --dry-run -w @jsudc/core -w @jsudc/server -w @jsudc/react -w @jsudc/react-native
 
   server-c-utf8:
