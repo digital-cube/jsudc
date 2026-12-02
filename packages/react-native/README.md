@@ -1,138 +1,248 @@
 # @jsudc/react-native
 
-React Native components for [UDC](https://github.com/digital-cube/jsudc) collections: the same
-`view.yaml`, drawn with native components, over the same headless layer as
-[`@jsudc/react`](../react/README.md) (queries, filters, URL-state codecs, models, drop planners and
-action plans all come from `@jsudc/react/headless`).
+[![npm](https://img.shields.io/npm/v/@jsudc/react-native)](https://www.npmjs.com/package/@jsudc/react-native)
 
-> **Status: in development, not published.** The package is `private: true` until the release
-> that ships it, and everything in it is **experimental**: it may change until then. What exists
-> today: the provider, storage, theme, i18n, the native kit, icons, the renderer registry,
-> `CellValue`, the data view and the cards renderer. The other renderers arrive one by one; the
-> [parity table](#parity-with-jsudcreact) says where each feature stands.
+React Native components for UDC (Universal Data Collection) collections: the same `view.yaml`
+that [`@jsudc/react`](https://github.com/digital-cube/jsudc/tree/main/packages/react) draws in a
+browser, drawn with native components on a phone. Give it a collection name and `<UdcDataView>`
+asks a UDC server what the collection is (`describe`) and draws it: search, quick filters and a
+filter builder, sorting, paging, and one tab per renderer the view declares — **table**,
+**cards**, **kanban**, **calendar**, **tree**, **map** (MapLibre) and **chart** — with a record
+sheet that edits a row, selection and bulk actions, row actions on a swipe, drag and drop with a
+no-drag path beside every drag, and a Fields screen that edits the schema at runtime.
 
-It reaches `@jsudc/react` only through `@jsudc/react/headless` and `@jsudc/react/i18n`, and never
-imports `react-dom`, `window`, `document` or `localStorage` (a test walks its imports).
+It stands on the same headless layer as the web package: queries, filters, URL-state codecs,
+every renderer's model, the drop planners and the action plans all come from
+`@jsudc/react/headless`, so a view behaves on a phone as it does on the web, feature for feature
+([the parity table](#parity-with-jsudcreact) says where and how a phone differs). It reaches
+`@jsudc/react` only through `@jsudc/react/headless` and `@jsudc/react/i18n`, and never imports
+`react-dom`, `window`, `document` or `localStorage` (a test walks its imports).
+
+What is in the package:
+
+- **`UdcProvider`** (the client, the query client, the storage, the theme, i18n, the kit, the
+  change feed and the links in one provider) and **`createNativeUdcClient`** (a `UdcClient` whose
+  `fetch` streams, so live updates work);
+- **`UdcDataView`** and **`createRendererRegistry`**; each renderer is a subpath of its own
+  (`@jsudc/react-native/table`, `/cards`, `/kanban`, `/calendar`, `/tree`, `/map`, `/chart`), so
+  an app bundles, and installs the peers of, only the renderers it registers; `/all` has them all;
+- the **record sheet** (`RecordSheet`, `RecordFields`, `FieldEditor`, `LookupPicker`), the
+  **filter builder** (`FilterBuilderScreen`, `FilterPills`), `CellValue`, and the
+  **schema editor** (`@jsudc/react-native/schema-editor`);
+- **`@jsudc/react-native/expo-router`**: links between collections as router pushes, and a
+  screen's view state in its route parameters (deep links);
+- a **theme** generated from the web's design tokens (light and dark), `themesFromCss` for a
+  brand written as CSS, and a **native kit** (`Button`, `Sheet`, `Menu`, `Picker`, `DatePicker`,
+  `Toaster`, …) that every component draws with and a host may replace.
 
 ## Install
 
-In an Expo app (SDK 58, React Native 0.88, React 19.3; a development build, not Expo Go, once a
-renderer needs native code):
+In an Expo app (SDK 58, React Native 0.88, React 19.3). The map is a native module, so an app
+that registers it needs a development build, not Expo Go.
 
 ```sh
-npm install @jsudc/react-native @jsudc/react @jsudc/core @tanstack/react-query \
+npx expo install @jsudc/react-native @jsudc/react @jsudc/core @tanstack/react-query \
   react-native-svg lucide-react-native react-native-gesture-handler react-native-reanimated \
   @react-native-async-storage/async-storage
-# optional: the network state, the date picker, the slider
+# optional: the network state, the date picker, the slider, the safe areas
 npx expo install @react-native-community/netinfo @react-native-community/datetimepicker \
-  @react-native-community/slider
+  @react-native-community/slider react-native-safe-area-context
 # the table (@jsudc/react-native/table)
 npx expo install @shopify/flash-list
-# the chart (@jsudc/react-native/chart) needs nothing more: react-native-svg is a peer of the root
 # the map (@jsudc/react-native/map): a native module, so a development build
 npx expo install @maplibre/maplibre-react-native
+# links and deep links (@jsudc/react-native/expo-router)
+npx expo install expo-router
 ```
 
 | Peer | Why |
 |---|---|
-| `react`, `react-native`, `@jsudc/core`, `@jsudc/react`, `@tanstack/react-query` | the runtime and the shared layer |
-| `react-native-svg`, `lucide-react-native` | icons (views name `lucide:<name>`) |
-| `react-native-gesture-handler`, `react-native-reanimated` | row swipes, sheets and drags (the renderers) |
+| `react`, `react-native`, `@jsudc/core`, `@jsudc/react`, `@tanstack/react-query` | the runtime and the shared layer (`@jsudc/react` is reached only through `/headless` and `/i18n`: no DOM, no Radix) |
+| `react-native-svg`, `lucide-react-native` | icons (views name `lucide:<name>`), the sparkline, the chart |
+| `react-native-gesture-handler`, `react-native-reanimated` | row swipes, sheets and drags (wrap the app in `GestureHandlerRootView`) |
+| `@react-native-async-storage/async-storage` | the preferences, hydrated before the first render |
 | `@shopify/flash-list` (optional) | the table's rows (`@jsudc/react-native/table` imports it) |
 | `@maplibre/maplibre-react-native` (optional) | the map (`@jsudc/react-native/map` imports it; add `"@maplibre/maplibre-react-native"` to the app's Expo `plugins` and rebuild the development build) |
-| `@react-native-async-storage/async-storage` | the preferences, hydrated before the first render |
 | `expo` (optional) | `expo/fetch`, a `fetch` whose body streams: the live change feed |
+| `expo-router` (optional) | `@jsudc/react-native/expo-router` only |
 | `@react-native-community/netinfo` (optional) | TanStack Query's online state |
 | `@react-native-community/datetimepicker`, `@react-native-community/slider` (optional) | the kit's `DatePicker` and `Slider`; without them a typed date and a − / + stepper |
+| `react-native-safe-area-context` (optional) | the filter builder and the Fields screen keep clear of the status and gesture bars when the app has a `SafeAreaProvider` |
 
-Bare React Native without Expo modules needs polyfills for `TextEncoder` / `TextDecoder`
-(with `fatal`), `btoa` / `atob` and a mutable `URLSearchParams`; nothing tests that setup.
+A subpath whose peer is missing fails at its import and nowhere else.
 
-## Use
+## Quick start
 
 ```tsx
-import { QueryClient } from "@tanstack/react-query";
+// app/_layout.tsx
 import { createNativeUdcClient, createRendererRegistry, UdcProvider } from "@jsudc/react-native";
 import { cardsRenderer } from "@jsudc/react-native/cards";
+import { createExpoRouterLinks } from "@jsudc/react-native/expo-router";
 import { tableRenderer } from "@jsudc/react-native/table";
+import { createUdcQueryClient } from "@jsudc/react/headless";
+import { Stack } from "expo-router";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 const client = createNativeUdcClient({ httpUrl: "https://api.example.com" });
-const queryClient = new QueryClient();
-const renderers = createRendererRegistry(tableRenderer, cardsRenderer /* , … as they ship */);
+const queryClient = createUdcQueryClient();
+const renderers = createRendererRegistry(tableRenderer, cardsRenderer);
 
-export default function App() {
+export default function RootLayout() {
   return (
-    <UdcProvider client={client} queryClient={queryClient} renderers={renderers} changes>
-      {/* screens */}
-    </UdcProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <UdcProvider
+        client={client}
+        queryClient={queryClient}
+        renderers={renderers}
+        links={createExpoRouterLinks()}
+        changes
+      >
+        <Stack />
+      </UdcProvider>
+    </GestureHandlerRootView>
   );
 }
 ```
+
+```tsx
+// app/udc/[collection].tsx
+import { UdcDataView } from "@jsudc/react-native";
+import { UdcExpoRouterUrlState } from "@jsudc/react-native/expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { useWindowDimensions } from "react-native";
+
+export default function CollectionScreen() {
+  const { collection } = useLocalSearchParams<{ collection: string }>();
+  const { width } = useWindowDimensions();
+  return (
+    <UdcExpoRouterUrlState exclude={["collection"]}>
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        defaultRenderer={width < 600 ? "cards" : undefined}
+      />
+    </UdcExpoRouterUrlState>
+  );
+}
+```
+
+The host code reads like the web's: the same provider props, the same `UdcDataView` props, the
+same `view.yaml` on the server. The [mobile example](https://github.com/digital-cube/jsudc/tree/main/examples/app/mobile)
+is a whole Expo app over the backend of the live example, every renderer in it.
+
+## The provider
 
 `UdcProvider` takes the web provider's props (`client`, `renderers`, `kit`, `links`, `cells`,
 `icons`, `actions`, `changes`) with native types, and:
 
 | Prop | |
 |---|---|
-| `storage` | Default `createAsyncStorageUdcStorage()`: every `udc*` key read into memory once, writes going through. The provider renders `fallback` until that read resolves, then calls `setUdcStorage`. Any synchronous `{ get, set }` (MMKV) is used as it is. |
-| `theme` | One theme, or `{ light, dark }`. Default: the package's pair, generated from `@jsudc/react/tokens.css`. |
+| `storage` | Default `createAsyncStorageUdcStorage()`: every `udc*` key read into memory once, writes going through. The provider renders `fallback` until that read resolves, then calls `setUdcStorage`. Any synchronous `{ get, set }` (MMKV) is used as it is. See [Storage](#storage). |
+| `theme` | One theme, or `{ light, dark }`. Default: the package's pair, generated from `@jsudc/react/tokens.css`. See [Theming](#theming). |
 | `scheme` | `light`, `dark` or `system` (default) until the user picks one with `useUdcScheme().setScheme`, which is stored under the web's key `udc-theme`. |
-| `i18n` | `UdcI18nProvider`'s props (`locale`, `messages`, `locales`, `intlLocales`, …); `false` when the host mounts its own. The locale is kept through the storage seam (`udc-locale`). en, sr, de and it are built in. |
-| `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. |
+| `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
+| `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
 | `fallback` | What shows while the storage hydrates. Default nothing. |
 
 What the provider wires on its own:
 
 - **Focus and network.** TanStack Query's `focusManager` follows `AppState`, its `onlineManager`
   NetInfo when it is installed (`bindQueryManagers`).
-- **The change feed** (`changes`). The stream closes when the app goes to the background and
-  reopens on its return (`bindChangeFeedToAppState`). `fallbackPollMs` defaults to 15 s: while the
-  feed is not live, the lists of subscribed collections refetch on that timer.
-  `createNativeUdcClient` passes `expo/fetch` so the feed can be live at all; an explicit `fetch`
-  wins.
-- **Touch.** `setUdcCanHover(false)`: a view's `hover` row actions show as `menu`.
-- **Links.** `links` is the web's `UdcLinks` contract. Without it a lookup draws as plain text and a
-  `row_link` does nothing: there is no `window.history` to fall back on.
+- **The change feed** (`changes`): see [Live updates](#live-updates-and-the-streaming-fetch).
+- **Touch.** `setUdcCanHover(false)`: a view's `hover` row actions show as the "⋮" button.
+- **Time zones.** `TimezoneProvider`, the choice stored under `udc-tz`: every date and time is
+  drawn in the zone of `useTimezone()`; `setTimeZone(zone)`, or `setTimeZone(BROWSER_TZ)` for the
+  device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list them
+  for a picker.
+- **Links.** `links` is the web's `UdcLinks` contract. Without it a lookup draws as plain text and
+  a `row_link` does nothing: there is no `window.history` to fall back on. See
+  [Navigation](#navigation-and-expo-router).
 
-### Theme
+## Renderers and subpaths
 
-`lightTheme` and `darkTheme` are generated from `packages/react/src/tokens.css` by
-`scripts/gen-theme.mjs` (`oklch()` converted to sRGB); a test regenerates them and fails on any
-drift (`npm run theme -w @jsudc/react-native` after a change to the tokens). A theme holds
-`colors` (the token names in camel case: `surfaceRaised`, `semSuccessBg`, `chart7`, …), `radius`
-in dp, `fontSans`, `fontMono` (`null`: the system font) and `dark`.
+| Import | What | Peer beyond the root's |
+|---|---|---|
+| `@jsudc/react-native` | `UdcProvider`, `UdcDataView`, `createRendererRegistry`, `CellValue`, the record sheet, the filter builder, lookups, the theme, the kit, i18n | — |
+| `@jsudc/react-native/table` | `tableRenderer` | `@shopify/flash-list` |
+| `@jsudc/react-native/cards` | `cardsRenderer` | — |
+| `@jsudc/react-native/kanban` | `kanbanRenderer` | — |
+| `@jsudc/react-native/calendar` | `calendarRenderer` | — |
+| `@jsudc/react-native/tree` | `treeRenderer` | — |
+| `@jsudc/react-native/map` | `mapRenderer`, `createMapRenderer({ tiles })` | `@maplibre/maplibre-react-native` |
+| `@jsudc/react-native/chart` | `chartRenderer` and its geometry | — (`react-native-svg` is a root peer) |
+| `@jsudc/react-native/schema-editor` | `FieldsScreen`, `FieldForm`, `useFieldsEditor` | — |
+| `@jsudc/react-native/expo-router` | `createExpoRouterLinks`, `UdcExpoRouterUrlState` | `expo-router` |
+| `@jsudc/react-native/all` | `RENDERERS` and every definition | `@shopify/flash-list`, `@maplibre/maplibre-react-native` |
 
-A brand written as CSS overrides of the tokens (the shape of the web example's `brand.css`)
-becomes a theme pair the same way:
+```tsx
+import { createRendererRegistry } from "@jsudc/react-native";
+import { calendarRenderer } from "@jsudc/react-native/calendar";
+import { kanbanRenderer } from "@jsudc/react-native/kanban";
+import { tableRenderer } from "@jsudc/react-native/table";
 
-```sh
-node packages/react-native/scripts/gen-theme.mjs --overrides src/brand.css --out src/brandTheme.ts \
-  --light acmeLight --dark acmeDark
+const renderers = createRendererRegistry(tableRenderer, kanbanRenderer, calendarRenderer);
 ```
 
-or at runtime with `themesFromCss(tokensCss, overridesCss)`. `resolveToken("var(--chart-7)",
-theme)` (or `useResolveToken()`) turns a token reference from a view or from headless into the
-theme's colour; a plain colour passes through.
+A view lists its renderers in `available_renderers`; a name the app did not register is drawn as
+a disabled tab that says why on a tap. `resolveIcon(name)` / `<UdcIcon name="lucide:table" />`
+map a view's icon value to a lucide-react-native component: a host's
+(`UdcProvider icons={{ "user-x": UserXIcon }}`, nested providers adding up), else the bundled set
+(the same names as `@jsudc/react`'s), else a circle.
 
-### The kit
+### Writing a renderer: the native `RendererProps` contract
 
-Every component of the package draws with a `NativeUiKit` taken from context: `Button`,
-`IconButton`, `TextField`, `Switch`, `Checkbox`, `Segmented`, `Chip`, `Sheet` (a bottom sheet on
-`Modal` with a drag handle and keyboard avoidance), `Menu` (an action sheet), `Dialog` (confirm),
-`Picker` (a searchable list sheet), `DatePicker`, `Slider`, `Spinner`, `Skeleton` and `Toaster`
-(`useToast().show({ message, tone, action })`). `UdcProvider kit={{ Button: MyButton }}` replaces
-any of them. Every control has an accessibility role and label, and a touch target of at least
-44 dp. The kit's own words are the `NATIVE` section of the dictionary, in the four locales.
+A native `RendererDefinition` is `name`, `component` (taking `RendererProps`), `icon` (a component
+taking `size` and `color`), `labelKey`, `paging`, `editMode` and an optional `toolbar` (drawn
+under the tabs while the tab is open). `RendererProps` is headless' `RendererPropsBase`: **the
+web's `RendererProps` without `virtualize`**, the same names, types and meanings as the table in
+[`@jsudc/react`'s README](https://github.com/digital-cube/jsudc/tree/main/packages/react#writing-a-renderer-the-rendererprops-contract)
+(`collection`, `describe`, `data`, `filter`, `baseFilter`, `unwindowedFilter`, `chartWindow`,
+`search`, `listSearch`, `sort` / `onSort`, `mode` / `page` / `limit` / `onPage`, `filtered` /
+`onClearFilters`, `resetKey`, `onCount`, `onSchemaAction`, `folder`, `onRowActivate`,
+`activeRowId`, `onActiveRowChange`, `selection`, `rowActions`), under the same promise: none is
+renamed, removed or retyped outside a major release. A renderer with `paging: false` loads its own
+rows (`useUdcAllRows({ filter, search: listSearch })`) and reports `onCount`, as on the web; a
+later definition of a name replaces an earlier one.
 
-### Icons and renderers
+```tsx
+import { createRendererRegistry, type RendererDefinition, type RendererProps } from "@jsudc/react-native";
+import { tableRenderer } from "@jsudc/react-native/table";
+import { InboxIcon } from "lucide-react-native";
+import { FlatList, Pressable, Text } from "react-native";
 
-`resolveIcon(name)` / `<UdcIcon name="lucide:table" />` map a view's icon value to a
-lucide-react-native component: a host's (`UdcProvider icons={{ "user-x": UserXIcon }}`), else the
-bundled set (the same names as `@jsudc/react`'s), else a circle. `createRendererRegistry(…)`
-takes native `RendererDefinition`s: `name`, `component` (taking `RendererProps`, the web's without
-`virtualize`), `icon` (taking `size` and `color`), `labelKey`, `paging`, `editMode`, `toolbar?`.
+function MessageList({ data, filtered, onClearFilters, mode }: RendererProps) {
+  if (data.isLoading) return <Text>Loading…</Text>;
+  if (data.rows.length === 0) {
+    return filtered ? <Pressable onPress={onClearFilters}><Text>Clear filters</Text></Pressable> : <Text>No messages</Text>;
+  }
+  return (
+    <FlatList
+      data={data.rows}
+      keyExtractor={(row) => row.__meta.id}
+      renderItem={({ item }) => <Text>{String(item.subject)} · {String(item.from)}</Text>}
+      onEndReached={() => mode === "infinite" && data.hasNextPage && data.fetchNextPage()}
+    />
+  );
+}
 
-### The data view
+export const messageList: RendererDefinition = {
+  name: "messages",
+  component: MessageList,
+  icon: InboxIcon,
+  labelKey: "TAB_MESSAGES",
+  paging: true,
+  editMode: false,
+};
+
+const renderers = createRendererRegistry(tableRenderer, messageList);
+```
+
+A host renderer gets the package's row behaviour with `useRowGestures` (the [gesture
+rules](#gestures-taps-long-presses-swipes) for its rows), `useRowSurface` (open a row's record
+sheet or its menu), `CellValue` (one value, as every renderer draws it), `SwipeRow` and
+`RowEndActions` (the swipe tray and the "⋮").
+
+## The data view
 
 ```tsx
 import { createRendererRegistry, UdcDataView, UdcProvider } from "@jsudc/react-native";
@@ -161,7 +271,8 @@ const renderers = createRendererRegistry(cardsRenderer);
 
 Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
 host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it
-draws the header (title, description, and the "⋯" menu: the paging mode and Clear filters), the
+draws the header (title, description, the live dot, and the "⋯" menu: the paging mode, Clear
+filters, Doc and Source when the view has them, Fields when the schema may be edited), the
 renderer tabs, the search field (300 ms debounce), the chips row ("Filters" with the count of
 quick filters and filter-tree members, the applied quick filters with ×, the filter tree's pills,
 the sort chip), the renderer and the footer (the count, the pager in `pages` mode). "Filters" opens
@@ -192,15 +303,17 @@ root starts with "not" and is drawn apart, an *any* root joins them with "or", �
 The screen keeps clear of the status and gesture bars through `react-native-safe-area-context`'s
 `SafeAreaProvider` when the host has one (an optional peer).
 
-`CellValue` draws one value wherever the package shows one (the cards and the table now; the
-record sheet, the map card, the calendar detail later): every render kind, the transforms, a column's
+`CellValue` draws one value wherever the package shows one (the table, the cards, the record
+sheet, the kanban card's detail, the map's card, the calendar's detail): every render kind, the
+transforms, a column's
 `color` / `bg` / `align` and the row's `row_color` (`rowTone`). A column whose `render` names a
 cell of `createCellRegistry` (with native components; `UdcProvider cells`, `UdcDataView cells`) is
 drawn by it.
 
-The cards (`@jsudc/react-native/cards`): one column under 600 dp, then as many as the web's minimum
-card width for `card_options.size` allows; an image or initials avatar, the title, the subtitle,
-the meta fields, the metric, the sparkline and the `row_color` edge.
+The cards (`@jsudc/react-native/cards`): every key of `card_options` through headless'
+`cardSlots`; one column under 600 dp, then as many as the web's minimum card width for
+`card_options.size` allows; an image (`cover`) or initials avatar, the title, the subtitle, the
+meta fields, the metric, the sparkline and the `row_color` edge.
 
 The table (`@jsudc/react-native/table`): one recycling `FlashList` of fixed-height rows
 (`row_height`, read as dp; 44 by default) inside one horizontal scroll view, so the header and the
@@ -214,53 +327,50 @@ sortable header cycles asc → desc → none (the arrow and, with several keys, 
 the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
-### Lookups, links, live updates and time zones
+A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows loaded),
+a `lookup_array` as chips toned by `lookup.color_field`; with `links` a value opens its target
+filtered by the key (see [Navigation](#navigation-and-expo-router)). A lookup `select` chip lists
+the target's rows by label, searched on the server past 50.
 
-```tsx
-import { createExpoRouterLinks, UdcExpoRouterUrlState } from "@jsudc/react-native/expo-router";
+## Gestures: taps, long-presses, swipes
 
-<UdcProvider client={createNativeUdcClient(opts)} links={createExpoRouterLinks()} changes={{ identity: user }}>
-  …
-</UdcProvider>;
+One rule set for table rows and cards (and, as far as they apply, kanban cards, calendar events
+and tree nodes) replaces the web's click, double-click, hover, keys and context menu.
 
-// app/udc/[collection].tsx
-<UdcExpoRouterUrlState>
-  <UdcDataView collection={collection} />
-</UdcExpoRouterUrlState>;
-```
+- **Tap**, first match wins: (1) selection mode is on: toggle the row; (2) a folder row: open the
+  folder (a file with `preview`: its preview); (3) the host passed `onRowActivate`: activate the
+  row (`onActiveRowChange` first; the active row is drawn in the `selected` tone); (4) the view has
+  `row_link`: drill down; (5) otherwise open the [record sheet](#the-record-sheet), focused on the
+  tapped field when the tap landed on an editable table cell. An editable cell never outranks
+  rules 1 to 4.
+- **Long-press**: starts selection mode when the view selects (`multiselect`, declared
+  `bulk_actions`, or the host's `selectable`: the web's rule); otherwise it opens the row menu.
+- **"⋮"** at the row's end (a narrow pinned-right column of the table, the card's corner) opens the
+  row menu. It is drawn when the view's row actions are `menu` or `hover` (a touch device cannot
+  hover, as the web's `(hover: none)`), and also when rule 3 or 4 takes the tap, so "Details" stays
+  reachable. `row_actions_display: inline` draws the eligible actions as icon buttons in the same
+  place (up to three; past three, two and the "⋮").
+- **Swipe left** is the phone's hover bar: the eligible actions that are not `placement: menu`, at
+  most `row_actions_max` and never more than three, as icon and label buttons. In the table only
+  while it does not scroll sideways (else the swipe is the table's scroll; the "⋮" has the same
+  actions).
+- **The row menu** (a bottom sheet): every eligible row action (danger-toned when destructive),
+  "Select" or, while selecting, "Select to here" (the web's shift-click range), and "Details" (the
+  record sheet).
 
-- A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows
-  loaded), a `lookup_array` as chips toned by `lookup.color_field`. With `links` a value opens its
-  target filtered by the key and a tap on a row of a view with `row_link` drills down; without
-  `links` both are plain. `UdcLinks` is the web's contract: `href(collection, search)` (`null`:
-  the app has no screen of it) and `navigate(href)`.
-- `@jsudc/react-native/expo-router` (peer: `expo-router`): `createExpoRouterLinks({ path?, router? })`
-  pushes `/udc/<collection>?<search>`; `UdcExpoRouterUrlState` keeps the state of the views below
-  in the screen's route parameters, so a link or a deep link opens a view as the web URL does.
-- `changes`: the live dot in the header (live, reconnecting, offline). The stream closes in the
-  background and reopens on return; `identity` reopens it for another user. `createNativeUdcClient`
-  passes `expo/fetch`, whose body streams; with a `fetch` that cannot stream the lists poll every
-  15 s (`fallbackPollMs`) and the dot says "reconnecting".
-- A source that serves a fetched copy (`http_api`) gets the freshness pill: "updated … ago", the
-  stale pill, and on a tap when it was fetched, the upstream credential and the server's cache.
-- Every date and time is drawn in the zone of `useTimezone()` (the provider mounts
-  `TimezoneProvider`, stored under `udc-tz`); `setTimeZone(zone)` or `setTimeZone(BROWSER_TZ)` for
-  the device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list
-  them for a picker.
+While selecting, a selection header stands in for the view's header (Done, the count, "All N":
+every row that matches by filter, as the web's `MATCH_ALL`), the checkboxes show, and the bulk bar
+sits above the footer with the view's `bulk_actions` (`variant: destructive`, `confirm` as the
+kit's dialog, an action whose `when` does not hold for every selected row dimmed). Android's back
+button and Done clear it. Host actions are the web's: `UdcProvider actions`, `UdcDataView actions`,
+`useUdcAction`.
 
-### The record sheet, editing and the row menu
+## The record sheet
 
-The web edits in table cells; a phone edits in one place, the record sheet. `UdcDataView` draws it
-for its renderer's rows, by the row gesture rules (spec §5.2), first match wins:
-
-- **Tap**: the host's `onRowActivate` activates the row; a view with `row_link` drills down;
-  otherwise the record sheet opens, on the tapped field when the tap landed on an editable table
-  cell. An editable cell never outranks activation or the drill-down.
-- **Long-press**: the row menu (a bottom sheet). Its only entry for now is "Details" (the sheet);
-  the row actions join it later.
-- **"⋮"**: a narrow pinned-right column of the table, the corner of a card; drawn when activation
-  or a drill-down takes the tap, so "Details" stays reachable (`boards`: `row_link` and editable
-  columns).
+The web edits in table cells; a phone edits in one place, the record sheet, a bottom sheet over
+one row. `UdcDataView` opens it for its renderer's rows: a tap that no earlier
+[gesture rule](#gestures-taps-long-presses-swipes) takes (on the tapped field when the tap landed
+on an editable table cell), and "Details" in the row menu.
 
 The sheet lists the view's visible columns, each drawn as the table draws it (`CellValue`, a
 lookup with its `extra_fields` as the second line). A column with `editable: true` of a source
@@ -278,7 +388,11 @@ detail, the map's card): `RecordFields` (the list), `FieldEditor` (one editor), 
 `RecordHost` and `useRowSurface` (open the sheet or the menu of a row), `useRowGestures` (the
 rules above, for a host renderer).
 
-### The kanban
+## The renderers
+
+Each renderer reads its view's `*_options` as the web's does; px values (`hour_height_px`, `min_width_px`, `row_height`) are read as dp. A drag always has a no-drag path beside it ("Move to…", "Move…"), which is also the accessibility action.
+
+### Kanban
 
 `@jsudc/react-native/kanban` draws a view's `kanban_options` as the web does, on a phone:
 
@@ -296,7 +410,7 @@ card's "⋮" menu (and the card's accessibility action) does the same without a 
 the foot of each column; "+ Add bucket" after the last; the column menu renames, moves left or
 right and deletes an empty column. `permissions.read_only` turns all of it off.
 
-### The calendar
+### Calendar
 
 `@jsudc/react-native/calendar` draws a view's `calendar_options` as the web does, on a phone:
 
@@ -318,7 +432,28 @@ platform's pickers and steps of `snap_minutes`, the path without a drag; Delete 
 `detail.delete`); a tap on empty time opens the new-event sheet. On a kanban collection the board
 switcher stays in the toolbar.
 
-### The map
+### Tree
+
+`@jsudc/react-native/tree` draws a view's `tree_options` on headless' model (`buildTree`,
+`lazyRootsQuery`, `lazyChildrenQuery`, `useTreeExpand`, `searchExpansion`, `canDrop`,
+`planTreeDrop`, `reparentRequest`, `replyRow`):
+
+```tsx
+import { treeRenderer } from "@jsudc/react-native/tree";
+
+const renderers = createRendererRegistry(treeRenderer, tableRenderer);
+```
+
+One virtualized list of the visible lines: the indent, the chevron, the icon or the initials
+avatar, the label (an i18n key with `label_i18n`) with the search term marked, the path, the child
+count, `row_color` as the line's edge. A tap opens or closes a line with children and opens the
+record sheet on a leaf. Expand all and Collapse all; the open nodes kept through the storage seam
+(`expand.persist`). A lazy tree loads a node's level when it opens. Search follows `on_search`.
+The node menu ("⋮", or a long-press let go without moving) has Details, Rename, Reply and
+"Move to…" as the view and the source allow; a long-press and a drag reparents a node (onto a line:
+its last child; into a line's top strip: the gap above), "Move to…" being the no-drag path.
+
+### Map
 
 `@jsudc/react-native/map` draws a view's `map_options` on MapLibre (`@maplibre/maplibre-react-native`,
 an optional peer: this subpath fails at its import without it, nothing else of the package does):
@@ -367,7 +502,7 @@ A view's `zoom` and a region's `zoom` are the web's (Leaflet's 256-px tiles); Ma
 one zoom lower for the same scale, and the renderer converts, so a region looks on a phone as it
 does on the web.
 
-### The chart
+### Chart
 
 `@jsudc/react-native/chart` draws a view's `chart_options` with `react-native-svg` (a peer of the
 root already), by the package itself: the series model, the y frames, the time ticks, the palette
@@ -397,7 +532,7 @@ screen opened again (after a restart too) applies it. The control states the con
 carry as its accessible summary (`chart-window-summary`: `ts between <from> and <to>` in the zone's
 offset).
 
-### The schema editor
+## The schema editor
 
 `@jsudc/react-native/schema-editor`. On the web the schema is edited from a kebab on each column
 header and a trailing "+"; on a phone the same operations have a screen of their own. `UdcDataView`
@@ -418,6 +553,154 @@ renderer has `editMode` (the table), so a host needs nothing more than the data 
 Results are toasts with the web's words, and each edit refetches `describe` and the lists, so the
 view follows the new schema revision at once.
 
+## Theming
+
+`lightTheme` and `darkTheme` are generated from `packages/react/src/tokens.css` by
+`scripts/gen-theme.mjs` (`oklch()` converted to sRGB); a test regenerates them and fails on any
+drift (`npm run theme -w @jsudc/react-native` after a change to the tokens). A theme holds
+`colors` (the token names in camel case: `surfaceRaised`, `semSuccessBg`, `chart7`, …), `radius`
+in dp, `fontSans`, `fontMono` (`null`: the system font) and `dark`.
+
+A brand written as CSS overrides of the tokens (the shape of the web example's `brand.css`)
+becomes a theme pair the same way:
+
+```sh
+node packages/react-native/scripts/gen-theme.mjs --overrides src/brand.css --out src/brandTheme.ts \
+  --light acmeLight --dark acmeDark
+```
+
+or at runtime with `themesFromCss(tokensCss, overridesCss)`. `resolveToken("var(--chart-7)",
+theme)` (or `useResolveToken()`) turns a token reference from a view or from headless into the
+theme's colour; a plain colour passes through.
+
+A theme's optional `chips` map colours a lookup chip by a name outside the palette's tones
+(`lookup.color_field` naming `red`, say), as the web's `--udc-chip-bg` / `--udc-chip-fg` do:
+
+```tsx
+const theme = {
+  light: { ...lightTheme, chips: { red: { bg: "#fde8e8", fg: "#9b1c1c" } } },
+  dark: { ...darkTheme, chips: { red: { bg: "#4c1d1d", fg: "#fbd5d5" } } },
+};
+```
+
+A tone of the palette (`accent`, `success`, `warning`, `danger`, `info`, `muted`, `default`)
+draws as that tone's badge in both schemes; a name neither the palette nor `chips` knows draws
+the default chip. Styling is `StyleSheet` built from the theme: no NativeWind, no UI library.
+
+## The kit
+
+Every component of the package draws with a `NativeUiKit` taken from context: `Button`,
+`IconButton`, `TextField`, `Switch`, `Checkbox`, `Segmented`, `Chip`, `Sheet` (a bottom sheet on
+`Modal` with a drag handle and keyboard avoidance), `Menu` (an action sheet), `Dialog` (confirm),
+`Picker` (a searchable list sheet), `DatePicker`, `Slider`, `Spinner`, `Skeleton` and `Toaster`
+(`useToast().show({ message, tone, action })`). `UdcProvider kit={{ Button: MyButton }}` replaces
+any of them. Every control has an accessibility role and label, and a touch target of at least
+44 dp. The kit's own words are the `NATIVE` section of the dictionary, in the four locales.
+
+```tsx
+import { type ButtonProps, UdcProvider } from "@jsudc/react-native";
+
+function PillButton({ label, onPress, disabled }: ButtonProps) { /* … */ }
+
+<UdcProvider client={client} kit={{ Button: PillButton }}>…</UdcProvider>;
+```
+
+## Storage
+
+The preferences a user expects to survive a restart go through headless' storage seam
+(`setUdcStorage`): the paging mode, a tree's open nodes, the time zone, the scheme, the locale, a
+chart's picked window and a folder listing's open folder, each under a `udc` key (the web's keys,
+so a value means the same on both). `UdcProvider storage` picks the store:
+
+- **Default**: `createAsyncStorageUdcStorage()` over
+  `@react-native-async-storage/async-storage`. AsyncStorage is asynchronous and the seam is not,
+  so every `udc*` key is read into memory once (the provider shows `fallback` meanwhile) and every
+  write goes through to the disk. `createHydratedUdcStorage(store)` does the same over any
+  asynchronous key-value store.
+- **Synchronous**: any `{ get(key): string | null; set(key, value): void }` (MMKV, a native
+  module of your own) is used as it is, with nothing to wait for.
+
+```tsx
+const storage = { get: (k: string) => mmkv.getString(k) ?? null, set: (k: string, v: string) => mmkv.set(k, v) };
+
+<UdcProvider client={client} storage={storage}>…</UdcProvider>;
+```
+
+## Navigation and expo-router
+
+The package depends on no navigation library. `UdcProvider links` is the web's `UdcLinks`
+contract: `href(collection, search)` gives the address of a collection opened with those view
+parameters (`null`: the app has no screen of it) and `navigate(href)` goes there. With `links` a
+lookup value opens its target filtered by the key and a tap on a row of a view with `row_link`
+drills down; without it both are plain.
+
+Every `UdcDataView` keeps its view state (`tab q cf f sort mode p board win from to preset date`,
+the web's URL keys) in a memory store of its own (`createMemoryUrlStateAdapter`, seeded with
+`initialParams`) unless the host passes `urlState` (an adapter) or mounts a
+`UdcUrlStateProvider` above it.
+
+`@jsudc/react-native/expo-router` (peer `expo-router`) supplies both for an Expo Router app:
+
+- `createExpoRouterLinks({ path?, router? })`: `href` is `/udc/<collection>?<search>` (or what
+  `path` answers), `navigate` a router push, so "back" returns;
+- `UdcExpoRouterUrlState` (`exclude`: the route's own parameters): the state of the views below it
+  lives in the screen's route parameters, written with `setParams`, so a link or a deep link
+  (`myapp://udc/tickets?tab=kanban&board=…`) opens a view as the web URL does.
+
+A React Navigation app writes its own `UdcLinks` (two functions) and, for deep links, its own
+adapter over the route's params; `paramsToSearch` and `paramsPatch` of the subpath are the
+conversions.
+
+## Live updates and the streaming `fetch`
+
+`UdcProvider changes` (`true`, or `{ identity, fallbackPollMs }`) subscribes the views to the
+server's change feed, as on the web. On a phone:
+
+- **The stream needs a `fetch` whose body streams.** React Native's global `fetch` does not;
+  `expo/fetch` does. `createNativeUdcClient(opts)` builds the web's `UdcClient` with `expo/fetch`
+  when Expo is installed (an explicit `opts.fetch` wins). Any other client works too; the feed just
+  never becomes live.
+- **Not live, still fresh.** While the feed is not live (no streaming `fetch`, the server refuses
+  it, the network is down), the lists of every subscribed collection refetch every
+  `fallbackPollMs` (15 s by default on native; `0` for never). The view's own
+  `refresh_interval_ms` polls as on the web.
+- **Background and foreground.** The stream closes when the app goes to the background and reopens
+  on its return (`bindChangeFeedToAppState`); `identity` reopens it for another user, as on the
+  web.
+- **What the user sees.** The live dot in the header: live, reconnecting, offline (the server
+  refused the stream); its meaning is a toast on a tap. `UdcDataView liveIndicator={false}` hides
+  it. A source that serves a fetched copy (`http_api`) gets the freshness pill: "updated … ago",
+  the stale pill, and on a tap when it was fetched, the upstream credential and the server's
+  cache.
+
+## i18n
+
+The dictionary is the web's (`@jsudc/react/i18n`: `UdcI18nProvider`, `useI18n`, `makeT`,
+`mergeMessages`, `TRANSLATIONS`, re-exported from the root), with the kit's own words in its
+`NATIVE` section: en, sr, de and it built in. `UdcProvider i18n` takes the provider's props —
+`messages` (your sections and overrides, e.g. `APP.TAB_MESSAGES` for a host renderer, or
+`TBL_<COLLECTION>.EMPTY_TITLE` for one collection's empty state), `locale` / `onLocaleChange`,
+`locales`, `intlLocales` — or `false` when the host mounts its own provider. The chosen locale is
+kept through the storage seam (`udc-locale`). There is no `<html lang>` to write (`htmlLang` does
+not apply).
+
+## Platform
+
+**Expo is what is tested**: Expo SDK 58, React Native 0.88 on Hermes, on the Android emulator
+(Android 35) by the mobile example's Maestro suite, and the package's own component tests under
+`jest-expo`. Nothing in the package is Android-only, but iOS has not been run yet.
+
+**Bare React Native** (without Expo modules) works with what Expo otherwise provides:
+
+- polyfills for `TextEncoder` / `TextDecoder` (with `fatal`), `btoa` / `atob` and a
+  `URLSearchParams` that can be changed (`set`, `append`, `delete`);
+- a `fetch` whose body streams, passed as `createNativeUdcClient({ fetch })`, for live updates
+  (without one the lists poll on `fallbackPollMs`);
+- `react-native-gesture-handler`, `react-native-reanimated` and `react-native-svg` installed and
+  linked as their own docs say.
+
+Nothing tests that setup.
+
 ### Device smoke test
 
 `runDeviceSmokeTest()` exercises the web-platform globals headless relies on (`URLSearchParams`
@@ -431,6 +714,17 @@ On the Android emulator (Android 35, Hermes) all ten pass. Hermes has no
 are missing (`formatDateRange` builds the range from `formatToParts`, `allZones` has the IANA list),
 and those two checks run the library's path, noting the fallback in `detail`.
 
+## Stability
+
+The package has the version of `@jsudc/core`, `@jsudc/server` and `@jsudc/react`: the four are
+released together, and a host updates them together. What is promised, as for the web package:
+the `UdcProvider` and `UdcDataView` props, `RendererProps` and `RendererDefinition`, the subpaths
+and their exports, the theme's shape (`UdcTheme`) and the kit's component props are not renamed,
+removed or retyped outside a major release, and what is added later is optional, so code written
+today keeps compiling. Every change is in the CHANGELOG. The look (spacing, sizes, the gestures'
+thresholds) may be refined in any release. What the package uses of `@jsudc/react/headless` and
+`@jsudc/react/i18n` is under the web package's own promises.
+
 ## Tests
 
 `npm test -w @jsudc/react-native` runs both runners: **Vitest** for the modules without a component
@@ -438,36 +732,45 @@ and those two checks run the library's path, noting the fallback in `detail`.
 icon names, the chips' and the sort sheet's helpers) and **Jest with `jest-expo` and React Native
 Testing Library** for components (every kit primitive in light and dark, the provider and the
 platform wiring, `CellValue` for every render kind, the data view over a fake backend, the cards,
-the kanban: its gesture-to-plan wiring with the responder events of a real drag; the calendar: its
-gesture-to-`dragResult` wiring, the lanes at a phone's width, the sheets, the zone; the map with
-MapLibre mocked: the GeoJSON and the layers it is handed, presses, the camera, a poll). The map's
-GeoJSON, the aeroplanes' outlines and its fit are Vitest's.
+the table, lookups and links, live updates and freshness, the filter builder, the record sheet,
+selection and row actions, the kanban: its gesture-to-plan wiring with the responder events of a
+real drag; the calendar: its gesture-to-`dragResult` wiring, the lanes at a phone's width, the
+sheets, the zone; the tree; the map with MapLibre mocked: the GeoJSON and the layers it is handed,
+presses, the camera, a poll; the chart; folders and the file preview; the Doc tab's markdown; the
+schema editor; expo-router). The map's GeoJSON, the aeroplanes' outlines and its fit are
+Vitest's. End to end, the [mobile example](https://github.com/digital-cube/jsudc/tree/main/examples/app/mobile)'s
+Maestro flows drive every renderer on the Android emulator.
 
 ## Parity with `@jsudc/react`
 
-Every feature of the web package, and where the native one stands: `done`, `differs` (and how),
-or `not yet`. A feature's ticket updates its rows.
+Every feature of the web package, and where the native one stands: `done`, or `differs` and how.
+No feature is missing. Audited for the first release (2026-12-02) section by section against
+`@jsudc/react`'s README and CHANGELOG; a change to either side updates its rows.
 
 | Area | Feature | Native |
 |---|---|---|
 | Data view | Tabs | differs: a segmented control that scrolls sideways past four tabs; an unregistered renderer is drawn disabled and says why on a tap (the web's tooltip) |
 | Data view | Doc tab | differs: `describe.docs[locale]` (English when the locale has none, as on the web) drawn from `marked`'s tokens as native text and views (`Markdown`): headings, paragraphs with strong, emphasis, strike-through, code spans and line breaks, lists (ordered, unordered, tasks, nested), code blocks that scroll sideways, block quotes, rules, tables as simple rows, images on their own line; a link opens through `Linking` (absolute URLs; a relative one stays text). No HTML and no WebView: raw HTML shows its text without the tags. A tab of the segmented control and an item of the "⋯" menu, under the `docTab` chrome flag |
 | Data view | Source tab | done (`useUdcSource`: the path, the modified time in the header's zone, the line count, the parse error over the last good read, the numbered lines in a monospaced view that scrolls both ways; also in the "⋯" menu; the `sourceTab` chrome flag) |
+| Data view | Renderer registry, a host's renderer (`createRendererRegistry`, `UdcProvider` / `UdcDataView renderers`, `RendererProps`) | differs: `RendererProps` without `virtualize`; `icon` is a component taking `size` and `color`; an optional `toolbar` is drawn under the tabs; a later definition replaces a name, as on the web |
+| Data view | `default_renderer`; `defaultRenderer` | done (the view's `default_renderer` as on the web; `UdcDataView defaultRenderer`, the tab a screen opens on when the state has none, can choose by width, e.g. the cards on a phone; ignored when the view does not offer it or it is not registered) |
+| Data view | Host icons (`UdcProvider icons`) | done (lucide-react-native components by name; nested providers add up, the inner one winning; row actions, the bulk bar, icon cells, tree node icons; an unknown name draws a circle) |
+| Data view | UI kit (`UdcProvider kit`, bring your own primitives) | differs: a `NativeUiKit` (`Sheet`, `Menu`, `Picker`, `DatePicker`, `Slider`, `Toaster`, …), not the web's `UiKit`; a partial kit replaces only the primitives it names |
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | differs: a pushed screen ("Advanced" in the filter sheet) instead of a popover; conditions stacked field / operator / value (the web's narrowest layout); row and group actions in a "⋯" menu; a tap on a group lights its part of "Reads as" (the web's hover); the text mode's next tokens are chips above the keyboard (the web's Tab), no Ctrl+Enter; a pill's whole text on a long-press (the web's tooltip). Same model, words, rules and `f` |
 | Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |
-| Data view | Empty, loading and error states | done |
+| Data view | Empty, loading and error states | done (the empty state's words are read from `TBL_<COLLECTION>` before `APP`, in every renderer, as on the web) |
 | Data view | Freshness, stale, polling | differs: "updated … ago" and the stale pill sit in the chips row; a tap opens a sheet with what the web's tooltip says (fetched when, in the chosen zone; the upstream credential; the server's cache; why a copy is stale). `refresh_interval_ms` polls as on the web |
-| Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting" |
-| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarEnd` ends the chips row; the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
-| Data view | Sessions (signed-out state) | done |
-| Data view | i18n (en, sr, de, it) | done |
+| Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting"; `liveIndicator={false}` hides it; with `chrome.header` off the dot moves to the tabs row |
+| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
+| Data view | Sessions (signed-out state) | done (the signed-out state; `onUnauthenticated` through headless' `createUdcQueryClient`, passed as `UdcProvider queryClient`) |
+| Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
 | Data view | Time zones | done (`UdcProvider` mounts `TimezoneProvider`, kept under `udc-tz` through the storage seam; every date and time in the chosen zone. The picker is the host's: the example's Settings lists the device's zone, the common zones, then all, with offsets; on Hermes without `Intl.supportedValuesOf` the shipped IANA list) |
 | Data view | Custom cells | done (`createCellRegistry` with native components, `UdcProvider cells`, `UdcDataView cells`) |
-| Data view | Theming, light and dark | done |
+| Data view | Theming, light and dark | differs: a theme object generated from `tokens.css` (`lightTheme`, `darkTheme`), not a stylesheet; a brand's CSS overrides become a theme pair (`themesFromCss`, `gen-theme.mjs`); `scheme` adds `system`, stored under the web's `udc-theme`; no scoped sheet and no stable classes (no CSS) |
 | Cells | `text`, `number`, `number_format` | done |
 | Cells | `bool` (`badge`, `check_x`) | done |
 | Cells | `date`, `datetime` | done |
@@ -476,7 +779,7 @@ or `not yet`. A feature's ticket updates its rows.
 | Cells | `icon` | done |
 | Cells | `sparkline` | differs: min – max · last is the accessibility label (no tooltip) |
 | Cells | `heading_glyph` | differs: the degrees are the accessibility label (no tooltip) |
-| Cells | Lookups: link or chips | differs: the label, then chips toned by `color_field` for a `lookup_array`, from one batch per field (`useLookupBatch`); a tap follows the link (no Cmd-click, no new tab); `extra_fields` (the web's tooltip) are a second line where there is room (the filter sheet, `CellValue lookupExtras`); without `links` plain text |
+| Cells | Lookups: link or chips | differs: the label, then chips toned by `color_field` for a `lookup_array`, from one batch per field (`useLookupBatch`); a tap follows the link (no Cmd-click, no new tab); `extra_fields` (the web's tooltip) are a second line where there is room (the filter sheet, `CellValue lookupExtras`); without `links` plain text; a `color_field` name outside the palette is mapped by the theme's `chips` (the web's `--udc-chip-bg` / `--udc-chip-fg`) |
 | Cells | `string_array`, blank values | done |
 | Cells | Transforms (`titlecase`, `truncate`, `date_format`) | done |
 | Cells | Column `color`, `bg`, `align`; `row_color` | done (`CellValue rowTone`; the cards' edge) |
@@ -492,11 +795,14 @@ or `not yet`. A feature's ticket updates its rows.
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
-| Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); the required marker as on the web |
+| Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
-| Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | differs: a row tap follows rules 1 to 5 (§5.2), a tap on an editable cell opens the record sheet on that field; the "⋮" column when the view's row actions are `menu` or `hover` or rule 3 or 4 takes the tap, `inline` buttons in the same pinned-right column; a checkbox column while selecting; a long-press starts selecting or opens the row menu. Not yet: the header menu and add-column (17/19) |
-| Renderers | Cards | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card tap follows rules 1 to 5 (toggle while selecting, activate, `row_link`, else the record sheet, which the web's cards do not have); the "⋮", the `inline` buttons or the selection checkbox in the corner; a swipe left shows the row's actions; a long-press starts selecting or opens the row menu; in a folder listing (rule 2) a folder card opens the folder and a file card its preview, the title carrying the folder or file icon |
+| Renderers | Table: row and cell taps, "⋮" column, selection, inline editing, header menu and add-column | differs: a row tap follows rules 1 to 5 (§5.2), a tap on an editable cell opens the record sheet on that field; the "⋮" column when the view's row actions are `menu` or `hover` or rule 3 or 4 takes the tap, `inline` buttons in the same pinned-right column; a checkbox column while selecting; a long-press starts selecting or opens the row menu. The header menu and the trailing "+" (on the web schema edits only) are the Fields screen in the header's "⋯" menu (see Around: Schema editor) |
+| Renderers | Cards: `title_field`, `subtitle_field`, `meta_fields`, `image_field`, `image_style` | done (`cardSlots`: the title falls back to the first left-pinned column, then the first column; meta values drawn by `CellValue`; `cover` and `avatar`, initials without an image) |
+| Renderers | Cards: `size` | differs: the web's minimum widths decide how many columns fit; one column under 600 dp |
+| Renderers | Cards: `metric`, `sparkline` | differs: the sparkline is at most the card's width less 32 dp (never under 40) |
+| Renderers | Cards: taps, actions, selection | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card tap follows rules 1 to 5 (toggle while selecting, activate, `row_link`, else the record sheet, which the web's cards do not have); the "⋮", the `inline` buttons or the selection checkbox in the corner; a swipe left shows the row's actions; a long-press starts selecting or opens the row menu; in a folder listing (rule 2) a folder card opens the folder and a file card its preview, the title carrying the folder or file icon |
 | Renderers | Kanban: columns from the bucket rows, the board's colour dot, `bucket_*` and `ticket_*` fields | differs: the columns snap sideways at about 85 % of the pane (the next one peeking), with a page indicator; the web lays them side by side and scrolls freely |
 | Renderers | Kanban: `buckets.min_width_px` | differs: read as dp on a tablet, where as many columns of at least that width as fit share the pane; a phone's column is 85 % of it |
 | Renderers | Kanban: `buckets.show_count`, `buckets.max_visible_tickets` ("Show N more") | done |

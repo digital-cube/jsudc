@@ -5,7 +5,7 @@ The jsudc example on a phone: an Expo app (SDK 58, Expo Router, a development bu
 backend as the web example. Spec: `examples/app/docs/superpowers/specs/2026-11-30-jsudc-react-native-design.md`,
 §9 and §10.
 
-What is here today (React Native 4/19):
+What is here:
 
 - **Browse**: the `menu` collection drawn as a native tree, the web sidebar's rows on the same
   model (`@jsudc/shared/menu`): nested by `parent_id`, ordered, labels through
@@ -13,16 +13,18 @@ What is here today (React Native 4/19):
   collection on the server, the collections by group. A leaf's `url` maps to a route:
   `/udc/<c>?tab=…` opens the collection screen with those parameters, `/mail` the Mail tab,
   `/examples` and `/about` their screens, `/` the first collection.
-- **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with the
-  renderers that exist so far (table, cards, kanban, calendar, tree and map; the others arrive one ticket each), the route's other
-  parameters as its `initialParams`, and `defaultRenderer` cards under 600 dp when the view's
-  default is the table. The example's own cell (`unread_dot`, `src/cells.tsx`) is registered
-  through `UdcProvider cells`.
-- **Mail**: a placeholder (ticket 18).
+- **Collection** (`/udc/[collection]`): `UdcDataView` of `@jsudc/react-native` with all seven
+  renderers (table, cards, kanban, calendar, tree, map, chart), its state in the route's
+  parameters (`UdcExpoRouterUrlState`, so deep links open a view as the web URL does), and
+  `defaultRenderer` cards under 600 dp when the view's default is the table. The example's own
+  cell (`unread_dot`, `src/cells.tsx`) is registered through `UdcProvider cells`.
+- **Mail**: the folders, the embedded message list and the message, over the backend's mailbox.
+- **Examples** and **About**, and the **Acme brand** (a theme pair generated from the web
+  example's `brand.css`; `?brand=acme` picks it).
 - **Settings**: demo user (Ana / Marko / Jelena / Nobody, sent as `x-demo-user`; a switch resets
-  the queries), language (en, sr, de, it), theme (system / light / dark), backend URL, the
-  **device smoke test** (the web-platform globals headless relies on, run on the device) and the
-  **kit gallery** (every primitive of the native kit).
+  the queries), language (en, sr, de, it), theme (system / light / dark), brand, time zone,
+  backend URL, the **device smoke test** (the web-platform globals headless relies on, run on
+  the device) and the **kit gallery** (every primitive of the native kit).
 
 The dictionary is the web's, one copy: `@jsudc/shared/messages`.
 

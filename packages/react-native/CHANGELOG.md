@@ -3,15 +3,31 @@
 All notable changes to `@jsudc/react-native` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It shares one version line with
-`@jsudc/core`, `@jsudc/server` and `@jsudc/react`; it is `private: true` (not published) until the
-release that ships it.
+`@jsudc/core`, `@jsudc/server` and `@jsudc/react`, and the four are released together.
 
 ## [Unreleased]
 
+The first release of `@jsudc/react-native`: the same views as `@jsudc/react` on a phone, over its
+headless layer. The README's parity table says, feature by feature, what is done as on the web
+and what differs and how; no feature is missing.
+
 ### Added
 
+The release preparation (React Native 19/19, TCKJD9X6MM).
+
+- `@jsudc/react-native/all`: `RENDERERS` and every renderer definition, as the web's
+  `@jsudc/react/all` (needs `@shopify/flash-list` and `@maplibre/maplibre-react-native`).
+- `UdcTheme.chips`: a lookup chip's colours by a `lookup.color_field` name outside the palette's
+  tones, one map per theme (the web's `--udc-chip-bg` / `--udc-chip-fg`); a name it does not map
+  still draws the default chip.
+- The README, shaped like the web package's: install and peers, quick start, the provider, the
+  renderers and subpaths, the native `RendererProps` contract, the gesture rules, the record
+  sheet, theming, the kit, storage, navigation and expo-router, live updates and the streaming
+  `fetch`, i18n, the platform note, stability, and the audited parity table.
+- `private: false` and `publishConfig.access: public`: the package is published with the other
+  three from this release on.
+
 The schema editor (React Native 17/19, TCKUDNKYH2).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `@jsudc/react-native/schema-editor`: `FieldsScreen` (the collection's fields in order with their
   type and flags, required, indexed, pinned and system, a field soft-deleted in this session struck
@@ -31,7 +47,6 @@ The schema editor (React Native 17/19, TCKUDNKYH2).
   as udc-ts does), `schemaEditorModel.test.ts`; the parity rows.
 
 Folders, the file preview, the Doc and Source tabs (React Native 16/19, TCKMUPDWPC).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - Folders (`folder_options`): `FolderBar`, the breadcrumb row over the renderer (the root, then each
   folder down to the open one; it scrolls sideways and says the open folder to a screen reader,
@@ -59,7 +74,7 @@ Folders, the file preview, the Doc and Source tabs (React Native 16/19, TCKMUPDW
   `folderPreview.test.ts`; the parity rows.
 
 The chart renderer, `@jsudc/react-native/chart`, and the chart window control (React Native 15/19,
-TCKEUFNJWU). **Experimental: it may change until `@jsudc/react-native` ships.**
+TCKEUFNJWU).
 
 - `chartRenderer` (`paging: false`, it loads its own rows, at most `max_rows`, and counts them
   against the filter without the window: "N points in window of M"), drawn with `react-native-svg`
@@ -87,7 +102,6 @@ TCKEUFNJWU). **Experimental: it may change until `@jsudc/react-native` ships.**
   `chart_options` key.
 
 The map renderer, `@jsudc/react-native/map` (React Native 14/19, TCK6DF3UF9).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `mapRenderer` (`paging: false`, it loads its own rows, at most `max_rows`, and counts them in the
   map's unit: "N on map of M") on MapLibre, `@maplibre/maplibre-react-native` (an optional peer;
@@ -114,7 +128,6 @@ The map renderer, `@jsudc/react-native/map` (React Native 14/19, TCK6DF3UF9).
   `map_options` key.
 
 The tree renderer, `@jsudc/react-native/tree` (React Native 13/19, TCK3EPUMRN).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `treeRenderer` (`paging: false`, it loads its own rows and counts them in nodes: "N nodes", "N of
   M nodes"). The model is headless' and the web's: `buildTree`, `lazyRootsQuery`,
@@ -147,7 +160,6 @@ The tree renderer, `@jsudc/react-native/tree` (React Native 13/19, TCK3EPUMRN).
   `sameTarget`, `useNodeLabel`.
 
 The calendar renderer, `@jsudc/react-native/calendar` (React Native 12/19, TCKCPC7ETN).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `calendarRenderer` (`paging: false`, it loads the window's rows) with the board switcher as its
   `toolbar` on a kanban collection (`tickets`: the calendar shows the board in `board`). The model
@@ -184,7 +196,6 @@ The calendar renderer, `@jsudc/react-native/calendar` (React Native 12/19, TCKCP
   "Move…" draft's `draftOnDay`, `draftStartAt`, `draftEndAt`, `draftShift`, `draftStretch`.
 
 The kanban renderer, `@jsudc/react-native/kanban` (React Native 11/19, TCKF59QTKC).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `kanbanRenderer` (`paging: false`, it loads its own rows) with `KanbanBoardSwitcher` as its
   `toolbar`: "Board: <name> ▾" under the tabs opens a picker of the boards and writes `board`
@@ -222,7 +233,7 @@ The kanban renderer, `@jsudc/react-native/kanban` (React Native 11/19, TCKF59QTK
   `edgeDirection`, `pageOf`, `pageCount`, `planCardMove`, `planBucketMove`, `idsAfterDrop`.
 
 Selection and bulk actions, row actions, host actions and row activation (React Native 10/19,
-TCKDRFUCTY). **Experimental: it may change until `@jsudc/react-native` ships.**
+TCKDRFUCTY).
 
 - Selection mode: where the view selects (`multiselect`, declared `bulk_actions`, or
   `UdcDataView selectable`, the web's rule) a long-press starts it and a tap then toggles (tap
@@ -253,7 +264,6 @@ TCKDRFUCTY). **Experimental: it may change until `@jsudc/react-native` ships.**
   from the root.
 
 The record sheet and editing, the lookup picker, the row menu (React Native 9/19, TCKCC2UNMW).
-**Experimental: it may change until `@jsudc/react-native` ships.**
 
 - `RecordSheet`: the package's first write path. A bottom sheet over one row with the view's
   visible columns as label and value (`RecordFields`, every value by `CellValue`); a column with
@@ -284,7 +294,7 @@ The record sheet and editing, the lookup picker, the row menu (React Native 9/19
   release) and not within 250 ms of the last scroll event (`SCROLL_TAP_GUARD_MS`).
 
 The filter builder: groups, negated operators, the text mode, pills (React Native 8/19,
-TCK5DT2H7H). **Experimental: it may change until `@jsudc/react-native` ships.**
+TCK5DT2H7H).
 
 - `FilterBuilderScreen`: the web builder of 0.11.0 as a pushed screen, on headless' draft and words
   model and core's text functions, no second implementation. "Advanced" in the filter sheet opens
@@ -310,7 +320,7 @@ TCK5DT2H7H). **Experimental: it may change until `@jsudc/react-native` ships.**
   without it).
 
 Lookups and drill-down, live updates and freshness, time zones, the expo-router links (React
-Native 7/19, TCKKUFYFW6). **Experimental: it may change until `@jsudc/react-native` ships.**
+Native 7/19, TCKKUFYFW6).
 
 - Lookups: `LookupValue` (and `lookupHref`) draws a `lookup` as its target's `label_field`, the key
   until the label arrives; a `lookup_array` as chips toned by `lookup.color_field`; `extra_fields`
@@ -336,8 +346,7 @@ Native 7/19, TCKKUFYFW6). **Experimental: it may change until `@jsudc/react-nati
 - The kit's `Picker` opens with an empty search each time (it kept the last one's text).
 - The device smoke test checks the relative time and unit words (`ageText`, `ttlText`).
 
-The table (React Native 6/19, TCK2FD6NWP). **Experimental: it may change until
-`@jsudc/react-native` ships.**
+The table (React Native 6/19, TCK2FD6NWP).
 
 - `@jsudc/react-native/table`: `tableRenderer` (and `TableRenderer`). One recycling `FlashList`
   (`@shopify/flash-list` 2, a new optional peer the `/table` subpath imports) of fixed-height rows
@@ -360,8 +369,7 @@ The table (React Native 6/19, TCK2FD6NWP). **Experimental: it may change until
   with FlashList no capture of 24 was blank. Frame times stayed what the emulator's software GPU
   allows for any list (p50 about 35 ms, the cards' `FlatList` the same).
 
-The data view and the cards (React Native 5/19, TCKYPTR7UQ). **Experimental: it may change until
-`@jsudc/react-native` ships.**
+The data view and the cards (React Native 5/19, TCKYPTR7UQ).
 
 - `UdcDataView`: the web's props over headless' `useDataViewModel`, plus `defaultRenderer` (the tab
   to open on when the state has none) and `initialParams` (the view's own URL state starts with
@@ -391,7 +399,6 @@ The data view and the cards (React Native 5/19, TCKYPTR7UQ). **Experimental: it 
   locales; `useKitT` fills `{placeholders}`.
 
 The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers stand on.
-Everything is **experimental: it may change until `@jsudc/react-native` ships.**
 
 - `UdcProvider`: the web provider's props with native types (`client`, `renderers`, `kit`,
   `links`, `cells`, `icons`, `actions`, `changes`) plus `theme`, `scheme`, `storage`, `i18n`,
