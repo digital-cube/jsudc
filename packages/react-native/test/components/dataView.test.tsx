@@ -12,7 +12,9 @@ import { darkTheme, lightTheme } from "../../src/theme/themes.generated";
 import { companies, describeCompanies, lists, memoryStorage, renderWith } from "./harness";
 
 const count = () => screen.getByTestId("row-count").props.children as string;
-const cardsShown = () => (screen.getByTestId("cards-scroll").props.data as unknown[]).length;
+// The cards are a FlashList: its testID lands on the inner scroll view, without `data`; under
+// jest's layout it draws every card it was given.
+const cardsShown = () => screen.queryAllByTestId("card").length;
 const lastList = (calls: Parameters<typeof lists>[0]) => lists(calls).at(-1) ?? {};
 
 async function ready() {
@@ -223,7 +225,9 @@ describe("UdcDataView: paging", () => {
     await act(async () => {
       screen.getByTestId("cards-scroll").props.onEndReached();
     });
-    await waitFor(() => expect(cardsShown()).toBe(120));
+    // The rows loaded, as the count says: FlashList draws the first 100 of them (its draw distance
+    // under jest's fixed layout), not all 120.
+    await waitFor(() => expect(count()).toBe("Showing 120 of 120"));
     expect(screen.getByText("All 120 rows loaded")).toBeTruthy();
   });
 

@@ -7,7 +7,7 @@ import type { Row } from "@jsudc/core";
 import { UdcDataView } from "@jsudc/react-native";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useState } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { Folders } from "../../src/mail/Folders";
 import { Message } from "../../src/mail/Message";
 import { Messages } from "../../src/mail/Messages";
@@ -15,8 +15,32 @@ import { formatInstant } from "../../src/mail/model";
 import { markSignedOut, setDemoUser, useSignedOut } from "../../src/session";
 import { callsOf, type MailServer, mailServer, mailWorld, renderApp } from "./mailServer";
 
-const cards = () => screen.getAllByTestId("card");
-const titles = () => screen.getAllByTestId("card-title").map((t) => String(t.props.children));
+type Host = { props: { style?: unknown }; parent: Host | null };
+/**
+ * Where the list put an element: its cell's place, top then left. The cards are a recycling
+ * FlashList, so the order of the tree is not the list's (a message that arrives on top is drawn
+ * in a new cell, after the others).
+ */
+function placeOf(el: Host): [number, number] {
+  for (let e: Host | null = el; e; e = e.parent) {
+    const s = StyleSheet.flatten(e.props.style as never) as {
+      position?: string;
+      top?: number;
+      left?: number;
+    };
+    if (s?.position === "absolute" && typeof s.top === "number") return [s.top, s.left ?? 0];
+  }
+  return [0, 0];
+}
+const inListOrder = <T,>(els: T[]) =>
+  [...els].sort((a, b) => {
+    const [ta, la] = placeOf(a as unknown as Host);
+    const [tb, lb] = placeOf(b as unknown as Host);
+    return ta - tb || la - lb;
+  });
+const cards = () => inListOrder(screen.getAllByTestId("card"));
+const titles = () =>
+  inListOrder(screen.getAllByTestId("card-title")).map((t) => String(t.props.children));
 const folderOf = (s: MailServer, user: string, role: string) =>
   s.world.folders.find((f) => f.owner === user && f.role === role) as Row;
 const messagesIn = (s: MailServer, folder: Row) =>

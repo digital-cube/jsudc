@@ -234,6 +234,22 @@ function SwipeTrayRow({
   useEffect(() => {
     if (offset.current !== 0) settle("closed");
   }, [tray]);
+  // A recycling list (the table, the cards) hands this row another record: it starts closed, at
+  // once, whatever the record it showed before had open.
+  const rowId = row.__meta.id;
+  const shownFor = useRef(rowId);
+  useEffect(() => {
+    if (shownFor.current === rowId) return;
+    shownFor.current = rowId;
+    if (offset.current === 0 && !open) return;
+    x.stopAnimation();
+    x.setValue(0);
+    offset.current = 0;
+    dragged.current = 0;
+    setOpen(false);
+    setShown(false);
+    latest.current.group?.closed(closeRef.current);
+  }, [rowId, open, x]);
 
   const pan = useMemo(
     () =>

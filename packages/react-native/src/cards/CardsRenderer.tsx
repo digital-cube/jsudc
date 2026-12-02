@@ -8,6 +8,13 @@
 // gesture rules (`useRowGestures`, §5.2): a tap activates, drills down, or opens the record
 // sheet; a long-press opens the row menu, and so does the "⋮" in the card's corner when
 // activation or a drill-down claims the tap.
+//
+// A recycling `FlashList`, as the table's: a card that scrolls out is reused for the one that
+// scrolls in. A `FlatList` mounts every card's views anew and unmounts them behind the window;
+// on Android that left native memory behind which the garbage collectors gave back late or not
+// at all (a Java GC freed part of it; the rest stayed with the list unmounted), about 0.45 MB per
+// card scrolled past, so flinging through a long folder (mailbox-050's 5,000 newsletters) grew
+// the app until the system killed it. Recycled, the same fling stays flat (TCKXEHF5DD).
 import { type DescribeResponse, lookupOf, type Row } from "@jsudc/core";
 import {
   avatarTone,
@@ -27,9 +34,9 @@ import {
   useTimezone,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from "@shopify/flash-list";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
   Image,
   type LayoutChangeEvent,
   Pressable,
@@ -94,7 +101,7 @@ export function CardsRenderer(props: RendererProps) {
   const window = useWindowDimensions();
   const [width, setWidth] = useState(window.width);
   const [pulled, setPulled] = useState(false);
-  const list = useRef<FlatList<Row | number>>(null);
+  const list = useRef<FlashListRef<Row | number>>(null);
   const cols = width > 0 ? cardColumns(width, slots.size) : 1;
   const cardWidth = width > 0 ? (width - 2 * PAD - GAP * (cols - 1)) / cols : 0;
 
@@ -118,6 +125,31 @@ export function CardsRenderer(props: RendererProps) {
     const w = Math.round(e.nativeEvent.layout.width);
     if (w !== width) setWidth(w);
   };
+  const folder = props.folder;
+  const rowColor = view.row_color;
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<Row | number>) => (
+      // The gaps are the cell's own: FlashList has no `columnWrapperStyle` or `gap`.
+      <View style={styles.cell}>
+        {typeof item === "number" ? (
+          <SkeletonCard width={cardWidth} meta={slots.meta.length} seed={item} />
+        ) : (
+          <Card
+            row={item}
+            slots={slots}
+            describe={describe}
+            collection={collection}
+            width={cardWidth}
+            tone={resolveRowColor(item, rowColor)}
+            gestures={gestures}
+            press={scrollGuard}
+            folder={folder}
+          />
+        )}
+      </View>
+    ),
+    [cardWidth, slots, describe, collection, rowColor, gestures, scrollGuard, folder],
+  );
 
   return (
     <LookupBatchContext.Provider value={lookups}>
@@ -131,40 +163,29 @@ export function CardsRenderer(props: RendererProps) {
             onClear={props.onClearFilters}
           />
         ) : (
-          <FlatList
+          <FlashList
             ref={list}
             testID="cards-scroll"
-            // A new column count is a new list (FlatList cannot change `numColumns` in place).
+            // A new column count is a new list.
             key={`cols-${cols}`}
             data={items}
             numColumns={cols}
             // The rows draw the selection, the active row and the running actions: a new
-            // `gestures` re-renders them (FlatList re-renders on `data` alone otherwise).
+            // `gestures` re-renders them (FlashList re-renders on `data` alone otherwise).
             extraData={gestures}
             keyExtractor={(item) =>
               typeof item === "number" ? `skeleton-${item}` : item.__meta.id
             }
+            // Skeleton cards are not recycled into data cards, nor the other way round.
+            getItemType={(item) => (typeof item === "number" ? "skeleton" : "card")}
             contentContainerStyle={styles.content}
             onScroll={scrollGuard.onScroll}
             scrollEventThrottle={16}
-            {...(cols > 1 ? { columnWrapperStyle: styles.columns } : {})}
-            renderItem={({ item }) =>
-              typeof item === "number" ? (
-                <SkeletonCard width={cardWidth} meta={slots.meta.length} seed={item} />
-              ) : (
-                <Card
-                  row={item}
-                  slots={slots}
-                  describe={describe}
-                  collection={collection}
-                  width={cardWidth}
-                  tone={resolveRowColor(item, view.row_color)}
-                  gestures={gestures}
-                  press={scrollGuard}
-                  folder={props.folder}
-                />
-              )
-            }
+            // Cards drawn ahead of a fling: about a screen and a half each way.
+            drawDistance={Math.round(window.height * 1.5)}
+            // A refetch replaces the rows; the list does not hold a scroll anchor in them.
+            maintainVisibleContentPosition={{ disabled: true }}
+            renderItem={renderItem}
             onEndReachedThreshold={0.6}
             onEndReached={() => {
               if (mode === "infinite" && data.hasNextPage && !data.isFetchingNextPage) {
@@ -486,8 +507,13 @@ function SkeletonCard({ width, meta, seed }: { width: number; meta: number; seed
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: PAD, gap: GAP },
-  columns: { gap: GAP },
+  // With the cells' half gap on each side and a full one below: PAD around the grid, GAP between.
+  content: {
+    paddingHorizontal: PAD - GAP / 2,
+    paddingTop: PAD,
+    paddingBottom: PAD - GAP,
+  },
+  cell: { paddingHorizontal: GAP / 2, paddingBottom: GAP },
   card: { borderWidth: 1, overflow: "hidden" },
   accent: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3, zIndex: 1 },
   cover: { width: "100%", aspectRatio: 16 / 9, borderBottomWidth: 1 },
