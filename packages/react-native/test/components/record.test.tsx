@@ -348,8 +348,9 @@ describe("the editors and saving", () => {
     s.rows[0] = { ...row, name: "changed elsewhere", __meta: { ...row.__meta, version: 4 } };
     await fireEvent.changeText(screen.getByTestId("editor-name"), "mine");
     await save();
+    // Inside the sheet (its modal view): on iOS a toast beside it is hidden from VoiceOver.
     expect(
-      await screen.findByText(/Row was changed by someone else: Your edit was not saved/),
+      await within(sheet()).findByText(/Row was changed by someone else: Your edit was not saved/),
     ).toBeOnTheScreen();
     expect(mutates(s)[0]?.expected_version).toBe(3);
     await waitFor(() =>
@@ -370,10 +371,14 @@ describe("the editors and saving", () => {
     await fireEvent.press(cell(0, "name"));
     await fireEvent.changeText(screen.getByTestId("editor-name"), "x");
     await save();
-    expect(await screen.findByText(/^The data is busy: Someone else is writing/)).toBeOnTheScreen();
+    expect(
+      await within(sheet()).findByText(/^The data is busy: Someone else is writing/),
+    ).toBeOnTheScreen();
     code = "internal";
     await save();
-    expect(await screen.findByText("Could not save: database is locked")).toBeOnTheScreen();
+    expect(
+      await within(sheet()).findByText("Could not save: database is locked"),
+    ).toBeOnTheScreen();
     expect(sheet()).toBeOnTheScreen();
     expect(screen.getByTestId("editor-name").props.value).toBe("x");
   });

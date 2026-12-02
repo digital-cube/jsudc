@@ -2,9 +2,10 @@
 // label, a touch target of at least 44 dp, and colours from the theme in effect.
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StarIcon } from "lucide-react-native";
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { defaultNativeUiKit as kit } from "../../src/kit/default";
+import { UdcToastProvider, useToast } from "../../src/kit/feedback";
 import { MIN_TOUCH } from "../../src/kit/types";
 import type { UdcTheme } from "../../src/theme/css";
 import { UdcThemeProvider } from "../../src/theme/theme";
@@ -40,6 +41,26 @@ function paints(color: string): boolean {
 
 async function renderIn(theme: UdcTheme, ui: ReactElement) {
   await render(<UdcThemeProvider theme={theme}>{ui}</UdcThemeProvider>);
+}
+
+/** Shows one toast when it mounts: a toast raised while an overlay is open. */
+function ShowsToast({ message }: { message: string }) {
+  const toast = useToast();
+  useEffect(() => {
+    toast.show({ message });
+  }, [toast, message]);
+  return null;
+}
+
+/**
+ * Is an element inside the view that is modal for VoiceOver? On iOS `accessibilityViewIsModal`
+ * hides that view's siblings from the accessibility tree (VoiceOver, XCTest, Maestro).
+ */
+function insideModal(el: { parent: unknown; props: Record<string, unknown> }): boolean {
+  for (let at: typeof el | null = el; at; at = at.parent as typeof el | null) {
+    if (at.props.accessibilityViewIsModal) return true;
+  }
+  return false;
 }
 
 describe.each([
@@ -194,6 +215,21 @@ describe.each([
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("Sheet: a toast raised while it is open is inside its modal view", async () => {
+    await renderIn(
+      theme,
+      <UdcToastProvider>
+        <kit.Sheet open title="Edit" onClose={noop} footer={<kit.Button label="Save" />}>
+          <ShowsToast message="Row was changed by someone else" />
+        </kit.Sheet>
+      </UdcToastProvider>,
+    );
+    const texts = screen.getAllByText("Row was changed by someone else");
+    expect(texts.some(insideModal)).toBe(true);
+    const dismiss = screen.getAllByRole("button", { name: "Dismiss" });
+    expect(dismiss.some(insideModal)).toBe(true);
+  });
+
   it("Menu", async () => {
     const onClose = jest.fn();
     const onDelete = jest.fn();
@@ -239,6 +275,29 @@ describe.each([
     await fireEvent.press(screen.getByRole("button", { name: "Delete" }));
     expect(onCancel).toHaveBeenCalled();
     expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it("Dialog: a toast raised while it is open is drawn over it, inside its modal view", async () => {
+    await renderIn(
+      theme,
+      <UdcToastProvider>
+        <kit.Dialog
+          open
+          title="Delete?"
+          confirmLabel="Delete"
+          onConfirm={noop}
+          onCancel={noop}
+          testID="confirm"
+        />
+        <ShowsToast message="Could not delete" />
+      </UdcToastProvider>,
+    );
+    expect(screen.getAllByText("Could not delete").some(insideModal)).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Dismiss" }).some(insideModal)).toBe(true);
+    // The dialog card keeps its role and name.
+    const card = screen.getByTestId("confirm");
+    expect(card).toHaveProp("accessibilityRole", "alert");
+    expect(card).toHaveProp("accessibilityLabel", "Delete?");
   });
 
   it("Picker, searchable", async () => {

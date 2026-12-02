@@ -94,6 +94,8 @@ export function Sheet({
         />
         <View
           testID={testID}
+          // On iOS this hides every sibling from VoiceOver and XCTest (Maestro): what the sheet
+          // shows over itself, the toast outlet below, has to be inside it.
           accessibilityViewIsModal
           style={[
             styles.sheet,
@@ -141,9 +143,12 @@ export function Sheet({
           {footer ? (
             <View style={[styles.footer, { borderTopColor: c.border }]}>{footer}</View>
           ) : null}
+          {/* The app's toasts are under this window: drawn again over the sheet, inside the
+              modal panel (absolute, over its footer), so VoiceOver announces them and their
+              Dismiss is reachable (found on iOS: a conflict's toast was on screen but missing
+              from the accessibility tree). */}
+          <UdcToastOutlet />
         </View>
-        {/* The app's toasts are under this window: drawn again over the sheet. */}
-        <UdcToastOutlet />
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -224,12 +229,14 @@ export function Dialog({
       statusBarTranslucent
     >
       <View
+        // Modal for VoiceOver here, not on the card: the toast outlet below is the card's
+        // sibling, and on iOS a modal view hides its siblings from the accessibility tree.
+        accessibilityViewIsModal
         style={[styles.dialogRoot, { backgroundColor: theme.dark ? "#000000a0" : "#00000059" }]}
       >
         <View
           testID={testID}
           accessibilityRole="alert"
-          accessibilityViewIsModal
           accessibilityLabel={title}
           style={[
             styles.dialog,
@@ -271,6 +278,9 @@ export function Dialog({
             />
           </View>
         </View>
+        {/* The app's toasts are under this window, as for the Sheet: drawn again over the
+            dialog (at the bottom of the screen, not on the card). */}
+        <UdcToastOutlet />
       </View>
     </Modal>
   );
