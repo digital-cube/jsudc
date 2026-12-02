@@ -1,0 +1,153 @@
+---
+title: React Native
+description: "@jsudc/react-native: the same views on a phone — the row gestures, the record sheet, renderers of your own, the theme from CSS, the kit, storage, navigation and deep links, live updates over a streaming fetch, and what a phone does differently."
+sidebar:
+  order: 21
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import cardsShot from "../../../assets/mobile/cards.webp";
+import recordShot from "../../../assets/mobile/record-sheet.webp";
+import swipeShot from "../../../assets/mobile/swipe.webp";
+import kitTsx from "../../../../snippets/react-native/kit.tsx?raw";
+import liveTsx from "../../../../snippets/react-native/live.tsx?raw";
+import rendererTsx from "../../../../snippets/react-native/renderer.tsx?raw";
+import storageTsx from "../../../../snippets/react-native/storage.tsx?raw";
+import themeTsx from "../../../../snippets/react-native/theme.tsx?raw";
+import { region } from "../../../snippet";
+
+`@jsudc/react-native` draws a collection's `view.yaml` with native components, over the same
+headless layer as `@jsudc/react`: the queries, the filters, the view state, every renderer's
+model, the drop planners and the action plans are the web's code, so a view behaves on a phone as
+it does in a browser. Nothing changes on the server. The
+[quick start](/get-started/react-native/) sets an Expo app up; this page is what is different.
+
+<div class="phone-shots">
+  <figure>
+    <Image src={cardsShot} alt="The companies on a phone as cards: the live dot, the Table, Cards and Map tabs, search, Filters and Sort, each card with its initials, name, PIB and four fields" width={270} />
+    <figcaption>A table-first view on its cards</figcaption>
+  </figure>
+  <figure>
+    <Image src={swipeShot} alt="A company card swiped left, showing the Deactivate row action as a blue button" width={270} />
+    <figcaption>A row action on a swipe</figcaption>
+  </figure>
+  <figure>
+    <Image src={recordShot} alt="The record sheet of a company: the name, city and industry as text fields, employees and revenue as numbers, the founding date, the active switch, Cancel and Save" width={270} />
+    <figcaption>The record sheet</figcaption>
+  </figure>
+</div>
+
+## Every feature, done or different
+
+Each feature of the web package is either done as on the web or done differently, and the
+package's README says how in one sentence per feature:
+[the parity table](https://github.com/digital-cube/jsudc/tree/main/packages/react-native#parity-with-jsudcreact).
+The differences follow from the screen and the finger: no hover, no keys, no right-click, no
+double-click, less width.
+
+- **Seven renderers**, one subpath each, as on the web: `table` (pinned columns over a recycling
+  list), `cards` (one column under 600 dp), `kanban` (columns that snap sideways), `calendar`
+  (day columns that scroll sideways, a month with an agenda), `tree`, `map` (on MapLibre, its
+  markers drawn as layers) and `chart` (drawn with react-native-svg). `UdcDataView
+  defaultRenderer` opens a table-first view on its cards on a phone.
+- **Filters**: one filter sheet for the quick filters, and the
+  [filter builder](/concepts/filters/) as a pushed screen, with its groups, negation and text mode.
+- **A drag always has a no-drag path**: "Move to…" on a kanban card or a tree node, "Move…" in a
+  calendar event's sheet. It is also the accessibility action.
+- **The schema editor** is a Fields screen in the header's "⋯" menu, not a menu on each column
+  header.
+
+## The row gestures
+
+One rule set for table rows and cards replaces click, double-click, hover and the context menu.
+
+- **Tap**, first match wins: while selecting, toggle the row; a folder, open it; the host's
+  `onRowActivate`, activate the row; a [`row_link`](/concepts/lookups/), drill down; otherwise open
+  the **record sheet**, on the tapped field when it is an editable table cell.
+- **Long-press** starts [selection](/concepts/selection/) where the view selects; elsewhere it
+  opens the row menu.
+- **Swipe left** is the phone's hover bar: the [row actions](/concepts/row-actions/) that are not
+  `placement: menu`, at most `row_actions_max` and never more than three.
+- **"⋮"** at the row's end opens the row menu: every eligible action, "Select to here" while
+  selecting (the web's shift-click), and "Details", the record sheet.
+
+## The record sheet
+
+The web edits in a table cell; a phone edits in one place, a bottom sheet over one row. It lists
+the view's visible columns, and every `editable` one of a source that mutates gets the editor of
+its type: the number keyboard, a switch, the platform's date and time pickers (in the chosen time
+zone), a picker of an enum's values, a searchable picker over a lookup's target. Save sends only
+the changed fields with `expected_version`; a validation error stays under its field, a version
+conflict shows the row as it is now.
+
+## A renderer of your own
+
+A native renderer takes the web's `RendererProps` without `virtualize`, the same names and
+meanings, under the same promise; its `icon` is a component that takes `size` and `color`:
+
+<Code code={region(rendererTsx, "renderer")} lang="tsx" title="renderers.tsx" />
+
+## The theme
+
+A theme is an object, not a stylesheet: `colors` named after the web's
+[design tokens](/concepts/theming/), `radius`, `fontSans`, `fontMono`. The package's light and dark
+themes are generated from `@jsudc/react/tokens.css`, and a brand written as CSS overrides of those
+tokens becomes a native pair the same way, at runtime or with the package's `gen-theme.mjs` at
+build time:
+
+<Code code={region(themeTsx, "css")} lang="tsx" title="theme.tsx" />
+
+A token reference from a view (`color: "var(--chart-7)"`) resolves to the theme's colour:
+
+<Code code={region(themeTsx, "tokens")} lang="tsx" title="theme.tsx" />
+
+## The kit
+
+Every control the package draws — button, field, switch, sheet, menu, dialog, picker, date
+picker, toaster — comes from a `NativeUiKit` in context, as the web's renderers take theirs from a
+[UI kit](/concepts/theming/). Replace one primitive, or all of them:
+
+<Code code={region(kitTsx, "kit")} lang="tsx" title="kit.tsx" />
+
+## Storage
+
+The preferences that survive a restart (the paging mode, a tree's open nodes, the time zone, the
+scheme, the locale, a chart's window, a folder) go through one storage seam, under the web's keys.
+By default that is AsyncStorage, read into memory once before the first render. A synchronous
+store is used as it is:
+
+<Code code={region(storageTsx, "sync")} lang="tsx" title="storage.tsx" />
+
+## Navigation and deep links
+
+The package depends on no navigation library. `UdcProvider links` is the web's `UdcLinks`: where a
+collection opened with some view state lives, and how to go there. `@jsudc/react-native/expo-router`
+gives both halves for an Expo Router app: a lookup value and a `row_link` push
+`/udc/<collection>?<state>`, and `UdcExpoRouterUrlState` keeps a screen's view state in its route
+parameters, so `myapp://udc/tickets?tab=kanban&board=b1` opens the kanban on that board, as the
+web URL does. See the [quick start](/get-started/react-native/).
+
+## Live updates
+
+The [change feed](/concepts/live-updates/) reads a streaming response body, which React Native's
+`fetch` cannot do and `expo/fetch` can: `createNativeUdcClient` uses it. The stream closes when the
+app goes to the background and reopens when it returns; while it is not live the lists poll:
+
+<Code code={region(liveTsx, "live")} lang="tsx" title="live.tsx" />
+
+## Expo, and bare React Native
+
+Expo is what is tested: SDK 58, React Native 0.88, on the Android emulator, by the
+[mobile example](https://github.com/digital-cube/jsudc/tree/main/examples/app/mobile)'s Maestro flows
+and the package's own component tests. A bare React Native app needs what Expo otherwise provides:
+`TextEncoder` / `TextDecoder` (with `fatal`), `btoa` / `atob`, a `URLSearchParams` that can be
+changed, and a `fetch` whose body streams for live updates. The package exports
+`runDeviceSmokeTest()`, which checks each of these on the device.
+
+<style>{`
+  .phone-shots { display: flex; flex-wrap: wrap; gap: 1rem; }
+  .phone-shots figure { margin: 0; flex: 1 1 12rem; max-width: 270px; }
+  .phone-shots img { border: 1px solid var(--jsudc-border-strong); border-radius: 18px; width: 100%; height: auto; }
+  .phone-shots figcaption { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); margin-top: 0.4rem; }
+`}</style>

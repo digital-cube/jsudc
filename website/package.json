@@ -2,7 +2,7 @@
   "name": "jsudc-website",
   "private": true,
   "type": "module",
-  "description": "jsudc.dev: the website of the jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react)",
+  "description": "jsudc.dev: the website of the jsudc libraries (@jsudc/core, @jsudc/server, @jsudc/react, @jsudc/react-native)",
   "license": "MIT",
   "engines": {
     "node": ">=24"

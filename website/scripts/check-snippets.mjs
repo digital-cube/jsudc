@@ -19,10 +19,12 @@
  *      with SNIPPETS_DATABASE_URL (a scratch database) the full-stack seed.ts and server.ts
  *      run against Postgres too.
  *
- * SNIPPETS_FROM  npm    the published packages (default)
- *                local  `npm pack` of this repository's packages/{core,server,react}
- *                       (SNIPPETS_LIBS=<dir> for another directory holding core/, server/
- *                       and react/): the code about to be released
+ * SNIPPETS_FROM  npm    the published packages (default); the snippets of a package npm does
+ *                       not know yet (snippets/react-native before @jsudc/react-native's first
+ *                       publish) are skipped, with a notice
+ *                local  `npm pack` of this repository's packages/{core,server,react,react-native}
+ *                       (SNIPPETS_LIBS=<dir> for another directory holding core/, server/,
+ *                       react/ and react-native/): the code about to be released
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -43,7 +45,7 @@ const SNIPPETS = join(ROOT, "snippets");
 const WORK = join(ROOT, ".snippets");
 const FROM = process.env.SNIPPETS_FROM || "npm";
 const LIBS = process.env.SNIPPETS_LIBS || join(ROOT, "..", "packages");
-const PACKAGES = ["core", "server", "react"];
+const PACKAGES = ["core", "server", "react", "react-native"];
 
 /** What the quick starts tell a reader to install next to @jsudc/*. */
 const PEERS = {
@@ -74,6 +76,20 @@ const PEERS = {
   yaml: "^2",
 };
 
+/** What the React Native quick start installs besides (snippets/react-native): an Expo Router app. */
+const NATIVE_PEERS = {
+  "react-native": "~0.88.1",
+  expo: "~58.1.0",
+  "expo-router": "~58.0.33",
+  "react-native-svg": "^15",
+  "lucide-react-native": "*",
+  "react-native-gesture-handler": "^3",
+  "react-native-reanimated": "^4",
+  "react-native-worklets": "*",
+  "@react-native-async-storage/async-storage": "^3",
+  "@shopify/flash-list": "^2",
+};
+
 const failures = [];
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", ...opts });
@@ -97,8 +113,19 @@ for (const file of walk(join(ROOT, "src", "content"))) {
 // --- 2. compile -------------------------------------------------------------------------
 mkdirSync(WORK, { recursive: true });
 let specs;
+/** Whether npm has a version of `@jsudc/<p>` (a new package has none before its first publish). */
+const onNpm = (p) =>
+  spawnSync("npm", ["view", `@jsudc/${p}`, "version"], { stdio: "ignore" }).status === 0;
+// From npm, a package npm does not have yet cannot be installed: its snippets wait for it.
+const skipped = FROM === "npm" ? PACKAGES.filter((p) => !onNpm(p)) : [];
+const used = PACKAGES.filter((p) => !skipped.includes(p));
+for (const p of skipped) {
+  console.log(
+    `@jsudc/${p} is not on npm yet: snippets/${p} skipped (SNIPPETS_FROM=local compiles them)`,
+  );
+}
 if (FROM === "npm") {
-  specs = Object.fromEntries(PACKAGES.map((p) => [`@jsudc/${p}`, "latest"]));
+  specs = Object.fromEntries(used.map((p) => [`@jsudc/${p}`, "latest"]));
 } else if (FROM === "local") {
   const tarballs = join(WORK, "tarballs");
   rmSync(tarballs, { recursive: true, force: true });
@@ -113,7 +140,8 @@ if (FROM === "npm") {
     });
     if (r.status !== 0) throw new Error(`npm pack ${dir} failed`);
     const tgz = readdirSync(tarballs).find(
-      (f) => f.startsWith(`jsudc-${p}-`) && f.endsWith(".tgz"),
+      // `jsudc-react-0…`, not `jsudc-react-native-0…`
+      (f) => new RegExp(`^jsudc-${p}-\\d.*\\.tgz$`).test(f),
     );
     if (!tgz) throw new Error(`npm pack ${dir} wrote no jsudc-${p}-*.tgz`);
     specs[`@jsudc/${p}`] = `file:${join(tarballs, tgz)}`;
@@ -126,12 +154,18 @@ const pkg = {
   name: "jsudc-snippets",
   private: true,
   type: "module",
-  dependencies: { ...specs, ...PEERS },
+  dependencies: { ...specs, ...PEERS, ...(used.includes("react-native") ? NATIVE_PEERS : {}) },
 };
 const pkgText = `${JSON.stringify(pkg, null, 2)}\n`;
 const pkgFile = join(WORK, "package.json");
 const fresh = !existsSync(pkgFile) || readFileSync(pkgFile, "utf8") !== pkgText || FROM === "local";
 writeFileSync(pkgFile, pkgText);
+if (FROM === "local") {
+  // A tarball of the same version as last time is still another build: npm would keep the copy
+  // its lockfile already has.
+  rmSync(join(WORK, "node_modules", "@jsudc"), { recursive: true, force: true });
+  rmSync(join(WORK, "package-lock.json"), { force: true });
+}
 if (fresh || !existsSync(join(WORK, "node_modules"))) {
   console.log(`installing @jsudc/* from ${FROM} into .snippets/`);
   run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: WORK });
@@ -140,6 +174,7 @@ if (fresh || !existsSync(join(WORK, "node_modules"))) {
 const SRC = join(WORK, "src");
 rmSync(SRC, { recursive: true, force: true });
 cpSync(SNIPPETS, SRC, { recursive: true });
+for (const p of skipped) rmSync(join(SRC, p), { recursive: true, force: true });
 // What a Vite app's `vite/client` types give it: CSS imports.
 writeFileSync(join(SRC, "env.d.ts"), 'declare module "*.css";\n');
 writeFileSync(
@@ -165,7 +200,7 @@ writeFileSync(
   )}\n`,
 );
 const versions = Object.fromEntries(
-  PACKAGES.map((p) => {
+  used.map((p) => {
     const f = join(WORK, "node_modules", "@jsudc", p, "package.json");
     return [p, JSON.parse(readFileSync(f, "utf8")).version];
   }),

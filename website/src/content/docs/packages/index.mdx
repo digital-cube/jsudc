@@ -1,20 +1,28 @@
 ---
 title: Packages
-description: The three jsudc packages, one repository and one version, the version on npm, their changelogs, and what comes next.
+description: The four jsudc packages, one repository and one version, the version on npm, their changelogs, and what comes next.
 sidebar:
   order: 0
 ---
 
 import PackageTable from "../../../components/PackageTable.astro";
 
-jsudc is three npm packages in one repository, the monorepo
+jsudc is four npm packages in one repository, the monorepo
 [digital-cube/jsudc](https://github.com/digital-cube/jsudc) (`packages/core`, `packages/server`,
-`packages/react`, next to the live example in `examples/app` and this site in `website`). From
-0.10.0 they share **one version** and are released together, from that repository's
+`packages/react`, `packages/react-native`, next to the live example in `examples/app` and this
+site in `website`). From 0.10.0 they share **one version** and are released together, from that repository's
 `publish.yml` with provenance: a client and a server speak the same protocol when their versions
 match.
 
 <PackageTable />
+
+**`@jsudc/react-native`** is new: the same views on a phone, with native components over
+`@jsudc/react`'s headless layer — the data view and all seven renderers (the map on MapLibre, the
+chart on react-native-svg), the record sheet, selection and row actions on a swipe, the filter
+builder, the schema editor, a theme generated from the web's tokens, and expo-router links and deep
+links. See the [quick start](/get-started/react-native/) and the [guide](/concepts/react-native/).
+Its first version comes out with the next release of the train; until then the table lists it as
+not on npm yet.
 
 0.10.0 is the move to the monorepo, with no change in the code: core's `dist` is byte for byte the
 one of 0.8.1, server's the one of 0.9.0, and react's is rebuilt with the monorepo's build tools to
@@ -91,6 +99,7 @@ labels, chips, the combobox and `useUdcLookup` in `@jsudc/react`.
 | ------------------------------------------------ | ----------------------------------------------- |
 | A server that answers the UDC protocol           | `@jsudc/server @jsudc/core fastify drizzle-orm zod`, and `pg` for Postgres collections |
 | A React app over any UDC server                  | `@jsudc/react @jsudc/core` and the peers below  |
+| A React Native (Expo) app over any UDC server    | `@jsudc/react-native @jsudc/react @jsudc/core` and its peers ([quick start](/get-started/react-native/)) |
 | A client in another framework, or a script       | `@jsudc/core` (its `@jsudc/core/client`)        |
 
 `@jsudc/react` keeps its heavy dependencies as peers behind subpaths: a host that never shows a
@@ -106,18 +115,25 @@ tag of the version on npm:
 - [`@jsudc/core`](/packages/changelogs/core/)
 - [`@jsudc/server`](/packages/changelogs/server/)
 - [`@jsudc/react`](/packages/changelogs/react/)
+- [`@jsudc/react-native`](/packages/changelogs/react-native/) (from the repository until its first
+  version is on npm)
 
 ## Roadmap
 
-Phase 1, the three packages, the [live example](/examples/) and this site, is out. Phase 2 is
-planned, not started:
+Phase 1, the three packages, the [live example](/examples/) and this site, is out. Of phase 2,
+`@jsudc/react-native` and the mobile example are built:
+
+- **`@jsudc/react-native`.** The headless hooks shared with React; all seven renderers on a
+  phone, the table on FlashList, the map on MapLibre (not react-native-maps: the markers are layers
+  over GeoJSON sources, not one view per marker), the chart drawn with react-native-svg.
+- **A mobile example.** [`examples/app/mobile`](https://github.com/digital-cube/jsudc/tree/main/examples/app/mobile),
+  an Expo app over the backend of the live example: every collection, Mail, the Acme brand, deep
+  links, tested end to end on the Android emulator with Maestro.
+
+Still planned, not started:
 
 - **More design systems.** `@jsudc/ui-mui` and `@jsudc/ui-antd`, UI kits that draw the
   renderers with Material and Ant components, each with an example route; and a headless table on
   plain HTML, built on `@jsudc/react/headless` alone. See [Theming](/concepts/theming/).
-- **`@jsudc/react-native`.** The headless hooks shared with React; renderers for the table
-  (FlatList), cards and calendar; the map through react-native-maps.
 - **`@jsudc/angular`.** Services over `@jsudc/core/client`, a signals-based data view state, the
   table and cards components first.
-- **A mobile example.** An Expo app over the backend of the live example: companies, tickets and
-  flights.

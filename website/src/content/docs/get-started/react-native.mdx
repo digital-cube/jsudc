@@ -1,0 +1,57 @@
+---
+title: A React Native data view
+description: UdcProvider and UdcDataView of @jsudc/react-native in an Expo Router app, one screen for every collection.
+sidebar:
+  order: 3
+---
+
+import { Code, Steps } from "@astrojs/starlight/components";
+import layoutTsx from "../../../../snippets/react-native/app/_layout.tsx?raw";
+import screenTsx from "../../../../snippets/react-native/app/udc/[collection].tsx?raw";
+import { region } from "../../../snippet";
+
+[`@jsudc/react-native`](/packages/) draws the same collections as
+[the React data view](/get-started/react/), with native components: the same `view.yaml` on the
+server, the same provider and data view props in the app. A table-first view opens on its cards on
+a phone, a row opens a record sheet, actions sit on a swipe, and every drag has a "Move to…" beside
+it. The server here is the one from [A server in ten lines](/get-started/server/).
+
+<Steps>
+
+1. An Expo app with Expo Router, and the packages:
+
+   ```sh
+   npx create-expo-app@latest books-app && cd books-app
+   npx expo install @jsudc/react-native @jsudc/react @jsudc/core @tanstack/react-query \
+     react-native-svg lucide-react-native react-native-gesture-handler react-native-reanimated \
+     @react-native-async-storage/async-storage @shopify/flash-list
+   ```
+
+   `@shopify/flash-list` is the table's peer. The map adds `@maplibre/maplibre-react-native`, a
+   native module, so an app with the map runs in a development build rather than Expo Go.
+
+2. The root layout: a client, the renderers, and the provider:
+
+   <Code code={region(layoutTsx, "providers")} lang="tsx" title="app/_layout.tsx" />
+
+   `createNativeUdcClient` is `@jsudc/core`'s `UdcClient` with `expo/fetch`, whose body streams,
+   so `changes` makes the views live. The provider also hydrates the preferences from
+   AsyncStorage, follows the system's light or dark scheme, and links a lookup value to its
+   target's screen.
+
+3. One screen for every collection:
+
+   <Code code={region(screenTsx, "screen")} lang="tsx" title="app/udc/[collection].tsx" />
+
+   The view's state (tab, search, chips, filter, sort, page) lives in the route's parameters, so
+   `/udc/books?tab=cards&q=dune` and a deep link to it open the view that way.
+
+4. Point `httpUrl` at the server (`http://10.0.2.2:5100` from the Android emulator), `npx expo
+   start`, and open `/udc/books`.
+
+</Steps>
+
+The [React Native guide](/concepts/react-native/) covers what a phone does differently: the row
+gestures, the record sheet, the theme, the kit, storage, navigation and live updates. The
+[mobile example](https://github.com/digital-cube/jsudc/tree/main/examples/app/mobile) is a whole
+Expo app over the live example's backend, every renderer in it.

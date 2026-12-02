@@ -29,11 +29,15 @@ const licences = [...new Set(data.packages.map((p) => p.license ?? "unlicensed")
             <span class="desc">{p.description}</span>
           </th>
           <td>
-            <a href={`${p.npm}/v/${p.latest}`}>
-              <code>{p.latest}</code>
-            </a>
+            {p.published ? (
+              <a href={`${p.npm}/v/${p.latest}`}>
+                <code>{p.latest}</code>
+              </a>
+            ) : (
+              <span class="unpublished">not on npm yet</span>
+            )}
           </td>
-          <td class="date">{p.date}</td>
+          <td class="date">{p.date ?? "—"}</td>
           <td>
             {p.versions
               .slice(1)
@@ -43,7 +47,7 @@ const licences = [...new Set(data.packages.map((p) => p.license ?? "unlicensed")
           <td class="links">
             <a href={p.repository}>repository</a>
             <a href={p.changelog}>changelog</a>
-            <a href={p.npm}>npm</a>
+            {p.published && <a href={p.npm}>npm</a>}
           </td>
         </tr>
       ))
@@ -69,7 +73,8 @@ const licences = [...new Set(data.packages.map((p) => p.license ?? "unlicensed")
     font-size: var(--sl-text-sm);
     color: var(--sl-color-gray-3);
   }
-  .date {
+  .date,
+  .unpublished {
     white-space: nowrap;
   }
   .links a {
