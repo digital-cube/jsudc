@@ -7,6 +7,11 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
+0.11.0 was prepared (2026-11-30) but never published; this release contains it (it had
+no change in `@jsudc/server`).
+
 ### Added
 
 - `HttpApiSource.rewindFixtures()` (TCKTX6KHXK): with `UDC_HTTP_FIXTURES`, starts a collection's
@@ -14,10 +19,6 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
   and the cached snapshot and the `history` windows are forgotten. It answers `false` and changes
   nothing for a source that calls its real upstream. A test run's hook: the example backend serves
   it as `POST /e2e/http-fixtures/<collection>/rewind`, but only under `UDC_HTTP_FIXTURES`.
-
-## [0.11.0] - 2026-11-30
-
-No change; released with core and react.
 
 ## [0.10.0] - 2026-11-29
 
@@ -647,8 +648,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
-[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/server-v0.9.0...v0.10.0
 [0.9.0]: https://github.com/digital-cube/jsudc-server/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/digital-cube/jsudc-server/compare/v0.7.0...v0.8.0

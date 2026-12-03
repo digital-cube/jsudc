@@ -7,16 +7,17 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
+0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its
+entries are folded in below.
+
 ### Added
 
 - `UdcClient.getRaw(url, { signal })` (TCKMUPDWPC): a GET of one of the server's plain routes
   (`GET /udc/files/blob`) through the client's `fetch`, with its `headers` (evaluated per call)
   and `credentials`; the `Response` as it is. React Native's file preview reads a file with it,
   so a host's auth header reaches the blob as it reaches every action.
-
-## [0.11.0] - 2026-11-30
-
-### Added
 
 - A filter as text and back (TCK2EEND37): `parseFilterText(text, fields)`
   gives the `FilterNode` a line such as
@@ -317,8 +318,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
-[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-core/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/digital-cube/jsudc-core/compare/v0.7.0...v0.8.0

@@ -280,7 +280,7 @@ the filter sheet (one control per `filters[]` entry; the apply button says how m
 leaves when the source counts), the sort chip the sort sheet. The states: skeletons,
 empty (plain, or filtered with "Clear filters"), an error with Retry, signed out, no renderer.
 
-**The filter builder** (`FilterBuilderScreen`, spec §5.6) is the web builder of 0.11.0 on a phone,
+**The filter builder** (`FilterBuilderScreen`, spec §5.6) is the web builder of 0.12.0 on a phone,
 on the same model: headless' draft (`treeToDraft`, `draftToTree`, `opChoices`, `wrapInGroup`,
 `ungroup`, …) and words (`filterWordTokens`), core's `parseFilterText`, `formatFilterText`,
 `filterTextSuggestions` and `normalizeFilter`. "Advanced" in the filter sheet pushes it (the

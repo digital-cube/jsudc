@@ -7,27 +7,43 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.12.0] - 2026-12-03
 
-- A view's `refresh_interval_ms` keeps polling while the change feed carries its collection
-  (TCKTX6KHXK, decision TCKDF362WN). Only the `fallbackPollMs` timer stops while the feed is live
-  (`listPollInterval`). Before, the view's own timer stopped as well. But a server with a feed says
-  `capabilities.changes` for every collection, `http_api` ones included, and their upstream's
-  changes never arrive as an event. So the flights map on the phone (and on the web) stayed on its
-  first answer for good once the stream opened. A collection whose rows only jsudc writes makes no
-  more requests than its view asks for: a view without `refresh_interval_ms` still polls on nothing
-  while live.
-- The change feed reports `reconnecting` when its first attempt to open the stream failed and is
-  being retried (React Native 7/19, TCKKUFYFW6). It stayed `connecting` for good with a `fetch`
-  that cannot stream a body, so the live indicator drew nothing while the lists polled on
-  `fallbackPollMs`. On the web the amber "reconnecting" pill now also shows when the first
-  connection fails; a stream that opens is reported as before.
-- `ageText` and `ttlText` on Hermes, React Native's engine (React Native 7/19): it has no
-  `Intl.RelativeTimeFormat` (found on the Android emulator: the freshness pill threw) and may not
-  format `Intl.NumberFormat`'s `unit` style. Where the runtime has them they answer as before;
-  elsewhere the same words in en, sr, de and it (any other locale reads as English).
+0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its
+entries are folded in below.
 
 ### Added
+
+- The filter builder edits any `FilterNode` (TCK2EEND37). A group is a pair of
+  parentheses with one connective for all its members (*all* = `and`, *any* =
+  `or`) and a *match / do not match* switch (`{ not: … }`); the root is a group
+  too, and groups nest without a depth limit (`maxDepth` caps it). A condition
+  is negated through its operator: *does not contain*, *does not start with*,
+  *does not end with*, *is not between* are sent as `{ not: <condition> }`. A
+  row can *make a group* (the row in parentheses with the other connective)
+  and a group can *ungroup*. What Apply sends is in the normal form of
+  `normalizeFilter` (`@jsudc/core`): a flat and-ed list is still
+  `{ and: [...] }`, so 0.8.0 links open unchanged. The "Custom filter" pill is
+  gone: a tree from a link or a saved view opens as groups.
+- The builder's rows: a field is named by its label, never by an icon alone; a
+  yes/no field is one *Yes | No* switch with no operator; an enum or lookup
+  field is a multi-select of its labelled options (a search box when there are
+  many) instead of comma-separated text; a date or number field gets its own
+  input; an unfinished condition is marked, counted in the footer ("1
+  unfinished condition is left out") and left out of Apply. "Reads as" writes
+  the whole draft as one sentence with its parentheses and AND / OR / NOT;
+  pointing at a group lights its part.
+- The builder's text mode: a *Builder | Text* switch edits the same draft as
+  text (`parseFilterText` / `formatFilterText` of `@jsudc/core`), with what may
+  come next at the caret (Tab takes the first), errors with their position and
+  the offending part marked, and Ctrl/⌘+Enter to apply. While the text does not
+  read, Apply and Builder are disabled. `textMode={false}` hides it.
+- `FilterBuilder` takes `schema` (an enum's values, a lookup's target),
+  `maxDepth`, `countMatches` and `textMode`; all optional. `UdcDataView
+  filterMatchCount` turns on the footer's "4 of 12 rows match".
+- Pills: one per member of the root group; a group is one pill in its
+  parentheses (the whole text in the tooltip); a negated group or root is
+  styled apart and starts with "not"; an *any* root joins its pills with "or".
 
 Fallbacks for Hermes, React Native's engine (React Native 4/19, TCK9C7M75T): the device smoke
 test on the Android emulator found two `Intl` members missing there. Where the runtime has them
@@ -131,42 +147,35 @@ it back: nothing changes for a web host:
   exported from the package root only. The root's functions keep their web signatures.
   `test/entries.test.ts` walks both entries, type imports included.
 
-## [0.11.0] - 2026-11-30
+- `UdcI18nProvider` writes `<html lang>` with the locale's `Intl` tag
+  (`sr-Latn-RS`, `en-US`) instead of the bare code: a bare `sr` reads as
+  Cyrillic and overwrote a Latin-script host's `sr-Latn`. It is written from
+  an effect when the tag changes, no longer from inside the context's
+  `useMemo` on every render.
 
-### Added
-
-- The filter builder edits any `FilterNode` (TCK2EEND37). A group is a pair of
-  parentheses with one connective for all its members (*all* = `and`, *any* =
-  `or`) and a *match / do not match* switch (`{ not: … }`); the root is a group
-  too, and groups nest without a depth limit (`maxDepth` caps it). A condition
-  is negated through its operator: *does not contain*, *does not start with*,
-  *does not end with*, *is not between* are sent as `{ not: <condition> }`. A
-  row can *make a group* (the row in parentheses with the other connective)
-  and a group can *ungroup*. What Apply sends is in the normal form of
-  `normalizeFilter` (`@jsudc/core`): a flat and-ed list is still
-  `{ and: [...] }`, so 0.8.0 links open unchanged. The "Custom filter" pill is
-  gone: a tree from a link or a saved view opens as groups.
-- The builder's rows: a field is named by its label, never by an icon alone; a
-  yes/no field is one *Yes | No* switch with no operator; an enum or lookup
-  field is a multi-select of its labelled options (a search box when there are
-  many) instead of comma-separated text; a date or number field gets its own
-  input; an unfinished condition is marked, counted in the footer ("1
-  unfinished condition is left out") and left out of Apply. "Reads as" writes
-  the whole draft as one sentence with its parentheses and AND / OR / NOT;
-  pointing at a group lights its part.
-- The builder's text mode: a *Builder | Text* switch edits the same draft as
-  text (`parseFilterText` / `formatFilterText` of `@jsudc/core`), with what may
-  come next at the caret (Tab takes the first), errors with their position and
-  the offending part marked, and Ctrl/⌘+Enter to apply. While the text does not
-  read, Apply and Builder are disabled. `textMode={false}` hides it.
-- `FilterBuilder` takes `schema` (an enum's values, a lookup's target),
-  `maxDepth`, `countMatches` and `textMode`; all optional. `UdcDataView
-  filterMatchCount` turns on the footer's "4 of 12 rows match".
-- Pills: one per member of the root group; a group is one pill in its
-  parentheses (the whole text in the tooltip); a negated group or root is
-  styled apart and starts with "not"; an *any* root joins its pills with "or".
+- `src/icons/lucide.generated.ts` says it is edited by hand: its header named
+  a generator script (`scripts/generate-icons.mjs`) that is not in this
+  repository. `LUCIDE_ICONS` is unchanged.
 
 ### Fixed
+
+- A view's `refresh_interval_ms` keeps polling while the change feed carries its collection
+  (TCKTX6KHXK, decision TCKDF362WN). Only the `fallbackPollMs` timer stops while the feed is live
+  (`listPollInterval`). Before, the view's own timer stopped as well. But a server with a feed says
+  `capabilities.changes` for every collection, `http_api` ones included, and their upstream's
+  changes never arrive as an event. So the flights map on the phone (and on the web) stayed on its
+  first answer for good once the stream opened. A collection whose rows only jsudc writes makes no
+  more requests than its view asks for: a view without `refresh_interval_ms` still polls on nothing
+  while live.
+- The change feed reports `reconnecting` when its first attempt to open the stream failed and is
+  being retried (React Native 7/19, TCKKUFYFW6). It stayed `connecting` for good with a `fetch`
+  that cannot stream a body, so the live indicator drew nothing while the lists polled on
+  `fallbackPollMs`. On the web the amber "reconnecting" pill now also shows when the first
+  connection fails; a stream that opens is reported as before.
+- `ageText` and `ttlText` on Hermes, React Native's engine (React Native 7/19): it has no
+  `Intl.RelativeTimeFormat` (found on the Android emulator: the freshness pill threw) and may not
+  format `Intl.NumberFormat`'s `unit` style. Where the runtime has them they answer as before;
+  elsewhere the same words in en, sr, de and it (any other locale reads as English).
 
 - The filter panel holds in any host: its form, labels, inputs and buttons set
   their own display, width, max-width, gap, padding and `justify-self`, and the
@@ -219,20 +228,6 @@ it back: nothing changes for a web host:
   `IconRegistry` / `UdcIconsProviderProps` types. `resolveIcon(name, icons?)`
   takes the registry as an optional second argument; without it, it answers as
   before (README "Row actions").
-
-### Changed
-
-- `UdcI18nProvider` writes `<html lang>` with the locale's `Intl` tag
-  (`sr-Latn-RS`, `en-US`) instead of the bare code: a bare `sr` reads as
-  Cyrillic and overwrote a Latin-script host's `sr-Latn`. It is written from
-  an effect when the tag changes, no longer from inside the context's
-  `useMemo` on every render.
-
-- `src/icons/lucide.generated.ts` says it is edited by hand: its header named
-  a generator script (`scripts/generate-icons.mjs`) that is not in this
-  repository. `LUCIDE_ICONS` is unchanged.
-
-### Fixed
 
 - `UdcDataView`: a source that pages by cursor only (`capabilities.paging`
   given and without `"offset"`, jsvola's `files` for one) stays in infinite
@@ -1128,8 +1123,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.11.0...HEAD
-[0.11.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.11.0
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-react/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/digital-cube/jsudc-react/compare/v0.7.0...v0.8.0

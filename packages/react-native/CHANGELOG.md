@@ -7,6 +7,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
 The first release of `@jsudc/react-native`: the same views as `@jsudc/react` on a phone, over its
 headless layer. The README's parity table says, feature by feature, what is done as on the web
 and what differs and how; no feature is missing.
@@ -296,7 +298,7 @@ The record sheet and editing, the lookup picker, the row menu (React Native 9/19
 The filter builder: groups, negated operators, the text mode, pills (React Native 8/19,
 TCK5DT2H7H).
 
-- `FilterBuilderScreen`: the web builder of 0.11.0 as a pushed screen, on headless' draft and words
+- `FilterBuilderScreen`: the web builder of 0.12.0 as a pushed screen, on headless' draft and words
   model and core's text functions, no second implementation. "Advanced" in the filter sheet opens
   it (the "Filters" chip does when a view has no quick filters). Groups with *match | do not
   match* and *all | any*, members led by their connective; nested groups step in while a
@@ -428,8 +430,6 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   package to `@jsudc/react/headless` and `@jsudc/react/i18n`, without `react-dom`.
 - README with the parity table (every row `not yet`).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/commits/HEAD/packages/react-native
-
 ### Fixed
 
 - A long-press that starts selection no longer remounts the rows (TCKTFNUT5Y): `SwipeRow` keeps
@@ -454,3 +454,6 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   exercise what the library draws, headless' `formatDateRange` and `allZones`, and a passing
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
+
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/digital-cube/jsudc/releases/tag/v0.12.0
