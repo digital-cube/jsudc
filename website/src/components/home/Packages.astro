@@ -1,5 +1,5 @@
 ---
-/* The three packages as rows, each with its npm badge. */
+/* The four packages as rows, each with its npm badge. */
 const packages = [
   {
     name: "core",
@@ -13,11 +13,15 @@ const packages = [
     name: "react",
     text: "The data view, seven renderers, the schema editor, hooks over TanStack Query, a headless layer, and a stylesheet you restyle with CSS variables.",
   },
+  {
+    name: "react-native",
+    text: "The same data view on React Native: seven native renderers, the filter builder, the record sheet and the schema editor, over the headless layer of @jsudc/react.",
+  },
 ];
 ---
 
 <section class="pkgs not-content" aria-labelledby="packages">
-  <h2 id="packages">Three packages, one version line</h2>
+  <h2 id="packages">Four packages, one version line</h2>
   <ul>
     {
       packages.map(({ name, text }) => (

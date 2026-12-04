@@ -1,7 +1,7 @@
 # jsudc
 
-UDC (Universal Data Collection) in TypeScript: the protocol, a Node server and a React UI
-as three npm packages, plus the example app that uses all three and the website
+UDC (Universal Data Collection) in TypeScript: the protocol, a Node server, a React UI and
+a React Native UI as four npm packages, plus the example app that uses them and the website
 [jsudc.dev](https://jsudc.dev). A collection is described
 by a schema document and a view config (`schema.json`, `view.yaml`); the server serves it
 through one generic protocol (`describe`, `list` with server-side filter, sort and paging,
@@ -19,12 +19,14 @@ imported here (`git log --follow` and `git blame` reach their first commits).
 | `packages/core` | `@jsudc/core`: envelopes, the filter DSL, schema and view types, row validation, every action payload as Zod schemas, the transport client | [@jsudc/core](https://www.npmjs.com/package/@jsudc/core) |
 | `packages/server` | `@jsudc/server`: dispatcher, collection registry, sources (memory, filesystem, http_api, Postgres jsonb and tables, SQLite), the Fastify plugin, the test kit | [@jsudc/server](https://www.npmjs.com/package/@jsudc/server) |
 | `packages/react` | `@jsudc/react`: hooks, `<UdcDataView>` and its renderers, the default UI kit, i18n, the compiled stylesheet | [@jsudc/react](https://www.npmjs.com/package/@jsudc/react) |
-| `examples/app` | the example app (not published): `shared`, `backend`, `frontend`, its deploy and its docs; see [examples/app/README.md](examples/app/README.md) | |
+| `packages/react-native` | `@jsudc/react-native`: the data view and its renderers as native components, the record sheet, the schema editor, expo-router links, theme and i18n, over the headless layer of `@jsudc/react` | [@jsudc/react-native](https://www.npmjs.com/package/@jsudc/react-native) |
+| `examples/app` | the example app (not published): `shared`, `backend`, `frontend`, `mobile`, its deploy and its docs; see [examples/app/README.md](examples/app/README.md) | |
 | `website` | [jsudc.dev](https://jsudc.dev), Astro + Starlight (not published): its content, the generated Reference, its deploy; see [website/README.md](website/README.md) | |
 
-The three packages share one version and are released together. Each package's README
+The four packages share one version and are released together. Each package's README
 is what npm shows: [core](packages/core/README.md), [server](packages/server/README.md),
-[react](packages/react/README.md); each has its `CHANGELOG.md`.
+[react](packages/react/README.md), [react-native](packages/react-native/README.md); each
+has its `CHANGELOG.md`.
 
 It is one npm workspace: one `package-lock.json`, one `.nvmrc`, one `biome.json`, one
 `tsconfig.base.json`. The internal dependencies are plain semver ranges (`^0.10.0`); npm
