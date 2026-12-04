@@ -7,6 +7,13 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The optional peer `react-router` accepts version 8: `^7 || ^8` (TCKM53WUD6). A host on
+  react-router 8 installs without a peer warning. `@jsudc/react/react-router` uses only
+  `useNavigate` and `useSearchParams`, which version 8 kept as they were; the package's
+  tests and typecheck pass against 7.18 and 8.5.
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its
