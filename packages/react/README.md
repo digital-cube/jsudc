@@ -388,7 +388,7 @@ again on `popstate`. That is all a plain React page needs. Where there is no
 `window.location` (React Native, a server render) the default is an in-memory
 query string instead (`defaultUrlStateAdapter`).
 
-**On react-router** (^7), mount the adapter from the subpath inside your
+**On react-router** (^7 or ^8), mount the adapter from the subpath inside your
 router, around the views. It is the only module of the package that imports
 react-router, and react-router is an optional peer for it:
 
