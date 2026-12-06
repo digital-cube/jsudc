@@ -7,6 +7,15 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `evaluateFilter` (TCKJW2XD2P): `gt`, `gte`, `lt`, `lte`, `between` (and `eq`, `neq`, `in`)
+  compare two ISO instants that carry a zone (`Z` or `±hh:mm`) by the instant, as `timestamptz`
+  does on the server, down to the microsecond. An in-memory source (`array`, `http_api`) holds
+  UTC instants while a chart window sends the viewer's offset: compared as text,
+  `2026-10-27T23:43:51.480Z` passed `lte 2026-10-27T23:59:59.999+01:00`. Plain dates, instants
+  without a zone and other text still compare as text, numbers as numbers.
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its

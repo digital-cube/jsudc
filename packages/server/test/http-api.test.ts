@@ -337,6 +337,37 @@ describe("HttpApiSource", () => {
     expect(err.message).toMatch(/nothing\.json cannot be read/);
   });
 
+  it("quakes: the 7d chart window, sent in Belgrade's offsets, holds the fixture's 24 quakes", async () => {
+    const quakes = readCollectionAssets(COLLECTIONS_DIR).find((a) => a.name === "quakes");
+    if (quakes?.source.kind !== "http_api") throw new Error("quakes is not http_api");
+    const src = new HttpApiSource({
+      name: "quakes",
+      schema: quakes.schema,
+      options: quakes.source.options,
+      fixturesDir: FIXTURES,
+    });
+    // The rows hold UTC instants; the window ends at 23:59:59.999 on the 27th in Belgrade
+    // (22:59:59.999Z), so the quakes of 23:14Z and 23:43Z that day are outside it.
+    const lo = "2026-10-21T00:00:00.000+02:00";
+    const hi = "2026-10-27T23:59:59.999+01:00";
+    const between = await src.list({
+      filter: { field: "time", op: "between", value: [lo, hi] },
+      page: { limit: 500 },
+    });
+    expect(between.total).toBe(24);
+    const bounds = await src.list({
+      filter: {
+        and: [
+          { field: "time", op: "gte", value: lo },
+          { field: "time", op: "lte", value: hi },
+        ],
+      },
+      page: { limit: 500 },
+    });
+    expect(bounds.total).toBe(24);
+    expect(bounds.rows.every((r) => String(r.time) <= "2026-10-27T22:59:59.999Z")).toBe(true);
+  });
+
   it("rewindFixtures: the next call reads .1 again, with the cache and the history forgotten", async () => {
     const dir = mkdtempSync(join(tmpdir(), "udc-fixtures-"));
     const at = (lng: number) => ({
