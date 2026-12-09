@@ -1,7 +1,13 @@
 // The text and kind of a cell value, without markup: what the table, the cards and the
 // chart's axis format with. Part of `@jsudc/react/headless`.
-import { COLUMN_COLORS, type ColumnColor, type ColumnConfig, type FieldDef } from "@jsudc/core";
-import { zonedFormat } from "../time/zoned.js";
+import {
+  COLUMN_COLORS,
+  type ColumnColor,
+  type ColumnConfig,
+  type DatetimeOffset,
+  type FieldDef,
+} from "@jsudc/core";
+import { browserZone, offsetSuffix, zonedFormat } from "../time/zoned.js";
 import { applyTransforms, hasTransforms, parseIsoParts } from "./transforms.js";
 
 export type RenderKind =
@@ -130,19 +136,29 @@ export function formatDate(v: unknown, intlLocale: string): string {
   );
 }
 
-/** An instant, as the clock of `timeZone` (the header's zone; default the browser's) reads it. */
-export function formatDateTime(v: unknown, intlLocale: string, timeZone?: string): string {
+/**
+ * An instant, as the clock of `timeZone` (the header's zone; default the
+ * browser's) reads it. `offset` (a column's `datetime_offset`) adds the zone's
+ * offset after the wall time: by default only when that wall time occurs twice
+ * in the zone (`31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`).
+ */
+export function formatDateTime(
+  v: unknown,
+  intlLocale: string,
+  timeZone?: string,
+  offset: DatetimeOffset = "ambiguous",
+): string {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v);
+  const zone = timeZone ?? browserZone();
   const opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
-  return timeZone
-    ? zonedFormat(intlLocale, timeZone, opts).format(d)
-    : new Intl.DateTimeFormat(intlLocale, opts).format(d);
+  return zonedFormat(intlLocale, zone, opts).format(d) + offsetSuffix(d.getTime(), zone, offset);
 }
 
 /**
  * The text a non-bool cell shows: transforms first, else the render kind's
- * format. `timeZone` moves a `datetime` (a `date` has no zone and never moves).
+ * format. `timeZone` moves a `datetime` (a `date` has no zone and never moves);
+ * the column's `datetime_offset` says when its offset follows the wall time.
  */
 export function displayText(
   value: unknown,
@@ -164,7 +180,7 @@ export function displayText(
     case "date":
       return formatDate(value, intlLocale);
     case "datetime":
-      return formatDateTime(value, intlLocale, zone);
+      return formatDateTime(value, intlLocale, zone, column.datetime_offset);
     default:
       // A string_array reads as a list, not as JSON.
       if (Array.isArray(value) && value.every((v) => typeof v !== "object")) {

@@ -13,6 +13,9 @@ import {
   type CivilDay,
   COMMON_ZONES,
   dayOf,
+  type EventOffsets,
+  eventOffsets,
+  eventWhenText,
   formatDay,
   formatTime,
   instantAt,
@@ -50,24 +53,18 @@ import {
   type MoveDraft,
 } from "./model.js";
 
-/** `Tue, Oct 27, 8:00 – 8:30 AM`, or both ends dated when it crosses midnight. */
+/**
+ * `Tue, Oct 27, 8:00 – 8:30 AM`, or both ends dated when it crosses midnight;
+ * each end with the zone's offset as its column's `datetime_offset` says
+ * (headless' `eventWhenText`).
+ */
 export function whenText(
   ev: Pick<CalendarEvent, "start" | "end">,
   intlLocale: string,
   timeZone: string,
+  offsets?: EventOffsets,
 ): string {
-  const a = zonedParts(ev.start, timeZone);
-  const b = zonedParts(ev.end - 1, timeZone);
-  const dateOf = (instant: number) =>
-    formatDay(zonedParts(instant, timeZone), intlLocale, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    });
-  const time = (i: number) => formatTime(i, intlLocale, timeZone);
-  return a.y === b.y && a.m === b.m && a.d === b.d
-    ? `${dateOf(ev.start)}, ${time(ev.start)} – ${time(ev.end)}`
-    : `${dateOf(ev.start)} ${time(ev.start)} – ${dateOf(ev.end)} ${time(ev.end)}`;
+  return eventWhenText(ev, intlLocale, timeZone, offsets);
 }
 
 /** The fields the detail lists: `detail.fields` (else the title), those the schema has. */
@@ -91,7 +88,15 @@ export function detailFields(
 }
 
 /** The colour band at the top of the detail: the event's colour, its time. */
-function WhenBand({ ev, timeZone }: { ev: CalendarEvent; timeZone: string }) {
+function WhenBand({
+  ev,
+  timeZone,
+  offsets,
+}: {
+  ev: CalendarEvent;
+  timeZone: string;
+  offsets: EventOffsets;
+}) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const { intlLocale } = useI18n();
@@ -111,7 +116,7 @@ function WhenBand({ ev, timeZone }: { ev: CalendarEvent; timeZone: string }) {
         testID="cal-detail-when"
         style={[styles.when, { color: c.foreground, fontFamily: fontFamilyOf(theme, "sans") }]}
       >
-        {whenText(ev, intlLocale, timeZone)}
+        {whenText(ev, intlLocale, timeZone, offsets)}
       </Text>
     </View>
   );
@@ -194,7 +199,7 @@ export function EventDetailSheet({
         </>
       }
     >
-      <WhenBand ev={ev} timeZone={timeZone} />
+      <WhenBand ev={ev} timeZone={timeZone} offsets={eventOffsets(opts, describe.view.columns)} />
       <RecordFields
         collection={collection}
         fields={fields}

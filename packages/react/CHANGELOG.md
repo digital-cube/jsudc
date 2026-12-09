@@ -9,6 +9,21 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R). On the
+  night the clocks go back, `2027-10-31T00:30Z` and `2027-10-31T01:30Z` both read `02:30` in
+  `Europe/Belgrade`; they now read `31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`, while
+  `2027-10-30T08:00Z` stays `30 Oct 2027, 10:00`. A column's `datetime_offset` chooses:
+  `ambiguous` (the default: only a wall time that occurs twice in the display zone), `always`,
+  `never`. `formatDateTime(value, intlLocale, timeZone?, offset?)` takes the mode and
+  `displayText` passes the column's, so the table cell, the record and card detail and the
+  cards write it; a `date_format` transform still writes only what its pattern says. The
+  calendar's event detail adds it to each end by the `start_field` / `end_field` column's mode,
+  through the new headless `eventWhenText(ev, intlLocale, zone, offsets?)` and
+  `eventOffsets(opts, columns)`. Also new in `@jsudc/react/headless`: `wallTimeRepeats(instant,
+  zone)` (whether the clocks repeat that instant's wall time, decided from the offsets an hour
+  either side) and `offsetSuffix(instant, zone, mode)`. The offset is `offsetLabel`'s, as the
+  calendar's zone label writes it (`UTC+2`).
+
 - The host's clock (TCKHNYFX2M): `UdcClockProvider now={() => epochMs}`, and `UdcProvider
   now={…}` which mounts it, exported from the root and `@jsudc/react/headless` with
   `useUdcNow(everyMs)` and `useUdcClock()`. The calendar's today and now line, the freshness

@@ -5,6 +5,7 @@
  * A civil day ({y, m, d}) has no zone; adding days to it is plain UTC maths.
  */
 
+import type { DatetimeOffset } from "@jsudc/core";
 import { IANA_ZONES } from "./zoneList.js";
 
 export interface CivilDay {
@@ -97,6 +98,25 @@ export function zonedToInstant(wall: WallTime, timeZone: string): number {
   return early;
 }
 
+/**
+ * Whether the wall time `instant` reads in `timeZone` occurs twice there: the
+ * clocks go back across it (02:30 on Belgrade's fall-back night is both
+ * 00:30Z and 01:30Z), so the wall time alone does not say which is meant. The
+ * offsets an hour before and after differ only next to a change; it repeats
+ * when both of them read back to the same wall time.
+ */
+export function wallTimeRepeats(instant: number, timeZone: string): boolean {
+  const before = offsetMinutes(instant - HOUR, timeZone);
+  const after = offsetMinutes(instant + HOUR, timeZone);
+  if (before <= after) return false;
+  const wall = instant + offsetMinutes(instant, timeZone) * MINUTE;
+  const readsWall = (offset: number) => {
+    const t = wall - offset * MINUTE;
+    return t + offsetMinutes(t, timeZone) * MINUTE === wall;
+  };
+  return readsWall(before) && readsWall(after);
+}
+
 const pad = (n: number, w = 2) => String(Math.abs(n)).padStart(w, "0");
 
 /** `+01:00`, `-04:00`, `+05:30`; `Z` never (the patch says which zone it was written in). */
@@ -124,6 +144,21 @@ export function offsetLabel(minutes: number): string {
   const h = Math.floor(Math.abs(minutes) / 60);
   const m = Math.abs(minutes) % 60;
   return `UTC${minutes < 0 ? "−" : "+"}${h}${m ? `:${pad(m)}` : ""}`;
+}
+
+/**
+ * What a `datetime` text adds after its wall time under a column's
+ * `datetime_offset`: ` UTC+2` (with its leading space), or `""`. `ambiguous`
+ * (the default) adds it only when the wall time repeats in `timeZone`.
+ */
+export function offsetSuffix(
+  instant: number,
+  timeZone: string,
+  mode: DatetimeOffset = "ambiguous",
+): string {
+  if (mode === "never" || Number.isNaN(instant)) return "";
+  if (mode === "ambiguous" && !wallTimeRepeats(instant, timeZone)) return "";
+  return ` ${offsetLabel(offsetMinutes(instant, timeZone))}`;
 }
 
 // --- civil days ----------------------------------------------------------------------

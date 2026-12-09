@@ -1,4 +1,12 @@
-import type { CalendarOptions, CalendarPreset, FilterNode, Row, SchemaDoc } from "@jsudc/core";
+import type {
+  CalendarOptions,
+  CalendarPreset,
+  ColumnConfig,
+  DatetimeOffset,
+  FilterNode,
+  Row,
+  SchemaDoc,
+} from "@jsudc/core";
 import { formatDateRange } from "../lib/intlRange.js";
 import {
   addDays,
@@ -8,11 +16,14 @@ import {
   dayOf,
   daysBetween,
   formatDay,
+  formatTime,
   isoInZone,
   MINUTE,
   minuteOfDay,
+  offsetSuffix,
   startOfDay,
   weekdayOf,
+  zonedParts,
   zonedToInstant,
 } from "../time/zoned.js";
 
@@ -433,4 +444,47 @@ export function canCreate(opts: CalendarOptions, schema: SchemaDoc): boolean {
     newEventRow({ opts, schema, title: "x", start: 0, timeZone: "UTC" }) !== null &&
     !!schema.fields[opts.title_field]
   );
+}
+
+/** The `datetime_offset` of the view's columns for the event's start and end fields. */
+export interface EventOffsets {
+  start?: DatetimeOffset;
+  end?: DatetimeOffset;
+}
+
+export function eventOffsets(
+  opts: Pick<CalendarOptions, "start_field" | "end_field">,
+  columns: readonly Pick<ColumnConfig, "field" | "datetime_offset">[],
+): EventOffsets {
+  const of = (field: string) => columns.find((c) => c.field === field)?.datetime_offset;
+  return { start: of(opts.start_field), end: of(opts.end_field) };
+}
+
+/**
+ * The event's time in its detail: `Tue, 27 Oct, 08:00 – 08:30`, or both ends
+ * dated when it crosses midnight. Each end adds the zone's offset as its
+ * column's `datetime_offset` says (by default only on a wall time the clocks
+ * repeat: `Sun, 31 Oct, 02:30 UTC+2 – 02:30 UTC+1`).
+ */
+export function eventWhenText(
+  ev: Pick<CalendarEvent, "start" | "end">,
+  intlLocale: string,
+  timeZone: string,
+  offsets: EventOffsets = {},
+): string {
+  const a = zonedParts(ev.start, timeZone);
+  const b = zonedParts(ev.end - 1, timeZone);
+  const dateOf = (instant: number) =>
+    formatDay(zonedParts(instant, timeZone), intlLocale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+  const start =
+    formatTime(ev.start, intlLocale, timeZone) + offsetSuffix(ev.start, timeZone, offsets.start);
+  const end =
+    formatTime(ev.end, intlLocale, timeZone) + offsetSuffix(ev.end, timeZone, offsets.end);
+  return a.y === b.y && a.m === b.m && a.d === b.d
+    ? `${dateOf(ev.start)}, ${start} – ${end}`
+    : `${dateOf(ev.start)} ${start} – ${dateOf(ev.end)} ${end}`;
 }

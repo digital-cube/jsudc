@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below. New in 0.6.0.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -108,6 +108,23 @@ with the date still on screen. The pane is measured only when a column uses `fil
 A renderer of your own uses the same pieces: `layoutColumnWidths`, `hiddenAtWidth`, `isFillWidth`
 and `usePaneWidth` from `@jsudc/react/table`, `isFillColumn` and `COLUMN_WIDTH_FILL` from
 `@jsudc/core`.
+
+## The offset after a time: `datetime_offset`
+
+On the night summer time ends, two instants an hour apart read the same wall time:
+`2027-10-31T00:30Z` and `2027-10-31T01:30Z` are both `02:30` in `Europe/Belgrade`. A `datetime`
+column then writes the display zone's offset after that wall time, so the reader can tell them
+apart: `31 Oct 2027, 02:30 UTC+2` and `31 Oct 2027, 02:30 UTC+1`. A column's `datetime_offset`
+chooses when:
+
+- **`ambiguous`** (the default, also when the key is absent): only on a wall time that occurs
+  twice in the display zone. Every other time reads as before, `30 Oct 2027, 10:00`.
+- **`always`**: on every value, `30 Oct 2027, 10:00 UTC+2`.
+- **`never`**: on none, not even on the repeated hour.
+
+The table cell, the record and card detail, React Native's cells and the calendar's event detail
+(by the `start_field` and `end_field` columns) all write it. A `date_format` transform writes only
+what its pattern says.
 
 Every key: [the table's reference](/reference/renderers/table/), and `default_sort` and
 `columns_mode` on [view.yaml](/reference/view-yaml/).

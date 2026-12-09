@@ -7,6 +7,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `datetime_offset` on a column (TCKJP59Y9R): `ambiguous` (the default), `always` or `never` —
+  whether a `datetime` value shows its zone's offset after the wall time. `DATETIME_OFFSET_MODES`,
+  `DatetimeOffsetSchema` and the type `DatetimeOffset` are exported. A view without the key parses
+  as before; the renderers read its absence as `ambiguous`.
+
 ### Fixed
 
 - `evaluateFilter` (TCKJW2XD2P): `gt`, `gte`, `lt`, `lte`, `between` (and `eq`, `neq`, `in`)

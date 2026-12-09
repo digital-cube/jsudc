@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R), as on the
+  web: the cell, the record sheet and the cards through headless' `displayText`, the calendar's
+  detail sheet through `eventWhenText` (`whenText` takes the optional `offsets` too). A column's
+  `datetime_offset` (`ambiguous` by default, `always`, `never`) chooses.
+
 - `UdcProvider now={() => epochMs}`: the host's clock (TCKHNYFX2M), through headless's
   `UdcClockProvider`. The calendar's today and now line, the freshness pill, overdue kanban
   cards, the date an empty date picker opens on, the zone picker's offsets and a new tree

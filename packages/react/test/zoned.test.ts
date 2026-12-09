@@ -8,6 +8,7 @@ import {
   offsetMinutes,
   parseDayKey,
   startOfDay,
+  wallTimeRepeats,
   zonedParts,
   zonedToInstant,
 } from "../src/time/zoned";
@@ -130,5 +131,37 @@ describe("civil days", () => {
     expect(offsetLabel(-240)).toBe("UTC−4");
     expect(offsetLabel(330)).toBe("UTC+5:30");
     expect(offsetLabel(0)).toBe("UTC");
+  });
+});
+
+describe("wallTimeRepeats", () => {
+  it("is true for a wall time the fall-back night shows twice, on both of its instants", () => {
+    // Belgrade, 31 Oct 2027: 03:00 CEST (01:00Z) goes back to 02:00 CET.
+    expect(wallTimeRepeats(at("2027-10-31T00:30:00Z"), BG)).toBe(true); // 02:30 CEST
+    expect(wallTimeRepeats(at("2027-10-31T01:30:00Z"), BG)).toBe(true); // 02:30 CET
+    expect(wallTimeRepeats(at("2027-10-31T00:00:00Z"), BG)).toBe(true); // 02:00 CEST
+    expect(wallTimeRepeats(at("2027-10-31T01:59:59Z"), BG)).toBe(true); // 02:59:59 CET
+  });
+
+  it("is false next to the repeated hour and on an ordinary day", () => {
+    expect(wallTimeRepeats(at("2027-10-30T23:59:59Z"), BG)).toBe(false); // 01:59:59 CEST
+    expect(wallTimeRepeats(at("2027-10-31T02:00:00Z"), BG)).toBe(false); // 03:00 CET
+    expect(wallTimeRepeats(at("2027-10-30T08:00:00Z"), BG)).toBe(false);
+    expect(wallTimeRepeats(at("2027-07-01T12:00:00Z"), BG)).toBe(false);
+  });
+
+  it("is false around the spring-forward gap, which repeats nothing", () => {
+    // Belgrade, 28 Mar 2027: 02:00 CET (01:00Z) jumps to 03:00 CEST.
+    expect(wallTimeRepeats(at("2027-03-28T00:30:00Z"), BG)).toBe(false);
+    expect(wallTimeRepeats(at("2027-03-28T01:30:00Z"), BG)).toBe(false);
+  });
+
+  it("follows each zone's own rules", () => {
+    // New York falls back on 7 Nov 2027: 01:30 EDT (05:30Z) and 01:30 EST (06:30Z).
+    expect(wallTimeRepeats(at("2027-11-07T05:30:00Z"), NY)).toBe(true);
+    expect(wallTimeRepeats(at("2027-11-07T06:30:00Z"), NY)).toBe(true);
+    expect(wallTimeRepeats(at("2027-10-31T00:30:00Z"), NY)).toBe(false);
+    expect(wallTimeRepeats(at("2027-10-31T00:30:00Z"), TOKYO)).toBe(false);
+    expect(wallTimeRepeats(at("2027-10-31T00:30:00Z"), "UTC")).toBe(false);
   });
 });
