@@ -5,7 +5,7 @@ import { cn } from "../lib/utils.js";
 import { type CivilDay, dayKey, formatDay, formatTime, sameDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { eventTint } from "./EventBlock.js";
-import { type CalendarEvent, type CalendarWindow, eventsOnDay } from "./model.js";
+import { type CalendarEvent, type CalendarWindow, eventsStartingOn } from "./model.js";
 
 const DRAG_TYPE = "application/x-udc-event";
 
@@ -88,7 +88,7 @@ export function MonthGrid({
       >
         {win.days.map((day) => {
           const key = dayKey(day);
-          const list = eventsOnDay(events, day, timeZone);
+          const list = eventsStartingOn(events, day, timeZone);
           const outside = day.m !== win.anchor.m;
           const hidden = list.length - max;
           return (

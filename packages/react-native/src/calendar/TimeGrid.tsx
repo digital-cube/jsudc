@@ -8,7 +8,10 @@
 // go, moves it, across days too; a handle of the selected event resizes it. The grid then takes
 // the touch (the responder system, as the kanban's board: the scroll views stop under the finger)
 // and draws the event where `dragResult` puts it — snapped to `snap_minutes`, never shorter than
-// `min_event_minutes` — and the drop hands that to the renderer. A tap on empty time opens the
+// `min_event_minutes` — and the drop hands that to the renderer. An event across midnight (shorter
+// than a day) is a segment in each column it touches, clipped at 00:00 / 24:00 (`eventsOnDay`,
+// `verticalSpan`); any segment lifts the whole event, the first has the start handle, the last
+// the end handle (`segmentOf`). A tap on empty time opens the
 // new-event sheet; a tap on an event its detail.
 import type { CalendarOptions } from "@jsudc/core";
 import {
@@ -18,7 +21,6 @@ import {
   type CivilDay,
   type DragKind,
   dayKey,
-  dayOf,
   eventsOnDay,
   formatDay,
   formatTime,
@@ -27,6 +29,7 @@ import {
   layoutLanes,
   minuteOfDay,
   sameDay,
+  segmentOf,
   startOfDay,
   verticalSpan,
   zonedFormat,
@@ -154,13 +157,13 @@ export function TimeGrid(props: TimeGridProps) {
   const live = useRef(props);
   live.current = props;
 
-  const lift = (ev: CalendarEvent, kind: DragKind, e: GestureResponderEvent) => {
+  /** `col`: the column of the segment pressed, which a move's day shift is counted from. */
+  const lift = (ev: CalendarEvent, kind: DragKind, col: number, e: GestureResponderEvent) => {
     if (readOnly) return;
-    const col = win.days.findIndex((d) => sameDay(d, dayOf(ev.start, timeZone)));
     const d: Drag = {
       id: ev.id,
       kind,
-      col: Math.max(0, col),
+      col,
       x0: e.nativeEvent.pageX,
       y0: e.nativeEvent.pageY,
     };
@@ -446,6 +449,7 @@ export function TimeGrid(props: TimeGridProps) {
                       />
                       {dayEvents.map((ev) => {
                         const lane = lanes.get(ev.id) ?? { lane: 0, lanes: 1 };
+                        const segment = segmentOf(ev, day, timeZone);
                         return (
                           <EventBlock
                             key={ev.id}
@@ -457,6 +461,7 @@ export function TimeGrid(props: TimeGridProps) {
                             timeLabel={timeLabel(ev)}
                             startIso={isoInZone(ev.start, timeZone)}
                             readOnly={readOnly}
+                            segment={segment}
                             selected={selected === ev.id}
                             dragging={drag?.id === ev.id && preview !== null}
                             hint={readOnly ? undefined : kt("CAL_DRAG_HINT")}
@@ -465,9 +470,9 @@ export function TimeGrid(props: TimeGridProps) {
                               setSelected(null);
                               props.onOpen(ev);
                             }}
-                            onLongPress={(e) => lift(ev, "move", e)}
+                            onLongPress={(e) => lift(ev, "move", i, e)}
                             onPressOut={pressOut}
-                            onHandle={(kind, e) => lift(ev, kind, e)}
+                            onHandle={(kind, e) => lift(ev, kind, i, e)}
                             onHandleOut={pressOut}
                           />
                         );
@@ -505,6 +510,8 @@ interface EventBlockProps {
   timeLabel: string;
   startIso: string;
   readOnly: boolean;
+  /** An event across midnight: it began on an earlier day / it goes on past this one. */
+  segment: { before: boolean; after: boolean };
   selected: boolean;
   dragging: boolean;
   hint: string | undefined;
@@ -516,13 +523,17 @@ interface EventBlockProps {
   onHandleOut: () => void;
 }
 
-/** One timed event: title and time; the selected one shows a handle at each end. */
+/**
+ * One timed event's segment: title and time; the selected one shows a handle at each end of the
+ * event (the start's on its first segment, the end's on its last).
+ */
 function EventBlock({
   ev,
   frame,
   timeLabel,
   startIso,
   readOnly,
+  segment,
   selected,
   dragging,
   hint,
@@ -564,13 +575,22 @@ function EventBlock({
         onLongPress={readOnly ? undefined : onLongPress}
         onPressOut={onPressOut}
         // What a test reads, as the web's data attributes.
-        {...{ dataSet: { start: startIso, color: ev.color ?? "" } }}
+        {...{
+          dataSet: {
+            start: startIso,
+            color: ev.color ?? "",
+            continuesBefore: segment.before ? "true" : "false",
+            continuesAfter: segment.after ? "true" : "false",
+          },
+        }}
         style={[
           styles.eventBody,
           {
             backgroundColor: c.surface,
             borderLeftColor: color,
             borderRadius: theme.radius,
+            ...(segment.before ? { borderTopLeftRadius: 0, borderTopRightRadius: 0 } : null),
+            ...(segment.after ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : null),
             borderColor: selected ? color : c.surface,
             elevation: dragging ? 6 : selected ? 3 : 0,
             opacity: dragging ? 0.92 : 1,
@@ -614,31 +634,33 @@ function EventBlock({
         )}
       </Pressable>
       {handles
-        ? (["resize-start", "resize-end"] as const).map((kind, i) => (
-            <View
-              key={kind}
-              testID={`cal-${kind}`}
-              accessible
-              accessibilityRole="adjustable"
-              accessibilityLabel={resizeLabels[i]}
-              hitSlop={{ top: HANDLE_SLOP, bottom: HANDLE_SLOP, left: 4, right: 4 }}
-              onStartShouldSetResponder={() => true}
-              onResponderGrant={(e) => {
-                onHandle(kind, e);
-                return true;
-              }}
-              onResponderRelease={onHandleOut}
-              onResponderTerminationRequest={() => true}
-              style={[
-                styles.handle,
-                kind === "resize-start" ? { top: -HANDLE / 2 } : { bottom: -HANDLE / 2 },
-              ]}
-            >
+        ? (["resize-start", "resize-end"] as const).map((kind, i) =>
+            (kind === "resize-start" ? segment.before : segment.after) ? null : (
               <View
-                style={[styles.handleDot, { backgroundColor: c.surface, borderColor: color }]}
-              />
-            </View>
-          ))
+                key={kind}
+                testID={`cal-${kind}`}
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={resizeLabels[i]}
+                hitSlop={{ top: HANDLE_SLOP, bottom: HANDLE_SLOP, left: 4, right: 4 }}
+                onStartShouldSetResponder={() => true}
+                onResponderGrant={(e) => {
+                  onHandle(kind, e);
+                  return true;
+                }}
+                onResponderRelease={onHandleOut}
+                onResponderTerminationRequest={() => true}
+                style={[
+                  styles.handle,
+                  kind === "resize-start" ? { top: -HANDLE / 2 } : { bottom: -HANDLE / 2 },
+                ]}
+              >
+                <View
+                  style={[styles.handleDot, { backgroundColor: c.surface, borderColor: color }]}
+                />
+              </View>
+            ),
+          )
         : null}
     </View>
   );

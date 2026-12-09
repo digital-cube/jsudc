@@ -16,6 +16,17 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   remount. Default `Date.now()`, as before. A calendar day header's `dataSet.today` says
   whether it is today.
 
+### Changed
+
+- The calendar asks for every event that overlaps its window, and a timed event across midnight
+  stays in the time grid (TCKY7TU6NT), through headless' `windowFilter`, `isAllDay`,
+  `eventsOnDay`, `verticalSpan` and the new `segmentOf` (see `@jsudc/react`'s entry). Such an
+  event is a segment in each day column it touches, clipped at 00:00 / 24:00 (`dataSet`
+  `continuesBefore` / `continuesAfter`); a long-press on any segment lifts the whole event and a
+  move keeps its length, counted from the column pressed; selected, its start handle is on the
+  first segment and its end handle on the last. The month and its agenda keep a timed event on
+  its start day (`eventsStartingOn`).
+
 ## [0.12.0] - 2026-12-03
 
 The first release of `@jsudc/react-native`: the same views as `@jsudc/react` on a phone, over its

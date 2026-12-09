@@ -41,12 +41,32 @@ function visitCalendar(path = "/udc/appointments?date=2026-10-27", zone = BG) {
   );
 }
 
+/**
+ * The calendar's window condition (`windowFilter`): every event that overlaps
+ * [from, to] — it starts at or before `to` and ends at or after `from`, or
+ * starts in the window (an empty end).
+ */
+function overlap(window: [string, string], start = "start", end = "end"): FilterNode {
+  const [from, to] = window;
+  return {
+    and: [
+      { field: start, op: "lte", value: to },
+      {
+        or: [
+          { field: end, op: "gte", value: from },
+          { field: start, op: "gte", value: from },
+        ],
+      },
+    ],
+  };
+}
+
 function inWindow(window: [string, string], extra?: FilterNode) {
-  const between: FilterNode = { field: "start", op: "between", value: window };
+  const within = overlap(window);
   return cy
     .udc("list", {
       collection: "appointments",
-      filter: extra ? { and: [extra, between] } : between,
+      filter: extra ? { and: [extra, within] } : within,
       sort: [{ field: "start" }],
       page: { limit: 500 },
     })
@@ -55,7 +75,14 @@ function inWindow(window: [string, string], extra?: FilterNode) {
 
 /** The first appointment at 08:00 Belgrade on the seed day. */
 function demoRow(): Cypress.Chainable<Row> {
-  return inWindow([DEMO_START, DEMO_START]).then((rows) => rows[0] as Row);
+  return cy
+    .udc("list", {
+      collection: "appointments",
+      filter: { field: "start", op: "between", value: [DEMO_START, DEMO_START] },
+      sort: [{ field: "start" }],
+      page: { limit: 500 },
+    })
+    .then((res) => res.rows[0] as Row);
 }
 
 const eventEl = (id: string) => cy.get(`[data-testid="cal-event"][data-event-id="${id}"]`);
@@ -121,18 +148,17 @@ describe("calendar", () => {
     });
   });
 
-  it("prev / next move the window and the between values of the request", () => {
+  it("prev / next move the window and the overlap condition of the request", () => {
     aliasWindow("next", "2026-11-02T00:00:00.000+01:00");
     aliasWindow("before", "2026-10-19T00:00:00.000+02:00");
     visitCalendar();
     cy.get('[data-testid="cal-next"]').click();
     cy.wait("@next")
       .then(listBody)
-      .should("deep.eq", {
-        field: "start",
-        op: "between",
-        value: ["2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"],
-      });
+      .should(
+        "deep.eq",
+        overlap(["2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"]),
+      );
     cy.location("search").should("contain", "date=2026-11-03");
     cy.get('[data-testid="cal-prev"]').click();
     cy.get('[data-testid="cal-prev"]').click();
@@ -295,11 +321,10 @@ describe("calendar", () => {
         .should("contain.text", "3:00 AM");
       cy.wait("@newYork")
         .then(listBody)
-        .should("deep.eq", {
-          field: "start",
-          op: "between",
-          value: ["2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"],
-        });
+        .should(
+          "deep.eq",
+          overlap(["2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"]),
+        );
 
       cy.get('[data-testid="tab-table"]').click();
       cy.get('[data-testid="search-input"]').type(row.patient as string);
@@ -335,7 +360,7 @@ describe("tickets calendar", () => {
           filter: {
             and: [
               { field: "board_id", op: "eq", value: second.__meta.id },
-              { field: "starts_at", op: "between", value: week },
+              overlap(week, "starts_at", "ends_at"),
             ],
           },
           page: { limit: 200 },

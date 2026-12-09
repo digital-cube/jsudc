@@ -9,7 +9,7 @@ import {
   type CivilDay,
   dayKey,
   displayText,
-  eventsOnDay,
+  eventsStartingOn,
   formatDay,
   formatTime,
   renderKind,
@@ -66,7 +66,7 @@ export function MonthView({
 
   const weeks: CivilDay[][] = [];
   for (let i = 0; i < win.days.length; i += 7) weeks.push(win.days.slice(i, i + 7));
-  const agenda = eventsOnDay(events, selected, timeZone);
+  const agenda = eventsStartingOn(events, selected, timeZone);
 
   return (
     <View testID="cal-month" style={styles.root}>
@@ -85,7 +85,7 @@ export function MonthView({
           <View key={dayKey(week[0] ?? win.anchor)} style={styles.week}>
             {week.map((day) => {
               const key = dayKey(day);
-              const list = eventsOnDay(events, day, timeZone);
+              const list = eventsStartingOn(events, day, timeZone);
               const marks = monthMarks(list);
               const outside = day.m !== win.anchor.m;
               const isToday = sameDay(day, today);

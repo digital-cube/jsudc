@@ -1,6 +1,6 @@
 // The calendar renderer (spec 2026-11-30 §5.4, §8.4; React Native 12/19) over the fake server, the
 // phone's calendar.cy.ts (seed day 2026-10-27, Europe/Belgrade): the work week opens with the
-// window's count; previous, next and Today move the window and its `between`; the month's dots and
+// window's count; previous, next and Today move the window and its overlap condition; the month's dots and
 // count, the agenda, a second tap opening the day; the gesture-to-`dragResult` wiring (a
 // long-press lifts an event, the grid takes the touch, a move an hour down, a move a day over, a
 // resize by the end handle, a long-press let go); optimistic, and a conflict snaps back to the
@@ -164,6 +164,19 @@ async function open(
   return r;
 }
 
+/** The window's `list` condition: every event that overlaps [from, to] (`windowFilter`). */
+const overlap = (start: string, end: string, from: string, to: string) => ({
+  and: [
+    { field: start, op: "lte", value: to },
+    {
+      or: [
+        { field: end, op: "gte", value: from },
+        { field: start, op: "gte", value: from },
+      ],
+    },
+  ],
+});
+
 const root = () => screen.getByTestId("calendar");
 const data = () => root().props.dataSet as Record<string, string>;
 const eventIds = () =>
@@ -258,11 +271,9 @@ describe("the calendar", () => {
     expect(screen.getByTestId("cal-preset-workweek").props.accessibilityState.selected).toBe(true);
     // No paging on the calendar tab.
     expect(screen.queryByTestId("pager")).toBeNull();
-    expect(lists(s).at(-1)?.filter).toEqual({
-      field: "start",
-      op: "between",
-      value: ["2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00"],
-    });
+    expect(lists(s).at(-1)?.filter).toEqual(
+      overlap("start", "end", "2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00"),
+    );
     expect(lists(s).at(-1)?.sort).toEqual([{ field: "start" }]);
   });
 
@@ -289,16 +300,14 @@ describe("the calendar", () => {
     expect(screen.getByTestId("cal-timegrid")).toBe(grid);
   });
 
-  it("previous, next and Today move the window and the between of the request", async () => {
+  it("previous, next and Today move the window and the overlap condition of the request", async () => {
     const s = server();
     await open(s);
     await press(screen.getByTestId("cal-next"));
     await waitFor(() =>
-      expect(lists(s).at(-1)?.filter).toEqual({
-        field: "start",
-        op: "between",
-        value: ["2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"],
-      }),
+      expect(lists(s).at(-1)?.filter).toEqual(
+        overlap("start", "end", "2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"),
+      ),
     );
     expect(data().date).toBe("2026-11-03");
     await screen.findByText("Showing 1 of 1");
@@ -805,11 +814,9 @@ describe("filters, zones and boards", () => {
     await waitFor(() => expect(data().tz).toBe("America/New_York"));
     expect(data().from).toBe("2026-10-26T00:00:00.000-04:00");
     await waitFor(() =>
-      expect(lists(s).at(-1)?.filter).toEqual({
-        field: "start",
-        op: "between",
-        value: ["2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"],
-      }),
+      expect(lists(s).at(-1)?.filter).toEqual(
+        overlap("start", "end", "2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"),
+      ),
     );
     await waitFor(() => expect(event("a1").props.dataSet.start).toBe("2026-10-27T03:00:00-04:00"));
     expect(event("a1").props.accessibilityLabel).toBe("Pregled — J. Nikolić, 3:00 AM – 3:30 AM");
@@ -952,15 +959,101 @@ describe("the tickets calendar", () => {
     expect(list?.body.filter).toEqual({
       and: [
         { field: "board_id", op: "eq", value: "b2" },
-        {
-          field: "starts_at",
-          op: "between",
-          value: ["2026-10-26T00:00:00.000+01:00", "2026-11-01T23:59:59.999+01:00"],
-        },
+        overlap(
+          "starts_at",
+          "ends_at",
+          "2026-10-26T00:00:00.000+01:00",
+          "2026-11-01T23:59:59.999+01:00",
+        ),
       ],
     });
     // The board tab: the same board.
     await press(screen.getByTestId("tab-kanban"));
     expect(await screen.findByTestId("board-switcher-value")).toHaveTextContent("Web");
+  });
+});
+
+describe("an event across midnight", () => {
+  // Belgrade, Saturday 27 March 2027 23:00 – Sunday 28 March 01:30 (the night the clocks go forward).
+  const NIGHT = appt("n1", "2027-03-27T22:00:00Z", "2027-03-28T00:30:00Z", "Night shift");
+  const inColumn = (day: string, testID: string) =>
+    within(screen.getByTestId(`cal-day-column:${day}`)).queryByTestId(testID);
+  const frameIn = (day: string) => {
+    const f = inColumn(day, "cal-event-frame:n1");
+    if (!f) throw new Error(`no segment on ${day}`);
+    return StyleSheet.flatten(f.props.style);
+  };
+
+  async function openWeek(s: Server) {
+    s.rows.push(NIGHT);
+    await open(s, { params: { preset: "week", date: "2027-03-27" }, count: 1 });
+    await lay();
+  }
+
+  it("is a segment on Saturday 23:00–24:00 and on Sunday 00:00–01:30, not in the all-day row", async () => {
+    const s = server();
+    await openWeek(s);
+    expect(frameIn("2027-03-27")).toMatchObject({ top: 23 * HOUR, height: HOUR });
+    expect(frameIn("2027-03-28")).toMatchObject({ top: 0, height: 1.5 * HOUR });
+    expect(inColumn("2027-03-26", "cal-event:n1")).toBeNull();
+    expect(screen.queryByTestId("cal-all-day-event:n1")).toBeNull();
+    expect(inColumn("2027-03-27", "cal-event:n1")?.props.dataSet).toMatchObject({
+      continuesBefore: "false",
+      continuesAfter: "true",
+    });
+    expect(inColumn("2027-03-28", "cal-event:n1")?.props.dataSet).toMatchObject({
+      continuesBefore: "true",
+      continuesAfter: "false",
+    });
+    expect(lists(s).at(-1)?.filter).toEqual(
+      overlap("start", "end", "2027-03-22T00:00:00.000+01:00", "2027-03-28T23:59:59.999+02:00"),
+    );
+  });
+
+  it("selected, its start handle is on the first segment and its end handle on the last", async () => {
+    const s = server();
+    await openWeek(s);
+    const sunday = inColumn("2027-03-28", "cal-event:n1");
+    if (!sunday) throw new Error("no Sunday segment");
+    await act(async () => {
+      fireEvent(sunday, "longPress", at(100, 300));
+    });
+    await act(async () => {
+      fireEvent(sunday, "pressOut", at(100, 300));
+    });
+    expect(inColumn("2027-03-27", "cal-resize-start")).toBeOnTheScreen();
+    expect(inColumn("2027-03-27", "cal-resize-end")).toBeNull();
+    expect(inColumn("2027-03-28", "cal-resize-start")).toBeNull();
+    expect(inColumn("2027-03-28", "cal-resize-end")).toBeOnTheScreen();
+  });
+
+  it("dragging the Sunday segment an hour down moves the whole event, its length kept", async () => {
+    const s = server();
+    await openWeek(s);
+    const sunday = inColumn("2027-03-28", "cal-event:n1");
+    if (!sunday) throw new Error("no Sunday segment");
+    const grid = screen.getByTestId("cal-grid");
+    await act(async () => {
+      fireEvent(sunday, "longPress", at(100, 300));
+    });
+    expect(grid.props.onMoveShouldSetResponderCapture()).toBe(true);
+    await act(async () => {
+      fireEvent(grid, "responderGrant", at(100, 300));
+      fireEvent(sunday, "pressOut", at(100, 300));
+    });
+    await act(async () => {
+      fireEvent(grid, "responderMove", at(100, 300 + HOUR));
+    });
+    await act(async () => {
+      fireEvent(grid, "responderRelease", at(100, 300 + HOUR));
+    });
+    // Sunday 00:00 in Belgrade is 2027-03-27T23:00Z; 2 h 30 min later is after the clocks moved.
+    await waitFor(() =>
+      expect(mutates(s)[0]).toMatchObject({
+        op: "update",
+        id: "n1",
+        row: { start: "2027-03-28T00:00:00+01:00", end: "2027-03-28T03:30:00+02:00" },
+      }),
+    );
   });
 });

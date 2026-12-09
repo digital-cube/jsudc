@@ -216,9 +216,9 @@ describe("the calendar on the host's clock", () => {
     const line = () => screen.getByTestId("cal-now-line");
     expect(line().style.top).toBe(`${((9 * 60 + 40) / 60) * HH}px`);
     const list = mock.calls.find((c) => c.action === "list");
-    expect(list?.body.filter).toMatchObject({
-      value: ["2027-03-22T00:00:00.000+01:00", "2027-03-28T23:59:59.999+02:00"],
-    });
+    // The window of the host's week: what overlaps Monday 00:00 – Sunday 24:00 in Belgrade.
+    expect(JSON.stringify(list?.body.filter)).toContain('"value":"2027-03-28T23:59:59.999+02:00"');
+    expect(JSON.stringify(list?.body.filter)).toContain('"value":"2027-03-22T00:00:00.000+01:00"');
 
     rerender(tree(() => HOST + HOUR));
     expect(line().style.top).toBe(`${((10 * 60 + 40) / 60) * HH}px`);

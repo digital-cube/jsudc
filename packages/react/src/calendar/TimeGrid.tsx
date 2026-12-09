@@ -32,6 +32,7 @@ import {
   instantAt,
   isAllDay,
   layoutLanes,
+  segmentOf,
   verticalSpan,
 } from "./model.js";
 
@@ -65,9 +66,11 @@ export interface TimeGridProps {
 
 /**
  * Day / work week / week (/ two weeks): a column per day, an hour row per
- * hour of the zone's clock, events as blocks in overlap lanes. Drag a block
- * to move it (across days too), its top or bottom edge to resize it; Escape
- * cancels. A click on a block opens it, a click on empty time adds one.
+ * hour of the zone's clock, events as blocks in overlap lanes. An event
+ * across midnight (shorter than a day) is a segment in each column it
+ * touches, clipped at 00:00 / 24:00. Drag a block (any segment) to move the
+ * whole event (across days too), keeping its length; the top edge of its
+ * first segment or the bottom edge of its last to resize it; Escape cancels. A click on a block opens it, a click on empty time adds one.
  */
 export function TimeGrid(props: TimeGridProps) {
   const { win, opts, timeZone, today, now, readOnly, creatable } = props;
@@ -297,6 +300,7 @@ export function TimeGrid(props: TimeGridProps) {
                         ev={ev}
                         readOnly={readOnly}
                         dragging={dragging}
+                        segment={segmentOf(ev, day, timeZone)}
                         timeLabel={`${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`}
                         startIso={isoInZone(ev.start, timeZone)}
                         style={{

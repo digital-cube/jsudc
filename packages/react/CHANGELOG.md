@@ -20,6 +20,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Changed
 
+- The calendar lists every event that overlaps its window, and a timed event across midnight
+  stays in the time grid (TCKY7TU6NT). `windowFilter` no longer sends `between` on the start: it
+  asks for `start <= window end AND (end >= window start OR start >= window start)` with `and` /
+  `or` / `lte` / `gte`, so yesterday's 23:00–01:30 is in today's day view and a three-day event
+  begun last week is in this week; a row with an empty end is listed when its start is in the
+  window, as before. `windowFilter` now reads `end_field` too (its `opts` is
+  `Pick<CalendarOptions, "start_field" | "end_field">`). `isAllDay` is the length alone: 24 h or
+  longer goes to the all-day row, crossing midnight no longer does (its `timeZone` argument is
+  optional and unused). `eventsOnDay` returns the events that overlap the day, and
+  `verticalSpan` clips the top at 00:00 for a segment that began on an earlier day; the new
+  `segmentOf(ev, day, zone)` says whether a day's segment continues `before` / `after`. The time
+  grid draws such an event as a segment in each column it touches (`data-continues-before` /
+  `data-continues-after`, the cut corners square); dragging any segment moves the whole event and
+  keeps its length; resize-start is on the first segment only, resize-end on the last. The month
+  grid keeps a timed event on its start day through the new `eventsStartingOn` (what
+  `eventsOnDay` did until now — a host calling `eventsOnDay` for a month list switches to it).
+
 - The optional peer `react-router` accepts version 8: `^7 || ^8` (TCKM53WUD6). A host on
   react-router 8 installs without a peer warning. `@jsudc/react/react-router` uses only
   `useNavigate` and `useSearchParams`, which version 8 kept as they were; the package's

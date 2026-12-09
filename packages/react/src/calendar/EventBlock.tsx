@@ -11,7 +11,12 @@ export function eventTint(color: string | null, strength = 16): CSSProperties {
   };
 }
 
-/** One timed event in a day column: title and time; edges to resize; the body to move. */
+/**
+ * One timed event's segment in a day column: title and time; edges to resize;
+ * the body to move. An event across midnight draws a segment in each day:
+ * `segment.before` (it began earlier: no top edge to resize, the top corners
+ * square) and `segment.after` (it goes on: no bottom edge, the bottom square).
+ */
 export function EventBlock({
   ev,
   style,
@@ -19,6 +24,7 @@ export function EventBlock({
   startIso,
   readOnly,
   dragging,
+  segment = { before: false, after: false },
   onPointerDown,
   onOpen,
 }: {
@@ -28,6 +34,7 @@ export function EventBlock({
   startIso: string;
   readOnly: boolean;
   dragging: boolean;
+  segment?: { before: boolean; after: boolean };
   onPointerDown: (e: ReactPointerEvent<HTMLElement>, kind: DragKind) => void;
   /** A click (or Enter / Space): the grid drops the click that ends a drag. */
   onOpen: (el: HTMLElement) => void;
@@ -40,6 +47,8 @@ export function EventBlock({
       data-event-id={ev.id}
       data-start={startIso}
       data-color={ev.color ?? ""}
+      data-continues-before={segment.before || undefined}
+      data-continues-after={segment.after || undefined}
       aria-label={`${ev.title}, ${timeLabel}`}
       onPointerDown={(e) => onPointerDown(e, "move")}
       onClick={(e) => onOpen(e.currentTarget)}
@@ -48,12 +57,14 @@ export function EventBlock({
         "udc:group/ev udc:absolute udc:z-10 udc:block udc:overflow-hidden udc:rounded-md udc:border-l-[3px] udc:px-1.5 udc:py-0.5 udc:text-left udc:text-foreground udc:select-none",
         "udc:shadow-[0_0_0_1px_var(--surface)] udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:outline-none",
         readOnly ? "udc:cursor-pointer" : "udc:cursor-grab",
+        segment.before && "udc:rounded-t-none",
+        segment.after && "udc:rounded-b-none",
         dragging &&
           "udc:z-30 udc:cursor-grabbing udc:opacity-90 udc:shadow-lg udc:ring-2 udc:ring-primary/40",
       )}
       style={{ ...eventTint(ev.color), ...style }}
     >
-      {!readOnly ? (
+      {!readOnly && !segment.before ? (
         <div
           data-testid="cal-resize-start"
           className="udc:absolute udc:inset-x-0 udc:top-0 udc:h-1.5 udc:cursor-ns-resize"
@@ -76,7 +87,7 @@ export function EventBlock({
           {timeLabel}
         </span>
       </div>
-      {!readOnly ? (
+      {!readOnly && !segment.after ? (
         <div
           data-testid="cal-resize-end"
           className="udc:absolute udc:inset-x-0 udc:bottom-0 udc:h-1.5 udc:cursor-ns-resize udc:after:absolute udc:after:bottom-0.5 udc:after:left-1/2 udc:after:h-0.5 udc:after:w-4 udc:after:-translate-x-1/2 udc:after:rounded-full udc:after:bg-foreground/25 udc:after:opacity-0 udc:group-hover/ev:after:opacity-100"

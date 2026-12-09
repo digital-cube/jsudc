@@ -831,7 +831,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Calendar: `business_hours` | done (shaded outside) |
 | Renderers | Calendar: `show_now_line` | done |
 | Renderers | Calendar: `scroll_to_hour` | done (the grid opens there, else at the first business hour) |
-| Renderers | Calendar: overlap lanes, the all-day row | done (`layoutLanes`; lanes 1 dp apart) |
+| Renderers | Calendar: overlap lanes, the all-day row | done (`layoutLanes`; lanes 1 dp apart; the all-day row holds events 24 h or longer, a shorter one across midnight is a segment in each day it touches, `segmentOf`) |
 | Renderers | Calendar: `color_field`, `color_map` | done (through `resolveToken`, so a token colours by the theme); the colours are also told as the calendar's accessible summary, "N events in K colours" |
 | Renderers | Calendar: `month_max_chips_per_day` | differs: a phone's month draws a dot per event in its colour, up to three, then the count (no chips and no "+N more" popover); the selected day's agenda lists every event under the grid |
 | Renderers | Calendar: month day | differs: a tap selects the day (its agenda); a second tap opens its day view (the web: the day number opens it) |

@@ -88,19 +88,34 @@ export function windowBetween(win: CalendarWindow, timeZone: string): [string, s
   return [isoInZone(win.from, timeZone, true), isoInZone(win.to, timeZone, true)];
 }
 
-/** The data view's filter and the window, as one `list` filter. */
+/**
+ * The data view's filter and the window, as one `list` filter. The window
+ * asks for every event that overlaps it: one that starts at or before the
+ * window's end and ends at or after its start, so yesterday's 23:00–01:30 and
+ * a three-day event begun last week are listed too. A row whose end is empty
+ * (or not after its start: `toEvents` draws it an hour long) is listed when
+ * its start is in the window. Only `and` / `or` / `lte` / `gte`, which every
+ * source that answers `list` answers.
+ */
 export function windowFilter(
   base: FilterNode | undefined,
-  opts: Pick<CalendarOptions, "start_field">,
+  opts: Pick<CalendarOptions, "start_field" | "end_field">,
   win: CalendarWindow,
   timeZone: string,
 ): FilterNode {
-  const within: FilterNode = {
-    field: opts.start_field,
-    op: "between",
-    value: windowBetween(win, timeZone),
+  const [from, to] = windowBetween(win, timeZone);
+  const overlap: FilterNode = {
+    and: [
+      { field: opts.start_field, op: "lte", value: to },
+      {
+        or: [
+          { field: opts.end_field, op: "gte", value: from },
+          { field: opts.start_field, op: "gte", value: from },
+        ],
+      },
+    ],
   };
-  return base ? { and: [base, within] } : within;
+  return base ? { and: [base, overlap] } : overlap;
 }
 
 /** The anchor one step back (`-1`) or on (`1`): a day, a week, two weeks or a month. */
@@ -188,35 +203,74 @@ export function toEvents(rows: readonly Row[], opts: CalendarOptions): CalendarE
   return out.sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
-/** An event that is a day or longer, or crosses midnight: drawn in the all-day row. */
-export function isAllDay(ev: Pick<CalendarEvent, "start" | "end">, timeZone: string): boolean {
-  if (ev.end - ev.start >= DAY) return true;
-  const a = dayOf(ev.start, timeZone);
-  const b = dayOf(ev.end - 1, timeZone);
-  return a.y !== b.y || a.m !== b.m || a.d !== b.d;
+/**
+ * An event 24 hours or longer: drawn in the all-day row. A shorter one that
+ * crosses midnight stays in the time grid, a segment in each day it touches.
+ * (`timeZone` is unused since crossing midnight stopped deciding; it stays in
+ * the signature for the hosts that call it.)
+ */
+export function isAllDay(ev: Pick<CalendarEvent, "start" | "end">, _timeZone?: string): boolean {
+  return ev.end - ev.start >= DAY;
 }
 
-/** The events of one day column: those starting that day (timed ones only). */
-export function eventsOnDay(
-  events: readonly CalendarEvent[],
+/**
+ * The events of one time-grid column: every one that overlaps the day, so an
+ * event across midnight is in each column it touches (its segment there is
+ * `verticalSpan`'s). Touching ends do not overlap: an event ending at 00:00
+ * is not in the next day.
+ */
+export function eventsOnDay<E extends Pick<CalendarEvent, "start" | "end">>(
+  events: readonly E[],
   day: CivilDay,
   timeZone: string,
-): CalendarEvent[] {
+): E[] {
+  const from = startOfDay(day, timeZone);
+  const to = startOfDay(addDays(day, 1), timeZone);
+  return events.filter((e) => e.start < to && e.end > from);
+}
+
+/** The events that start on `day`: a month cell's list (an event is listed on its start day). */
+export function eventsStartingOn<E extends Pick<CalendarEvent, "start">>(
+  events: readonly E[],
+  day: CivilDay,
+  timeZone: string,
+): E[] {
   const from = startOfDay(day, timeZone);
   const to = startOfDay(addDays(day, 1), timeZone);
   return events.filter((e) => e.start >= from && e.start < to);
 }
 
-/** Where a timed event sits in its day: minutes from 00:00 on the zone's clock. */
+/**
+ * Where a timed event's segment sits in `day`: minutes from 00:00 on the
+ * zone's clock, clipped to the day — the top at 00:00 for a segment that
+ * began on an earlier day, the bottom at 24:00 for one that goes on.
+ */
 export function verticalSpan(
   ev: Pick<CalendarEvent, "start" | "end">,
   day: CivilDay,
   timeZone: string,
 ): { top: number; bottom: number } {
-  const top = minuteOfDay(ev.start, timeZone);
+  const from = startOfDay(day, timeZone);
   const nextDay = startOfDay(addDays(day, 1), timeZone);
+  const top = ev.start < from ? 0 : minuteOfDay(ev.start, timeZone);
   const bottom = ev.end >= nextDay ? 24 * 60 : minuteOfDay(ev.end, timeZone);
   return { top, bottom: Math.max(bottom, top) };
+}
+
+/**
+ * Which part of an event `day` draws: `before` when it began on an earlier
+ * day (the segment's top is cut, it has no resize-start handle), `after` when
+ * it goes on past this day (the bottom is cut, no resize-end handle). Both
+ * false: the whole event is in this day.
+ */
+export function segmentOf(
+  ev: Pick<CalendarEvent, "start" | "end">,
+  day: CivilDay,
+  timeZone: string,
+): { before: boolean; after: boolean } {
+  const from = startOfDay(day, timeZone);
+  const nextDay = startOfDay(addDays(day, 1), timeZone);
+  return { before: ev.start < from, after: ev.end > nextDay };
 }
 
 export interface Lane {
