@@ -54,6 +54,15 @@ export interface KanbanLaneSpec {
 }
 
 /**
+ * What is folded on the lanes board (`kanbanLanes.folded`): bucket ids, and the current lane
+ * field's lane values (`""` for the no-value lane). An id the board does not draw is ignored.
+ */
+export interface KanbanFolded {
+  lanes?: readonly string[] | undefined;
+  columns?: readonly string[] | undefined;
+}
+
+/**
  * The lanes of the web kanban as a host sets them (`<UdcDataView kanbanLanes={…}>`): data, not
  * functions — `kanban_options.lanes` is the YAML side. React Native ignores it.
  */
@@ -71,6 +80,14 @@ export interface KanbanLanesProp {
   emptyLabel?: string | undefined;
   /** A lane with no card is not drawn (else `lanes.hide_empty`). */
   hideEmpty?: boolean | undefined;
+  /**
+   * The folded lanes and columns, controlled: given, the kanban stores nothing and draws exactly
+   * this. Leave it out and the kanban keeps them per board and lane field through `UdcStorage`
+   * (`udc:kanban:lanes:<collection>:<boardId>`).
+   */
+  folded?: KanbanFolded | undefined;
+  /** A lane or a column was folded or unfolded: the whole new state (controlled or not). */
+  onFoldedChange?: ((next: { lanes: string[]; columns: string[] }) => void) | undefined;
 }
 
 /**

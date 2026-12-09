@@ -13,10 +13,10 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { Toaster } from "../src/components/ui/toast";
 import { TooltipProvider } from "../src/components/ui/tooltip";
@@ -479,5 +479,328 @@ describe("KanbanRenderer: lanes", () => {
       op: "insert",
       row: { title: "New one", board_id: "B", bucket_id: "b1", priority: "medium", order: 300 },
     });
+  });
+});
+
+const lane = (key: string) =>
+  screen
+    .getAllByTestId("kanban-lane")
+    .find((l) => l.getAttribute("data-lane") === key) as HTMLElement;
+const columnHeader = (bucket: string) =>
+  screen
+    .getAllByTestId("kanban-column-header")
+    .find((h) => h.getAttribute("data-bucket-id") === bucket) as HTMLElement;
+const STORE = "udc:kanban:lanes:tickets:B";
+
+describe("KanbanRenderer: lanes folding (TCK672TUCJ)", () => {
+  it("folds a lane to its header with each cell's count, and keeps it folded after a remount", async () => {
+    const onFoldedChange = vi.fn();
+    renderBoard({ lanes: { field: "priority" }, kanbanLanes: { onFoldedChange } });
+    await screen.findByText("c1");
+    const fold = within(lane("high")).getByTestId("kanban-lane-fold");
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    expect(fold).toHaveAttribute("aria-label", "Collapse high");
+    fireEvent.click(fold);
+
+    expect(lane("high")).toHaveAttribute("data-folded", "true");
+    expect(within(lane("high")).getByTestId("kanban-lane-fold")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(lane("high")).getByTestId("kanban-lane-fold")).toHaveAttribute(
+      "aria-label",
+      "Expand high",
+    );
+    // No cards, no quick-add: the lane's total and each cell's count ("–" for none).
+    expect(within(lane("high")).queryAllByTestId("kanban-card")).toHaveLength(0);
+    expect(within(lane("high")).queryByTestId("kanban-add-bottom")).toBeNull();
+    expect(within(lane("high")).getByTestId("kanban-lane-count")).toHaveTextContent("1");
+    expect(
+      within(lane("high"))
+        .getAllByTestId("kanban-cell-count")
+        .map((c) => c.textContent),
+    ).toEqual(["1", "–"]);
+    // Other lanes keep their cards.
+    expect(cardsIn("b1", "low")).toEqual(["c3"]);
+    expect(onFoldedChange).toHaveBeenLastCalledWith({ columns: [], lanes: ["high"] });
+    expect(JSON.parse(localStorage.getItem(STORE) ?? "null")).toMatchObject({
+      columns: [],
+      lanes: { priority: ["high"] },
+    });
+
+    cleanup();
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c3");
+    expect(lane("high")).toHaveAttribute("data-folded", "true");
+    expect(within(lane("high")).queryAllByTestId("kanban-card")).toHaveLength(0);
+  });
+
+  it("a folded lane is no drop target", async () => {
+    const { mutations } = renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    fireEvent.click(within(lane("critical")).getByTestId("kanban-lane-fold"));
+    expect(cell("b2", "critical")).toHaveAttribute("data-folded", "true");
+    // A drag over it ends nowhere: its cells are disabled droppables, so nothing lands.
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await act(async () => {});
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it("keeps the folds per lane field, and ignores ids the board no longer has", async () => {
+    localStorage.setItem(
+      STORE,
+      JSON.stringify({ columns: ["gone"], lanes: { priority: ["low", "removed"], type: ["bug"] } }),
+    );
+    renderBoard({ lanes: { field: "priority", fields: ["priority", "type"] } });
+    await screen.findByText("c1");
+    expect(lane("low")).toHaveAttribute("data-folded", "true");
+    expect(lane("high")).not.toHaveAttribute("data-folded");
+    expect(columnHeader("b1")).not.toHaveAttribute("data-folded");
+    fireEvent.change(screen.getByTestId("kanban-lanes-select"), { target: { value: "type" } });
+    expect(lane("bug")).toHaveAttribute("data-folded", "true");
+    expect(lane("task")).not.toHaveAttribute("data-folded");
+  });
+
+  it("host-controlled folds: drawn as given, changes reported, nothing stored", async () => {
+    const onFoldedChange = vi.fn();
+    const { rerender } = renderBoard({
+      lanes: { field: "priority" },
+      kanbanLanes: { folded: { lanes: ["low"], columns: ["b2"] }, onFoldedChange },
+    });
+    await screen.findByText("c1");
+    expect(lane("low")).toHaveAttribute("data-folded", "true");
+    expect(columnHeader("b2")).toHaveAttribute("data-folded", "true");
+    fireEvent.click(within(lane("high")).getByTestId("kanban-lane-fold"));
+    expect(onFoldedChange).toHaveBeenLastCalledWith({ lanes: ["low", "high"], columns: ["b2"] });
+    // Controlled: nothing changes until the host says so.
+    expect(lane("high")).not.toHaveAttribute("data-folded");
+    rerender({ folded: { lanes: ["low", "high"], columns: [] }, onFoldedChange });
+    expect(lane("high")).toHaveAttribute("data-folded", "true");
+    expect(columnHeader("b2")).not.toHaveAttribute("data-folded");
+    expect(localStorage.getItem(STORE)).toBeNull();
+  });
+
+  it("folds a column to count pills, and every lane from the corner", async () => {
+    const { mutations } = renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const fold = within(columnHeader("b1")).getByTestId("kanban-column-fold");
+    expect(fold).toHaveAttribute("aria-label", "Collapse New");
+    fireEvent.click(fold);
+    expect(columnHeader("b1")).toHaveAttribute("data-folded", "true");
+    expect(within(columnHeader("b1")).getByTestId("kanban-column-fold")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    // No column menu while folded.
+    expect(within(columnHeader("b1")).queryByTestId("kanban-column-menu")).toBeNull();
+    expect(within(cell("b1", "high")).getByTestId("kanban-cell-count")).toHaveTextContent("1");
+    expect(within(cell("b1", "medium")).getByTestId("kanban-cell-count")).toHaveTextContent("–");
+    expect(cardsIn("b1", "high")).toEqual([]);
+    expect(cardsIn("b2", "critical")).toEqual(["c2"]);
+    // Its cells take no drop.
+    await drag("c2@critical", "b2", "critical", cellId("b1", "critical"));
+    await act(async () => {});
+    expect(mutations()).toHaveLength(0);
+
+    const all = screen.getByTestId("kanban-fold-all");
+    expect(all).toHaveAttribute("aria-label", "Collapse every lane");
+    fireEvent.click(all);
+    expect(screen.getAllByTestId("kanban-lane").every((l) => l.hasAttribute("data-folded"))).toBe(
+      true,
+    );
+    expect(screen.getByTestId("kanban-fold-all")).toHaveAttribute(
+      "aria-label",
+      "Expand every lane",
+    );
+    fireEvent.click(screen.getByTestId("kanban-fold-all"));
+    expect(screen.getAllByTestId("kanban-lane").some((l) => l.hasAttribute("data-folded"))).toBe(
+      false,
+    );
+    expect(JSON.parse(localStorage.getItem(STORE) ?? "null")).toMatchObject({
+      columns: ["b1"],
+      lanes: { priority: [] },
+    });
+  });
+
+  it("the plain board gets no fold button, no move action and no grid", async () => {
+    renderBoard();
+    await screen.findByText("c1");
+    expect(screen.queryByTestId(/^kanban-(lane-fold|column-fold|fold-all|card-menu)$/)).toBeNull();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+});
+
+describe("KanbanRenderer: lanes Move to… (TCK672TUCJ)", () => {
+  const openMoveTo = async (cardId: string, laneKey: string) => {
+    const card = screen
+      .getAllByTestId("kanban-card")
+      .find(
+        (c) => c.getAttribute("data-card-id") === cardId && c.getAttribute("data-lane") === laneKey,
+      ) as HTMLElement;
+    card.focus();
+    fireEvent.keyDown(card, { key: "m", code: "KeyM" });
+    return screen.findByTestId("kanban-move-to-dialog");
+  };
+  const options = (testId: string) =>
+    [...(screen.getByTestId(testId) as HTMLSelectElement).options].map((o) => o.value);
+
+  it("moves (new, high) to (in progress, critical): one beforeMove, one update, focus on the card", async () => {
+    // The answer waits: the card stays drawn where it went meanwhile.
+    let answer: () => void = () => {};
+    const beforeMove = vi.fn(
+      (m: KanbanMove) =>
+        new Promise<KanbanMoveAnswer>((resolve) => {
+          answer = () => resolve(m.patch);
+        }),
+    );
+    const { mutations } = renderBoard({ lanes: { field: "priority" }, kanban: { beforeMove } });
+    await screen.findByText("c1");
+    // The lane it goes to is folded: it opens.
+    fireEvent.click(within(lane("critical")).getByTestId("kanban-lane-fold"));
+    await openMoveTo("c1", "high");
+    expect((screen.getByTestId("kanban-move-to-bucket") as HTMLSelectElement).value).toBe("b1");
+    expect((screen.getByTestId("kanban-move-to-lane") as HTMLSelectElement).value).toBe("high");
+    fireEvent.change(screen.getByTestId("kanban-move-to-bucket"), { target: { value: "b2" } });
+    fireEvent.change(screen.getByTestId("kanban-move-to-lane"), { target: { value: "critical" } });
+    fireEvent.change(screen.getByTestId("kanban-move-to-position"), {
+      target: { value: "bottom" },
+    });
+    fireEvent.click(screen.getByTestId("kanban-move-to-confirm"));
+
+    await waitFor(() => expect(screen.queryByTestId("kanban-move-to-dialog")).toBeNull());
+    expect(lane("critical")).not.toHaveAttribute("data-folded");
+    expect(cardsIn("b2", "critical")).toEqual(["c2", "c1"]);
+    await waitFor(() => {
+      const focused = document.activeElement as HTMLElement;
+      expect(focused.getAttribute("data-card-id")).toBe("c1");
+      expect(focused.getAttribute("data-lane")).toBe("critical");
+      expect(focused.getAttribute("data-bucket-id")).toBe("b2");
+    });
+    await act(async () => answer());
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    expect(beforeMove.mock.calls[0]?.[0]).toMatchObject({
+      fromBucket: "b1",
+      toBucket: "b2",
+      fromLane: "high",
+      toLane: "critical",
+      order: 200,
+      patch: { bucket_id: "b2", priority: "critical", order: 200 },
+    });
+    expect(mutations()[0]?.body).toMatchObject({
+      op: "update",
+      id: "c1",
+      row: { bucket_id: "b2", priority: "critical", order: 200 },
+    });
+  });
+
+  it("at the top of the cell orders before its first card", async () => {
+    const { mutations } = renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    await openMoveTo("c1", "high");
+    fireEvent.change(screen.getByTestId("kanban-move-to-bucket"), { target: { value: "b2" } });
+    fireEvent.change(screen.getByTestId("kanban-move-to-lane"), { target: { value: "critical" } });
+    fireEvent.click(screen.getByTestId("kanban-move-to-confirm"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const sent = mutations()[0]?.body.row as Record<string, number>;
+    expect(sent.order).toBeLessThan(100);
+  });
+
+  it("offers only what canDrop and non-droppable lanes allow", async () => {
+    const canDrop = vi.fn(
+      (_row: Row, t: { bucket: string; lane: string | null }) =>
+        !(t.bucket === "b2" && t.lane === "low"),
+    );
+    renderBoard({
+      lanes: { field: "priority" },
+      kanbanLanes: {
+        lanes: [
+          { value: "high", label: "High" },
+          { value: "critical", label: "Critical", droppable: false },
+          { value: "low", label: "Low" },
+        ],
+      },
+      kanban: { canDrop },
+    });
+    await screen.findByText("c1");
+    await openMoveTo("c1", "high");
+    expect(options("kanban-move-to-bucket")).toEqual(["b1", "b2"]);
+    expect(options("kanban-move-to-lane")).toEqual(["high", "low", ""]);
+    fireEvent.change(screen.getByTestId("kanban-move-to-bucket"), { target: { value: "b2" } });
+    expect(options("kanban-move-to-lane")).toEqual(["high", ""]);
+  });
+
+  it("opens from the card's menu; a multi-value card replaces the lane it was opened from", async () => {
+    const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
+    const { mutations } = renderBoard({ lanes: { field: "assignees" }, kanban: { beforeMove } });
+    await screen.findAllByText("c1");
+    await waitFor(() => expect(cardsIn("b1", "bob")).toEqual(["c1"]));
+    const host = cell("b1", "bob");
+    const trigger = within(host).getByTestId("kanban-card-menu");
+    expect(trigger).toHaveAttribute("aria-label", "Actions for c1");
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByTestId("kanban-move-to"));
+    await screen.findByTestId("kanban-move-to-dialog");
+    expect((screen.getByTestId("kanban-move-to-lane") as HTMLSelectElement).value).toBe("bob");
+    fireEvent.change(screen.getByTestId("kanban-move-to-lane"), { target: { value: "cy" } });
+    fireEvent.click(screen.getByTestId("kanban-move-to-confirm"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    expect(beforeMove.mock.calls[0]?.[0]).toMatchObject({ fromLane: "bob", toLane: "cy" });
+    expect(mutations()[0]?.body.row).toMatchObject({ assignees: ["ana", "cy"] });
+  });
+});
+
+describe("KanbanRenderer: lanes as a grid (TCK672TUCJ)", () => {
+  it("has row and column headers, and cells labelled by both", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const grid = screen.getByRole("grid");
+    expect(grid).toHaveAttribute("aria-rowcount", "6");
+    expect(grid).toHaveAttribute("aria-colcount", "4");
+    expect(screen.getAllByRole("row")).toHaveLength(6);
+    expect(screen.getByRole("columnheader", { name: /New/ })).toHaveAttribute(
+      "data-bucket-id",
+      "b1",
+    );
+    expect(screen.getByRole("rowheader", { name: /critical/ })).toBeInTheDocument();
+    const gridcell = screen.getByRole("gridcell", { name: "In progress critical" });
+    expect(gridcell).toBe(cell("b2", "critical"));
+    expect(within(gridcell).getByTestId("kanban-card")).toHaveAttribute("role", "button");
+    expect(screen.getAllByRole("gridcell")).toHaveLength(10);
+  });
+});
+
+describe("KanbanRenderer: lanes at phone width (TCK672TUCJ)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows one lane, picked above, kept with the folds", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c3");
+    const root = screen.getByTestId("kanban-lanes");
+    expect(root).toHaveAttribute("data-layout", "phone");
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryByTestId("kanban-lane-header")).toBeNull();
+    const picker = screen.getByTestId("kanban-lane-picker") as HTMLSelectElement;
+    expect([...picker.options].map((o) => o.textContent)).toEqual([
+      "low (1)",
+      "medium (0)",
+      "high (1)",
+      "critical (1)",
+      "No value (0)",
+    ]);
+    expect(laneKeys()).toEqual(["low"]);
+    expect(screen.getAllByTestId("kanban-cell")).toHaveLength(2);
+    fireEvent.change(picker, { target: { value: "critical" } });
+    expect(laneKeys()).toEqual(["critical"]);
+    expect(cardsIn("b2", "critical")).toEqual(["c2"]);
+    expect(JSON.parse(localStorage.getItem(STORE) ?? "null")).toMatchObject({
+      phoneLane: { priority: "critical" },
+    });
+    cleanup();
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c2");
+    expect(laneKeys()).toEqual(["critical"]);
   });
 });

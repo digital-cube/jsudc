@@ -2,7 +2,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import type { KanbanOptions, Row, SchemaDoc } from "@jsudc/core";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -263,6 +263,9 @@ export function BucketHeadParts({
   readOnly,
   onRename,
   onDelete,
+  nameId,
+  folded = false,
+  children,
 }: {
   bucket: Bucket;
   /** The column's cards: the count, and delete is offered only at 0. */
@@ -271,6 +274,12 @@ export function BucketHeadParts({
   readOnly: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
+  /** The name's element id (the lanes board labels its cells by it). */
+  nameId?: string | undefined;
+  /** A folded column of the lanes board: no menu. */
+  folded?: boolean;
+  /** Drawn last (the lanes board's fold button). */
+  children?: ReactNode;
 }) {
   const {
     Button,
@@ -312,6 +321,7 @@ export function BucketHeadParts({
         />
       ) : (
         <h3
+          id={nameId}
           data-testid="kanban-column-name"
           className="udc:min-w-0 udc:truncate udc:text-[13px] udc:font-semibold udc:tracking-tight"
           title={bucket.label}
@@ -329,7 +339,7 @@ export function BucketHeadParts({
         </span>
       ) : null}
       <span className="udc:flex-1" />
-      {editable ? (
+      {editable && !folded ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -359,6 +369,7 @@ export function BucketHeadParts({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
+      {children}
     </>
   );
 }

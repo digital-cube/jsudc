@@ -646,6 +646,7 @@ function Board({
             ))
           ) : lanesOn && boardId && laneField && laneKind ? (
             <LanesBoard
+              collection={collection}
               boardId={boardId}
               field={laneField}
               kind={laneKind}

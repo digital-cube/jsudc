@@ -21,7 +21,7 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import type { KanbanOptions, LaneFieldType, Row, SchemaDoc } from "@jsudc/core";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n/i18n.js";
 import { cn } from "../../lib/utils.js";
 import type { LookupBatch } from "../../lookup/batch.js";
@@ -37,14 +37,18 @@ import {
   type PendingMove,
   priorityTone,
 } from "../model.js";
+import { foldedNow, useLaneFolds } from "./fold.js";
 import {
   cellDndId,
   LANES_SURFACE,
   LaneCell,
+  type LaneCellProps,
   LaneColumnHead,
   LaneCorner,
   LaneHead,
+  LanePicker,
 } from "./LaneParts.js";
+import { MoveToDialog, type MoveToRequest, type MoveToTarget } from "./MoveToDialog.js";
 import {
   cellKey,
   copyId,
@@ -64,6 +68,8 @@ export interface LaneMove {
 }
 
 export interface LanesBoardProps {
+  /** The cards' collection: with the board, where the folded lanes and columns are kept. */
+  collection: string;
   boardId: string;
   /** The lane field, and its type (checked by the renderer). */
   field: string;
@@ -92,6 +98,10 @@ export interface LanesBoardProps {
 /** The width of the lane heads' column, and of each bucket's (the design's swimlanes). */
 const LANE_HEAD = "8.5rem";
 const BUCKET_TRACK = "minmax(14rem, 1fr)";
+/** A folded column's track (the design's 8.5rem). */
+const FOLDED_TRACK = "8.5rem";
+/** Narrower than this (the board's container, not the viewport): one lane at a time. */
+const PHONE_WIDTH = 640;
 
 type Active = { type: "card" | "bucket"; id: string } | null;
 
@@ -105,10 +115,10 @@ const cellOf = (c: {
 /**
  * A dragged column meets only columns. A dragged card meets the card under the pointer, else the
  * cell (or what is nearest: the keyboard has no pointer); in a cell holding cards, the nearest of
- * them. The cells refused to the card (and their cards) are no targets.
+ * them. The cells refused to the card or folded (and their cards) are no targets.
  */
 const lanesCollision =
-  (refused: () => ReadonlySet<string>): CollisionDetection =>
+  (closed: (cell: string) => boolean): CollisionDetection =>
   (args) => {
     if (args.active.data.current?.type === "bucket") {
       return closestCenter({
@@ -118,10 +128,9 @@ const lanesCollision =
         ),
       });
     }
-    const out = refused();
     const containers = args.droppableContainers.filter((c) => {
       const cell = cellOf(c);
-      return cell !== null && !out.has(cell);
+      return cell !== null && !closed(cell);
     });
     const scoped = { ...args, droppableContainers: containers };
     const within = pointerWithin(scoped);
@@ -218,6 +227,91 @@ export function LanesBoard(props: LanesBoardProps) {
   const [overCell, setOverCell] = useState<string | null>(null);
   const ids = dragIds ?? baseIds;
 
+  // --- folds, the phone width, "Move to…" ------------------------------------------
+  const folds = useLaneFolds({
+    collection: props.collection,
+    boardId: props.boardId,
+    field,
+    lanesProp: props.lanesProp,
+  });
+  const laneKeys = useMemo(() => lanes.map((l) => l.key), [lanes]);
+  const bucketIds = useMemo(() => buckets.map((b) => b.id), [buckets]);
+  const folded = useMemo(
+    () => foldedNow(folds.folded, bucketIds, laneKeys),
+    [folds.folded, bucketIds, laneKeys],
+  );
+  const allFolded = lanes.length > 0 && lanes.every((l) => folded.lanes.has(l.key));
+
+  // The board's container (the renderer's scroll box), not the viewport: it may sit in a panel.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const box = rootRef.current?.parentElement;
+    if (!box) return;
+    const measure = () => {
+      const w = box.clientWidth;
+      // 0: no layout (jsdom, a hidden tab): keep what is drawn.
+      if (w > 0) setNarrow(w < PHONE_WIDTH);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+  const phoneLane = lanes.find((l) => l.key === folds.phoneLane) ?? lanes[0];
+
+  const [moveReq, setMoveReq] = useState<(MoveToRequest & { copy: string }) | null>(null);
+  /** The card to focus once it is drawn where it was moved (`data-card-id` × `data-lane`). */
+  const [focusWant, setFocusWant] = useState<{ row: string; lane: string } | null>(null);
+  useEffect(() => {
+    if (!focusWant) return;
+    // After the dialog has given the focus back to where it was opened from.
+    const timer = setTimeout(() => {
+      const card = [
+        ...(rootRef.current?.querySelectorAll<HTMLElement>('[data-testid="kanban-card"]') ?? []),
+      ].find(
+        (el) =>
+          el.getAttribute("data-card-id") === focusWant.row &&
+          el.getAttribute("data-lane") === focusWant.lane,
+      );
+      card?.focus();
+      setFocusWant(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [focusWant]);
+
+  const openMoveTo = (id: string) => {
+    const copy = copies.get(id);
+    if (!copy) return;
+    setMoveReq({
+      copy: id,
+      title: String(copy.row[opts.card.title_field] ?? "") || copy.row.__meta.id,
+      bucket: copy.bucket,
+      lane: copy.lane,
+      refused: refusedFor(copy),
+    });
+  };
+
+  const confirmMoveTo = (target: MoveToTarget) => {
+    const req = moveReq;
+    setMoveReq(null);
+    const copy = req ? copies.get(req.copy) : undefined;
+    const toKey = cellKey(target.bucket, target.lane);
+    if (!req || !copy || req.refused.has(toKey)) return;
+    const rowId = copy.row.__meta.id;
+    // The cell without the card (or its other copy), the card at its top or its bottom.
+    const others = (baseIds[toKey] ?? []).filter(
+      (c) => (copies.get(c)?.row.__meta.id ?? c) !== rowId,
+    );
+    const toCopies = target.position === "top" ? [req.copy, ...others] : [...others, req.copy];
+    // Where it goes is drawn open: its lane and its column unfold, a phone shows its lane.
+    folds.open(target.lane, target.bucket);
+    if (narrow && target.lane !== phoneLane?.key) folds.setPhoneLane(target.lane);
+    setFocusWant({ row: rowId, lane: target.lane });
+    commit(req.copy, toKey, toCopies);
+  };
+
   // --- drag and drop ---------------------------------------------------------------
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -234,7 +328,19 @@ export function LanesBoard(props: LanesBoardProps) {
     refusedRef.current = next;
     setRefused(next);
   };
-  const collisionDetection = useMemo(() => lanesCollision(() => refusedRef.current), []);
+  // A folded lane's or column's cells take no card, whatever the sensor finds.
+  const foldedRef = useRef(folded);
+  foldedRef.current = narrow ? { lanes: NONE, columns: NONE } : folded;
+  const foldedCell = (key: string) => {
+    const meta = cellMeta.get(key);
+    return meta
+      ? foldedRef.current.lanes.has(meta.lane.key) || foldedRef.current.columns.has(meta.bucket)
+      : false;
+  };
+  const closed = (key: string) => refusedRef.current.has(key) || foldedCell(key);
+  const closedRef = useRef(closed);
+  closedRef.current = closed;
+  const collisionDetection = useMemo(() => lanesCollision((k) => closedRef.current(k)), []);
 
   const containerOf = (dndId: string, from: Record<string, string[]>) =>
     dndId.startsWith("cell:")
@@ -248,24 +354,25 @@ export function LanesBoard(props: LanesBoardProps) {
     if (refusedRef.current.size > 0) refuse(NONE);
   };
 
+  /** The cells a copy may not go to: a drag's and "Move to…"'s. */
+  const refusedFor = (copy: { row: Row; bucket: string; lane: string }) =>
+    refusedCells({
+      row: copy.row,
+      ownBucket: copy.bucket,
+      ownLane: copy.lane,
+      bucketIds: buckets.map((b) => b.id),
+      lanes,
+      canDrop: host.canDrop,
+    });
+
   const onDragStart = ({ active: a }: DragStartEvent) => {
     const type = a.data.current?.type === "bucket" ? "bucket" : "card";
     setActive({ type, id: String(a.id) });
+    setFocusWant(null);
     if (type !== "card") return;
     setDragIds(baseIds);
     const copy = copies.get(String(a.id));
-    if (copy) {
-      refuse(
-        refusedCells({
-          row: copy.row,
-          ownBucket: copy.bucket,
-          ownLane: copy.lane,
-          bucketIds: buckets.map((b) => b.id),
-          lanes,
-          canDrop: host.canDrop,
-        }),
-      );
-    }
+    if (copy) refuse(refusedFor(copy));
   };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
@@ -276,12 +383,12 @@ export function LanesBoard(props: LanesBoardProps) {
     }
     const id = String(a.id);
     const target = containerOf(String(over.id), dragIds ?? baseIds);
-    setOverCell(target && !refusedRef.current.has(target) ? target : null);
+    setOverCell(target && !closed(target) ? target : null);
     setDragIds((prev) => {
       if (!prev) return prev;
       const from = containerOf(id, prev);
       const to = containerOf(String(over.id), prev);
-      if (!from || !to || from === to || refusedRef.current.has(to)) return prev;
+      if (!from || !to || from === to || closed(to)) return prev;
       const list = prev[to] ?? [];
       const overIndex = list.indexOf(String(over.id));
       const translated = a.rect.current.translated;
@@ -309,16 +416,25 @@ export function LanesBoard(props: LanesBoardProps) {
       return;
     }
     if (!over) return;
-    const copy = copies.get(id);
     const toKey = containerOf(String(over.id), current);
-    const target = toKey ? cellMeta.get(toKey) : undefined;
-    if (!copy || !toKey || !target || out.has(toKey)) return;
+    if (!toKey || out.has(toKey) || foldedCell(toKey)) return;
     let toCopies = current[toKey] ?? [];
     const oldIndex = toCopies.indexOf(id);
     const overIndex = toCopies.indexOf(String(over.id));
     if (oldIndex >= 0 && overIndex >= 0 && oldIndex !== overIndex) {
       toCopies = arrayMove(toCopies, oldIndex, overIndex);
     }
+    commit(id, toKey, toCopies);
+  };
+
+  /**
+   * Write a copy's move to a cell, `toCopies` being the cell's copies with it where it lands: a
+   * drop and "Move to…" alike — one `beforeMove`, one update (bucket, lane, order).
+   */
+  const commit = (id: string, toKey: string, toCopies: readonly string[]) => {
+    const copy = copies.get(id);
+    const target = cellMeta.get(toKey);
+    if (!copy || !target) return;
     const rowId = copy.row.__meta.id;
     const rowOf = (c: string) => copies.get(c)?.row.__meta.id ?? c;
     // The card's other copy in the target cell (it already had that lane) gives way to the dropped one.
@@ -350,111 +466,242 @@ export function LanesBoard(props: LanesBoardProps) {
   };
 
   // --- render ----------------------------------------------------------------------
-  const addSlot = opts.board.extendable_with_buckets && !readOnly;
-  const template = `${LANE_HEAD} ${buckets.map(() => BUCKET_TRACK).join(" ")}${addSlot ? " auto" : ""}`;
+  const addSlot = opts.board.extendable_with_buckets && !readOnly && !narrow;
+  const template = `${LANE_HEAD} ${buckets
+    .map((b) => (folded.columns.has(b.id) ? FOLDED_TRACK : BUCKET_TRACK))
+    .join(" ")}${addSlot ? " auto" : ""}`;
   const activeCopy = active?.type === "card" ? copies.get(active.id) : undefined;
   const lastLane = lanes.at(-1)?.key;
+  const uid = useId();
+  const colNameId = (i: number) => `${uid}-col-${i}`;
+  const laneLabelId = (i: number) => `${uid}-lane-${i}`;
+  const moveTo = readOnly ? undefined : openMoveTo;
 
+  const cellOf = (bucket: Bucket, lane: KanbanLane, extra: Partial<LaneCellProps>) => {
+    const key = cellKey(bucket.id, lane.key);
+    return (
+      <LaneCell
+        key={bucket.id}
+        bucket={bucket}
+        lane={lane}
+        copies={ids[key] ?? []}
+        rowOf={(c) => copies.get(c)?.row}
+        opts={opts}
+        schema={schema}
+        readOnly={readOnly}
+        hidePriority={isPriority}
+        last={lane.key === lastLane}
+        refused={refused.has(key)}
+        target={overCell === key}
+        pending={props.pendingAdds.filter((p) => p.bucketId === bucket.id && p.lane === lane.key)}
+        onOpen={props.onOpen}
+        onQuickAdd={(title) => props.onQuickAdd(bucket.id, title, lane)}
+        onMoveTo={moveTo}
+        {...extra}
+      />
+    );
+  };
+
+  const columnHead = (bucket: Bucket, i: number, phone: boolean) => {
+    const isFolded = !phone && folded.columns.has(bucket.id);
+    return (
+      <LaneColumnHead
+        key={bucket.id}
+        bucket={bucket}
+        count={grid.bucketCounts[bucket.id] ?? 0}
+        opts={opts}
+        readOnly={readOnly}
+        onRename={(name) => props.onRename(bucket.id, name)}
+        onDelete={() => props.onDelete(bucket.id)}
+        folded={isFolded}
+        {...(phone
+          ? { className: "udc:shrink-0" }
+          : {
+              onFold: () => folds.setColumn(bucket.id, !isFolded),
+              nameId: colNameId(i),
+              colIndex: i + 2,
+            })}
+      />
+    );
+  };
+
+  const overlay = (
+    <DragOverlay>
+      {activeCopy ? (
+        <div
+          className={`${cardShellClass(
+            opts.card.priority_field && !isPriority
+              ? priorityTone(
+                  activeCopy.row[opts.card.priority_field],
+                  schema.fields[opts.card.priority_field],
+                )
+              : null,
+            opts,
+          )} udc:rotate-2 udc:cursor-grabbing udc:shadow-xl udc:shadow-black/15`}
+        >
+          <KanbanCardBody
+            row={activeCopy.row}
+            opts={opts}
+            schema={schema}
+            hidePriority={isPriority}
+          />
+        </div>
+      ) : null}
+    </DragOverlay>
+  );
+
+  const dialog = (
+    <MoveToDialog
+      request={moveReq}
+      buckets={buckets}
+      lanes={lanes}
+      onCancel={() => setMoveReq(null)}
+      onConfirm={confirmMoveTo}
+    />
+  );
+
+  const dnd = {
+    sensors,
+    collisionDetection,
+    onDragStart,
+    onDragOver,
+    onDragEnd,
+    onDragCancel: reset,
+  };
+
+  // A phone-width container: one lane at a time, picked above; its columns scroll sideways.
+  if (narrow) {
+    return (
+      <div
+        ref={rootRef}
+        data-testid="kanban-lanes"
+        data-board-id={props.boardId}
+        data-lane-field={field}
+        data-layout="phone"
+        className="udc-kanban-lanes udc:flex udc:w-full udc:min-w-0 udc:flex-col"
+      >
+        {phoneLane ? (
+          <LanePicker
+            lanes={lanes}
+            counts={grid.laneCounts}
+            value={phoneLane.key}
+            onChange={folds.setPhoneLane}
+          />
+        ) : null}
+        <DndContext {...dnd}>
+          {phoneLane ? (
+            <section
+              data-testid="kanban-lane"
+              data-lane={phoneLane.key}
+              aria-label={phoneLane.label}
+              className="udc-scroll-thin udc:flex udc:min-w-0 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overscroll-x-contain udc:px-4 udc:pt-3 udc:pb-4"
+            >
+              <SortableContext
+                items={buckets.map((b) => bucketDndId(b.id))}
+                strategy={horizontalListSortingStrategy}
+              >
+                {buckets.map((bucket, i) => (
+                  <div
+                    key={bucket.id}
+                    className="udc:flex udc:shrink-0 udc:flex-col"
+                    style={{ width: `min(${opts.buckets.min_width_px}px, 85%)` }}
+                  >
+                    {columnHead(bucket, i, true)}
+                    {cellOf(bucket, phoneLane, { last: true })}
+                  </div>
+                ))}
+              </SortableContext>
+            </section>
+          ) : null}
+          {overlay}
+        </DndContext>
+        {dialog}
+      </div>
+    );
+  }
+
+  // An ARIA grid for its structure (rows, column and row headers, cells labelled by both); the
+  // cards and buttons inside the cells are the tab stops, as on the plain board.
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a two-way board, not a table
     <div
+      ref={rootRef}
       data-testid="kanban-lanes"
       data-board-id={props.boardId}
       data-lane-field={field}
+      role="grid"
+      aria-rowcount={lanes.length + 1}
+      aria-colcount={buckets.length + 1 + (addSlot ? 1 : 0)}
       className="udc-kanban-lanes udc:grid udc:min-w-min udc:content-start udc:gap-x-3 udc:px-4 udc:pb-4"
       style={{ gridTemplateColumns: template }}
     >
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        onDragStart={onDragStart}
-        onDragOver={onDragOver}
-        onDragEnd={onDragEnd}
-        onDragCancel={reset}
-      >
+      <DndContext {...dnd}>
+        {/* biome-ignore lint/a11y/useFocusableInteractive: a grid row; its cells' cards take the focus */}
+        {/* biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row, not a table's */}
         <div
+          role="row"
+          aria-rowindex={1}
           className={cn(
             "udc:sticky udc:top-0 udc:z-20 udc:col-span-full udc:grid udc:grid-cols-subgrid udc:pt-3",
             LANES_SURFACE,
           )}
           data-testid="kanban-lanes-header"
         >
-          <LaneCorner field={field} />
+          <LaneCorner
+            field={field}
+            allFolded={allFolded}
+            onFoldAll={() => folds.setLanes(laneKeys, !allFolded)}
+          />
           <SortableContext
             items={buckets.map((b) => bucketDndId(b.id))}
             strategy={horizontalListSortingStrategy}
           >
-            {buckets.map((bucket) => (
-              <LaneColumnHead
-                key={bucket.id}
-                bucket={bucket}
-                count={grid.bucketCounts[bucket.id] ?? 0}
-                opts={opts}
-                readOnly={readOnly}
-                onRename={(name) => props.onRename(bucket.id, name)}
-                onDelete={() => props.onDelete(bucket.id)}
-              />
-            ))}
+            {buckets.map((bucket, i) => columnHead(bucket, i, false))}
           </SortableContext>
-          {addSlot ? <AddBucketSlot onAdd={props.onAddBucket} /> : null}
-        </div>
-        {lanes.map((lane) => (
-          <section
-            key={lane.key}
-            data-testid="kanban-lane"
-            data-lane={lane.key}
-            aria-label={lane.label}
-            className="udc:col-span-full udc:grid udc:grid-cols-subgrid"
-          >
-            <LaneHead lane={lane} count={grid.laneCounts[lane.key] ?? 0} field={field} />
-            {buckets.map((bucket) => {
-              const key = cellKey(bucket.id, lane.key);
-              return (
-                <LaneCell
-                  key={bucket.id}
-                  bucket={bucket}
-                  lane={lane}
-                  copies={ids[key] ?? []}
-                  rowOf={(c) => copies.get(c)?.row}
-                  opts={opts}
-                  schema={schema}
-                  readOnly={readOnly}
-                  hidePriority={isPriority}
-                  last={lane.key === lastLane}
-                  refused={refused.has(key)}
-                  target={overCell === key}
-                  pending={props.pendingAdds.filter(
-                    (p) => p.bucketId === bucket.id && p.lane === lane.key,
-                  )}
-                  onOpen={props.onOpen}
-                  onQuickAdd={(title) => props.onQuickAdd(bucket.id, title, lane)}
-                />
-              );
-            })}
-          </section>
-        ))}
-        <DragOverlay>
-          {activeCopy ? (
-            <div
-              className={`${cardShellClass(
-                opts.card.priority_field && !isPriority
-                  ? priorityTone(
-                      activeCopy.row[opts.card.priority_field],
-                      schema.fields[opts.card.priority_field],
-                    )
-                  : null,
-                opts,
-              )} udc:rotate-2 udc:cursor-grabbing udc:shadow-xl udc:shadow-black/15`}
-            >
-              <KanbanCardBody
-                row={activeCopy.row}
-                opts={opts}
-                schema={schema}
-                hidePriority={isPriority}
-              />
+          {addSlot ? (
+            // biome-ignore lint/a11y/useFocusableInteractive: its button is the tab stop
+            // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
+            <div role="columnheader" aria-colindex={buckets.length + 2}>
+              <AddBucketSlot onAdd={props.onAddBucket} />
             </div>
           ) : null}
-        </DragOverlay>
+        </div>
+        {lanes.map((lane, li) => {
+          const laneFolded = folded.lanes.has(lane.key);
+          return (
+            // biome-ignore lint/a11y/useFocusableInteractive: a grid row; its cells' cards take the focus
+            // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row, not a table's
+            <div
+              key={lane.key}
+              role="row"
+              aria-rowindex={li + 2}
+              data-testid="kanban-lane"
+              data-lane={lane.key}
+              data-folded={laneFolded || undefined}
+              aria-label={lane.label}
+              className="udc:col-span-full udc:grid udc:grid-cols-subgrid"
+            >
+              <LaneHead
+                lane={lane}
+                count={grid.laneCounts[lane.key] ?? 0}
+                field={field}
+                folded={laneFolded}
+                onFold={() => folds.setLane(lane.key, !laneFolded)}
+                labelId={laneLabelId(li)}
+              />
+              {buckets.map((bucket, bi) =>
+                cellOf(bucket, lane, {
+                  laneFolded,
+                  columnFolded: folded.columns.has(bucket.id),
+                  grid: { labelledBy: `${colNameId(bi)} ${laneLabelId(li)}`, colIndex: bi + 2 },
+                }),
+              )}
+            </div>
+          );
+        })}
+        {overlay}
       </DndContext>
+      {dialog}
     </div>
   );
 }

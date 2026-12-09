@@ -444,6 +444,8 @@ the lane's value and an order after the bucket's last.
     ],
     emptyLabel: "No priority",
     hideEmpty: false,
+    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds
+    onFoldedChange: setFolded,
   }}
 />
 ```
@@ -456,12 +458,46 @@ inside it. Switching the lane field (to none and back included) neither lists
 anything again nor remounts the board: the same scroll container
 (`kanban-scroll`) keeps its scroll offsets.
 
-Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`),
-`kanban-lane` (`data-lane`), `kanban-lane-header`, `kanban-lane-count`,
-`kanban-cell` (`data-bucket-id`, `data-lane`), `kanban-lanes-select`; cards
-keep `kanban-card` (`data-card-id` is the row id, `data-lane` the lane), column
-heads `kanban-column-header` / `kanban-column-count`. React Native ignores
-lanes.
+**Folding.** A lane folds to its head (one line: chevron, label, total; each
+cell shows only its count, "–" for none), a column to a narrow 8.5rem track
+whose cells show a count pill; folded cells take no drop. The corner cell folds
+or unfolds every lane. Without `folded` the board keeps the folds per board and
+per lane field through `UdcStorage`, under
+`udc:kanban:lanes:<collection>:<boardId>` (`{ columns: [bucketId…], lanes:
+{ <laneField>: [laneValue…] } }`, the no-value lane as `""`; an id the board no
+longer has is ignored). With `folded` it draws exactly that, stores nothing,
+and reports each change to `onFoldedChange({ lanes, columns })`.
+
+**Without a pointer.** A lanes card has a "…" menu with **Move to…**, also on
+`M` while the card has focus: a dialog with a column, a lane and the top or the
+bottom of that cell, offering only the cells a drag may reach (`canDrop`,
+`droppable: false`). Confirming it is a drop — one `beforeMove`, one `update`,
+the multi-value rule replacing the lane it was opened from — and the focus
+returns to the card in its new cell (unfolded if it was folded). Space + arrows
+drag as before.
+
+**Structure.** The board is an ARIA grid: `role="grid"` (`aria-rowcount`,
+`aria-colcount`), the header row and each lane `row`, column heads
+`columnheader`, lane heads `rowheader`, cells `gridcell` labelled by their
+column and lane; cards stay buttons.
+
+**Phone width.** Below a container width of 640px (the board's own box, not
+the viewport: it may sit in a side panel) one lane at a time: a lane picker
+(`kanban-lane-picker`, each lane with its count) above that lane's columns,
+which scroll sideways as the plain board's do. The picked lane is kept with the
+folds; a lane change on a phone goes through Move to….
+
+Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
+`data-layout="phone"` at phone width), `kanban-lane` (`data-lane`,
+`data-folded`), `kanban-lane-header`, `kanban-lane-count`, `kanban-cell`
+(`data-bucket-id`, `data-lane`, `data-folded`), `kanban-cell-count`,
+`kanban-lanes-select`, `kanban-lane-fold`, `kanban-column-fold`,
+`kanban-fold-all`, `kanban-card-menu`, `kanban-move-to`,
+`kanban-move-to-bucket`, `kanban-move-to-lane`, `kanban-move-to-position`,
+`kanban-move-to-confirm`, `kanban-lane-picker`; cards keep `kanban-card`
+(`data-card-id` is the row id, `data-lane` the lane), column heads
+`kanban-column-header` (`data-folded`) / `kanban-column-count`. React Native
+ignores lanes.
 
 ### Writing a renderer: the `RendererProps` contract
 
@@ -845,7 +881,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 | `kanban`                     | `{ beforeMove, canDrop, onCardOpen }`: asked before a card move is written, which columns a dragged card may land in, and the host's own card screen; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
-| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

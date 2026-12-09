@@ -55,6 +55,36 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
     `PendingMove` an optional `patch`; `KanbanCardBody` an optional `hidePriority`; the column
     header's content is `BucketHeadParts` (the plain column draws the same DOM).
 
+- The lanes board's second half (TCK672TUCJ): folding, "Move to…", grid roles, a phone layout.
+  The plain kanban (no lane field) gets none of it — no fold button, no new DOM or test id.
+  - Folding: a lane folds to one line (chevron, label, total) whose cells show only their count
+    (`kanban-cell-count`, "–" for none); a column folds to an 8.5rem track whose cells show a count
+    pill; folded cells are no drop target. "Fold / unfold every lane" in the corner cell. Buttons
+    `kanban-lane-fold`, `kanban-column-fold`, `kanban-fold-all` with `aria-expanded` and
+    "Collapse / Expand <name>" labels (APP `KANBAN_FOLD`, `KANBAN_UNFOLD`, `KANBAN_FOLD_ALL`,
+    `KANBAN_UNFOLD_ALL`); `data-folded` on `kanban-lane`, `kanban-column-header` and `kanban-cell`.
+    The column and corner buttons show on hover / focus where the device hovers, always on touch.
+  - The folds are kept per board and per lane field through `UdcStorage` under
+    `udc:kanban:lanes:<collection>:<boardId>` (`{ columns, lanes: { <field>: [...] }, phoneLane }`,
+    the no-value lane as `""`; ids the board no longer has are ignored), or controlled by the host:
+    `kanbanLanes.folded` (`KanbanFolded`: `{ lanes?, columns? }`) + `onFoldedChange(next)`; with
+    `folded` given nothing is stored. Store and hook in `@jsudc/react/headless` (`lanes/fold.ts`).
+  - "Move to…" on a lanes card (its new "…" menu, `kanban-card-menu` / `kanban-move-to`, or `M`
+    while it has focus): a dialog with a column, a lane and top / bottom of the cell
+    (`kanban-move-to-bucket`, `kanban-move-to-lane`, `kanban-move-to-position`,
+    `kanban-move-to-confirm`), offering only the cells a drag may reach (`canDrop`, lanes with
+    `droppable: false`). Confirming is a drop: one `beforeMove`, one `update`, the multi-value rule
+    replacing the lane it was opened from. The target lane / column unfolds and the focus returns
+    to the card in its new cell. Space + arrows stay as they are.
+  - The lanes board is an ARIA grid: `role="grid"` with `aria-rowcount` / `aria-colcount`, the
+    header row and each lane `role="row"`, column heads `columnheader`, lane heads `rowheader`,
+    cells `gridcell` labelled by their column's and lane's names; cards stay buttons.
+  - Below a container width of 640px (a `ResizeObserver` on the board's scroll box, not the
+    viewport) one lane at a time: a lane picker (`kanban-lane-picker`, each lane with its count)
+    above that lane's columns, which scroll sideways; no lane heads, no folding. The picked lane is
+    kept with the folds. The page does not scroll sideways at 360px.
+  - `BucketHeadParts` takes optional `nameId`, `folded` (no menu) and `children`.
+
 Without the `kanban` / `kanbanLanes` props, `buckets_editable` and `lanes`, the board's DOM, test
 ids and requests are as in 0.13.0.
 

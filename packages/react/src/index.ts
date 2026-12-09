@@ -125,6 +125,7 @@ export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 // The kanban's host channel, `UdcDataView kanban` (also in `@jsudc/react/headless`).
 export type {
   KanbanDropTarget,
+  KanbanFolded,
   KanbanHostOptions,
   KanbanLaneSpec,
   KanbanLanesProp,
