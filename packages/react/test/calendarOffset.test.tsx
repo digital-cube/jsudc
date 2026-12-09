@@ -57,6 +57,8 @@ describe("the event's time in its detail (datetime_offset)", () => {
       id: "e1",
       title: "Night shift",
       color: null,
+      look: "solid",
+      editable: true,
       ...repeated,
       row: { __meta: { id: "e1", version: 1 }, title: "Night shift" },
     };

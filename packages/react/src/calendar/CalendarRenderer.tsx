@@ -106,11 +106,11 @@ function Calendar({
   );
   const events = useMemo(
     () =>
-      toEvents(q.rows, opts).map((e) => {
+      toEvents(q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
         const p = pending.get(e.id);
         return p ? { ...e, ...p } : e;
       }),
-    [q.rows, opts, pending],
+    [q.rows, opts, pending, t],
   );
 
   useEffect(() => {
@@ -122,7 +122,9 @@ function Calendar({
   const creatable = !readOnly && canCreate(opts, schema);
   const mutate = useUdcMutate(collection);
   const [detail, setDetail] = useState<{ id: string; el: HTMLElement } | null>(null);
-  const detailEvent = detail ? events.find((e) => e.id === detail.id) : undefined;
+  const detailEvent = detail
+    ? events.find((e) => e.id === detail.id && e.look !== "busy")
+    : undefined;
 
   const fail = useCallback(
     (err: unknown, title: string) => {
@@ -218,7 +220,9 @@ function Calendar({
     timeZone,
     today,
     readOnly,
-    onOpen: (ev: CalendarEvent, el: HTMLElement) => setDetail({ id: ev.id, el }),
+    // A busy block has no detail: there is nothing of it to show.
+    onOpen: (ev: CalendarEvent, el: HTMLElement) =>
+      ev.look === "busy" ? undefined : setDetail({ id: ev.id, el }),
     onDay: url.openDay,
   };
 
@@ -326,7 +330,7 @@ function Calendar({
           describe={describe}
           opts={opts}
           timeZone={timeZone}
-          readOnly={readOnly}
+          readOnly={readOnly || !detailEvent.editable}
           onClose={() => setDetail(null)}
           onSave={(field, value) => save(detailEvent, field, value)}
           onDelete={() => remove(detailEvent)}

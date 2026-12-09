@@ -9,6 +9,16 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- A row's own look in `calendar_options` (TCKJ3WC5W9), all three optional:
+  `color_value_field` (a field holding a CSS colour the row is drawn in; it wins over
+  `color_map`), `style_field` (`solid`, `tentative`, `cancelled` or `busy`; an unknown or empty
+  value is `solid`) and `editable_field` (a `bool` field; `false` makes the row read-only).
+  `calendarOptionsProblems` checks that the fields exist and that `editable_field` is `bool`.
+  New exports: `safeCssColor(value)` (a hex colour, `rgb()`, `rgba()`, `hsl()`, `hsla()` or a
+  named colour, else `null`: a value from data can carry nothing but a colour into a `style`),
+  `calendarEventStyle(value)`, `CALENDAR_EVENT_STYLES` and the type `CalendarEventStyle`. A view
+  without the keys parses as before.
+
 - `datetime_offset` on a column (TCKJP59Y9R): `ambiguous` (the default), `always` or `never` —
   whether a `datetime` value shows its zone's offset after the wall time. `DATETIME_OFFSET_MODES`,
   `DatetimeOffsetSchema` and the type `DatetimeOffset` are exported. A view without the key parses

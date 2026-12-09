@@ -9,6 +9,21 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The calendar draws a row's own look (TCKJ3WC5W9). `color_value_field`: the row's colour when
+  it is a CSS colour (`safeCssColor`), else the `color_map` entry, else the accent, so labels
+  and colleagues' calendars can be coloured at run time; `red; background:url(x)` is drawn in
+  the fallback. `style_field`: `tentative` is lighter with a dashed outline, `cancelled` fainter
+  and struck through, `busy` hatched with the translated "Busy" (`CAL_BUSY`, every locale) in
+  place of the title; a busy block, chip or all-day bar is not a button: it opens no detail and
+  never drags. jsudc renders a busy row's title nowhere, but that is not privacy: the host's
+  server must not send it. `editable_field`: `false` removes the drag, the resize handles, the
+  month chip's drag and the detail's editors and Delete for that row; a collection that cannot
+  `mutate` stays read-only for every row. Blocks and chips carry `data-look`. Headless:
+  `CalendarEvent` gains `look` and `editable`; `toEvents(rows, opts, labels?)` takes the busy
+  label; `eventLook(row, opts)` and `rowEditable(row, opts)` are new; `eventTint(color,
+  strength, look?)` and `titleLook(look)` draw a look. Without the three keys the calendar
+  draws exactly as before.
+
 - A display zone the host owns (TCK5NQ69C6): `TimezoneProvider zone={…} onPick={…}`, the way
   `UdcI18nProvider locale` is controlled. With `zone`, `useTimezone().timeZone` is that zone (an
   old IANA name under today's, an invalid one the browser's), `followsBrowser` is `false`,

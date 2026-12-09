@@ -30,6 +30,74 @@ export const CalendarDetailSchema = z.looseObject({
 
 const Hour = z.number().min(0).max(24);
 
+/**
+ * How an event is drawn, from `style_field`: `solid` (the default), `tentative` (dashed: not
+ * answered, or "maybe"), `cancelled` (struck through) and `busy` (hatched, "Busy" instead of the
+ * title, no detail, never dragged).
+ */
+export const CALENDAR_EVENT_STYLES = ["solid", "tentative", "cancelled", "busy"] as const;
+export type CalendarEventStyle = (typeof CALENDAR_EVENT_STYLES)[number];
+
+/** A row's `style_field` value as a style: an unknown, empty or missing value is `solid`. */
+export function calendarEventStyle(value: unknown): CalendarEventStyle {
+  if (typeof value !== "string") return "solid";
+  const v = value.trim().toLowerCase();
+  return (CALENDAR_EVENT_STYLES as readonly string[]).includes(v)
+    ? (v as CalendarEventStyle)
+    : "solid";
+}
+
+// CSS Color 4's named colours, `transparent` included.
+const NAMED_COLORS = new Set(
+  (
+    "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue " +
+    "blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk " +
+    "crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki " +
+    "darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen " +
+    "darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue " +
+    "dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite " +
+    "gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki " +
+    "lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan " +
+    "lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen " +
+    "lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen " +
+    "magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen " +
+    "mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream " +
+    "mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid " +
+    "palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum " +
+    "powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown " +
+    "seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen " +
+    "steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow " +
+    "yellowgreen transparent"
+  ).split(" "),
+);
+
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+// Numbers, separators, percentages and angle units only: no parenthesis, `;`, `:`, quote or
+// `url` can follow the colour into a style.
+const FUNCTION_COLOR = /^(?:rgba?|hsla?)\((?:[\d.\s,/%+-]|deg|g?rad|turn|none)+\)$/i;
+
+/**
+ * A value read from a row, as a CSS colour safe to put in a `style`: a hex colour, `rgb()`,
+ * `rgba()`, `hsl()`, `hsla()` or a named colour (trimmed, as written); `null` for anything else.
+ * It is data, so nothing but a colour may come out (`red; background:url(x)` is `null`).
+ */
+export function safeCssColor(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (v.length === 0 || v.length > 64) return null;
+  if (HEX_COLOR.test(v) || (FUNCTION_COLOR.test(v) && /\d/.test(v))) return v;
+  return NAMED_COLORS.has(v.toLowerCase()) ? v : null;
+}
+
+/**
+ * A row can carry its own look: `color_value_field` (a colour the user picked), `style_field`
+ * (tentative, cancelled, busy) and `editable_field` (the viewer may not edit this one).
+ *
+ * A `busy` row is drawn hatched with "Busy" in place of its title, opens no detail and is never
+ * dragged; jsudc renders its title nowhere (no text, `title`, `aria-label` or data attribute).
+ * That is not privacy: a title the server sends is in the response whatever jsudc draws, so a
+ * host that hides it must not send it.
+ */
 // Loose, as every view block: a dclabs `calendar_options` carries keys jsudc
 // does not read (calendar_colors, overridable_errors, n_days) and must still
 // parse. Every key declared here is one the calendar renderer reads.
@@ -44,6 +112,22 @@ export const CalendarOptionsSchema = z
     color_field: Field.optional(),
     /** Field value → CSS colour; a value missing here gets the accent. */
     color_map: z.record(z.string(), z.string()).default({}),
+    /**
+     * A field holding a CSS colour (hex, `rgb()`, `hsl()`, a named colour) the row is drawn in;
+     * it wins over `color_map`. Any other value falls back to `color_map`, then the accent.
+     */
+    color_value_field: Field.optional(),
+    /**
+     * A field whose value draws the event: `solid`, `tentative` (dashed), `cancelled` (struck
+     * through) or `busy` (hatched, "Busy" in place of the title, no detail, no drag). An unknown
+     * or empty value is `solid`.
+     */
+    style_field: Field.optional(),
+    /**
+     * A `bool` field: `false` makes the row read-only (no drag, no resize, no editors or Delete in
+     * its detail). A collection that cannot `mutate` stays read-only for every row.
+     */
+    editable_field: Field.optional(),
     default_preset: CalendarPresetSchema.default("week"),
     /** Unknown names (dclabs `ndays`) are dropped, so a dclabs block parses. */
     available_presets: z
@@ -102,10 +186,19 @@ export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc
   const read = [
     ["title_field", opts.title_field],
     ...(opts.color_field ? [["color_field", opts.color_field]] : []),
+    ...(opts.color_value_field ? [["color_value_field", opts.color_value_field]] : []),
+    ...(opts.style_field ? [["style_field", opts.style_field]] : []),
     ...(opts.detail?.fields ?? []).map((f, i) => [`detail.fields[${i}]`, f.field]),
   ];
   for (const [key, field] of read) {
     if (field && !live(field)) problems.push(`${key}: ${field} is not a field of the schema`);
+  }
+  if (opts.editable_field) {
+    const def = live(opts.editable_field);
+    if (!def) problems.push(`editable_field: ${opts.editable_field} is not a field of the schema`);
+    else if (def.type !== "bool") {
+      problems.push(`editable_field: ${opts.editable_field} is ${def.type}, it needs bool`);
+    }
   }
   return problems;
 }

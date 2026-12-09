@@ -132,13 +132,13 @@ function Calendar({
   );
   const events = useMemo(
     () =>
-      toEvents(q.rows, opts).map((e) => {
+      toEvents(q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
         const p = pending.get(e.id);
         // The colour as the theme draws it: a token (`var(--chart-3)`) or a plain colour.
         const color = e.color ? resolve(e.color) : null;
         return p ? { ...e, ...p, color } : { ...e, color };
       }),
-    [q.rows, opts, pending, resolve],
+    [q.rows, opts, pending, resolve, t],
   );
 
   useEffect(() => {
@@ -153,8 +153,11 @@ function Calendar({
   const [zoneOpen, setZoneOpen] = useState(false);
   // The host's picker, the package's sheet, or none: the host owns the zone and has no picker.
   const pickZone = onPick ?? (controlled ? null : () => setZoneOpen(true));
+  // A busy block has no detail and is never moved.
   const sheetEvent =
-    sheet && sheet.kind !== "new" ? events.find((e) => e.id === sheet.id) : undefined;
+    sheet && sheet.kind !== "new"
+      ? events.find((e) => e.id === sheet.id && e.look !== "busy")
+      : undefined;
 
   const fail = useCallback(
     (err: unknown, title: string) => {
@@ -234,7 +237,8 @@ function Calendar({
     timeZone,
     today,
     readOnly,
-    onOpen: (ev: CalendarEvent) => setSheet({ kind: "detail", id: ev.id }),
+    onOpen: (ev: CalendarEvent) =>
+      ev.look === "busy" ? undefined : setSheet({ kind: "detail", id: ev.id }),
     onDay: url.openDay,
     onStep: url.step,
   };
@@ -371,13 +375,13 @@ function Calendar({
           describe={describe}
           opts={opts}
           timeZone={timeZone}
-          readOnly={readOnly}
+          readOnly={readOnly || !sheetEvent.editable}
           onClose={() => setSheet(null)}
           onMove={() => setSheet({ kind: "move", id: sheetEvent.id })}
           onDelete={() => remove(sheetEvent)}
         />
       ) : null}
-      {sheet?.kind === "move" && sheetEvent ? (
+      {sheet?.kind === "move" && sheetEvent && !readOnly && sheetEvent.editable ? (
         <MoveSheet
           ev={sheetEvent}
           opts={opts}

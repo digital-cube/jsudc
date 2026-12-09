@@ -50,6 +50,7 @@ import {
 } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import { Hatch, lookBorder, lookTint, lookTitle } from "./look.js";
 import {
   blockFrame,
   type DragStart,
@@ -159,7 +160,8 @@ export function TimeGrid(props: TimeGridProps) {
 
   /** `col`: the column of the segment pressed, which a move's day shift is counted from. */
   const lift = (ev: CalendarEvent, kind: DragKind, col: number, e: GestureResponderEvent) => {
-    if (readOnly) return;
+    // The collection, or this row (`editable_field`, a busy block), does not move.
+    if (readOnly || !ev.editable) return;
     const d: Drag = {
       id: ev.id,
       kind,
@@ -460,11 +462,11 @@ export function TimeGrid(props: TimeGridProps) {
                             }}
                             timeLabel={timeLabel(ev)}
                             startIso={isoInZone(ev.start, timeZone)}
-                            readOnly={readOnly}
+                            readOnly={readOnly || !ev.editable}
                             segment={segment}
                             selected={selected === ev.id}
                             dragging={drag?.id === ev.id && preview !== null}
-                            hint={readOnly ? undefined : kt("CAL_DRAG_HINT")}
+                            hint={readOnly || !ev.editable ? undefined : kt("CAL_DRAG_HINT")}
                             resizeLabels={[kt("CAL_RESIZE_START"), kt("CAL_RESIZE_END")]}
                             onPress={() => {
                               setSelected(null);
@@ -549,7 +551,97 @@ function EventBlock({
   const sans = fontFamilyOf(theme, "sans");
   const color = ev.color ?? c.primary;
   const short = frame.height < 36;
-  const handles = selected && !readOnly;
+  const busy = ev.look === "busy";
+  const handles = selected && !readOnly && !busy;
+  const titleStyle = [
+    styles.eventTitle,
+    { color: c.foreground, fontFamily: sans },
+    lookTitle(ev.look),
+  ];
+  const text = short ? (
+    // One line: the title first, the time after it (it is the part a narrow column cuts).
+    <Text testID="cal-event-title" numberOfLines={1} style={titleStyle}>
+      {ev.title}{" "}
+      <Text
+        testID="cal-event-time"
+        style={[
+          styles.eventTime,
+          { color: c.mutedForeground, fontWeight: "400", textDecorationLine: "none" },
+        ]}
+      >
+        {timeLabel}
+      </Text>
+    </Text>
+  ) : (
+    <View>
+      <Text testID="cal-event-title" numberOfLines={2} style={titleStyle}>
+        {ev.title}
+      </Text>
+      <Text
+        testID="cal-event-time"
+        numberOfLines={1}
+        style={[styles.eventTime, { color: c.mutedForeground, fontFamily: sans }]}
+      >
+        {timeLabel}
+      </Text>
+    </View>
+  );
+  const fill = busy ? (
+    <Hatch color={color} width={frame.width} height={frame.height} />
+  ) : (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: color, opacity: lookTint(ev.look, TINT) },
+      ]}
+    />
+  );
+  const bodyStyle = [
+    styles.eventBody,
+    {
+      backgroundColor: c.surface,
+      borderLeftColor: color,
+      borderRadius: theme.radius,
+      ...(segment.before ? { borderTopLeftRadius: 0, borderTopRightRadius: 0 } : null),
+      ...(segment.after ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : null),
+      borderColor: selected ? color : c.surface,
+      elevation: dragging ? 6 : selected ? 3 : 0,
+      opacity: dragging ? 0.92 : 1,
+    },
+    lookBorder(ev.look, color),
+  ];
+  // What a test reads, as the web's data attributes.
+  const dataSet = {
+    start: startIso,
+    color: ev.color ?? "",
+    look: ev.look,
+    continuesBefore: segment.before ? "true" : "false",
+    continuesAfter: segment.after ? "true" : "false",
+  };
+  if (busy) {
+    // A busy block is not a control: no detail to open, nothing to drag.
+    return (
+      <View
+        testID={`cal-event-frame:${ev.id}`}
+        style={[
+          styles.event,
+          { top: frame.top, height: frame.height, left: frame.left, width: frame.width },
+        ]}
+      >
+        <View
+          testID={`cal-event:${ev.id}`}
+          accessible
+          accessibilityLabel={`${ev.title}, ${timeLabel}`}
+          {...{ dataSet }}
+          style={bodyStyle}
+        >
+          {fill}
+          {text}
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       testID={`cal-event-frame:${ev.id}`}
@@ -574,64 +666,11 @@ function EventBlock({
         onPress={onPress}
         onLongPress={readOnly ? undefined : onLongPress}
         onPressOut={onPressOut}
-        // What a test reads, as the web's data attributes.
-        {...{
-          dataSet: {
-            start: startIso,
-            color: ev.color ?? "",
-            continuesBefore: segment.before ? "true" : "false",
-            continuesAfter: segment.after ? "true" : "false",
-          },
-        }}
-        style={[
-          styles.eventBody,
-          {
-            backgroundColor: c.surface,
-            borderLeftColor: color,
-            borderRadius: theme.radius,
-            ...(segment.before ? { borderTopLeftRadius: 0, borderTopRightRadius: 0 } : null),
-            ...(segment.after ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : null),
-            borderColor: selected ? color : c.surface,
-            elevation: dragging ? 6 : selected ? 3 : 0,
-            opacity: dragging ? 0.92 : 1,
-          },
-        ]}
+        {...{ dataSet }}
+        style={bodyStyle}
       >
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: TINT }]}
-        />
-        {short ? (
-          // One line: the title first, the time after it (it is the part a narrow column cuts).
-          <Text
-            numberOfLines={1}
-            style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
-          >
-            {ev.title}{" "}
-            <Text
-              testID="cal-event-time"
-              style={[styles.eventTime, { color: c.mutedForeground, fontWeight: "400" }]}
-            >
-              {timeLabel}
-            </Text>
-          </Text>
-        ) : (
-          <View>
-            <Text
-              numberOfLines={2}
-              style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
-            >
-              {ev.title}
-            </Text>
-            <Text
-              testID="cal-event-time"
-              numberOfLines={1}
-              style={[styles.eventTime, { color: c.mutedForeground, fontFamily: sans }]}
-            >
-              {timeLabel}
-            </Text>
-          </View>
-        )}
+        {fill}
+        {text}
       </Pressable>
       {handles
         ? (["resize-start", "resize-end"] as const).map((kind, i) =>
@@ -719,36 +758,66 @@ function AllDayRow({
         <Animated.View style={{ width: total, transform: [{ translateX: shift }] }}>
           {placed.map(({ ev, a, b, r }) => {
             const color = ev.color ?? c.primary;
-            return (
+            const width = (b - a + 1) * colWidth - 4;
+            const style = [
+              styles.allDayBar,
+              {
+                top: 3 + r * (BAR + 2),
+                left: a * colWidth + 2,
+                width,
+                height: BAR,
+                borderLeftColor: color,
+                backgroundColor: c.surface,
+                borderRadius: theme.radius * 0.75,
+              },
+              lookBorder(ev.look, color),
+            ];
+            const body = (
+              <>
+                {ev.look === "busy" ? (
+                  <Hatch color={color} width={width} height={BAR} />
+                ) : (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: color, opacity: lookTint(ev.look, 0.2) },
+                    ]}
+                  />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.allDayText,
+                    { color: c.foreground, fontFamily: sans },
+                    lookTitle(ev.look),
+                  ]}
+                >
+                  {ev.title}
+                </Text>
+              </>
+            );
+            // A busy bar opens nothing.
+            return ev.look === "busy" ? (
+              <View
+                key={ev.id}
+                testID={`cal-all-day-event:${ev.id}`}
+                accessible
+                accessibilityLabel={ev.title}
+                style={style}
+              >
+                {body}
+              </View>
+            ) : (
               <Pressable
                 key={ev.id}
                 testID={`cal-all-day-event:${ev.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={ev.title}
                 onPress={() => onOpen(ev)}
-                style={[
-                  styles.allDayBar,
-                  {
-                    top: 3 + r * (BAR + 2),
-                    left: a * colWidth + 2,
-                    width: (b - a + 1) * colWidth - 4,
-                    height: BAR,
-                    borderLeftColor: color,
-                    backgroundColor: c.surface,
-                    borderRadius: theme.radius * 0.75,
-                  },
-                ]}
+                style={style}
               >
-                <View
-                  pointerEvents="none"
-                  style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.2 }]}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[styles.allDayText, { color: c.foreground, fontFamily: sans }]}
-                >
-                  {ev.title}
-                </Text>
+                {body}
               </Pressable>
             );
           })}

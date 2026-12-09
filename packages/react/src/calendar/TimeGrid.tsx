@@ -22,7 +22,7 @@ import {
   zonedFormat,
 } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { EventBlock } from "./EventBlock.js";
+import { EventBlock, eventTint, titleLook } from "./EventBlock.js";
 import {
   type CalendarEvent,
   type CalendarWindow,
@@ -143,7 +143,8 @@ export function TimeGrid(props: TimeGridProps) {
     const onMove = (e: PointerEvent) => {
       const far = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= DRAG_THRESHOLD;
       if (!far && !live.current.drag?.moved) return;
-      if (readOnly) return;
+      // The collection, or this row (`editable_field`, a busy block), does not move.
+      if (readOnly || !ev.editable) return;
       if (!live.current.drag?.moved) setDrag((d) => (d ? { ...d, moved: true } : d));
       setPreview({ id: ev.id, ...where(e.clientX, e.clientY) });
     };
@@ -298,7 +299,7 @@ export function TimeGrid(props: TimeGridProps) {
                       <EventBlock
                         key={ev.id}
                         ev={ev}
-                        readOnly={readOnly}
+                        readOnly={readOnly || !ev.editable}
                         dragging={dragging}
                         segment={segmentOf(ev, day, timeZone)}
                         timeLabel={`${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`}
@@ -437,24 +438,42 @@ function AllDayRow({
         className="udc:grid udc:flex-1 udc:gap-y-0.5 udc:py-1"
         style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
       >
-        {placed.map(({ ev, a, b, r }) => (
-          <button
-            key={ev.id}
-            type="button"
-            data-testid="cal-all-day-event"
-            data-event-id={ev.id}
-            onClick={(e) => onOpen(ev, e.currentTarget)}
-            className="udc:mx-0.5 udc:truncate udc:rounded-sm udc:px-1.5 udc:py-0.5 udc:text-left udc:text-[11px] udc:font-medium udc:text-foreground"
-            style={{
-              gridColumn: `${a + 1} / ${b + 2}`,
-              gridRow: r + 1,
-              background: `color-mix(in srgb, ${ev.color ?? "var(--primary)"} 20%, var(--surface))`,
-              borderLeft: `3px solid ${ev.color ?? "var(--primary)"}`,
-            }}
-          >
-            {ev.title}
-          </button>
-        ))}
+        {placed.map(({ ev, a, b, r }) => {
+          const style = {
+            gridColumn: `${a + 1} / ${b + 2}`,
+            gridRow: r + 1,
+            ...eventTint(ev.color, 20, ev.look),
+            ...titleLook(ev.look),
+          };
+          const className =
+            "udc:mx-0.5 udc:truncate udc:rounded-sm udc:border-l-[3px] udc:px-1.5 udc:py-0.5 udc:text-left udc:text-[11px] udc:font-medium udc:text-foreground";
+          // A busy bar opens nothing.
+          return ev.look === "busy" ? (
+            <div
+              key={ev.id}
+              data-testid="cal-all-day-event"
+              data-event-id={ev.id}
+              data-look={ev.look}
+              className={className}
+              style={style}
+            >
+              {ev.title}
+            </div>
+          ) : (
+            <button
+              key={ev.id}
+              type="button"
+              data-testid="cal-all-day-event"
+              data-event-id={ev.id}
+              data-look={ev.look}
+              onClick={(e) => onOpen(ev, e.currentTarget)}
+              className={className}
+              style={style}
+            >
+              {ev.title}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

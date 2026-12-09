@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   CalendarOptionsSchema,
+  calendarEventStyle,
   calendarOptionsProblems,
   SchemaDocSchema,
+  safeCssColor,
   ViewConfigSchema,
 } from "../src/index.js";
 
@@ -152,5 +154,117 @@ describe("calendarOptionsProblems", () => {
       "color_field: dentist is not a field of the schema",
       "detail.fields[0]: note is not a field of the schema",
     ]);
+  });
+});
+
+describe("a row's own look: color_value_field, style_field, editable_field", () => {
+  const schema = SchemaDocSchema.parse({
+    version: "v1",
+    fields: {
+      title: { type: "string" },
+      start: { type: "datetime" },
+      end: { type: "datetime" },
+      label_color: { type: "string" },
+      display_style: { type: "enum", values: ["solid", "tentative", "cancelled", "busy"] },
+      can_edit: { type: "bool" },
+      owner: { type: "string" },
+    },
+  });
+  const problems = (block: Record<string, unknown>) =>
+    calendarOptionsProblems(CalendarOptionsSchema.parse(block), schema);
+
+  it("parses the three keys, all optional", () => {
+    const opts = CalendarOptionsSchema.parse({
+      color_value_field: "label_color",
+      style_field: "display_style",
+      editable_field: "can_edit",
+    });
+    expect(opts).toMatchObject({
+      color_value_field: "label_color",
+      style_field: "display_style",
+      editable_field: "can_edit",
+    });
+    const none = CalendarOptionsSchema.parse({});
+    expect(none).not.toHaveProperty("color_value_field");
+    expect(none).not.toHaveProperty("style_field");
+    expect(none).not.toHaveProperty("editable_field");
+  });
+
+  it("checks them against the schema", () => {
+    expect(
+      problems({
+        color_value_field: "label_color",
+        style_field: "display_style",
+        editable_field: "can_edit",
+      }),
+    ).toEqual([]);
+    expect(
+      problems({ color_value_field: "tint", style_field: "look", editable_field: "may" }),
+    ).toEqual([
+      "color_value_field: tint is not a field of the schema",
+      "style_field: look is not a field of the schema",
+      "editable_field: may is not a field of the schema",
+    ]);
+    expect(problems({ editable_field: "owner" })).toEqual([
+      "editable_field: owner is string, it needs bool",
+    ]);
+  });
+
+  it.each([
+    ["#e11d48"],
+    ["#2563EB"],
+    ["#abc"],
+    ["#abcd"],
+    ["#11223344"],
+    ["rgb(225, 29, 72)"],
+    ["rgba(225,29,72,0.5)"],
+    ["rgb(225 29 72 / 50%)"],
+    ["hsl(350 89% 60%)"],
+    ["hsla(350deg, 89%, 60%, .4)"],
+    ["red"],
+    ["RebeccaPurple"],
+    ["transparent"],
+  ])("safeCssColor keeps the colour %s", (value) => {
+    expect(safeCssColor(value)).toBe(value);
+  });
+
+  it.each([
+    ["red; background:url(x)"],
+    ["#e11d48;color:red"],
+    ["url(x)"],
+    ["var(--primary)"],
+    ["rgb(1,2,3)) , url(//evil)"],
+    ["rgb()"],
+    ["rgb(a,b,c)"],
+    ["expression(alert(1))"],
+    ["notacolour"],
+    ["#12"],
+    ["#ggg"],
+    [""],
+    [" "],
+    [null],
+    [undefined],
+    [42],
+    [{ color: "red" }],
+  ])("safeCssColor refuses %j", (value) => {
+    expect(safeCssColor(value)).toBeNull();
+  });
+
+  it("safeCssColor trims what it keeps", () => {
+    expect(safeCssColor("  #e11d48 ")).toBe("#e11d48");
+  });
+
+  it.each([
+    ["solid", "solid"],
+    ["tentative", "tentative"],
+    ["Cancelled", "cancelled"],
+    [" busy ", "busy"],
+    ["maybe", "solid"],
+    ["", "solid"],
+    [null, "solid"],
+    [undefined, "solid"],
+    [1, "solid"],
+  ])("calendarEventStyle(%j) is %s", (value, style) => {
+    expect(calendarEventStyle(value)).toBe(style);
   });
 });

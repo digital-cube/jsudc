@@ -9,6 +9,14 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- The calendar draws a row's own look (TCKJ3WC5W9), as on the web: `color_value_field`'s colour
+  (only a CSS colour; else `color_map`, then the accent), `tentative` with a dashed outline,
+  `cancelled` struck through, `busy` hatched (diagonal stripes) with "Busy" for its title, no
+  detail sheet and no long-press, and `editable_field` `false`: no lift, no handles, and a
+  detail without editors, Move… or Delete. A month dot is a dashed ring (tentative), faint
+  (cancelled) or a ring (busy); an agenda row has a dashed bar, a struck title or stripes, and
+  a busy row shows none of the detail's fields. Without the three keys, as before.
+
 - `UdcProvider zone={…} onPick={…}`: a display zone the host owns (TCK5NQ69C6), passed through
   to headless's `TimezoneProvider`. Every date and time is drawn in it, nothing is read from or
   written to `udc-tz`, and a new `zone` re-renders without a remount; an invalid zone is the

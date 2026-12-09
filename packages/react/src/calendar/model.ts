@@ -1,11 +1,14 @@
-import type {
-  CalendarOptions,
-  CalendarPreset,
-  ColumnConfig,
-  DatetimeOffset,
-  FilterNode,
-  Row,
-  SchemaDoc,
+import {
+  type CalendarEventStyle,
+  type CalendarOptions,
+  type CalendarPreset,
+  type ColumnConfig,
+  calendarEventStyle,
+  type DatetimeOffset,
+  type FilterNode,
+  type Row,
+  type SchemaDoc,
+  safeCssColor,
 } from "@jsudc/core";
 import { formatDateRange } from "../lib/intlRange.js";
 import {
@@ -176,24 +179,65 @@ export interface CalendarEvent {
   row: Row;
   start: number;
   end: number;
+  /** The title the event shows: `title_field`'s value, or the "Busy" label of a `busy` row. */
   title: string;
   color: string | null;
+  /** How it is drawn (`style_field`): `solid`, `tentative`, `cancelled` or `busy`. */
+  look: CalendarEventStyle;
+  /**
+   * Whether the row lets the viewer change it: not when `editable_field` is `false`, never when
+   * it is `busy`. A collection that cannot `mutate` is read-only whatever this says.
+   */
+  editable: boolean;
 }
 
-/** The fallback an event without a `color_map` entry is drawn in. */
+/** The fallback an event without a colour of its own or a `color_map` entry is drawn in. */
 export const ACCENT = "var(--primary)";
 
+/**
+ * The event's colour: the row's own (`color_value_field`) when it is a CSS colour, else the
+ * `color_map` entry of `color_field`'s value; `null` (the accent) when neither gives one.
+ */
 export function eventColor(row: Row, opts: CalendarOptions): string | null {
+  if (opts.color_value_field) {
+    const own = safeCssColor(row[opts.color_value_field]);
+    if (own) return own;
+  }
   if (!opts.color_field) return null;
   const v = row[opts.color_field];
   if (v === null || v === undefined) return null;
   return opts.color_map[String(v)] ?? null;
 }
 
+/** The row's look, from `style_field`: `solid` without the key. */
+export function eventLook(
+  row: Row,
+  opts: Pick<CalendarOptions, "style_field">,
+): CalendarEventStyle {
+  return opts.style_field ? calendarEventStyle(row[opts.style_field]) : "solid";
+}
+
+/** Whether the row lets the viewer edit it: `editable_field` is not `false`. */
+export function rowEditable(row: Row, opts: Pick<CalendarOptions, "editable_field">): boolean {
+  return !opts.editable_field || row[opts.editable_field] !== false;
+}
+
 const DEFAULT_LENGTH_MIN = 60;
 
-/** Rows with a start become events; an end missing or before the start makes it an hour long. */
-export function toEvents(rows: readonly Row[], opts: CalendarOptions): CalendarEvent[] {
+/** What `toEvents` shows in place of a `busy` row's title: the renderer passes its translation. */
+export interface EventLabels {
+  busy: string;
+}
+
+/**
+ * Rows with a start become events; an end missing or before the start makes it an hour long. A
+ * `busy` row's title is never read: it shows `labels.busy`.
+ */
+export function toEvents(
+  rows: readonly Row[],
+  opts: CalendarOptions,
+  labels: EventLabels = { busy: "Busy" },
+): CalendarEvent[] {
   const out: CalendarEvent[] = [];
   for (const row of rows) {
     const start = Date.parse(String(row[opts.start_field] ?? ""));
@@ -201,7 +245,8 @@ export function toEvents(rows: readonly Row[], opts: CalendarOptions): CalendarE
     const rawEnd = Date.parse(String(row[opts.end_field] ?? ""));
     const end =
       Number.isNaN(rawEnd) || rawEnd <= start ? start + DEFAULT_LENGTH_MIN * MINUTE : rawEnd;
-    const title = row[opts.title_field];
+    const look = eventLook(row, opts);
+    const title = look === "busy" ? labels.busy : row[opts.title_field];
     out.push({
       id: row.__meta.id,
       row,
@@ -209,6 +254,8 @@ export function toEvents(rows: readonly Row[], opts: CalendarOptions): CalendarE
       end,
       title: title === null || title === undefined || title === "" ? "—" : String(title),
       color: eventColor(row, opts),
+      look,
+      editable: look !== "busy" && rowEditable(row, opts),
     });
   }
   return out.sort((a, b) => a.start - b.start || b.end - a.end);

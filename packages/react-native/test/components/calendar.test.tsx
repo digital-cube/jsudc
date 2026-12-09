@@ -86,7 +86,13 @@ const CALENDAR = {
 };
 
 function server(
-  opts: { calendar?: Record<string, unknown>; mutate?: boolean; onMutate?: MutateHook } = {},
+  opts: {
+    calendar?: Record<string, unknown>;
+    mutate?: boolean;
+    onMutate?: MutateHook;
+    /** More fields in the schema (a row's own look: `label_color`, `display_style`, `can_edit`). */
+    fields?: Record<string, unknown>;
+  } = {},
 ) {
   const rows = ROWS();
   const s = fakeServer(
@@ -103,6 +109,7 @@ function server(
             start: { type: "datetime", required: true },
             end: { type: "datetime", required: true },
             status: { type: "enum", values: ["scheduled", "done"] },
+            ...opts.fields,
           },
           {
             available_renderers: ["calendar", "table"],
@@ -1115,5 +1122,183 @@ describe("an event across midnight", () => {
         row: { start: "2027-03-28T00:00:00+01:00", end: "2027-03-28T03:30:00+02:00" },
       }),
     );
+  });
+});
+
+describe("a row's own look (color_value_field, style_field, editable_field)", () => {
+  const LOOK = {
+    color_value_field: "label_color",
+    style_field: "display_style",
+    editable_field: "can_edit",
+  };
+  const FIELDS = {
+    label_color: { type: "string" },
+    display_style: { type: "string" },
+    can_edit: { type: "bool" },
+  };
+  const lookRows = (): Row[] => [
+    appt(
+      "busy",
+      "2026-10-27T09:00:00+01:00",
+      "2026-10-27T10:00:00+01:00",
+      "Root canal",
+      undefined,
+      {
+        display_style: "busy",
+        label_color: "#e11d48",
+      },
+    ),
+    appt("locked", "2026-10-27T11:00:00+01:00", "2026-10-27T12:00:00+01:00", "Review", undefined, {
+      can_edit: false,
+    }),
+    appt(
+      "maybe",
+      "2026-10-27T13:00:00+01:00",
+      "2026-10-27T14:00:00+01:00",
+      "Maybe lunch",
+      undefined,
+      {
+        display_style: "tentative",
+        label_color: "#2563eb",
+      },
+    ),
+    appt(
+      "off",
+      "2026-10-27T15:00:00+01:00",
+      "2026-10-27T16:00:00+01:00",
+      "Old meeting",
+      undefined,
+      {
+        display_style: "cancelled",
+        label_color: "red; background:url(x)",
+      },
+    ),
+  ];
+
+  async function openLook(params: Record<string, string> = { date: "2026-10-27", preset: "day" }) {
+    const s = server({ calendar: LOOK, fields: FIELDS });
+    s.rows.splice(0, s.rows.length, ...lookRows());
+    await open(s, { params, count: 4 });
+    if (params.preset !== "month") await lay();
+    return s;
+  }
+  const title = (id: string) =>
+    StyleSheet.flatten(within(event(id)).getByTestId("cal-event-title").props.style);
+  const body = (id: string) => StyleSheet.flatten(event(id).props.style);
+
+  it("a busy row: 'Busy', hatched, its title nowhere, no detail, no lift", async () => {
+    const s = await openLook();
+    expect(event("busy")).toHaveTextContent(/^Busy/);
+    expect(event("busy").props.dataSet).toMatchObject({ look: "busy", color: "#e11d48" });
+    expect(within(event("busy")).getByTestId("cal-hatch")).toBeOnTheScreen();
+    expect(event("busy").props.accessibilityLabel).toMatch(/^Busy, /);
+    expect(JSON.stringify(screen.toJSON())).not.toContain("Root canal");
+    await act(async () => {
+      fireEvent(event("busy"), "longPress", at(100, 300));
+    });
+    expect(screen.queryByTestId("cal-resize-end")).toBeNull();
+    expect(screen.getByTestId("cal-grid").props.onMoveShouldSetResponderCapture()).toBe(false);
+    await press(event("busy"));
+    expect(screen.queryByTestId("cal-detail")).toBeNull();
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("a busy row in the month: a ring dot, a 'Busy' agenda row that opens nothing", async () => {
+    await openLook({ date: "2026-10-27", preset: "month" });
+    const dots = within(screen.getByTestId("cal-month-marks:2026-10-27")).queryAllByTestId(
+      "cal-month-dot",
+    );
+    // Four events: the count, not dots. The agenda draws each look.
+    expect(dots).toHaveLength(0);
+    const row = screen.getByTestId("cal-agenda-event:busy");
+    expect(row).toHaveTextContent(/Busy/);
+    expect(row).not.toHaveTextContent(/Patient/);
+    expect(JSON.stringify(screen.toJSON())).not.toContain("Root canal");
+    await press(row);
+    expect(screen.queryByTestId("cal-detail")).toBeNull();
+    // Tentative's bar is dashed; cancelled's title struck through.
+    const bar = within(screen.getByTestId("cal-agenda-event:maybe")).getByTestId("cal-agenda-bar");
+    expect(StyleSheet.flatten(bar.props.style).borderStyle).toBe("dashed");
+    const struck = within(screen.getByTestId("cal-agenda-event:off")).getByTestId(
+      "cal-agenda-title",
+    );
+    expect(StyleSheet.flatten(struck.props.style).textDecorationLine).toBe("line-through");
+  });
+
+  it("the month's dots: a dashed ring for tentative, faint for cancelled, a ring for busy", async () => {
+    const s = server({ calendar: LOOK, fields: FIELDS });
+    const [busy, , maybe, off] = lookRows();
+    s.rows.splice(0, s.rows.length, busy as Row, maybe as Row, off as Row);
+    await open(s, { params: { date: "2026-10-27", preset: "month" }, count: 3 });
+    const dots = within(screen.getByTestId("cal-month-marks:2026-10-27")).getAllByTestId(
+      "cal-month-dot",
+    );
+    expect(dots.map((d) => d.props.dataSet.look)).toEqual(["busy", "tentative", "cancelled"]);
+    const [b, t, c] = dots.map((d) => StyleSheet.flatten(d.props.style));
+    expect(b).toMatchObject({ borderColor: "#e11d48", borderWidth: 1.5 });
+    expect(b?.backgroundColor).toBeUndefined();
+    expect(t).toMatchObject({ borderStyle: "dashed", borderColor: "#2563eb" });
+    expect(c).toMatchObject({ opacity: 0.35 });
+  });
+
+  it("can_edit false in a collection that can mutate: no lift, no handles, a read-only detail", async () => {
+    const s = await openLook();
+    await act(async () => {
+      fireEvent(event("locked"), "longPress", at(100, 300));
+    });
+    expect(screen.queryByTestId("cal-resize-end")).toBeNull();
+    expect(screen.getByTestId("cal-grid").props.onMoveShouldSetResponderCapture()).toBe(false);
+    await press(event("locked"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+    expect(screen.queryByTestId("cal-move")).toBeNull();
+    expect(screen.queryByTestId("cal-delete")).toBeNull();
+    expect(screen.queryByTestId("editor-room")).toBeNull();
+    expect(screen.getByTestId("cal-detail-close")).toBeOnTheScreen();
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("an editable row beside it keeps Move…, Delete and its editor", async () => {
+    await openLook();
+    await press(event("maybe"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-move")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-delete")).toBeOnTheScreen();
+    expect(screen.getByTestId("editor-room")).toBeOnTheScreen();
+  });
+
+  it("colours from the row; an injection falls back to the accent", async () => {
+    await openLook();
+    expect(event("maybe").props.dataSet.color).toBe("#2563eb");
+    expect(event("busy").props.dataSet.color).toBe("#e11d48");
+    // `red; background:url(x)` is no colour: color_map (its doctor's), not the row's text.
+    expect(event("off").props.dataSet.color).toBe(ANA);
+    expect(JSON.stringify(screen.toJSON())).not.toContain("url(x)");
+  });
+
+  it("tentative is dashed, cancelled struck through; the text stays foreground", async () => {
+    await openLook();
+    expect(body("maybe")).toMatchObject({ borderStyle: "dashed", borderColor: "#2563eb" });
+    expect(title("maybe").textDecorationLine).toBeUndefined();
+    expect(title("off").textDecorationLine).toBe("line-through");
+    expect(body("off").borderStyle).toBeUndefined();
+    expect(title("off").color).toBe(title("maybe").color);
+    expect(title("locked")).not.toHaveProperty("textDecorationLine");
+    expect(body("locked").borderStyle).toBeUndefined();
+  });
+
+  it("a view without the three keys draws exactly as before", async () => {
+    const s = server({ fields: FIELDS });
+    s.rows.splice(0, s.rows.length, ...lookRows());
+    await open(s, { params: { date: "2026-10-27", preset: "day" }, count: 4 });
+    await lay();
+    for (const id of ["busy", "locked", "maybe", "off"]) {
+      expect(event(id).props.dataSet).toMatchObject({ look: "solid", color: ANA });
+      expect(body(id).borderStyle).toBeUndefined();
+    }
+    expect(event("busy")).toHaveTextContent(/Root canal/);
+    await act(async () => {
+      fireEvent(event("locked"), "longPress", at(100, 300));
+    });
+    expect(screen.getByTestId("cal-resize-end")).toBeOnTheScreen();
   });
 });

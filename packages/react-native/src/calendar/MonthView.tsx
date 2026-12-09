@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import { Hatch, lookDot, lookTitle } from "./look.js";
 import { monthMarks } from "./model.js";
 import { useSwipe } from "./swipe.js";
 
@@ -151,7 +152,8 @@ export function MonthView({
                         <View
                           key={ev.id}
                           testID="cal-month-dot"
-                          style={[styles.dot, { backgroundColor: ev.color ?? c.primary }]}
+                          {...{ dataSet: { look: ev.look } }}
+                          style={[styles.dot, lookDot(ev.look, ev.color ?? c.primary)]}
                         />
                       ))
                     )}
@@ -226,8 +228,13 @@ function AgendaRow({
   const { locale, intlLocale } = useI18n();
   const from = formatTime(ev.start, intlLocale, timeZone);
   const to = formatTime(ev.end, intlLocale, timeZone);
-  // The second line: the detail's fields after the title, as the table draws them.
-  const second = (opts.detail?.fields ?? [])
+  const busy = ev.look === "busy";
+  const color = ev.color ?? c.primary;
+  // A busy row's stripes cover the row as it is laid out.
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  // The second line: the detail's fields after the title, as the table draws them. A busy row
+  // shows nothing of itself.
+  const second = (busy ? [] : (opts.detail?.fields ?? []))
     .map((f) => f.field)
     .filter((f) => f !== opts.title_field && describe.schema.fields[f])
     .slice(0, 2)
@@ -240,28 +247,32 @@ function AgendaRow({
     })
     .filter(Boolean)
     .join(" · ");
-  return (
-    <Pressable
-      testID={`cal-agenda-event:${ev.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={`${ev.title}, ${from} – ${to}`}
-      onPress={() => onOpen(ev)}
-      style={({ pressed }) => [
-        styles.agendaRow,
-        { borderBottomColor: c.border, backgroundColor: pressed ? c.hover : c.surface },
-      ]}
-    >
+  const body = (
+    <>
       <View style={styles.agendaTimes}>
         <Text style={[styles.agendaTime, { color: c.foreground, fontFamily: sans }]}>{from}</Text>
         <Text style={[styles.agendaTime, { color: c.mutedForeground, fontFamily: sans }]}>
           {to}
         </Text>
       </View>
-      <View style={[styles.agendaBar, { backgroundColor: ev.color ?? c.primary }]} />
+      <View
+        testID="cal-agenda-bar"
+        style={[
+          styles.agendaBar,
+          ev.look === "tentative"
+            ? { borderWidth: 1.5, borderStyle: "dashed", borderColor: color }
+            : { backgroundColor: color, opacity: ev.look === "cancelled" ? 0.4 : 1 },
+        ]}
+      />
       <View style={styles.flex}>
         <Text
+          testID="cal-agenda-title"
           numberOfLines={1}
-          style={[styles.agendaTitle, { color: c.foreground, fontFamily: sans }]}
+          style={[
+            styles.agendaTitle,
+            { color: c.foreground, fontFamily: sans },
+            lookTitle(ev.look),
+          ]}
         >
           {ev.title}
         </Text>
@@ -274,6 +285,40 @@ function AgendaRow({
           </Text>
         ) : null}
       </View>
+    </>
+  );
+  // A busy row is not a control: no detail to open. Hatched, as its block.
+  if (busy) {
+    return (
+      <View
+        testID={`cal-agenda-event:${ev.id}`}
+        accessible
+        accessibilityLabel={`${ev.title}, ${from} – ${to}`}
+        {...{ dataSet: { look: ev.look } }}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width !== size.width || height !== size.height) setSize({ width, height });
+        }}
+        style={[styles.agendaRow, { borderBottomColor: c.border, backgroundColor: c.surface }]}
+      >
+        <Hatch color={color} width={size.width} height={size.height} opacity={0.1} />
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={`cal-agenda-event:${ev.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${ev.title}, ${from} – ${to}`}
+      onPress={() => onOpen(ev)}
+      {...{ dataSet: { look: ev.look } }}
+      style={({ pressed }) => [
+        styles.agendaRow,
+        { borderBottomColor: c.border, backgroundColor: pressed ? c.hover : c.surface },
+      ]}
+    >
+      {body}
     </Pressable>
   );
 }

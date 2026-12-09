@@ -333,6 +333,7 @@ export const TRANSLATIONS: Translations = {
     CAL_PRESET_BIWEEKLY: { en: "2 weeks", sr: "2 nedelje", de: "2 Wochen", it: "2 settimane" },
     CAL_PRESET_MONTH: { en: "Month", sr: "Mesec", de: "Monat", it: "Mese" },
     CAL_ALL_DAY: { en: "All day", sr: "Ceo dan", de: "Ganztägig", it: "Tutto il giorno" },
+    CAL_BUSY: { en: "Busy", sr: "Zauzeto", de: "Beschäftigt", it: "Occupato" },
     CAL_MORE: { en: "+{n} more", sr: "+{n} još", de: "+{n} weitere", it: "+{n} altri" },
     CAL_NEW_PLACEHOLDER: {
       en: "Title, then Enter",
