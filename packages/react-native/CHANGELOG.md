@@ -23,6 +23,16 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Changed
 
+- The native peers take what Expo SDK 58 installs (TCKK6993MW): `react-native-gesture-handler`
+  `>=3.3.0 <4` (was `^3.5.0`), `react-native-reanimated` `>=4.7.1 <5` (was `^4.8.0`),
+  `@react-native-async-storage/async-storage` `^2.2.0 || ^3.1.1` (was `^3.1.1`),
+  `react-native-svg` `>=15.16.0 <16` (was `^15.16.1`), `@react-native-community/datetimepicker`
+  `>=9.2.1 <10` (was `^9.3.0`) and `@react-native-community/slider` `>=5.2.1 <6` (was
+  `^5.2.2`). An app on Expo Go, or held to the SDK by `npx expo install --check`, no longer has
+  unmet peers. The tests and the mobile example now run on the SDK's versions. The preferences'
+  storage reads AsyncStorage 2.x through `multiGet` (3.x's `getMany` is not there), and
+  `AsyncKeyValueStore` takes either.
+
 - The calendar asks for every event that overlaps its window, and a timed event across midnight
   stays in the time grid (TCKY7TU6NT), through headless' `windowFilter`, `isAllDay`,
   `eventsOnDay`, `verticalSpan` and the new `segmentOf` (see `@jsudc/react`'s entry). Such an

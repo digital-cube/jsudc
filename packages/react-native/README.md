@@ -691,6 +691,25 @@ not apply).
 (Android 35) by the mobile example's Maestro suite, and the package's own component tests under
 `jest-expo`. Nothing in the package is Android-only, but iOS has not been run yet.
 
+The native peers take the versions Expo SDK 58 pins (its `bundledNativeModules.json`, what Expo
+Go carries and `npx expo install --check` holds a development build to) and the newer ones of the
+same major, so `npx expo install` of each leaves no unmet peer:
+
+| Peer | Range | Expo SDK 58.1 |
+|---|---|---|
+| `react-native-gesture-handler` | `>=3.3.0 <4` | `~3.3.0` |
+| `react-native-reanimated` | `>=4.7.1 <5` | `4.7.1` |
+| `@react-native-async-storage/async-storage` | `^2.2.0 \|\| ^3.1.1` | `2.2.0` |
+| `react-native-svg` | `>=15.16.0 <16` | `15.16.0` |
+| `@react-native-community/datetimepicker` | `>=9.2.1 <10` | `9.2.1` |
+| `@react-native-community/slider` | `>=5.2.1 <6` | `5.2.1` |
+
+The package's tests and the mobile example run on the SDK's versions, the low end of each range;
+`@react-native-community/netinfo`, `react-native-safe-area-context` and `@shopify/flash-list`
+already agreed with the SDK. AsyncStorage reads several keys with `getMany` in 3.x and with
+`multiGet` in 2.x; the preferences' storage uses whichever the installed one has, and so does a
+store of your own passed as an `AsyncKeyValueStore`.
+
 **Bare React Native** (without Expo modules) works with what Expo otherwise provides:
 
 - polyfills for `TextEncoder` / `TextDecoder` (with `fatal`), `btoa` / `atob` and a

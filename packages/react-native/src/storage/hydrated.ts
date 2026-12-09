@@ -3,11 +3,28 @@
 // render, and every write goes to memory at once and to the store behind it.
 import type { UdcStorage } from "@jsudc/react/headless";
 
-/** The part of AsyncStorage (v3) this needs; any store with the same shape serves. */
-export interface AsyncKeyValueStore {
+/**
+ * The part of AsyncStorage this needs; any store with the same shape serves. Both majors fit:
+ * 3.x reads several keys with `getMany` (a record), 2.x — the one Expo SDK 58 pins — with
+ * `multiGet` (key/value pairs).
+ */
+export type AsyncKeyValueStore = {
   getAllKeys(): Promise<readonly string[]>;
-  getMany(keys: string[]): Promise<Record<string, string | null>>;
   setItem(key: string, value: string): Promise<void>;
+} & (
+  | { getMany(keys: string[]): Promise<Record<string, string | null>> }
+  | {
+      multiGet(keys: readonly string[]): Promise<readonly (readonly [string, string | null])[]>;
+    }
+);
+
+/** `keys`' values from `store`, through whichever of `getMany`/`multiGet` it has. */
+async function readMany(
+  store: AsyncKeyValueStore,
+  keys: string[],
+): Promise<Record<string, string | null>> {
+  if ("getMany" in store) return store.getMany(keys);
+  return Object.fromEntries(await store.multiGet(keys));
 }
 
 /**
@@ -61,7 +78,7 @@ export function createHydratedUdcStorage(
       pending ??= (async () => {
         try {
           const keys = (await store.getAllKeys()).filter((k) => k.startsWith(prefix));
-          const values = keys.length ? await store.getMany([...keys]) : {};
+          const values = keys.length ? await readMany(store, [...keys]) : {};
           for (const [key, value] of Object.entries(values)) {
             // A write made while the read was in flight is newer than what was read.
             if (value !== null && !written.has(key)) memory.set(key, value);
