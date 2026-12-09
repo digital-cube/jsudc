@@ -12,6 +12,10 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 - `kanban_options.board.buckets_editable` (TCKCRNTQPD), a boolean, default `true` (as before).
   `false` turns off renaming and deleting a column; adding one (`extendable_with_buckets`) and
   reordering them (`buckets_sortable`) stay their own switches.
+- `kanban_options.lanes` (TCK3FD7NKT), optional: `field` (the lane field the board opens with),
+  `fields` (what a person may choose from), `empty_label`, `hide_empty` (default `false`). Absent,
+  there are no lanes. `laneFieldType(def)` / `LANE_FIELD_TYPES` say which fields may hold lanes
+  (`enum`, `lookup`, `relation`, `lookup_array`, `string_array`).
 
 ## [0.13.0] - 2026-12-09
 

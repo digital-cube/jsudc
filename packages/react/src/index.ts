@@ -126,6 +126,8 @@ export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export type {
   KanbanDropTarget,
   KanbanHostOptions,
+  KanbanLaneSpec,
+  KanbanLanesProp,
   KanbanMove,
   KanbanMoveAnswer,
 } from "./kanban/host.js";

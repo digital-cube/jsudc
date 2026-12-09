@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   ACTIONS,
+  FieldDefSchema,
   isRendererName,
   KanbanOptionsSchema,
+  laneFieldType,
   RENDERER_NAMES,
   ViewConfigSchema,
 } from "../src/index.js";
@@ -65,6 +67,42 @@ describe("KanbanOptions", () => {
       buckets_sortable: true,
       buckets_editable: false,
     });
+  });
+
+  it("has no lanes unless asked, and fills hide_empty when it is", () => {
+    expect(KanbanOptionsSchema.parse(minimal).lanes).toBeUndefined();
+    expect(
+      KanbanOptionsSchema.parse({
+        ...minimal,
+        lanes: { field: "priority", fields: ["priority", "type"], empty_label: "None" },
+      }).lanes,
+    ).toEqual({
+      field: "priority",
+      fields: ["priority", "type"],
+      empty_label: "None",
+      hide_empty: false,
+    });
+    expect(KanbanOptionsSchema.parse({ ...minimal, lanes: {} }).lanes).toEqual({
+      hide_empty: false,
+    });
+    expect(KanbanOptionsSchema.safeParse({ ...minimal, lanes: { field: "" } }).success).toBe(false);
+  });
+
+  it("knows which fields can be lane fields", () => {
+    const def = (raw: Record<string, unknown>) => FieldDefSchema.parse(raw);
+    expect(laneFieldType(def({ type: "enum", values: ["a"] }))).toBe("enum");
+    expect(
+      laneFieldType(def({ type: "lookup", lookup: { collection: "u", label_field: "n" } })),
+    ).toBe("lookup");
+    expect(laneFieldType(def({ type: "relation", ref: "u" }))).toBe("relation");
+    expect(laneFieldType(def({ type: "lookup_array", ref: "u", label_field: "n" }))).toBe(
+      "lookup_array",
+    );
+    expect(laneFieldType(def({ type: "string_array" }))).toBe("string_array");
+    expect(laneFieldType(def({ type: "string" }))).toBeNull();
+    expect(laneFieldType(def({ type: "integer" }))).toBeNull();
+    expect(laneFieldType(def({ type: "enum", values: ["a"], deleted: true }))).toBeNull();
+    expect(laneFieldType(undefined)).toBeNull();
   });
 
   it("rejects a bad density", () => {

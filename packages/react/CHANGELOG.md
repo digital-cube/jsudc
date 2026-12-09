@@ -30,8 +30,33 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - `kanban_options.board.buckets_editable: false` hides rename (double click and menu item) and
   delete; the column menu is not drawn when it would be empty.
 
-Without the `kanban` prop and `buckets_editable`, the board's DOM, test ids and requests are as in
-0.13.0.
+- The kanban's lanes mode (swimlanes, TCK3FD7NKT): with `kanban_options.lanes.field` (or the host's
+  `kanbanLanes.field`) the board draws the buckets across and one lane per value of that field down,
+  each card in its bucket × lane cell — one CSS grid with subgrid rows, column heads sticky on top,
+  lane heads sticky at the left, the board's own scroll container. Its own component tree
+  (`kanban/lanes/`), sharing the card list, the lookup batch, `persistOrder`, the card body and the
+  host channel.
+  - Lanes: the host's list, else an enum's values in order (the priority's tones when it is
+    `card.priority_field`), else the values the cards hold, by label (lookup batch); a no-value lane
+    last; `hide_empty` drops lanes without a card.
+  - A drop writes ONE `update` (order, the bucket when it changed, the lane field when it changed)
+    through `beforeMove`, now with real `fromLane` / `toLane`; `canDrop(row, { bucket, lane })` is
+    asked per cell; a host lane with `droppable: false` refuses cards from other lanes. The order
+    is the bucket's: a drop in a cell lands between its cell neighbours (`planCellDrop`).
+  - A card with several lane values (`lookup_array` / `string_array`) is drawn in each lane; a drop
+    replaces the value of the lane it was dragged from (`laneValueAfter`, see the README).
+  - Lane heads count the cards drawn in them, column heads each card once; a "+ Add" per cell
+    inserts with the lane's value; `max_visible_tickets` counts per cell.
+  - `UdcDataView kanbanLanes` (`KanbanLanesProp`, data: `field`, `onFieldChange`, `lanes`,
+    `emptyLabel`, `hideEmpty`); without `field` a "Lanes:" select offers `lanes.fields`. A switch
+    of the lane field (to none and back) keeps the queries and the scroll container.
+  - The model is in `@jsudc/react/headless` (`lanesOf`, `groupCells`, `planCellDrop`,
+    `laneValueAfter`, `laneQuickAddRow`, `refusedCells`). `useKanbanHost` gains `canDrop`;
+    `PendingMove` an optional `patch`; `KanbanCardBody` an optional `hidePriority`; the column
+    header's content is `BucketHeadParts` (the plain column draws the same DOM).
+
+Without the `kanban` / `kanbanLanes` props, `buckets_editable` and `lanes`, the board's DOM, test
+ids and requests are as in 0.13.0.
 
 ## [0.13.0] - 2026-12-09
 

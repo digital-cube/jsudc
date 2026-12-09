@@ -24,6 +24,8 @@ import {
   detectCollision,
   isVersionConflict,
   type KanbanOptions,
+  type LaneFieldType,
+  laneFieldType,
   orderBetween,
   type Row,
 } from "@jsudc/core";
@@ -50,6 +52,9 @@ import {
   KanbanColumn,
   type PendingAdd,
 } from "./KanbanColumn.js";
+import { LanesSelect } from "./lanes/LaneParts.js";
+import { type LaneMove, LanesBoard } from "./lanes/LanesBoard.js";
+import { type KanbanLane, laneQuickAddRow } from "./lanes/model.js";
 import {
   type AddWhere,
   boardFilter,
@@ -151,6 +156,7 @@ function Board({
   onClearFilters,
   onCount,
   kanban,
+  kanbanLanes,
   opts,
 }: RendererProps & { opts: KanbanOptions }) {
   const { Skeleton, useToast } = useUiKit();
@@ -163,6 +169,24 @@ function Board({
   const board = useKanbanBoard(describe);
   const { boardId } = board;
   const host = useKanbanHost(kanban);
+
+  // --- lanes -----------------------------------------------------------------------
+  // The host's `kanbanLanes.field` controls the lane field; without it the board keeps the
+  // choice, starting at `lanes.field`. Not part of any query: a switch only redraws.
+  const controlled = kanbanLanes?.field !== undefined;
+  const [ownLaneField, setOwnLaneField] = useState<string | null>(opts.lanes?.field ?? null);
+  const laneField = controlled ? (kanbanLanes?.field ?? null) : ownLaneField;
+  const setLaneField = (next: string | null) => {
+    if (!controlled) setOwnLaneField(next);
+    kanbanLanes?.onFieldChange?.(next);
+  };
+  const laneChoices = controlled ? [] : (opts.lanes?.fields ?? []);
+  const laneKind: LaneFieldType | null = laneField ? laneFieldType(schema.fields[laneField]) : null;
+  // A lane field (the current one, or one the select offers) that cannot hold lanes.
+  const badLaneField =
+    laneField && !laneKind
+      ? laneField
+      : (laneChoices.find((f) => !laneFieldType(schema.fields[f])) ?? null);
 
   // --- data ------------------------------------------------------------------
   const bucketsQ = useUdcCollection({
@@ -257,11 +281,18 @@ function Board({
     [toast, t],
   );
 
-  const moveCard = async (plan: DropPlan) => {
+  const moveCard = async (plan: DropPlan, lane?: LaneMove) => {
     const row = rowById.get(plan.id);
     const fromBucket = row ? String(row[opts.ticket_bucket_field] ?? "") : plan.bucketId;
     const draw = (order: number) =>
-      setPendingMoves((m) => new Map(m).set(plan.id, { bucketId: plan.bucketId, order }));
+      setPendingMoves((m) =>
+        new Map(m).set(
+          plan.id,
+          lane
+            ? { bucketId: plan.bucketId, order, patch: lane.patch }
+            : { bucketId: plan.bucketId, order },
+        ),
+      );
     draw(plan.order);
     // A reindex, or a move the host wrote itself: the card lists are stale.
     let stale = plan.collision;
@@ -273,7 +304,10 @@ function Board({
         scope: { [opts.ticket_bucket_field]: plan.bucketId },
         plan,
         version: row?.__meta.version,
-        patch: plan.moved ? { [opts.ticket_bucket_field]: plan.bucketId } : {},
+        patch: {
+          ...(plan.moved ? { [opts.ticket_bucket_field]: plan.bucketId } : {}),
+          ...lane?.patch,
+        },
         mutate: (vars) => cardMutate.mutateAsync(vars),
         onOrder: draw,
         ...(row
@@ -283,8 +317,8 @@ function Board({
                   row,
                   fromBucket,
                   toBucket: plan.bucketId,
-                  fromLane: null,
-                  toLane: null,
+                  fromLane: lane?.fromLane ?? null,
+                  toLane: lane?.toLane ?? null,
                   order,
                   patch,
                 }),
@@ -349,20 +383,29 @@ function Board({
     }
   };
 
-  const quickAdd = async (bucketId: string, where: AddWhere, title: string) => {
+  const quickAdd = async (
+    bucketId: string,
+    where: AddWhere,
+    title: string,
+    lane?: { field: string; kind: LaneFieldType; lane: KanbanLane },
+  ) => {
     if (!boardId) return;
     const key = ++addKey.current;
-    setPendingAdds((p) => [...p, { key, bucketId, where, title }]);
+    setPendingAdds((p) => [
+      ...p,
+      lane ? { key, bucketId, where, title, lane: lane.lane.key } : { key, bucketId, where, title },
+    ]);
+    const args = {
+      title,
+      boardId,
+      bucketId,
+      orders: (columns[bucketId] ?? []).map((r) => orderOf(r, opts.ticket_order_field)),
+      where,
+    };
     try {
       await cardMutate.mutateAsync({
         op: "insert",
-        row: quickAddRow(opts, {
-          title,
-          boardId,
-          bucketId,
-          orders: (columns[bucketId] ?? []).map((r) => orderOf(r, opts.ticket_order_field)),
-          where,
-        }),
+        row: lane ? laneQuickAddRow(opts, { ...args, ...lane }) : quickAddRow(opts, args),
       });
     } catch (err) {
       fail(err, t("APP", "KANBAN_ADD_FAILED"));
@@ -552,6 +595,11 @@ function Board({
     [opts.ticket_bucket_field]: new Map(buckets.map((b) => [b.id, b.label])),
   };
   const noMatches = filtered && !loading && cardsQ.rows.length === 0;
+  const onOpen = (row: Row) => {
+    if (!host.openCard(row)) setDetailId(row.__meta.id);
+  };
+  // The lanes board draws in the same scroll container as the plain one: a switch keeps it.
+  const lanesOn = laneField !== null && laneKind !== null && !badLaneField && !loading;
 
   return (
     <UdcLookupBatch value={lookups}>
@@ -561,6 +609,9 @@ function Board({
         data-board-id={boardId ?? undefined}
       >
         <AllRowsStatus result={cardsQ} />
+        {laneChoices.length > 0 ? (
+          <LanesSelect fields={laneChoices} value={laneField} onChange={setLaneField} />
+        ) : null}
         {noMatches ? (
           <div className="udc:border-b udc:border-border">
             <EmptyState collection={collection} filtered onClear={onClearFilters} />
@@ -568,9 +619,20 @@ function Board({
         ) : null}
         <div
           data-testid="kanban-scroll"
-          className="udc-scroll-thin udc:flex udc:min-h-0 udc:flex-1 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overflow-y-hidden udc:bg-background/60 udc:p-4"
+          className={
+            lanesOn
+              ? "udc-scroll-thin udc:min-h-0 udc:min-w-0 udc:flex-1 udc:overflow-auto udc:overscroll-contain udc:bg-background"
+              : "udc-scroll-thin udc:flex udc:min-h-0 udc:flex-1 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overflow-y-hidden udc:bg-background/60 udc:p-4"
+          }
         >
-          {loading ? (
+          {badLaneField ? (
+            <div
+              className="udc:flex-1 udc:p-8 udc:text-center udc:text-sm udc:text-muted-foreground"
+              data-testid="kanban-lanes-invalid"
+            >
+              {t("APP", "KANBAN_LANES_INVALID", { field: badLaneField })}
+            </div>
+          ) : loading ? (
             SKELETON_COLUMNS.map((key, i) => (
               <div
                 key={key}
@@ -582,6 +644,31 @@ function Board({
                 ))}
               </div>
             ))
+          ) : lanesOn && boardId && laneField && laneKind ? (
+            <LanesBoard
+              boardId={boardId}
+              field={laneField}
+              kind={laneKind}
+              opts={opts}
+              schema={schema}
+              readOnly={readOnly}
+              cards={cardsQ.rows}
+              buckets={buckets}
+              pendingMoves={pendingMoves}
+              pendingAdds={pendingAdds}
+              lanesProp={kanbanLanes}
+              lookups={lookups}
+              host={host}
+              onMove={(plan, lane) => void moveCard(plan, lane)}
+              onMoveBucket={(id, to) => void moveBucket(id, to)}
+              onQuickAdd={(bucketId, title, lane) =>
+                void quickAdd(bucketId, "bottom", title, { field: laneField, kind: laneKind, lane })
+              }
+              onRename={renameBucket}
+              onDelete={(id) => void deleteBucket(id)}
+              onAddBucket={addBucket}
+              onOpen={onOpen}
+            />
           ) : (
             <DndContext
               sensors={sensors}

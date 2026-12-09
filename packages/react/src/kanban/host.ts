@@ -2,7 +2,7 @@
 // data view's `kanban` prop, on the web and on React Native — the calendar's channel
 // (`calendar/host.ts`) for the board. Everything declarative stays in `view.yaml`
 // (`kanban_options`); this holds only what a YAML file cannot: code.
-import type { Row } from "@jsudc/core";
+import type { ColumnColor, Row } from "@jsudc/core";
 import { useMemo, useRef } from "react";
 
 /** One card drop the kanban is about to write, as `beforeMove` is asked about it. */
@@ -13,13 +13,19 @@ export interface KanbanMove {
   fromBucket: string;
   /** The bucket id it was dropped in: the same as `fromBucket` for a reorder inside a column. */
   toBucket: string;
-  /** The lane the card was in: `null` until the kanban has lanes. */
+  /**
+   * The lane the card was dragged from (the lanes board): the lane's value, `null` for the
+   * no-value lane and on the plain board.
+   */
   fromLane: string | null;
-  /** The lane it was dropped in: `null` until the kanban has lanes. */
+  /** The lane it was dropped in: `null` for the no-value lane and on the plain board. */
   toLane: string | null;
   /** The order the kanban would write (after a reindex, the order planned on the new numbers). */
   order: number;
-  /** What the kanban would send (`update`'s `row`): the order, and the bucket field when it changed. */
+  /**
+   * What the kanban would send (`update`'s `row`): the order, the bucket field when it changed,
+   * and the lane field (its whole new value; an array field's full new array) when the lane did.
+   */
   patch: Record<string, unknown>;
 }
 
@@ -33,8 +39,38 @@ export type KanbanMoveAnswer = Record<string, unknown> | false | "handled";
 /** Where a card may be dropped, as `canDrop` is asked about it. */
 export interface KanbanDropTarget {
   bucket: string;
-  /** `null` until the kanban has lanes. */
+  /** The lane's value on the lanes board, `null` for its no-value lane and on the plain board. */
   lane: string | null;
+}
+
+/** One lane a host names (`kanbanLanes.lanes`). */
+export interface KanbanLaneSpec {
+  /** The lane field's value (a lookup's key). */
+  value: string;
+  label: string;
+  color?: ColumnColor | undefined;
+  /** `false`: no card from another lane may be dropped in this lane (default `true`). */
+  droppable?: boolean | undefined;
+}
+
+/**
+ * The lanes of the web kanban as a host sets them (`<UdcDataView kanbanLanes={…}>`): data, not
+ * functions — `kanban_options.lanes` is the YAML side. React Native ignores it.
+ */
+export interface KanbanLanesProp {
+  /**
+   * The lane field, controlled: a field name, or `null` for no lanes (the plain kanban). Leave
+   * it out (`undefined`) and the kanban keeps the choice itself, starting at `lanes.field`.
+   */
+  field?: string | null | undefined;
+  /** The lane field changed (the "Lanes:" select). */
+  onFieldChange?: ((field: string | null) => void) | undefined;
+  /** Exactly these lanes, in this order (cards with another value go to the no-value lane). */
+  lanes?: ReadonlyArray<KanbanLaneSpec> | undefined;
+  /** The no-value lane's label (else `lanes.empty_label`, else the i18n default). */
+  emptyLabel?: string | undefined;
+  /** A lane with no card is not drawn (else `lanes.hide_empty`). */
+  hideEmpty?: boolean | undefined;
 }
 
 /**
@@ -117,6 +153,8 @@ export interface KanbanHost {
   ) => ReadonlySet<string>;
   /** Hands the card to the host's `onCardOpen`; `false` when there is none (open the own detail). */
   openCard: (row: Row) => boolean;
+  /** The host's `canDrop` as it is now; `true` without one. */
+  canDrop: (row: Row, target: KanbanDropTarget) => boolean;
 }
 
 /**
@@ -137,6 +175,7 @@ export function useKanbanHost(host: KanbanHostOptions | undefined): KanbanHost {
         open(row);
         return true;
       },
+      canDrop: (row, target) => latest.current?.canDrop?.(row, target) ?? true,
     }),
     [],
   );

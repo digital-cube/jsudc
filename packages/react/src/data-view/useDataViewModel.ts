@@ -25,7 +25,7 @@ import { rowActionDefs, rowActionsDisplay, rowActionsMax } from "../actions/row.
 import type { CalendarHostOptions } from "../calendar/host.js";
 import { useChartWindow } from "../chart/useChartWindow.js";
 import { andWindow } from "../chart/window.js";
-import type { KanbanHostOptions } from "../kanban/host.js";
+import type { KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import { humanize } from "../lib/storage.js";
 import type { Translate } from "../lib/translate.js";
 import type { FolderNav, RendererCount, RendererEntryBase } from "../renderers/base.js";
@@ -133,6 +133,14 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * ignore it.
    */
   kanban?: KanbanHostOptions | undefined;
+  /**
+   * The web kanban's lanes (swimlanes), as data (`KanbanLanesProp`): `field` controls the lane
+   * field (`null`: no lanes; leave it out and the kanban keeps the choice, starting at
+   * `kanban_options.lanes.field`), `onFieldChange` hears the "Lanes:" select, `lanes` names the
+   * lanes and their order, `emptyLabel` / `hideEmpty` override the option. React Native
+   * ignores it.
+   */
+  kanbanLanes?: KanbanLanesProp | undefined;
 }
 
 /**

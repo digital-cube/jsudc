@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FieldDef } from "./schema.js";
 
 const Field = z.string().min(1);
 
@@ -46,6 +47,41 @@ export const KanbanBoardSchema = z.looseObject({
   buckets_editable: z.boolean().default(true),
 });
 
+/**
+ * Lanes (swimlanes): the board's buckets across, one lane per value of a card field down, each
+ * card in the cell where its bucket and its lane cross. Off unless `field` (or the host) names a
+ * lane field.
+ */
+export const KanbanLanesSchema = z.looseObject({
+  /** The lane field the board opens with; absent: no lanes (the plain kanban). */
+  field: Field.optional(),
+  /** The fields a person may choose lanes by (a "Lanes:" select, with "None"). */
+  fields: z.array(Field).optional(),
+  /** The label of the lane of cards without a value; else the i18n default ("No value"). */
+  empty_label: z.string().optional(),
+  /** A lane with no card is not drawn. */
+  hide_empty: z.boolean().default(false),
+});
+
+/** The field types a lane field may have. */
+export const LANE_FIELD_TYPES = [
+  "enum",
+  "lookup",
+  "relation",
+  "lookup_array",
+  "string_array",
+] as const satisfies readonly FieldDef["type"][];
+
+export type LaneFieldType = (typeof LANE_FIELD_TYPES)[number];
+
+/** The type of a field the board may draw lanes by; `null` when it cannot (or does not exist). */
+export function laneFieldType(def: FieldDef | undefined): LaneFieldType | null {
+  if (!def || def.deleted) return null;
+  return (LANE_FIELD_TYPES as readonly string[]).includes(def.type)
+    ? (def.type as LaneFieldType)
+    : null;
+}
+
 export const KanbanPermissionsSchema = z.looseObject({
   read_only: z.boolean().default(false),
 });
@@ -68,7 +104,10 @@ export const KanbanOptionsSchema = z.looseObject({
   buckets: KanbanBucketsSchema.prefault({}),
   board: KanbanBoardSchema.prefault({}),
   permissions: KanbanPermissionsSchema.prefault({}),
+  /** Lanes (swimlanes) by a card field: web only (React Native ignores them). */
+  lanes: KanbanLanesSchema.optional(),
 });
 
 export type KanbanOptionsInput = z.input<typeof KanbanOptionsSchema>;
 export type KanbanOptions = z.output<typeof KanbanOptionsSchema>;
+export type KanbanLanesOptions = z.output<typeof KanbanLanesSchema>;

@@ -18,6 +18,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - `kanban_options.board.buckets_editable: false`: no Rename and no Delete in the column menu, and
   no column menu when Move left / right are off too (`buckets_sortable: false`).
 
+### Not supported
+
+- The kanban ignores `kanban_options.lanes` and the data view's `kanbanLanes` (TCK3FD7NKT): the
+  lanes mode (swimlanes) is the web's; the phone draws the plain board.
+
 ## [0.13.0] - 2026-12-09
 
 ### Read first: two changes in behaviour

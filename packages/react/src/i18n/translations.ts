@@ -565,6 +565,26 @@ export const TRANSLATIONS: Translations = {
       de: "Die Spalte konnte nicht gelöscht werden",
       it: "Impossibile eliminare la colonna",
     },
+    KANBAN_LANES: { en: "Lanes", sr: "Trake", de: "Bahnen", it: "Corsie" },
+    KANBAN_LANES_NONE: { en: "None", sr: "Bez traka", de: "Keine", it: "Nessuna" },
+    KANBAN_LANE_EMPTY: {
+      en: "No value",
+      sr: "Bez vrednosti",
+      de: "Kein Wert",
+      it: "Nessun valore",
+    },
+    KANBAN_LANE_COUNT: {
+      en: "{n} in this lane",
+      sr: "{n} u ovoj traci",
+      de: "{n} in dieser Bahn",
+      it: "{n} in questa corsia",
+    },
+    KANBAN_LANES_INVALID: {
+      en: "The kanban cannot draw lanes by “{field}”: a lane field must be an enum, lookup, relation, lookup_array or string_array field.",
+      sr: "Kanban ne može da napravi trake po polju „{field}“: polje traka mora biti enum, lookup, relation, lookup_array ili string_array.",
+      de: "Das Kanban kann keine Bahnen nach „{field}“ bilden: ein Bahnfeld muss ein enum-, lookup-, relation-, lookup_array- oder string_array-Feld sein.",
+      it: "Il kanban non può creare corsie per «{field}»: un campo corsia deve essere di tipo enum, lookup, relation, lookup_array o string_array.",
+    },
     SEARCH: { en: "Search", sr: "Pretraga", de: "Suche", it: "Cerca" },
     SEARCH_CLEAR: {
       en: "Clear search",

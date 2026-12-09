@@ -360,6 +360,109 @@ kanban_options:
     buckets_editable: false # the pipeline's stages are the host's
 ```
 
+### Kanban lanes (swimlanes)
+
+A board can also split its cards **down** by a field: the buckets stay across,
+one lane per value runs down (lanes by priority, by type, by assignee), and a
+card sits in the cell where its bucket and its lane cross. It is off unless a
+lane field is named; with none, the board is the plain kanban, unchanged.
+
+```yaml
+kanban_options:
+  lanes:
+    field: priority                       # the lane field the board opens with; absent: no lanes
+    fields: [priority, type, assignees]   # what a "Lanes:" select offers (plus "None")
+    empty_label: "No priority"            # the no-value lane's label (else "No value")
+    hide_empty: false                     # true: a lane with no card is not drawn
+```
+
+A lane field is an `enum`, a `lookup` / `relation`, a `lookup_array` or a
+`string_array`; any other field (or one the schema lacks) is shown as a
+configuration error in place of the board (`kanban-lanes-invalid`).
+
+**Which lanes.** The host's list (below) when it gives one, exactly in its
+order; else an enum's values in the enum's order (labelled with the value, as
+the filter chips show it; toned like the priority dot when the field is
+`card.priority_field`); else one lane per value the board's cards hold, by
+label (a lookup's label from the board's lookup batch, its `color_field` as
+the lane's colour; a `relation`'s key). A lane for cards **without a value**
+(`null`, `""`, `[]`, or a value the lanes do not know) is always last
+(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`.
+
+**Order.** Each bucket keeps its one order (`ticket_order_field`): a cell shows
+its bucket's cards of that lane, in bucket order, and a drop between two cards
+of a cell takes an order between theirs (cards of other lanes may sit between
+them). At the start or end of a cell the bucket's next card on the other side
+is the other bound; in an empty cell the card goes after the bucket's last. A
+reindex, when the neighbours leave no room, renumbers the bucket.
+`buckets.max_visible_tickets` counts per cell.
+
+**A drop** writes ONE `update`: the order, the bucket field when the bucket
+changed, and the lane field when the lane did (an enum's value, a lookup's key,
+`null` for the no-value lane). It goes through `beforeMove` with
+`fromLane` / `toLane` set to the lane values (`null` for the no-value lane),
+and `patch` holding the whole new value. `canDrop(row, { bucket, lane })` is
+asked at drag start for every cell but the card's own; a refused cell takes no
+drop and carries `data-drop-refused`.
+
+**A card with several lane values** (a `lookup_array` / `string_array`, e.g.
+two assignees) is drawn once in each of those lanes, same bucket and order. A
+drop **replaces the value of the lane it was dragged from with the lane it
+enters**:
+
+| The card | Dragged      | Writes   |
+| -------- | ------------ | -------- |
+| `[A, B]` | A → C        | `[C, B]` |
+| `[A, B]` | A → B        | `[B]`    |
+| `[A, B]` | A → no value | `[B]`    |
+| `[A]`    | A → no value | `[]`     |
+| `[]`     | no value → C | `[C]`    |
+
+**Counts and headers.** A lane's head shows its label (and colour) and its
+count of cards drawn in it (a card with two lane values counts in both); a
+column's head counts its cards once, with the plain column's name, colour and
+menu. The column heads stay on top while the board scrolls down, the lane heads
+at the left while it scrolls sideways; the board is the scroll container, the
+page does not scroll sideways. A card in priority lanes leaves out its priority
+dot (the lane says it). Each cell has a "+ Add" at its foot (with
+`buckets.show_add_ticket_button`), whose insert carries the board, the bucket,
+the lane's value and an order after the bucket's last.
+
+**The host's side** is data, in a prop of its own — `kanbanLanes`
+(`KanbanLanesProp`):
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanbanLanes={{
+    field: laneField,                 // controlled: a field, or null for no lanes
+    onFieldChange: setLaneField,
+    lanes: [                           // exactly these, in this order
+      { value: "critical", label: "Critical", color: "danger" },
+      { value: "high", label: "High", color: "warning" },
+      { value: "blocked", label: "Blocked", droppable: false },
+    ],
+    emptyLabel: "No priority",
+    hideEmpty: false,
+  }}
+/>
+```
+
+Without `field` the board keeps the choice itself, starting at `lanes.field`,
+and draws the "Lanes:" select (`kanban-lanes-select`) when `lanes.fields` has
+entries; `onFieldChange` still hears it. A lane with `droppable: false` refuses
+every card coming from another lane, while its own cards still change bucket
+inside it. Switching the lane field (to none and back included) neither lists
+anything again nor remounts the board: the same scroll container
+(`kanban-scroll`) keeps its scroll offsets.
+
+Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`),
+`kanban-lane` (`data-lane`), `kanban-lane-header`, `kanban-lane-count`,
+`kanban-cell` (`data-bucket-id`, `data-lane`), `kanban-lanes-select`; cards
+keep `kanban-card` (`data-card-id` is the row id, `data-lane` the lane), column
+heads `kanban-column-header` / `kanban-column-count`. React Native ignores
+lanes.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -394,6 +497,8 @@ when this table drifts).
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
 | `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
+| `kanban`                             | `KanbanHostOptions` (optional)             | the host's kanban functions ([The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen)); passed only when the host set `UdcDataView kanban` |
+| `kanbanLanes`                        | `KanbanLanesProp` (optional)               | the web kanban's lanes as the host sets them ([Kanban lanes](#kanban-lanes-swimlanes)); passed only when the host set `UdcDataView kanbanLanes` |
 | `virtualize`                         | `TableVirtualizeProp` (optional)           | the table's long-list windowing ([Long lists](#long-lists)); passed only when the host set `UdcDataView virtualize`               |
 
 The three activation props are absent unless the host turned activation on;
@@ -740,6 +845,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 | `kanban`                     | `{ beforeMove, canDrop, onCardOpen }`: asked before a card move is written, which columns a dragged card may land in, and the host's own card screen; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

@@ -18,6 +18,8 @@ export interface PendingAdd {
   bucketId: string;
   where: AddWhere;
   title: string;
+  /** The lane key of the cell it was added in (the lanes board). */
+  lane?: string;
 }
 
 export interface KanbanColumnProps {
@@ -52,7 +54,7 @@ function useTextEntry(commit: (text: string) => void, close: () => void) {
   };
 }
 
-function QuickAdd({ where, onAdd }: { where: AddWhere; onAdd: (title: string) => void }) {
+export function QuickAdd({ where, onAdd }: { where: AddWhere; onAdd: (title: string) => void }) {
   const { Input } = useUiKit();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -84,21 +86,11 @@ function QuickAdd({ where, onAdd }: { where: AddWhere; onAdd: (title: string) =>
 }
 
 export function KanbanColumn(props: KanbanColumnProps) {
-  const {
-    Button,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-    Input,
-  } = useUiKit();
+  const { Button } = useUiKit();
   const { bucket, ids, rowById, opts, schema, readOnly } = props;
   const { t, intlLocale } = useI18n();
-  const [renaming, setRenaming] = useState(false);
   const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
   const sortable = opts.board.buckets_sortable && !readOnly;
-  // Rename and delete; with neither there is nothing in the column menu.
-  const editable = opts.board.buckets_editable !== false && !readOnly;
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -113,14 +105,6 @@ export function KanbanColumn(props: KanbanColumnProps) {
     // Always a drop target for cards; draggable only when the board allows it.
     disabled: { draggable: !sortable, droppable: false },
   });
-  const onRenameKey = useTextEntry(
-    (name) => {
-      setRenaming(false);
-      if (name !== bucket.label) props.onRename(name);
-    },
-    () => setRenaming(false),
-  );
-
   const shown = ids.slice(0, visible);
   const hidden = ids.length - shown.length;
   const top = props.pending.filter((p) => p.where === "top");
@@ -157,72 +141,14 @@ export function KanbanColumn(props: KanbanColumnProps) {
           sortable && "udc:cursor-grab udc:active:cursor-grabbing",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "udc:size-2.5 udc:shrink-0 udc:rounded-full",
-            TONE_DOT[bucket.color ?? "default"],
-          )}
+        <BucketHeadParts
+          bucket={bucket}
+          count={ids.length}
+          opts={opts}
+          readOnly={readOnly}
+          onRename={props.onRename}
+          onDelete={props.onDelete}
         />
-        {renaming ? (
-          <Input
-            autoFocus
-            data-testid="kanban-rename-input"
-            defaultValue={bucket.label}
-            className="udc:h-7"
-            onKeyDown={onRenameKey}
-            onPointerDown={(e) => e.stopPropagation()}
-            onBlur={() => setRenaming(false)}
-          />
-        ) : (
-          <h3
-            data-testid="kanban-column-name"
-            className="udc:min-w-0 udc:truncate udc:text-[13px] udc:font-semibold udc:tracking-tight"
-            title={bucket.label}
-            onDoubleClick={editable ? () => setRenaming(true) : undefined}
-          >
-            {bucket.label}
-          </h3>
-        )}
-        {opts.buckets.show_count && !renaming ? (
-          <span
-            data-testid="kanban-column-count"
-            className="udc:rounded-full udc:bg-surface udc:px-1.5 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:tabular-nums udc:ring-1 udc:ring-border"
-          >
-            {new Intl.NumberFormat(intlLocale).format(ids.length)}
-          </span>
-        ) : null}
-        <span className="udc:flex-1" />
-        {editable ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                data-testid="kanban-column-menu"
-                aria-label={t("APP", "KANBAN_BUCKET_MENU", { name: bucket.label })}
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <MoreHorizontal className="udc:size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem data-testid="kanban-rename" onSelect={() => setRenaming(true)}>
-                <Pencil />
-                {t("APP", "KANBAN_RENAME")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                tone="danger"
-                data-testid="kanban-delete-bucket"
-                disabled={ids.length > 0}
-                onSelect={props.onDelete}
-              >
-                <Trash2 />
-                {ids.length > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
       </header>
 
       {showAdd ? (
@@ -323,5 +249,116 @@ export function AddBucketSlot({ onAdd }: { onAdd: (name: string) => void }) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * A column header's content: the colour dot, the name (a double click renames), the count and
+ * the column menu (rename, delete). The plain column and the lanes board's column head draw it.
+ */
+export function BucketHeadParts({
+  bucket,
+  count,
+  opts,
+  readOnly,
+  onRename,
+  onDelete,
+}: {
+  bucket: Bucket;
+  /** The column's cards: the count, and delete is offered only at 0. */
+  count: number;
+  opts: KanbanOptions;
+  readOnly: boolean;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}) {
+  const {
+    Button,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    Input,
+  } = useUiKit();
+  const { t, intlLocale } = useI18n();
+  const [renaming, setRenaming] = useState(false);
+  // Rename and delete; with neither there is nothing in the column menu.
+  const editable = opts.board.buckets_editable !== false && !readOnly;
+  const onRenameKey = useTextEntry(
+    (name) => {
+      setRenaming(false);
+      if (name !== bucket.label) onRename(name);
+    },
+    () => setRenaming(false),
+  );
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          "udc:size-2.5 udc:shrink-0 udc:rounded-full",
+          TONE_DOT[bucket.color ?? "default"],
+        )}
+      />
+      {renaming ? (
+        <Input
+          autoFocus
+          data-testid="kanban-rename-input"
+          defaultValue={bucket.label}
+          className="udc:h-7"
+          onKeyDown={onRenameKey}
+          onPointerDown={(e) => e.stopPropagation()}
+          onBlur={() => setRenaming(false)}
+        />
+      ) : (
+        <h3
+          data-testid="kanban-column-name"
+          className="udc:min-w-0 udc:truncate udc:text-[13px] udc:font-semibold udc:tracking-tight"
+          title={bucket.label}
+          onDoubleClick={editable ? () => setRenaming(true) : undefined}
+        >
+          {bucket.label}
+        </h3>
+      )}
+      {opts.buckets.show_count && !renaming ? (
+        <span
+          data-testid="kanban-column-count"
+          className="udc:rounded-full udc:bg-surface udc:px-1.5 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:tabular-nums udc:ring-1 udc:ring-border"
+        >
+          {new Intl.NumberFormat(intlLocale).format(count)}
+        </span>
+      ) : null}
+      <span className="udc:flex-1" />
+      {editable ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              data-testid="kanban-column-menu"
+              aria-label={t("APP", "KANBAN_BUCKET_MENU", { name: bucket.label })}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <MoreHorizontal className="udc:size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem data-testid="kanban-rename" onSelect={() => setRenaming(true)}>
+              <Pencil />
+              {t("APP", "KANBAN_RENAME")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              tone="danger"
+              data-testid="kanban-delete-bucket"
+              disabled={count > 0}
+              onSelect={onDelete}
+            >
+              <Trash2 />
+              {count > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </>
   );
 }

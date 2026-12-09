@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
-import type { KanbanHostOptions } from "../kanban/host.js";
+import type { KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
@@ -127,6 +127,11 @@ export interface RendererPropsBase {
    * ignore it.
    */
   kanban?: KanbanHostOptions | undefined;
+  /**
+   * The web kanban's lanes as the host sets them (`UdcDataView`'s `kanbanLanes` prop): the
+   * controlled lane field, the lanes, the no-value label. Passed only when the host set it.
+   */
+  kanbanLanes?: KanbanLanesProp | undefined;
 }
 
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */

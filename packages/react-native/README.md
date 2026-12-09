@@ -423,6 +423,9 @@ dropped while the answer is pending); `canDrop` is asked when a card is lifted o
 and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
 replaces the read-only detail on a tap and on "Details".
 
+Lanes (`kanban_options.lanes`, the data view's `kanbanLanes`) are web only: React Native ignores
+them and draws the plain board.
+
 ### Calendar
 
 `@jsudc/react-native/calendar` draws a view's `calendar_options` as the web does, on a phone:
