@@ -9,6 +9,30 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The calendar across zones (TCKCHJM5X9). The day the display zone changes its offset keeps its
+  24 equal hour rows (drag, resize and the now line count on them), and is marked: its day
+  header carries an arrow and the new offset (`cal-clock-change`, `data-direction`
+  `forward` / `back`; "Clocks go forward 2:00 → 3:00, now UTC+2" as its tooltip and for a screen
+  reader); the wall time the clocks skip is hatched and labelled "2:00–3:00 does not exist"
+  (`cal-clock-skipped`); the one they repeat is labelled with both offsets, "2:00 UTC+2 / UTC+1"
+  (`cal-clock-repeated`, "happens twice" in its tooltip). The lanes of a day column are laid out
+  from where the events are drawn, so two events an hour apart on the repeated hour sit side by
+  side. With `calendar_options.zone_field`, an event kept in a zone whose clock reads otherwise
+  than the display zone's adds its own wall time and the zone's city: `15:00 – 16:00 (9:00 New
+  York)` in the block (and its label), `Mon 29 Mar, 15:00 – 16:00 (9:00 – 10:00 New York)` in
+  the detail, dated when that clock is on another day; an empty or unknown zone, or one keeping
+  the display zone's time, adds nothing. Headless: `clockChangeOn`, `clockChangeSpan`,
+  `ClockChange`, `wallTimeText`, `layoutDayLanes`, `eventZoneOf`, `ownZone`, `eventTimeLabel` and
+  `CalendarEvent.zone`; `eventWhenText` adds the own zone. New i18n keys `APP.CAL_CLOCK_FORWARD`,
+  `CAL_CLOCK_BACK`, `CAL_CLOCK_SKIPPED`, `CAL_CLOCK_TWICE`, in every locale.
+
+### Fixed
+
+- `verticalSpan` on the day the clocks go back: an event that starts before the change and ends
+  after it inside the repeated hour (02:30 → 03:00 UTC+2, which the new clock reads 02:00) was
+  drawn with no height; its end is now read on the old clock while that is inside the repeated
+  stretch (TCKCHJM5X9).
+
 - The calendar's host channel and series (TCK3JWFQ96). `UdcDataView` takes a `calendar` prop
   (`CalendarHostOptions`, functions only), handed to the renderer as `RendererProps.calendar`
   (optional, so a host renderer keeps compiling). Its `beforeChange({ row, kind, patch })` is

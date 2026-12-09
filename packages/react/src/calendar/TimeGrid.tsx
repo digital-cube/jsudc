@@ -1,4 +1,5 @@
 import type { CalendarOptions } from "@jsudc/core";
+import { ClockArrowDown, ClockArrowUp } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -17,6 +18,7 @@ import {
   formatTime,
   isoInZone,
   minuteOfDay,
+  offsetLabel,
   sameDay,
   startOfDay,
   zonedFormat,
@@ -27,17 +29,22 @@ import {
   allDayBars,
   type CalendarEvent,
   type CalendarWindow,
+  type ClockChange,
+  clockChangeOn,
+  clockChangeSpan,
   type DragKind,
   dragDays,
   dragResult,
   type EventDays,
   eventsOnDay,
+  eventTimeLabel,
   instantAt,
   isAllDay,
-  layoutLanes,
+  layoutDayLanes,
   sameDays,
   segmentOf,
   verticalSpan,
+  wallTimeText,
   withDays,
 } from "./model.js";
 
@@ -83,6 +90,11 @@ export interface TimeGridProps {
  * touches, clipped at 00:00 / 24:00. Drag a block (any segment) to move the
  * whole event (across days too), keeping its length; the top edge of its
  * first segment or the bottom edge of its last to resize it; Escape cancels. A click on a block opens it, a click on empty time adds one.
+ *
+ * The day the display zone changes its offset keeps its 24 equal hour rows (drag, resize and the
+ * now line count on them): its header carries a mark with the new offset, the wall time the
+ * clocks skip is hatched and labelled as not existing, the one they repeat is labelled with both
+ * offsets, and the events in it are set side by side by where they are drawn (`layoutDayLanes`).
  *
  * The all-day row above the grid: an all-day event with dates (`all_day_field`) drags sideways
  * to other days and resizes by its ends, a day at a time; a click on an empty day of the row adds
@@ -212,6 +224,12 @@ export function TimeGrid(props: TimeGridProps) {
     );
   const [bizFrom, bizTo] = opts.business_hours;
   const cols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
+  const clockText = (change: ClockChange) =>
+    t("APP", change.forward ? "CAL_CLOCK_FORWARD" : "CAL_CLOCK_BACK", {
+      from: wallTimeText(change.from, intlLocale),
+      to: wallTimeText(change.to, intlLocale),
+      offset: offsetLabel(change.after),
+    });
 
   return (
     <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col" data-testid="cal-timegrid">
@@ -221,6 +239,7 @@ export function TimeGrid(props: TimeGridProps) {
         <div className="udc:grid udc:flex-1" style={cols}>
           {win.days.map((day) => {
             const isToday = sameDay(day, today);
+            const change = clockChangeOn(day, timeZone);
             return (
               <button
                 key={dayKey(day)}
@@ -229,7 +248,7 @@ export function TimeGrid(props: TimeGridProps) {
                 data-day={dayKey(day)}
                 data-today={isToday || undefined}
                 onClick={() => props.onDay(day)}
-                className="udc:flex udc:items-baseline udc:justify-center udc:gap-1.5 udc:border-l udc:border-border udc:py-2 udc:text-xs udc:text-muted-foreground udc:hover:bg-hover"
+                className="udc:flex udc:flex-wrap udc:items-baseline udc:justify-center udc:gap-x-1.5 udc:gap-y-0.5 udc:border-l udc:border-border udc:py-2 udc:text-xs udc:text-muted-foreground udc:hover:bg-hover"
               >
                 <span className="udc:font-medium udc:uppercase">
                   {formatDay(day, intlLocale, { weekday: "short" })}
@@ -242,6 +261,7 @@ export function TimeGrid(props: TimeGridProps) {
                 >
                   {day.d}
                 </span>
+                {change ? <ClockChangeMark change={change} text={clockText(change)} /> : null}
               </button>
             );
           })}
@@ -293,7 +313,9 @@ export function TimeGrid(props: TimeGridProps) {
           <div ref={colsRef} className="udc:relative udc:grid udc:flex-1" style={cols}>
             {win.days.map((day) => {
               const dayEvents = eventsOnDay(timed, day, timeZone);
-              const lanes = layoutLanes(dayEvents);
+              // From where they are drawn: on the night the clocks go back, an hour holds two.
+              const lanes = layoutDayLanes(dayEvents, day, timeZone);
+              const change = clockChangeOn(day, timeZone);
               const from = startOfDay(day, timeZone);
               const nowHere =
                 opts.show_now_line && now >= from && now < startOfDay(addDays(day, 1), timeZone);
@@ -322,6 +344,7 @@ export function TimeGrid(props: TimeGridProps) {
                     className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:bottom-0 udc:bg-muted/55"
                     style={{ height: (24 - bizTo) * hh }}
                   />
+                  {change ? <ClockChangeBand change={change} hourHeight={hh} /> : null}
                   {dayEvents.map((ev) => {
                     const span = verticalSpan(ev, day, timeZone);
                     const lane = lanes.get(ev.id) ?? { lane: 0, lanes: 1 };
@@ -333,7 +356,7 @@ export function TimeGrid(props: TimeGridProps) {
                         readOnly={readOnly || !ev.editable}
                         dragging={dragging}
                         segment={segmentOf(ev, day, timeZone)}
-                        timeLabel={`${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`}
+                        timeLabel={eventTimeLabel(ev, intlLocale, timeZone)}
                         startIso={isoInZone(ev.start, timeZone)}
                         style={{
                           top: (span.top / 60) * hh,
@@ -378,6 +401,73 @@ export function TimeGrid(props: TimeGridProps) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A day header's mark of a clock change: an arrow and the new offset (`UTC+2`), the change in
+ * words for a pointer's tooltip and a screen reader ("Clocks go forward 2:00 → 3:00, now UTC+2").
+ */
+function ClockChangeMark({ change, text }: { change: ClockChange; text: string }) {
+  const Icon = change.forward ? ClockArrowUp : ClockArrowDown;
+  return (
+    <span
+      data-testid="cal-clock-change"
+      data-direction={change.forward ? "forward" : "back"}
+      title={text}
+      className="udc:inline-flex udc:items-center udc:gap-0.5 udc:self-center udc:rounded-full udc:bg-sem-warning-bg udc:px-1.5 udc:py-px udc:text-[10px] udc:font-medium udc:whitespace-nowrap udc:text-sem-warning udc:normal-case udc:tabular-nums"
+    >
+      <Icon aria-hidden className="udc:size-3 udc:shrink-0" />
+      <span aria-hidden>{offsetLabel(change.after)}</span>
+      <span className="udc:sr-only">{text}</span>
+    </span>
+  );
+}
+
+/**
+ * The wall time a clock change touches, over its rows of a day column: going forward, hatched and
+ * labelled as not existing ("2:00–3:00 does not exist"); going back, tinted and labelled with
+ * both offsets ("2:00 UTC+2 / UTC+1", "happens twice" in its tooltip). Clicks go through it.
+ */
+function ClockChangeBand({ change, hourHeight }: { change: ClockChange; hourHeight: number }) {
+  const { t, intlLocale } = useI18n();
+  const span = clockChangeSpan(change);
+  const from = wallTimeText(span.top, intlLocale);
+  const to = wallTimeText(span.bottom, intlLocale);
+  const style = {
+    top: (span.top / 60) * hourHeight,
+    height: ((span.bottom - span.top) / 60) * hourHeight,
+  };
+  const label =
+    "udc:block udc:truncate udc:px-1 udc:pt-0.5 udc:text-[10px] udc:leading-tight udc:font-medium udc:text-sem-warning udc:tabular-nums";
+  if (change.forward) {
+    const text = t("APP", "CAL_CLOCK_SKIPPED", { from, to });
+    return (
+      <div
+        data-testid="cal-clock-skipped"
+        title={text}
+        className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:overflow-hidden udc:border-y udc:border-dashed udc:border-sem-warning/50"
+        style={{
+          ...style,
+          backgroundImage:
+            "repeating-linear-gradient(135deg, var(--sem-warning-bg) 0 5px, transparent 5px 10px)",
+        }}
+      >
+        <span className={label}>{text}</span>
+      </div>
+    );
+  }
+  return (
+    <div
+      data-testid="cal-clock-repeated"
+      title={t("APP", "CAL_CLOCK_TWICE", { from, to })}
+      className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:overflow-hidden udc:border-y udc:border-dashed udc:border-sem-warning/50 udc:bg-sem-warning-bg/50"
+      style={style}
+    >
+      <span className={label}>
+        {`${from} ${offsetLabel(change.before)} / ${offsetLabel(change.after)}`}
+      </span>
     </div>
   );
 }

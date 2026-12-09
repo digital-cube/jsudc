@@ -9,6 +9,16 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- The calendar across zones (TCKCHJM5X9), as on the web: the day the display zone changes its
+  offset is marked in its header (`cal-clock-change:<day>`, an arrow and the new offset, the
+  change in words in the header's accessibility label), the wall time the clocks skip is hatched
+  and labelled "2:00 AM–3:00 AM does not exist" (`cal-clock-skipped:<day>`), the one they repeat
+  labelled with both offsets (`cal-clock-repeated:<day>`), and a day column's lanes come from
+  where the events are drawn (headless' `layoutDayLanes`), so two events an hour apart on the
+  repeated hour sit side by side. With `calendar_options.zone_field` an event kept in another
+  zone adds its own wall time and the zone's city to its block, its label and the detail sheet
+  (`eventTimeLabel`, `eventWhenText`).
+
 - The calendar's host channel and series (TCK3JWFQ96), as on the web: `UdcDataView calendar`
   (`CalendarHostOptions` of `@jsudc/react/headless`) reaches the calendar, whose `beforeChange`
   is asked before a drag or a handle (`move`, `resize`), "Move…" (`move`, or `resize` when the

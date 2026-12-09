@@ -382,6 +382,30 @@ export const TRANSLATIONS: Translations = {
       de: "Zeiten in {zone}",
       it: "Orari nel fuso {zone}",
     },
+    CAL_CLOCK_FORWARD: {
+      en: "Clocks go forward {from} → {to}, now {offset}",
+      sr: "Sat se pomera unapred {from} → {to}, sada {offset}",
+      de: "Die Uhren werden vorgestellt {from} → {to}, jetzt {offset}",
+      it: "Le lancette vanno avanti {from} → {to}, ora {offset}",
+    },
+    CAL_CLOCK_BACK: {
+      en: "Clocks go back {from} → {to}, now {offset}",
+      sr: "Sat se vraća unazad {from} → {to}, sada {offset}",
+      de: "Die Uhren werden zurückgestellt {from} → {to}, jetzt {offset}",
+      it: "Le lancette tornano indietro {from} → {to}, ora {offset}",
+    },
+    CAL_CLOCK_SKIPPED: {
+      en: "{from}–{to} does not exist",
+      sr: "{from}–{to} ne postoji",
+      de: "{from}–{to} gibt es nicht",
+      it: "{from}–{to} non esiste",
+    },
+    CAL_CLOCK_TWICE: {
+      en: "{from}–{to} happens twice",
+      sr: "{from}–{to} se dešava dvaput",
+      de: "{from}–{to} gibt es zweimal",
+      it: "{from}–{to} avviene due volte",
+    },
     CAL_CONFLICT_TITLE: {
       en: "Someone else changed this event",
       sr: "Neko drugi je izmenio ovaj događaj",

@@ -297,6 +297,16 @@ describe("a row's own look: color_value_field, style_field, editable_field", () 
     ]);
   });
 
+  it("zone_field: optional, any type, but a field of the schema", () => {
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("zone_field");
+    expect(CalendarOptionsSchema.parse({ zone_field: "owner" })).toMatchObject({
+      zone_field: "owner",
+    });
+    expect(() => CalendarOptionsSchema.parse({ zone_field: "" })).toThrow();
+    expect(problems({ zone_field: "owner" })).toEqual([]);
+    expect(problems({ zone_field: "tz" })).toEqual(["zone_field: tz is not a field of the schema"]);
+  });
+
   it("checks group_field: an enum or a lookup, something a legend can name", () => {
     const grouped = SchemaDocSchema.parse({
       version: "v1",

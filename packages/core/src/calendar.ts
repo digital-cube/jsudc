@@ -152,6 +152,15 @@ export const CalendarOptionsSchema = z
      */
     series_field: Field.optional(),
     /**
+     * A field holding the IANA zone the event is kept in (`America/New_York`, `Asia/Kathmandu`):
+     * a series kept in New York's zone, a meeting a guest set in Kathmandu. When the value is a
+     * zone whose clock reads otherwise than the display zone's at the event, the time grid's
+     * block and the detail add the event's own wall time and the zone's city:
+     * `15:00 – 16:00 (09:00 New York)`. An empty or unknown value adds nothing; the event is
+     * drawn, moved and written in the display zone either way.
+     */
+    zone_field: Field.optional(),
+    /**
      * An `enum` or `lookup` field: one calendar per value. The renderer draws a legend with an
      * entry per value (an enum's value, a lookup's `label_field`) and a toggle that hides it; a
      * hidden value is left out of the `list` (`in` on this field).
@@ -250,6 +259,7 @@ export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc
     ...(opts.color_value_field ? [["color_value_field", opts.color_value_field]] : []),
     ...(opts.style_field ? [["style_field", opts.style_field]] : []),
     ...(opts.series_field ? [["series_field", opts.series_field]] : []),
+    ...(opts.zone_field ? [["zone_field", opts.zone_field]] : []),
     ...(opts.detail?.fields ?? []).map((f, i) => [`detail.fields[${i}]`, f.field]),
   ];
   for (const [key, field] of read) {

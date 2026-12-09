@@ -16,6 +16,7 @@ import {
   addDays,
   addMonths,
   type CivilDay,
+  currentZone,
   DAY,
   dayKey,
   dayOf,
@@ -23,12 +24,17 @@ import {
   formatDay,
   formatTime,
   isoInZone,
+  isValidZone,
   MINUTE,
   minuteOfDay,
+  offsetMinutes,
   offsetSuffix,
   parseDayKey,
+  sameDay,
   startOfDay,
   weekdayOf,
+  zoneCity,
+  zonedFormat,
   zonedParts,
   zonedToInstant,
 } from "../time/zoned.js";
@@ -271,6 +277,12 @@ export interface CalendarEvent {
    * repeat mark. Absent otherwise.
    */
   series?: boolean;
+  /**
+   * The IANA zone the event is kept in (`zone_field`), under today's name, when the row names a
+   * valid one. The event is drawn in the display zone all the same; its labels add the wall time
+   * of this one when it reads another clock (`ownZone`). Absent otherwise.
+   */
+  zone?: string;
 }
 
 /** The fallback an event without a colour of its own or a `color_map` entry is drawn in. */
@@ -316,6 +328,13 @@ export function isSeriesRow(row: Row, opts: Pick<CalendarOptions, "series_field"
 }
 
 const DEFAULT_LENGTH_MIN = 60;
+
+/** A `zone_field` value as a zone, under today's name (`currentZone`); `null` for anything else. */
+export function eventZoneOf(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const zone = value.trim();
+  return isValidZone(zone) ? currentZone(zone) : null;
+}
 
 /** What `toEvents` shows in place of a `busy` row's title: the renderer passes its translation. */
 export interface EventLabels {
@@ -384,7 +403,9 @@ export function toEvents(
     const rawEnd = Date.parse(String(row[opts.end_field] ?? ""));
     const end =
       Number.isNaN(rawEnd) || rawEnd <= start ? start + DEFAULT_LENGTH_MIN * MINUTE : rawEnd;
-    out.push(keys ? { ...common, start, end, allDay: false } : { ...common, start, end });
+    const zone = opts.zone_field ? eventZoneOf(row[opts.zone_field]) : null;
+    const timed = { ...common, start, end, ...(zone ? { zone } : {}) };
+    out.push(keys ? { ...timed, allDay: false } : timed);
   }
   return out.sort((a, b) => a.start - b.start || b.end - a.end);
 }
@@ -537,6 +558,12 @@ export function agendaDays<
  * Where a timed event's segment sits in `day`: minutes from 00:00 on the
  * zone's clock, clipped to the day — the top at 00:00 for a segment that
  * began on an earlier day, the bottom at 24:00 for one that goes on.
+ *
+ * The grid draws 24 equal wall-clock hours on every day. On a day the clocks
+ * go back, an event that starts before the change and ends after it has its
+ * end read on the old clock while that is still inside the repeated stretch
+ * (02:30 → 03:00 UTC+2, which the new clock calls 02:00, is drawn down to
+ * 03:00, not folded to nothing), and never past the stretch's end.
  */
 export function verticalSpan(
   ev: Pick<CalendarEvent, "start" | "end">,
@@ -546,7 +573,15 @@ export function verticalSpan(
   const from = startOfDay(day, timeZone);
   const nextDay = startOfDay(addDays(day, 1), timeZone);
   const top = ev.start < from ? 0 : minuteOfDay(ev.start, timeZone);
-  const bottom = ev.end >= nextDay ? 24 * 60 : minuteOfDay(ev.end, timeZone);
+  let bottom = ev.end >= nextDay ? 24 * 60 : minuteOfDay(ev.end, timeZone);
+  if (ev.end < nextDay) {
+    const change = clockChangeOn(day, timeZone);
+    if (change && !change.forward && ev.start < change.at && ev.end >= change.at) {
+      const midnight = Date.UTC(day.y, day.m - 1, day.d);
+      const oldClock = (ev.end + change.before * MINUTE - midnight) / MINUTE;
+      bottom = Math.max(bottom, Math.min(oldClock, change.from));
+    }
+  }
   return { top, bottom: Math.max(bottom, top) };
 }
 
@@ -608,6 +643,130 @@ export function layoutLanes(
   }
   close();
   return out;
+}
+
+/**
+ * `layoutLanes` for one time-grid column, from where the events are drawn there (`verticalSpan`)
+ * rather than their instants. The same on every day but the one the clocks go back: there one
+ * wall-clock hour holds two (Belgrade's 02:00–03:00 on 31 October 2027 is 00:00Z–01:00Z and
+ * 01:00Z–02:00Z), so events an hour apart share a row and are set side by side. A segment drawn
+ * shorter than a minute counts as a minute.
+ */
+export function layoutDayLanes(
+  events: readonly Pick<CalendarEvent, "id" | "start" | "end">[],
+  day: CivilDay,
+  timeZone: string,
+): Map<string, Lane> {
+  return layoutLanes(
+    events.map((ev) => {
+      const span = verticalSpan(ev, day, timeZone);
+      return { id: ev.id, start: span.top, end: Math.max(span.bottom, span.top + 1) };
+    }),
+  );
+}
+
+// --- clock changes ----------------------------------------------------------------------
+
+/**
+ * The display zone changing its offset on a day (`clockChangeOn`). `from` and `to` are the wall
+ * clock just before and just after the change, in minutes from the day's 00:00: forward (spring,
+ * `after > before`) the clocks jump from `from` to `to` and the wall times between do not exist
+ * (Belgrade, 28 March 2027: 02:00 → 03:00); back (autumn) they return from `from` to `to` and the
+ * wall times between happen twice (31 October 2027: 03:00 → 02:00).
+ */
+export interface ClockChange {
+  /** The instant of the change: the first with the new offset. */
+  at: number;
+  /** The offset before and after it, minutes east of UTC (`offsetMinutes`). */
+  before: number;
+  after: number;
+  /** `after > before`: the clocks go forward and a stretch of wall time is skipped. */
+  forward: boolean;
+  /** The wall clock just before the change, minutes after the day's 00:00 (1440 at its end). */
+  from: number;
+  /** The wall clock just after it. */
+  to: number;
+}
+
+const clockChanges = new Map<string, ClockChange | null>();
+
+/**
+ * The change of `timeZone`'s offset on `day`, or `null` on a day without one: the offset at the
+ * day's first and last instant differ. A change at 00:00 sharp (Santiago's spring) is the day it
+ * begins; one that returns the clocks to the evening before (Santiago's autumn) is that evening's
+ * day. One change a day: a day with two (none in today's rules) reports the net one, if any.
+ */
+export function clockChangeOn(day: CivilDay, timeZone: string): ClockChange | null {
+  const key = `${timeZone}|${dayKey(day)}`;
+  const known = clockChanges.get(key);
+  if (known !== undefined) return known;
+  // The last millisecond before the day and before the next one.
+  let lo = startOfDay(day, timeZone) - 1;
+  let hi = startOfDay(addDays(day, 1), timeZone) - 1;
+  const before = offsetMinutes(lo, timeZone);
+  const after = offsetMinutes(hi, timeZone);
+  let out: ClockChange | null = null;
+  if (before !== after) {
+    // The first instant with the new offset, by halves: `lo` still reads `before`, `hi` not.
+    while (hi - lo > 1) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      if (offsetMinutes(mid, timeZone) === before) lo = mid;
+      else hi = mid;
+    }
+    const midnight = Date.UTC(day.y, day.m - 1, day.d);
+    const wall = (offset: number) => Math.round((hi + offset * MINUTE - midnight) / MINUTE);
+    out = { at: hi, before, after, forward: after > before, from: wall(before), to: wall(after) };
+  }
+  if (clockChanges.size > 2000) clockChanges.clear();
+  clockChanges.set(key, out);
+  return out;
+}
+
+/**
+ * The wall-clock stretch of a change, in minutes of its day: `[top, bottom)`, the skipped one
+ * going forward (02:00–03:00), the repeated one going back (02:00–03:00), clipped to the day.
+ */
+export function clockChangeSpan(change: ClockChange): { top: number; bottom: number } {
+  const [a, b] = change.forward ? [change.from, change.to] : [change.to, change.from];
+  return { top: Math.max(0, a), bottom: Math.min(24 * 60, b) };
+}
+
+/** `02:00`, `2:00 AM`: a wall time `minutes` after 00:00 (24:00 reads `00:00`), in the locale. */
+export function wallTimeText(minutes: number, intlLocale: string): string {
+  return zonedFormat(intlLocale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
+    Date.UTC(2000, 0, 1, 0, minutes),
+  );
+}
+
+// --- an event's own zone ----------------------------------------------------------------
+
+/**
+ * The event's own zone (`zone_field`) when it is worth naming: its clock reads otherwise than the
+ * display zone's at the event's start or end. `null` without one, and for the display zone itself
+ * or a zone that keeps the same time then (Ljubljana when the calendar shows Belgrade).
+ */
+export function ownZone(
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "zone">>,
+  timeZone: string,
+): string | null {
+  const zone = ev.zone;
+  if (!zone || zone === timeZone || !isValidZone(zone)) return null;
+  const same = (t: number) => offsetMinutes(t, zone) === offsetMinutes(t, timeZone);
+  return same(ev.start) && same(ev.end) ? null : zone;
+}
+
+/**
+ * A time-grid block's time: `15:00 – 16:00`, and with an own zone (`ownZone`) its start on that
+ * zone's clock and the zone's city: `15:00 – 16:00 (09:00 New York)`.
+ */
+export function eventTimeLabel(
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "zone">>,
+  intlLocale: string,
+  timeZone: string,
+): string {
+  const range = `${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`;
+  const zone = ownZone(ev, timeZone);
+  return zone ? `${range} (${formatTime(ev.start, intlLocale, zone)} ${zoneCity(zone)})` : range;
 }
 
 // --- writes -----------------------------------------------------------------------------
@@ -816,14 +975,37 @@ export function eventOffsets(
  * dated when it crosses midnight. Each end adds the zone's offset as its
  * column's `datetime_offset` says (by default only on a wall time the clocks
  * repeat: `Sun, 31 Oct, 02:30 UTC+2 – 02:30 UTC+1`).
+ *
+ * An event kept in a zone of its own (`ownZone`) adds its time on that zone's clock and the
+ * zone's city: `Mon, 29 Mar, 15:00 – 16:00 (09:00 – 10:00 New York)`, dated when that clock is on
+ * another day (`(Tue, 30 Mar, 00:45 – 01:45 Kathmandu)`).
  */
 export function eventWhenText(
-  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "days">>,
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "days" | "zone">>,
   intlLocale: string,
   timeZone: string,
   offsets: EventOffsets = {},
 ): string {
   if (ev.days) return daysText(ev.days, intlLocale);
+  const here = zonedWhenText(ev, intlLocale, timeZone, offsets);
+  const zone = ownZone(ev, timeZone);
+  if (!zone) return here;
+  const a = zonedParts(ev.start, zone);
+  const b = zonedParts(ev.end - 1, zone);
+  const own =
+    sameDay(a, b) && sameDay(a, dayOf(ev.start, timeZone))
+      ? `${formatTime(ev.start, intlLocale, zone)} – ${formatTime(ev.end, intlLocale, zone)}`
+      : zonedWhenText(ev, intlLocale, zone, {});
+  return `${here} (${own} ${zoneCity(zone)})`;
+}
+
+/** `eventWhenText` of a timed event in one zone, without an own zone. */
+function zonedWhenText(
+  ev: Pick<CalendarEvent, "start" | "end">,
+  intlLocale: string,
+  timeZone: string,
+  offsets: EventOffsets,
+): string {
   const a = zonedParts(ev.start, timeZone);
   const b = zonedParts(ev.end - 1, timeZone);
   const dateOf = (instant: number) =>

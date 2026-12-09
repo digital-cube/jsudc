@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- `calendar_options.zone_field` (TCKCHJM5X9): a field holding the IANA zone an event is kept in
+  (a series kept in New York's zone, a meeting a guest set in Kathmandu). Optional, any type;
+  `calendarOptionsProblems` refuses a field the schema does not have. The calendar renderers add
+  the event's own wall time and the zone's city to its label and detail.
+
 - `calendar_options.series_field` (TCK3JWFQ96): a field naming the series a row is an occurrence
   of; a non-empty value draws a repeat mark on the event. Optional, any type;
   `calendarOptionsProblems` refuses a field the schema does not have. jsudc knows no RRULE: the

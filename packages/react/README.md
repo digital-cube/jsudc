@@ -266,6 +266,17 @@ block, its all-day bar, its month chip and its agenda row (React Native: the
 block, the all-day bar and the agenda row). A cancelled occurrence is a
 `style_field` value, `cancelled`.
 
+**Zones.** The calendar draws every event in the display zone. On the day
+that zone changes its offset the time grid keeps its 24 equal hour rows and
+marks the change: the day header shows an arrow and the new offset (`UTC+2`,
+the change in words in its tooltip), the hour the clocks skip is hatched and
+labelled as not existing, the hour they repeat is labelled with both offsets
+and its events are set side by side. `calendar_options.zone_field` names a
+field holding the IANA zone an event is kept in; when that zone's clock reads
+otherwise than the display zone's, the block and the detail add the event's
+own wall time and the zone's city, `15:00 – 16:00 (9:00 New York)`. The event
+is still drawn, moved and written in the display zone.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a

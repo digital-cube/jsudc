@@ -14,6 +14,12 @@
 // the end handle (`segmentOf`). A tap on empty time opens the
 // new-event sheet; a tap on an event its detail.
 //
+// The day the display zone changes its offset keeps its 24 equal hour rows, as the web's: the day
+// header carries a mark with the new offset, the wall time the clocks skip is hatched and
+// labelled as not existing, the one they repeat is labelled with both offsets, and the events in
+// it are set side by side by where they are drawn (`layoutDayLanes`). An event kept in a zone of
+// its own (`zone_field`) adds its own wall time to its label (`eventTimeLabel`).
+//
 // The all-day row: bars over the days they cover (`allDayBars`; an all-day event with dates, from
 // `all_day_field`, by its dates in every zone). With `all_day_field` the row is there even
 // empty, and a tap on an empty day of it opens the new-event sheet for an all-day event of that
@@ -25,19 +31,24 @@ import {
   type CalendarEvent,
   type CalendarWindow,
   type CivilDay,
+  type ClockChange,
+  clockChangeOn,
+  clockChangeSpan,
   type DragKind,
   dayKey,
   eventsOnDay,
+  eventTimeLabel,
   formatDay,
-  formatTime,
   isAllDay,
   isoInZone,
-  layoutLanes,
+  layoutDayLanes,
   minuteOfDay,
+  offsetLabel,
   sameDay,
   segmentOf,
   startOfDay,
   verticalSpan,
+  wallTimeText,
   zonedFormat,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
@@ -245,8 +256,13 @@ export function TimeGrid(props: TimeGridProps) {
       Date.UTC(2000, 0, 1, h),
     );
   const [bizFrom, bizTo] = opts.business_hours;
-  const timeLabel = (ev: CalendarEvent) =>
-    `${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`;
+  const timeLabel = (ev: CalendarEvent) => eventTimeLabel(ev, intlLocale, timeZone);
+  const clockText = (change: ClockChange) =>
+    t("APP", change.forward ? "CAL_CLOCK_FORWARD" : "CAL_CLOCK_BACK", {
+      from: wallTimeText(change.from, intlLocale),
+      to: wallTimeText(change.to, intlLocale),
+      offset: offsetLabel(change.after),
+    });
 
   const onPane = (e: LayoutChangeEvent) => {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -266,6 +282,12 @@ export function TimeGrid(props: TimeGridProps) {
             {win.days.map((day) => {
               const isToday = sameDay(day, today);
               const weekday = formatDay(day, intlLocale, { weekday: "short" });
+              const change = clockChangeOn(day, timeZone);
+              const dayName = formatDay(day, intlLocale, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              });
               return (
                 <Pressable
                   key={dayKey(day)}
@@ -273,11 +295,7 @@ export function TimeGrid(props: TimeGridProps) {
                   // Whether it is today, as the web's `data-today`.
                   {...{ dataSet: { today: isToday ? "true" : "false" } }}
                   accessibilityRole="button"
-                  accessibilityLabel={formatDay(day, intlLocale, {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })}
+                  accessibilityLabel={change ? `${dayName}, ${clockText(change)}` : dayName}
                   onPress={() => props.onDay(day)}
                   style={({ pressed }) => [
                     styles.dayHeader,
@@ -306,6 +324,19 @@ export function TimeGrid(props: TimeGridProps) {
                       {day.d}
                     </Text>
                   </View>
+                  {change ? (
+                    <Text
+                      testID={`cal-clock-change:${dayKey(day)}`}
+                      {...{ dataSet: { direction: change.forward ? "forward" : "back" } }}
+                      numberOfLines={1}
+                      style={[
+                        styles.clockMark,
+                        { color: c.semWarning, backgroundColor: c.semWarningBg, fontFamily: sans },
+                      ]}
+                    >
+                      {`${change.forward ? "↑" : "↓"} ${offsetLabel(change.after)}`}
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -422,7 +453,9 @@ export function TimeGrid(props: TimeGridProps) {
                 ))}
                 {win.days.map((day, i) => {
                   const dayEvents = eventsOnDay(timed, day, timeZone);
-                  const lanes = layoutLanes(dayEvents);
+                  // From where they are drawn: on the night the clocks go back, an hour holds two.
+                  const lanes = layoutDayLanes(dayEvents, day, timeZone);
+                  const change = clockChangeOn(day, timeZone);
                   const from = startOfDay(day, timeZone);
                   const nowHere =
                     opts.show_now_line &&
@@ -452,6 +485,14 @@ export function TimeGrid(props: TimeGridProps) {
                           { bottom: 0, height: (24 - bizTo) * hh, backgroundColor: c.muted },
                         ]}
                       />
+                      {change ? (
+                        <ClockChangeBand
+                          day={day}
+                          change={change}
+                          hourHeight={hh}
+                          width={colWidth}
+                        />
+                      ) : null}
                       <Pressable
                         testID={`cal-empty:${dayKey(day)}`}
                         accessibilityLabel={formatDay(day, intlLocale, {
@@ -516,6 +557,59 @@ export function TimeGrid(props: TimeGridProps) {
           </View>
         </ScrollView>
       </View>
+    </View>
+  );
+}
+
+/**
+ * The wall time a clock change touches, over its rows of a day column: going forward, hatched and
+ * labelled as not existing ("2:00–3:00 does not exist"); going back, tinted and labelled with
+ * both offsets ("2:00 UTC+2 / UTC+1"). Taps go through it to the empty time under it.
+ */
+function ClockChangeBand({
+  day,
+  change,
+  hourHeight,
+  width,
+}: {
+  day: CivilDay;
+  change: ClockChange;
+  hourHeight: number;
+  width: number;
+}) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const { t, intlLocale } = useI18n();
+  const span = clockChangeSpan(change);
+  const from = wallTimeText(span.top, intlLocale);
+  const to = wallTimeText(span.bottom, intlLocale);
+  const height = ((span.bottom - span.top) / 60) * hourHeight;
+  const text = change.forward
+    ? t("APP", "CAL_CLOCK_SKIPPED", { from, to })
+    : `${from} ${offsetLabel(change.before)} / ${offsetLabel(change.after)}`;
+  return (
+    <View
+      testID={`${change.forward ? "cal-clock-skipped" : "cal-clock-repeated"}:${dayKey(day)}`}
+      pointerEvents="none"
+      accessibilityLabel={change.forward ? text : t("APP", "CAL_CLOCK_TWICE", { from, to })}
+      style={[
+        styles.clockBand,
+        {
+          top: (span.top / 60) * hourHeight,
+          height,
+          borderColor: c.semWarning,
+          backgroundColor: change.forward ? "transparent" : c.semWarningBg,
+        },
+      ]}
+    >
+      {change.forward ? <Hatch color={c.semWarning} width={width} height={height} /> : null}
+      <Text
+        numberOfLines={2}
+        style={[styles.clockBandText, { color: c.semWarning, fontFamily: sans }]}
+      >
+        {text}
+      </Text>
     </View>
   );
 }
@@ -885,6 +979,31 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   hourLine: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  clockMark: {
+    fontSize: 9.5,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    paddingHorizontal: 5,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  clockBand: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    overflow: "hidden",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderStyle: "dashed",
+    opacity: 0.85,
+  },
+  clockBandText: {
+    fontSize: 9.5,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    paddingHorizontal: 4,
+    paddingTop: 2,
+  },
   column: {
     position: "absolute",
     top: 0,
