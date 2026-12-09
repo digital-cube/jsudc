@@ -1,34 +1,57 @@
 // The time grid (day, work week, week, two weeks) on a phone (spec 2026-11-30 §5.4): hour rows of
-// `hour_height_px` dp, the hours outside `business_hours` shaded, the now line, the all-day row,
-// events in overlap lanes (`layoutLanes`), opened at `scroll_to_hour`. One day fills the pane;
-// more show as many columns of at least 96 dp as fit and scroll sideways through the rest, the
-// day headers and the all-day row moving with them.
+// `hour_height_px` dp, the time outside the working windows shaded (the host's `workingWindows`,
+// else `business_hours`), the now line, the all-day row, events in overlap lanes (`layoutLanes`),
+// opened at `scroll_to_hour`. One day fills the pane; more show as many columns of at least
+// 96 dp as fit and scroll sideways through the rest, the day headers and the all-day row moving
+// with them.
 //
 // Moves. A long-press lifts an event (it is selected: its two handles show) and, without letting
 // go, moves it, across days too; a handle of the selected event resizes it. The grid then takes
 // the touch (the responder system, as the kanban's board: the scroll views stop under the finger)
 // and draws the event where `dragResult` puts it — snapped to `snap_minutes`, never shorter than
-// `min_event_minutes` — and the drop hands that to the renderer. A tap on empty time opens the
+// `min_event_minutes` — and the drop hands that to the renderer. An event across midnight (shorter
+// than a day) is a segment in each column it touches, clipped at 00:00 / 24:00 (`eventsOnDay`,
+// `verticalSpan`); any segment lifts the whole event, the first has the start handle, the last
+// the end handle (`segmentOf`). A tap on empty time opens the
 // new-event sheet; a tap on an event its detail.
+//
+// The day the display zone changes its offset keeps its 24 equal hour rows, as the web's: the day
+// header carries a mark with the new offset, the wall time the clocks skip is hatched and
+// labelled as not existing, the one they repeat is labelled with both offsets, and the events in
+// it are set side by side by where they are drawn (`layoutDayLanes`). An event kept in a zone of
+// its own (`zone_field`) adds its own wall time to its label (`eventTimeLabel`).
+//
+// The all-day row: bars over the days they cover (`allDayBars`; an all-day event with dates, from
+// `all_day_field`, by its dates in every zone). With `all_day_field` the row is there even
+// empty, and a tap on an empty day of it opens the new-event sheet for an all-day event of that
+// day. An all-day event moves through its detail's "Move…" (`MoveDaysSheet`), a day at a time.
 import type { CalendarOptions } from "@jsudc/core";
 import {
   addDays,
+  allDayBars,
   type CalendarEvent,
+  type CalendarHostOptions,
   type CalendarWindow,
   type CivilDay,
+  type ClockChange,
+  clockChangeOn,
+  clockChangeSpan,
   type DragKind,
   dayKey,
-  dayOf,
   eventsOnDay,
+  eventTimeLabel,
   formatDay,
-  formatTime,
   isAllDay,
   isoInZone,
-  layoutLanes,
+  layoutDayLanes,
   minuteOfDay,
+  offsetLabel,
   sameDay,
+  segmentOf,
+  shadedMinutes,
   startOfDay,
   verticalSpan,
+  wallTimeText,
   zonedFormat,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
@@ -47,6 +70,7 @@ import {
 } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import { Hatch, lookBorder, lookTint, lookTitle, SeriesMark, seriesLabel } from "./look.js";
 import {
   blockFrame,
   type DragStart,
@@ -81,11 +105,17 @@ export interface TimeGridProps {
   now: number;
   readOnly: boolean;
   creatable: boolean;
-  onMove: (ev: CalendarEvent, start: number, end: number) => void;
+  /** A block dropped: `kind` is `move` for its body, `resize` for a handle. */
+  onMove: (ev: CalendarEvent, start: number, end: number, kind: "move" | "resize") => void;
   onOpen: (ev: CalendarEvent) => void;
   onCreate: (day: CivilDay, minutes: number) => void;
   onDay: (day: CivilDay) => void;
   onStep: (dir: 1 | -1) => void;
+  /** A tap on an empty day of the all-day row adds an all-day event (`all_day_field`). */
+  allDayCreatable?: boolean;
+  onCreateAllDay?: (day: CivilDay) => void;
+  /** The host's `calendar` prop: `workingWindows` decides the shading per day. */
+  host?: CalendarHostOptions | undefined;
 }
 
 /**
@@ -154,13 +184,14 @@ export function TimeGrid(props: TimeGridProps) {
   const live = useRef(props);
   live.current = props;
 
-  const lift = (ev: CalendarEvent, kind: DragKind, e: GestureResponderEvent) => {
-    if (readOnly) return;
-    const col = win.days.findIndex((d) => sameDay(d, dayOf(ev.start, timeZone)));
+  /** `col`: the column of the segment pressed, which a move's day shift is counted from. */
+  const lift = (ev: CalendarEvent, kind: DragKind, col: number, e: GestureResponderEvent) => {
+    // The collection, or this row (`editable_field`, a busy block), does not move.
+    if (readOnly || !ev.editable) return;
     const d: Drag = {
       id: ev.id,
       kind,
-      col: Math.max(0, col),
+      col,
       x0: e.nativeEvent.pageX,
       y0: e.nativeEvent.pageY,
     };
@@ -207,7 +238,9 @@ export function TimeGrid(props: TimeGridProps) {
     endDrag();
     if (!d || !p || !was) return;
     const ev = live.current.events.find((x) => x.id === d.id);
-    if (ev && (p.start !== ev.start || p.end !== ev.end)) live.current.onMove(ev, p.start, p.end);
+    if (ev && (p.start !== ev.start || p.end !== ev.end)) {
+      live.current.onMove(ev, p.start, p.end, d.kind === "move" ? "move" : "resize");
+    }
   };
 
   /** The finger left the pressed event or handle before the grid took the touch: no drag. */
@@ -227,9 +260,13 @@ export function TimeGrid(props: TimeGridProps) {
     zonedFormat(intlLocale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
       Date.UTC(2000, 0, 1, h),
     );
-  const [bizFrom, bizTo] = opts.business_hours;
-  const timeLabel = (ev: CalendarEvent) =>
-    `${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`;
+  const timeLabel = (ev: CalendarEvent) => eventTimeLabel(ev, intlLocale, timeZone);
+  const clockText = (change: ClockChange) =>
+    t("APP", change.forward ? "CAL_CLOCK_FORWARD" : "CAL_CLOCK_BACK", {
+      from: wallTimeText(change.from, intlLocale),
+      to: wallTimeText(change.to, intlLocale),
+      offset: offsetLabel(change.after),
+    });
 
   const onPane = (e: LayoutChangeEvent) => {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -249,16 +286,20 @@ export function TimeGrid(props: TimeGridProps) {
             {win.days.map((day) => {
               const isToday = sameDay(day, today);
               const weekday = formatDay(day, intlLocale, { weekday: "short" });
+              const change = clockChangeOn(day, timeZone);
+              const dayName = formatDay(day, intlLocale, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              });
               return (
                 <Pressable
                   key={dayKey(day)}
                   testID={`cal-day-header:${dayKey(day)}`}
+                  // Whether it is today, as the web's `data-today`.
+                  {...{ dataSet: { today: isToday ? "true" : "false" } }}
                   accessibilityRole="button"
-                  accessibilityLabel={formatDay(day, intlLocale, {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })}
+                  accessibilityLabel={change ? `${dayName}, ${clockText(change)}` : dayName}
                   onPress={() => props.onDay(day)}
                   style={({ pressed }) => [
                     styles.dayHeader,
@@ -287,6 +328,19 @@ export function TimeGrid(props: TimeGridProps) {
                       {day.d}
                     </Text>
                   </View>
+                  {change ? (
+                    <Text
+                      testID={`cal-clock-change:${dayKey(day)}`}
+                      {...{ dataSet: { direction: change.forward ? "forward" : "back" } }}
+                      numberOfLines={1}
+                      style={[
+                        styles.clockMark,
+                        { color: c.semWarning, backgroundColor: c.semWarningBg, fontFamily: sans },
+                      ]}
+                    >
+                      {`${change.forward ? "↑" : "↓"} ${offsetLabel(change.after)}`}
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -294,7 +348,7 @@ export function TimeGrid(props: TimeGridProps) {
         </View>
       </View>
 
-      {allDay.length > 0 ? (
+      {allDay.length > 0 || (props.allDayCreatable && !readOnly) ? (
         <AllDayRow
           win={win}
           events={allDay}
@@ -304,6 +358,7 @@ export function TimeGrid(props: TimeGridProps) {
           shift={shift}
           label={t("APP", "CAL_ALL_DAY")}
           onOpen={props.onOpen}
+          onCreate={props.allDayCreatable && !readOnly ? props.onCreateAllDay : undefined}
         />
       ) : null}
 
@@ -402,7 +457,9 @@ export function TimeGrid(props: TimeGridProps) {
                 ))}
                 {win.days.map((day, i) => {
                   const dayEvents = eventsOnDay(timed, day, timeZone);
-                  const lanes = layoutLanes(dayEvents);
+                  // From where they are drawn: on the night the clocks go back, an hour holds two.
+                  const lanes = layoutDayLanes(dayEvents, day, timeZone);
+                  const change = clockChangeOn(day, timeZone);
                   const from = startOfDay(day, timeZone);
                   const nowHere =
                     opts.show_now_line &&
@@ -417,21 +474,32 @@ export function TimeGrid(props: TimeGridProps) {
                         { left: i * colWidth, width: colWidth, borderLeftColor: c.border },
                       ]}
                     >
-                      {/* Outside business hours: shaded. */}
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.shade,
-                          { top: 0, height: bizFrom * hh, backgroundColor: c.muted },
-                        ]}
-                      />
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.shade,
-                          { bottom: 0, height: (24 - bizTo) * hh, backgroundColor: c.muted },
-                        ]}
-                      />
+                      {/* Outside the working windows (the host's, else business hours): shaded. */}
+                      {shadedMinutes(props.host, day, timeZone, opts.business_hours).map(
+                        ([from, to]) => (
+                          <View
+                            key={from}
+                            testID={`cal-off-hours:${dayKey(day)}:${from}-${to}`}
+                            pointerEvents="none"
+                            style={[
+                              styles.shade,
+                              {
+                                top: (from / 60) * hh,
+                                height: ((to - from) / 60) * hh,
+                                backgroundColor: c.muted,
+                              },
+                            ]}
+                          />
+                        ),
+                      )}
+                      {change ? (
+                        <ClockChangeBand
+                          day={day}
+                          change={change}
+                          hourHeight={hh}
+                          width={colWidth}
+                        />
+                      ) : null}
                       <Pressable
                         testID={`cal-empty:${dayKey(day)}`}
                         accessibilityLabel={formatDay(day, intlLocale, {
@@ -444,6 +512,7 @@ export function TimeGrid(props: TimeGridProps) {
                       />
                       {dayEvents.map((ev) => {
                         const lane = lanes.get(ev.id) ?? { lane: 0, lanes: 1 };
+                        const segment = segmentOf(ev, day, timeZone);
                         return (
                           <EventBlock
                             key={ev.id}
@@ -454,18 +523,20 @@ export function TimeGrid(props: TimeGridProps) {
                             }}
                             timeLabel={timeLabel(ev)}
                             startIso={isoInZone(ev.start, timeZone)}
-                            readOnly={readOnly}
+                            readOnly={readOnly || !ev.editable}
+                            segment={segment}
                             selected={selected === ev.id}
                             dragging={drag?.id === ev.id && preview !== null}
-                            hint={readOnly ? undefined : kt("CAL_DRAG_HINT")}
+                            hint={readOnly || !ev.editable ? undefined : kt("CAL_DRAG_HINT")}
                             resizeLabels={[kt("CAL_RESIZE_START"), kt("CAL_RESIZE_END")]}
+                            repeats={t("APP", "CAL_SERIES")}
                             onPress={() => {
                               setSelected(null);
                               props.onOpen(ev);
                             }}
-                            onLongPress={(e) => lift(ev, "move", e)}
+                            onLongPress={(e) => lift(ev, "move", i, e)}
                             onPressOut={pressOut}
-                            onHandle={(kind, e) => lift(ev, kind, e)}
+                            onHandle={(kind, e) => lift(ev, kind, i, e)}
                             onHandleOut={pressOut}
                           />
                         );
@@ -497,16 +568,73 @@ export function TimeGrid(props: TimeGridProps) {
   );
 }
 
+/**
+ * The wall time a clock change touches, over its rows of a day column: going forward, hatched and
+ * labelled as not existing ("2:00–3:00 does not exist"); going back, tinted and labelled with
+ * both offsets ("2:00 UTC+2 / UTC+1"). Taps go through it to the empty time under it.
+ */
+function ClockChangeBand({
+  day,
+  change,
+  hourHeight,
+  width,
+}: {
+  day: CivilDay;
+  change: ClockChange;
+  hourHeight: number;
+  width: number;
+}) {
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const { t, intlLocale } = useI18n();
+  const span = clockChangeSpan(change);
+  const from = wallTimeText(span.top, intlLocale);
+  const to = wallTimeText(span.bottom, intlLocale);
+  const height = ((span.bottom - span.top) / 60) * hourHeight;
+  const text = change.forward
+    ? t("APP", "CAL_CLOCK_SKIPPED", { from, to })
+    : `${from} ${offsetLabel(change.before)} / ${offsetLabel(change.after)}`;
+  return (
+    <View
+      testID={`${change.forward ? "cal-clock-skipped" : "cal-clock-repeated"}:${dayKey(day)}`}
+      pointerEvents="none"
+      accessibilityLabel={change.forward ? text : t("APP", "CAL_CLOCK_TWICE", { from, to })}
+      style={[
+        styles.clockBand,
+        {
+          top: (span.top / 60) * hourHeight,
+          height,
+          borderColor: c.semWarning,
+          backgroundColor: change.forward ? "transparent" : c.semWarningBg,
+        },
+      ]}
+    >
+      {change.forward ? <Hatch color={c.semWarning} width={width} height={height} /> : null}
+      <Text
+        numberOfLines={2}
+        style={[styles.clockBandText, { color: c.semWarning, fontFamily: sans }]}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 interface EventBlockProps {
   ev: CalendarEvent;
   frame: { top: number; height: number; left: number; width: number };
   timeLabel: string;
   startIso: string;
   readOnly: boolean;
+  /** An event across midnight: it began on an earlier day / it goes on past this one. */
+  segment: { before: boolean; after: boolean };
   selected: boolean;
   dragging: boolean;
   hint: string | undefined;
   resizeLabels: [string, string];
+  /** The repeat mark's name (`APP.CAL_SERIES`), added to an occurrence's label. */
+  repeats: string;
   onPress: () => void;
   onLongPress: (e: GestureResponderEvent) => void;
   onPressOut: () => void;
@@ -514,17 +642,22 @@ interface EventBlockProps {
   onHandleOut: () => void;
 }
 
-/** One timed event: title and time; the selected one shows a handle at each end. */
+/**
+ * One timed event's segment: title and time; the selected one shows a handle at each end of the
+ * event (the start's on its first segment, the end's on its last).
+ */
 function EventBlock({
   ev,
   frame,
   timeLabel,
   startIso,
   readOnly,
+  segment,
   selected,
   dragging,
   hint,
   resizeLabels,
+  repeats,
   onPress,
   onLongPress,
   onPressOut,
@@ -536,7 +669,101 @@ function EventBlock({
   const sans = fontFamilyOf(theme, "sans");
   const color = ev.color ?? c.primary;
   const short = frame.height < 36;
-  const handles = selected && !readOnly;
+  const busy = ev.look === "busy";
+  const handles = selected && !readOnly && !busy;
+  const titleStyle = [
+    styles.eventTitle,
+    { color: c.foreground, fontFamily: sans },
+    lookTitle(ev.look),
+  ];
+  const text = short ? (
+    // One line: the title first, the time after it (it is the part a narrow column cuts).
+    <Text testID="cal-event-title" numberOfLines={1} style={titleStyle}>
+      {ev.title}{" "}
+      <Text
+        testID="cal-event-time"
+        style={[
+          styles.eventTime,
+          { color: c.mutedForeground, fontWeight: "400", textDecorationLine: "none" },
+        ]}
+      >
+        {timeLabel}
+      </Text>
+    </Text>
+  ) : (
+    <View>
+      <Text testID="cal-event-title" numberOfLines={2} style={titleStyle}>
+        {ev.title}
+      </Text>
+      <Text
+        testID="cal-event-time"
+        numberOfLines={1}
+        style={[styles.eventTime, { color: c.mutedForeground, fontFamily: sans }]}
+      >
+        {timeLabel}
+      </Text>
+    </View>
+  );
+  const fill = busy ? (
+    <Hatch color={color} width={frame.width} height={frame.height} />
+  ) : (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: color, opacity: lookTint(ev.look, TINT) },
+      ]}
+    />
+  );
+  const bodyStyle = [
+    styles.eventBody,
+    {
+      backgroundColor: c.surface,
+      borderLeftColor: color,
+      borderRadius: theme.radius,
+      ...(segment.before ? { borderTopLeftRadius: 0, borderTopRightRadius: 0 } : null),
+      ...(segment.after ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : null),
+      borderColor: selected ? color : c.surface,
+      elevation: dragging ? 6 : selected ? 3 : 0,
+      opacity: dragging ? 0.92 : 1,
+    },
+    lookBorder(ev.look, color),
+  ];
+  // An occurrence of a series: a repeat mark in the top corner, clear of the title.
+  const mark = <SeriesMark ev={ev} color={c.mutedForeground} size={10} style={styles.seriesMark} />;
+  // What a test reads, as the web's data attributes.
+  const dataSet = {
+    start: startIso,
+    color: ev.color ?? "",
+    look: ev.look,
+    series: ev.series ? "true" : "false",
+    continuesBefore: segment.before ? "true" : "false",
+    continuesAfter: segment.after ? "true" : "false",
+  };
+  if (busy) {
+    // A busy block is not a control: no detail to open, nothing to drag.
+    return (
+      <View
+        testID={`cal-event-frame:${ev.id}`}
+        style={[
+          styles.event,
+          { top: frame.top, height: frame.height, left: frame.left, width: frame.width },
+        ]}
+      >
+        <View
+          testID={`cal-event:${ev.id}`}
+          accessible
+          accessibilityLabel={seriesLabel(`${ev.title}, ${timeLabel}`, ev, repeats)}
+          {...{ dataSet }}
+          style={bodyStyle}
+        >
+          {fill}
+          {text}
+          {mark}
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       testID={`cal-event-frame:${ev.id}`}
@@ -554,95 +781,57 @@ function EventBlock({
       <Pressable
         testID={`cal-event:${ev.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${ev.title}, ${timeLabel}`}
+        accessibilityLabel={seriesLabel(`${ev.title}, ${timeLabel}`, ev, repeats)}
         {...(hint ? { accessibilityHint: hint } : {})}
         accessibilityState={{ selected }}
         delayLongPress={350}
         onPress={onPress}
         onLongPress={readOnly ? undefined : onLongPress}
         onPressOut={onPressOut}
-        // What a test reads, as the web's data attributes.
-        {...{ dataSet: { start: startIso, color: ev.color ?? "" } }}
-        style={[
-          styles.eventBody,
-          {
-            backgroundColor: c.surface,
-            borderLeftColor: color,
-            borderRadius: theme.radius,
-            borderColor: selected ? color : c.surface,
-            elevation: dragging ? 6 : selected ? 3 : 0,
-            opacity: dragging ? 0.92 : 1,
-          },
-        ]}
+        {...{ dataSet }}
+        style={bodyStyle}
       >
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: TINT }]}
-        />
-        {short ? (
-          // One line: the title first, the time after it (it is the part a narrow column cuts).
-          <Text
-            numberOfLines={1}
-            style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
-          >
-            {ev.title}{" "}
-            <Text
-              testID="cal-event-time"
-              style={[styles.eventTime, { color: c.mutedForeground, fontWeight: "400" }]}
-            >
-              {timeLabel}
-            </Text>
-          </Text>
-        ) : (
-          <View>
-            <Text
-              numberOfLines={2}
-              style={[styles.eventTitle, { color: c.foreground, fontFamily: sans }]}
-            >
-              {ev.title}
-            </Text>
-            <Text
-              testID="cal-event-time"
-              numberOfLines={1}
-              style={[styles.eventTime, { color: c.mutedForeground, fontFamily: sans }]}
-            >
-              {timeLabel}
-            </Text>
-          </View>
-        )}
+        {fill}
+        {text}
+        {mark}
       </Pressable>
       {handles
-        ? (["resize-start", "resize-end"] as const).map((kind, i) => (
-            <View
-              key={kind}
-              testID={`cal-${kind}`}
-              accessible
-              accessibilityRole="adjustable"
-              accessibilityLabel={resizeLabels[i]}
-              hitSlop={{ top: HANDLE_SLOP, bottom: HANDLE_SLOP, left: 4, right: 4 }}
-              onStartShouldSetResponder={() => true}
-              onResponderGrant={(e) => {
-                onHandle(kind, e);
-                return true;
-              }}
-              onResponderRelease={onHandleOut}
-              onResponderTerminationRequest={() => true}
-              style={[
-                styles.handle,
-                kind === "resize-start" ? { top: -HANDLE / 2 } : { bottom: -HANDLE / 2 },
-              ]}
-            >
+        ? (["resize-start", "resize-end"] as const).map((kind, i) =>
+            (kind === "resize-start" ? segment.before : segment.after) ? null : (
               <View
-                style={[styles.handleDot, { backgroundColor: c.surface, borderColor: color }]}
-              />
-            </View>
-          ))
+                key={kind}
+                testID={`cal-${kind}`}
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={resizeLabels[i]}
+                hitSlop={{ top: HANDLE_SLOP, bottom: HANDLE_SLOP, left: 4, right: 4 }}
+                onStartShouldSetResponder={() => true}
+                onResponderGrant={(e) => {
+                  onHandle(kind, e);
+                  return true;
+                }}
+                onResponderRelease={onHandleOut}
+                onResponderTerminationRequest={() => true}
+                style={[
+                  styles.handle,
+                  kind === "resize-start" ? { top: -HANDLE / 2 } : { bottom: -HANDLE / 2 },
+                ]}
+              >
+                <View
+                  style={[styles.handleDot, { backgroundColor: c.surface, borderColor: color }]}
+                />
+              </View>
+            ),
+          )
         : null}
     </View>
   );
 }
 
-/** Events a day or longer, as bars across the day columns they cover. */
+/**
+ * All-day events (a day or longer, or flagged all-day), as bars across the day columns they
+ * cover; with `onCreate`, a tap on an empty day adds an all-day event there.
+ */
 function AllDayRow({
   win,
   events,
@@ -652,6 +841,7 @@ function AllDayRow({
   shift,
   label,
   onOpen,
+  onCreate,
 }: {
   win: CalendarWindow;
   events: CalendarEvent[];
@@ -661,25 +851,16 @@ function AllDayRow({
   shift: ReturnType<typeof Animated.multiply>;
   label: string;
   onOpen: (ev: CalendarEvent) => void;
+  onCreate?: (day: CivilDay) => void;
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const n = win.days.length;
-  const colOf = (instant: number) => {
-    const i = win.days.findIndex((d) => instant < startOfDay(addDays(d, 1), timeZone));
-    return i < 0 ? n - 1 : i;
-  };
+  const { t, intlLocale } = useI18n();
+  const kt = useKitT();
   // Greedy rows: a bar takes the first row where it does not overlap.
-  const rows: number[][] = [];
-  const placed = events.map((ev) => {
-    const a = ev.start < win.from ? 0 : colOf(ev.start);
-    const b = ev.end > win.to ? n - 1 : colOf(ev.end - 1);
-    let r = rows.findIndex((cols) => cols.every((x) => x < a || x > b));
-    if (r < 0) r = rows.push([]) - 1;
-    for (let x = a; x <= b; x++) rows[r]?.push(x);
-    return { ev, a, b, r };
-  });
+  const placed = allDayBars(events, win, timeZone);
+  const rowCount = placed.reduce((m, p) => Math.max(m, p.r + 1), 0);
   const BAR = 22;
   return (
     <View
@@ -691,40 +872,87 @@ function AllDayRow({
       >
         {label}
       </Text>
-      <View style={[styles.clip, { height: rows.length * (BAR + 2) + 6 }]}>
-        <Animated.View style={{ width: total, transform: [{ translateX: shift }] }}>
+      <View style={[styles.clip, { height: Math.max(rowCount, onCreate ? 1 : 0) * (BAR + 2) + 6 }]}>
+        <Animated.View style={{ width: total, height: "100%", transform: [{ translateX: shift }] }}>
+          {onCreate
+            ? win.days.map((day, i) => (
+                <Pressable
+                  key={dayKey(day)}
+                  testID={`cal-all-day-cell:${dayKey(day)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${kt("CAL_NEW")}, ${formatDay(day, intlLocale, {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}`}
+                  onPress={() => onCreate(day)}
+                  style={[styles.allDayCell, { left: i * colWidth, width: colWidth }]}
+                />
+              ))
+            : null}
           {placed.map(({ ev, a, b, r }) => {
             const color = ev.color ?? c.primary;
-            return (
+            const width = (b - a + 1) * colWidth - 4;
+            const style = [
+              styles.allDayBar,
+              {
+                top: 3 + r * (BAR + 2),
+                left: a * colWidth + 2,
+                width,
+                height: BAR,
+                borderLeftColor: color,
+                backgroundColor: c.surface,
+                borderRadius: theme.radius * 0.75,
+              },
+              lookBorder(ev.look, color),
+            ];
+            const body = (
+              <>
+                {ev.look === "busy" ? (
+                  <Hatch color={color} width={width} height={BAR} />
+                ) : (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: color, opacity: lookTint(ev.look, 0.2) },
+                    ]}
+                  />
+                )}
+                <SeriesMark ev={ev} color={c.mutedForeground} size={10} />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.allDayText,
+                    { color: c.foreground, fontFamily: sans },
+                    lookTitle(ev.look),
+                  ]}
+                >
+                  {ev.title}
+                </Text>
+              </>
+            );
+            // A busy bar opens nothing.
+            return ev.look === "busy" ? (
+              <View
+                key={ev.id}
+                testID={`cal-all-day-event:${ev.id}`}
+                accessible
+                accessibilityLabel={seriesLabel(ev.title, ev, t("APP", "CAL_SERIES"))}
+                style={style}
+              >
+                {body}
+              </View>
+            ) : (
               <Pressable
                 key={ev.id}
                 testID={`cal-all-day-event:${ev.id}`}
                 accessibilityRole="button"
-                accessibilityLabel={ev.title}
+                accessibilityLabel={seriesLabel(ev.title, ev, t("APP", "CAL_SERIES"))}
                 onPress={() => onOpen(ev)}
-                style={[
-                  styles.allDayBar,
-                  {
-                    top: 3 + r * (BAR + 2),
-                    left: a * colWidth + 2,
-                    width: (b - a + 1) * colWidth - 4,
-                    height: BAR,
-                    borderLeftColor: color,
-                    backgroundColor: c.surface,
-                    borderRadius: theme.radius * 0.75,
-                  },
-                ]}
+                style={style}
               >
-                <View
-                  pointerEvents="none"
-                  style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.2 }]}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[styles.allDayText, { color: c.foreground, fontFamily: sans }]}
-                >
-                  {ev.title}
-                </Text>
+                {body}
               </Pressable>
             );
           })}
@@ -758,6 +986,31 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   hourLine: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  clockMark: {
+    fontSize: 9.5,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    paddingHorizontal: 5,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  clockBand: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    overflow: "hidden",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderStyle: "dashed",
+    opacity: 0.85,
+  },
+  clockBandText: {
+    fontSize: 9.5,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    paddingHorizontal: 4,
+    paddingTop: 2,
+  },
   column: {
     position: "absolute",
     top: 0,
@@ -775,6 +1028,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   eventTitle: { fontSize: 11.5, fontWeight: "600", flexShrink: 1 },
+  seriesMark: { position: "absolute", top: 3, right: 3 },
   eventTime: { fontSize: 10.5, fontVariant: ["tabular-nums"] },
   handle: {
     position: "absolute",
@@ -797,8 +1051,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderLeftWidth: 3,
     overflow: "hidden",
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     paddingHorizontal: 5,
   },
-  allDayText: { fontSize: 11, fontWeight: "500" },
+  allDayText: { fontSize: 11, fontWeight: "500", flexShrink: 1 },
+  allDayCell: { position: "absolute", top: 0, bottom: 0 },
 });

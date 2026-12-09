@@ -93,8 +93,58 @@ collections, so each one starts from a fresh view.
 | `Toaster`                                             | yes    | save, conflict, busy and schema-edit toasts (`useToast`); with your own kit, `kit.Toaster`                                                                                   |
 | `UdcUrlStateProvider` / `UdcReactRouterUrlState`      | no     | where search, filters, sort, paging and the tab live; without it `window.location` (see [URL state](#url-state))                                                             |
 | `UdcLinksProvider` / `collectionPath`                 | no     | where lookup links and `row_link`s go; without it `/c/<collection>` (see [Lookups and drill-down](#lookups-and-drill-down))                                                  |
-| `TimezoneProvider`                                    | no     | without it instants are shown in the browser's zone; with it the user's pick, kept in `localStorage` (`udc-tz`)                                                              |
+| `TimezoneProvider`                                    | no     | without it instants are shown in the browser's zone; with it the user's pick, kept in `localStorage` (`udc-tz`), or the host's `zone` (see [Host time zone](#host-time-zone)) |
+| `UdcClockProvider now={…}`                            | no     | without it "now" is the machine's (`Date.now()`); with it today, the now line, ages and overdue follow the host's clock (see [Host clock](#host-clock))                      |
 | `ThemeProvider`                                       | no     | `useTheme()` toggles the `dark` class on `<html>` and keeps the choice (`udc-theme`); any other way of setting that class works too                                          |
+
+### Host clock
+
+What a user sees as "now" reads the host's clock when there is one: the
+calendar's today and its now line, the "updated … ago" pill, the end of a
+chart's window, a kanban card's overdue and the timestamp of a new tree reply.
+Without a provider it is the machine's (`Date.now()`), as before.
+
+```tsx
+import { UdcClockProvider } from "@jsudc/react/headless";
+
+<UdcClockProvider now={() => clock.now().epochMilliseconds}>
+  <UdcDataView collection="appointments" />
+</UdcClockProvider>;
+```
+
+`UdcProvider now={…}` mounts the same provider. `now` returns epoch
+milliseconds and may be a new function every render: when the clock it reads
+has moved (its distance from the machine's clock changed, as when a developer
+clock panel jumps or a test steps a fixed clock), every view below reads it
+again at once, without a remount; a function that only follows the machine's
+clock changes nothing. A `now` that stays the same function while the clock
+behind it jumps is seen on the views' next tick (the calendar's is a minute).
+For a renderer of your own: `useUdcNow(everyMs)` is "now", read again every
+`everyMs` (default a minute, `0` never) and when the clock moves;
+`useUdcClock()` is the function to call in an event handler. Pure helpers keep
+their argument (`isOverdue(value, today)`): pass the clock's value.
+
+### Host time zone
+
+Where the display zone is a preference of the user's account rather than of
+this browser, the host owns it, as `UdcI18nProvider locale` owns the locale:
+
+```tsx
+<TimezoneProvider zone={preferences.zone} onPick={openHostZonePicker}>
+  {app}
+</TimezoneProvider>
+```
+
+With `zone`, `useTimezone().timeZone` is that zone (an old IANA name under
+today's, `Asia/Katmandu` → `Asia/Kathmandu`; an invalid one is the browser's),
+`followsBrowser` and `pickerOpen` are `false`, and nothing is read from or
+written to `udc-tz`. `setTimeZone` and `setPickerOpen` do nothing: a new `zone`
+is how the zone changes, and every instant on screen re-renders in it without a
+remount. The calendar header's zone chip calls `onPick`; without `onPick` a
+host-owned zone is plain text, not a button. `useTimezone().controlled` and
+`.onPick` tell a renderer of your own the same. Without `zone` everything is as
+before: the user's pick, stored under `udc-tz`, and the chip opens jsudc's
+picker (or calls `onPick` when there is one).
 
 ## Renderers
 
@@ -169,6 +219,85 @@ the table honours them even in a view parsed by an older core.
 `layoutColumnWidths`, `hiddenAtWidth` and `usePaneWidth`
 (`@jsudc/react/table`) are the pieces, for a renderer of your own.
 
+### The calendar's host: `beforeChange` and series
+
+`calendar_options` in `view.yaml` says everything declarative about a
+calendar. What a YAML file cannot say, code, the host hands the data view's
+`calendar` prop (`CalendarHostOptions`, from `@jsudc/react` and
+`@jsudc/react/headless`; the same prop on React Native's `UdcDataView`):
+
+```tsx
+<UdcDataView
+  collection="events"
+  calendar={{
+    beforeChange: async ({ row, kind, patch }) => {
+      if (!row.series_id) return patch ?? {}; // not a series: as it is
+      const scope = await askThisFollowingAll(); // the host's own dialog
+      if (!scope) return false; // cancelled: the event snaps back
+      if (scope === "all") {
+        await api.updateSeries(row.series_id, patch);
+        return "handled"; // written by the host: the window is listed again
+      }
+      return { ...patch, scope }; // sent in place of the calendar's patch
+    },
+  }}
+/>
+```
+
+- `beforeChange({ row, kind, patch })` is asked before a write: `kind` is
+  `"move"` (a drag of the body, a month drop, "Move…" keeping the length),
+  `"resize"` (an edge, or "Move…" changing the length), `"edit"` (a field of
+  the detail) or `"delete"`; `patch` is the fields the calendar would send
+  (`null` for `delete`). Creating an event is not asked about.
+- It answers (or resolves to) a **patch**, sent in place of the calendar's
+  with the row's id and `expected_version` (for `delete`, any object means
+  "go on and delete"); **`false`**, nothing is sent and the event snaps back;
+  or **`"handled"`**, nothing is sent and the window's `list` is asked
+  again. A rejection is shown as a failed move (or a failed delete).
+- While it is pending a dragged event stays where it was dropped. The prop
+  is read anew on each call, so an inline object needs no `useMemo`.
+
+**Series.** jsudc knows no RRULE: the host's server expands a series in the
+window it is asked for, one row per occurrence, each with an id of its own
+(the series id and the original start, say), which jsudc sends back with a
+patch for the server to map. `calendar_options.series_field` names the field
+that holds the series; a row with a value there gets a repeat mark on its
+block, its all-day bar, its month chip and its agenda row (React Native: the
+block, the all-day bar and the agenda row). A cancelled occurrence is a
+`style_field` value, `cancelled`.
+
+**Zones.** The calendar draws every event in the display zone. On the day
+that zone changes its offset the time grid keeps its 24 equal hour rows and
+marks the change: the day header shows an arrow and the new offset (`UTC+2`,
+the change in words in its tooltip), the hour the clocks skip is hatched and
+labelled as not existing, the hour they repeat is labelled with both offsets
+and its events are set side by side. `calendar_options.zone_field` names a
+field holding the IANA zone an event is kept in; when that zone's clock reads
+otherwise than the display zone's, the block and the detail add the event's
+own wall time and the zone's city, `15:00 – 16:00 (9:00 New York)`. The event
+is still drawn, moved and written in the display zone.
+
+**Working windows.** `business_hours` (whole hours, the same every day) is
+what the time grid shades by default. A host that knows a person's hours per
+weekday, with exceptions by date, kept in that person's zone, hands them as
+`workingWindows` in the same prop: for each day column it is asked for
+`[from, to)` ranges in minutes of the **display zone's** wall clock, and
+everything outside them is shaded.
+
+```tsx
+calendar={{
+  // A colleague's Mon–Thu 09:00–13:00 and 14:00–17:00, already in `timeZone`.
+  workingWindows: (day, timeZone) => hoursOf(colleague, day, timeZone),
+}}
+```
+
+The host does the zone conversion; jsudc clamps the ranges to 0–1440, sorts
+and merges them, ignores one with `from >= to`, and shades the whole day for
+an empty array. It is called while drawing, so keep it cheap. The grid still
+opens at `scroll_to_hour`, else at the first `business_hours` hour.
+`normalizeWindows`, `outsideWindows` and `shadedMinutes` (headless) are the
+arithmetic, for a renderer of your own.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -202,6 +331,7 @@ when this table drifts).
 | `onActiveRowChange(row \| null)`     | function (optional)                        | report the active row moving (keys, a click on another row); set whenever activation is on                                        |
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
+| `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
 | `virtualize`                         | `TableVirtualizeProp` (optional)           | the table's long-list windowing ([Long lists](#long-lists)); passed only when the host set `UdcDataView virtualize`               |
 
 The three activation props are absent unless the host turned activation on;
@@ -275,7 +405,8 @@ URL state.
   calendar window model, the card, map and tree models (`planTreeDrop`,
   `TreeDropPlan`: the tree's names, prefixed), `useTreeExpand`;
 - `applyTransforms`, `displayText`, `renderKind` and the cell formatters;
-  the zone helpers and `useTimezone`;
+  the zone helpers and `useTimezone`; the host's clock (`UdcClockProvider`,
+  `useUdcNow`, `useUdcClock`, see [Host clock](#host-clock));
 - `useRowActivation` (the active row and the keys, see
   [Row activation and keyboard](#row-activation-and-keyboard)), `useRowSelection`
   and what runs a bulk action (`planBulkAction`, `bulkActionEligible`, see
@@ -388,7 +519,7 @@ again on `popstate`. That is all a plain React page needs. Where there is no
 `window.location` (React Native, a server render) the default is an in-memory
 query string instead (`defaultUrlStateAdapter`).
 
-**On react-router** (^7), mount the adapter from the subpath inside your
+**On react-router** (^7 or ^8), mount the adapter from the subpath inside your
 router, around the views. It is the only module of the package that imports
 react-router, and react-router is an optional peer for it:
 
@@ -545,6 +676,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
+| `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

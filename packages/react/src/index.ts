@@ -49,6 +49,14 @@ export {
   setUdcCanHover,
   useCanHover,
 } from "./actions/useCanHover.js";
+// The calendar's host channel, `UdcDataView calendar` (also in `@jsudc/react/headless`).
+export type {
+  CalendarChange,
+  CalendarChangeAnswer,
+  CalendarChangeKind,
+  CalendarHostOptions,
+  MinuteRange,
+} from "./calendar/host.js";
 // Custom cells: components a column's `render` names, registered like the renderers.
 export {
   type CellComponent,
@@ -219,10 +227,12 @@ export {
   type TableVirtualizeProp,
   virtualizationApplies,
 } from "./table/useRowWindow.js";
+export { UdcClockProvider, type UdcNow, useUdcClock, useUdcNow } from "./time/clock.js";
 export {
   BROWSER_TZ,
   COMMON_ZONES,
   TimezoneProvider,
+  type TimezoneProviderProps,
   type TimezoneState,
   TZ_STORAGE_KEY,
   useTimezone,

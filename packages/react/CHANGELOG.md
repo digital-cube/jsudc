@@ -7,6 +7,211 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Read first: two changes in behaviour
+
+- **The calendar's `list` filter is an overlap, not `between` on the start** (TCKY7TU6NT). Where a
+  host's server saw `start_field between [window start, window end]`, it now sees
+  `and(start_field lte <window end>, or(end_field gte <window start>, start_field gte <window
+  start>))`, so an event begun before the window and still running is listed (yesterday's
+  23:00–01:30 in today's day view, a three-day event begun last week in this week). Every
+  `@jsudc/server` source applies it as it is; a server that reads the filter by hand (a proxy, an
+  API mapping `between` to its own query parameters) must answer `and` / `or` / `lte` / `gte` on
+  `start_field` and `end_field`, or the calendar stays empty or lists too little. With
+  `all_day_field` (TCKFCUF6WK) the filter gains an `or` on the two dates, with `group_field`
+  (TCK2EEYK7J) an `in` / `not_in` on the group.
+- **A timed event across midnight is no longer in the all-day row** (TCKY7TU6NT). Only an event
+  24 hours or longer is all-day (with `all_day_field`, only a row whose flag is `true`); 23:00–01:30
+  is drawn in the time grid as a segment in each day column it touches. `isAllDay` is the length
+  alone, `eventsOnDay` returns the events that overlap the day: a host that called it for a
+  month list switches to `eventsStartingOn`.
+
+### Added
+
+- Working windows per day from the host (TCKXF2PC3J). `CalendarHostOptions.workingWindows(day,
+  timeZone)` returns `[from, to)` ranges in minutes of the display zone's wall clock for one day
+  column of the time grid; everything outside them is shaded (`cal-off-hours`, `data-from` /
+  `data-to`), in place of `business_hours`. Ranges are clamped to 0–1440, sorted and merged, one
+  with `from >= to` is ignored, an empty array shades the whole day. The host converts the
+  owner's hours into the display zone. The grid still opens at `scroll_to_hour`, else at
+  `business_hours`. Headless: `normalizeWindows`, `outsideWindows`, `shadedMinutes` and the type
+  `MinuteRange` (also from the root). Without the key the shading is `business_hours`, as before.
+
+- The calendar across zones (TCKCHJM5X9). The day the display zone changes its offset keeps its
+  24 equal hour rows (drag, resize and the now line count on them), and is marked: its day
+  header carries an arrow and the new offset (`cal-clock-change`, `data-direction`
+  `forward` / `back`; "Clocks go forward 2:00 → 3:00, now UTC+2" as its tooltip and for a screen
+  reader); the wall time the clocks skip is hatched and labelled "2:00–3:00 does not exist"
+  (`cal-clock-skipped`); the one they repeat is labelled with both offsets, "2:00 UTC+2 / UTC+1"
+  (`cal-clock-repeated`, "happens twice" in its tooltip). The lanes of a day column are laid out
+  from where the events are drawn, so two events an hour apart on the repeated hour sit side by
+  side. With `calendar_options.zone_field`, an event kept in a zone whose clock reads otherwise
+  than the display zone's adds its own wall time and the zone's city: `15:00 – 16:00 (9:00 New
+  York)` in the block (and its label), `Mon 29 Mar, 15:00 – 16:00 (9:00 – 10:00 New York)` in
+  the detail, dated when that clock is on another day; an empty or unknown zone, or one keeping
+  the display zone's time, adds nothing. Headless: `clockChangeOn`, `clockChangeSpan`,
+  `ClockChange`, `wallTimeText`, `layoutDayLanes`, `eventZoneOf`, `ownZone`, `eventTimeLabel` and
+  `CalendarEvent.zone`; `eventWhenText` adds the own zone. New i18n keys `APP.CAL_CLOCK_FORWARD`,
+  `CAL_CLOCK_BACK`, `CAL_CLOCK_SKIPPED`, `CAL_CLOCK_TWICE`, in every locale.
+
+- The calendar's host channel and series (TCK3JWFQ96). `UdcDataView` takes a `calendar` prop
+  (`CalendarHostOptions`, functions only), handed to the renderer as `RendererProps.calendar`
+  (optional, so a host renderer keeps compiling). Its `beforeChange({ row, kind, patch })` is
+  asked before a move, a resize, an edit in the detail or a Delete writes (`kind` `move`,
+  `resize`, `edit`, `delete`; `patch` `null` for a delete; creating is not asked about) and
+  answers a patch (sent in place of the calendar's, with the row's id and version; for a delete
+  any object goes on), `false` (nothing sent, the event snaps back) or `"handled"` (nothing sent,
+  the window is listed again); a rejection is a failed move. While it is pending a dragged event
+  stays where it was dropped; the prop is read anew on each call. With `series_field` an
+  occurrence of a series gets a repeat mark (`cal-series`, "Repeats", `data-series`) on its
+  block, all-day bar, month chip and agenda row, and ", Repeats" in its block's label.
+  Headless: `CalendarHostOptions`, `CalendarChange`, `CalendarChangeKind`, `CalendarChangeAnswer`,
+  `CalendarChangeOutcome`, `askBeforeChange`, `useCalendarHost`, `moveKind`, `moveDaysKind`,
+  `isSeriesRow` and `CalendarEvent.series`; the four types also from the root. New i18n key
+  `CAL_SERIES` in every locale. Without the prop and the key nothing changes.
+
+- All-day events as dates (TCKFCUF6WK). With `all_day_field`, `start_date_field` and
+  `end_date_field`, a row whose flag is `true` is an all-day event over its two dates in every
+  display zone: a 1 May holiday is on 1 May at UTC+14 and in Los Angeles, and an all-day
+  28 March 2027 is all-day on Belgrade's 23-hour Sunday. Its timestamps are not read. The flag
+  alone decides the all-day row: a timed row of any length stays in the time grid, a segment per
+  day. The window lists, next to the timed overlap, the flagged rows whose dates overlap its days
+  (one `or`), so a three-day event begun before the window is listed and drawn from its first
+  day. An all-day bar drags sideways and resizes by its ends a day at a time, writing the two
+  dates and no timestamp; a click on an empty day of the all-day row (shown even empty) adds an
+  all-day row of that day. In the month an all-day event is a chip at the top of every cell it
+  covers, and a drag moves it by days; the agenda lists it as "All day" on each of its days; the
+  detail names its dates. Headless: `CalendarEvent.allDay` and `days` (`EventDays`, two
+  `CivilDay`s), `toEvents(rows, opts, labels, timeZone)`, `civilDayOf`, `daysSpan`, `withDays`,
+  `monthCellEvents`, `coversDay`, `allDayBars` (`AllDayBar`), `allDayPatch`, `dragDays`,
+  `sameDays`, `canCreateAllDay`, `daysText`, and `newEventRow({ allDay })`. Without the three keys
+  nothing changes: an event 24 hours or longer is all-day, as before.
+
+- The calendar's `agenda` preset (TCKFW2NY2Q): the `agenda_days` from the anchor as a list, a
+  day per section with its events, all-day ones first ("All day") and then the timed ones by
+  start; a day without events is left out, and an empty window shows "Nothing in this period"
+  (`CAL_AGENDA_EMPTY`). An event across several days is listed on each. A row opens the detail
+  popover as a block does (a busy row opens nothing); nothing is dragged and nothing is created
+  in an agenda. Previous / next move the window by `agenda_days`; the preset is kept in the URL
+  (`?preset=agenda`) like the others. Headless: `agendaDays(events, days, timeZone)`, the type
+  `AgendaDay`, `WindowOptions`, `AGENDA_DAYS_DEFAULT`; `presetDays` and `computeWindow` read
+  `agenda_days` (optional in their options type), and `stepAnchor` takes the options as an
+  optional fourth argument (without it an agenda steps 14 days). New i18n keys
+  `CAL_PRESET_AGENDA` and `CAL_AGENDA_EMPTY` in every locale.
+
+- The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` a strip under the
+  toolbar lists one toggle per value, an enum's value or a lookup target's `label_field`, with a
+  swatch (`color_map`'s when the group is the `color_field`, else the colour of the value's first
+  event, kept while it is hidden). A hidden value is in the view's URL state (`?hide=`, once per
+  value), so a reload keeps it, and is not asked from the server: the window's `list` gains `in`
+  on the field with the values still shown (`not_in` the hidden ones for a lookup with more
+  targets than one page of options). With every value hidden nothing is asked. Headless:
+  `useCalendarGroups`, `useLegendEntries`, `groupCondition`, `withGroupCondition`,
+  `groupFieldDef`, `HIDE_PARAM`. New i18n keys `CAL_LEGEND`, `CAL_LEGEND_HIDE`,
+  `CAL_LEGEND_SHOW`, `CAL_LEGEND_ALL` in every locale.
+
+- The calendar draws a row's own look (TCKJ3WC5W9). `color_value_field`: the row's colour when
+  it is a CSS colour (`safeCssColor`), else the `color_map` entry, else the accent, so labels
+  and colleagues' calendars can be coloured at run time; `red; background:url(x)` is drawn in
+  the fallback. `style_field`: `tentative` is lighter with a dashed outline, `cancelled` fainter
+  and struck through, `busy` hatched with the translated "Busy" (`CAL_BUSY`, every locale) in
+  place of the title; a busy block, chip or all-day bar is not a button: it opens no detail and
+  never drags. jsudc renders a busy row's title nowhere, but that is not privacy: the host's
+  server must not send it. `editable_field`: `false` removes the drag, the resize handles, the
+  month chip's drag and the detail's editors and Delete for that row; a collection that cannot
+  `mutate` stays read-only for every row. Blocks and chips carry `data-look`. Headless:
+  `CalendarEvent` gains `look` and `editable`; `toEvents(rows, opts, labels?)` takes the busy
+  label; `eventLook(row, opts)` and `rowEditable(row, opts)` are new; `eventTint(color,
+  strength, look?)` and `titleLook(look)` draw a look. Without the three keys the calendar
+  draws exactly as before.
+
+- A display zone the host owns (TCK5NQ69C6): `TimezoneProvider zone={…} onPick={…}`, the way
+  `UdcI18nProvider locale` is controlled. With `zone`, `useTimezone().timeZone` is that zone (an
+  old IANA name under today's, an invalid one the browser's), `followsBrowser` is `false`,
+  nothing is read from or written to `udc-tz`, and `setTimeZone` / `setPickerOpen` do nothing; a
+  new `zone` re-renders without a remount. The calendar header's zone chip calls `onPick`, and
+  is plain text, not a button, for a host-owned zone without one. `TimezoneState` gains
+  `controlled` and `onPick`; `TimezoneProviderProps` is exported. Without `zone`, as before.
+
+- A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R). On the
+  night the clocks go back, `2027-10-31T00:30Z` and `2027-10-31T01:30Z` both read `02:30` in
+  `Europe/Belgrade`; they now read `31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`, while
+  `2027-10-30T08:00Z` stays `30 Oct 2027, 10:00`. A column's `datetime_offset` chooses:
+  `ambiguous` (the default: only a wall time that occurs twice in the display zone), `always`,
+  `never`. `formatDateTime(value, intlLocale, timeZone?, offset?)` takes the mode and
+  `displayText` passes the column's, so the table cell, the record and card detail and the
+  cards write it; a `date_format` transform still writes only what its pattern says. The
+  calendar's event detail adds it to each end by the `start_field` / `end_field` column's mode,
+  through the new headless `eventWhenText(ev, intlLocale, zone, offsets?)` and
+  `eventOffsets(opts, columns)`. Also new in `@jsudc/react/headless`: `wallTimeRepeats(instant,
+  zone)` (whether the clocks repeat that instant's wall time, decided from the offsets an hour
+  either side) and `offsetSuffix(instant, zone, mode)`. The offset is `offsetLabel`'s, as the
+  calendar's zone label writes it (`UTC+2`).
+
+- The host's clock (TCKHNYFX2M): `UdcClockProvider now={() => epochMs}`, and `UdcProvider
+  now={…}` which mounts it, exported from the root and `@jsudc/react/headless` with
+  `useUdcNow(everyMs)` and `useUdcClock()`. The calendar's today and now line, the freshness
+  pill's age, the end of a chart's window, a kanban card's overdue and a new tree reply's
+  timestamp read it instead of `Date.now()`. A new `now` whose clock moved is picked up at
+  once, without a remount; a new function on a clock that did not move is not a move (so
+  an inline `now` does not refetch a chart every render). Without a provider nothing
+  changes. The calendar's day headers carry `data-today` on today's.
+
+### Changed
+
+- `allZones()` and `browserZone()` answer today's IANA names (TCKTYUPM2M). ICU, so `Intl` in
+  Node 24, Chromium and Hermes, still answers 19 old names (`Asia/Katmandu`, `Asia/Calcutta`,
+  `Europe/Kiev`, `America/Godthab`, …): `allZones()` lists `Asia/Kathmandu`, `Asia/Kolkata`,
+  `Europe/Kyiv`, `America/Nuuk` instead, each once and sorted, on the `Intl.supportedValuesOf`
+  path and on the bundled `IANA_ZONES` path (Hermes), whose list now holds the current names; a
+  runtime browsing from Kyiv gets `browserZone() === "Europe/Kyiv"`. The table is
+  `ZONE_RENAMES`; a runtime that cannot format a new name keeps the old one. `isValidZone` still
+  accepts the old names, and a stored `udc-tz` with one keeps working: the provider reads it,
+  and `setTimeZone` stores it, under today's name.
+
+- The calendar lists every event that overlaps its window, and a timed event across midnight
+  stays in the time grid (TCKY7TU6NT). `windowFilter` no longer sends `between` on the start: it
+  asks for `start <= window end AND (end >= window start OR start >= window start)` with `and` /
+  `or` / `lte` / `gte`, so yesterday's 23:00–01:30 is in today's day view and a three-day event
+  begun last week is in this week; a row with an empty end is listed when its start is in the
+  window, as before. `windowFilter` now reads `end_field` too (its `opts` is
+  `Pick<CalendarOptions, "start_field" | "end_field">`). `isAllDay` is the length alone: 24 h or
+  longer goes to the all-day row, crossing midnight no longer does (its `timeZone` argument is
+  optional and unused). `eventsOnDay` returns the events that overlap the day, and
+  `verticalSpan` clips the top at 00:00 for a segment that began on an earlier day; the new
+  `segmentOf(ev, day, zone)` says whether a day's segment continues `before` / `after`. The time
+  grid draws such an event as a segment in each column it touches (`data-continues-before` /
+  `data-continues-after`, the cut corners square); dragging any segment moves the whole event and
+  keeps its length; resize-start is on the first segment only, resize-end on the last. The month
+  grid keeps a timed event on its start day through the new `eventsStartingOn` (what
+  `eventsOnDay` did until now — a host calling `eventsOnDay` for a month list switches to it).
+
+- The optional peer `react-router` accepts version 8: `^7 || ^8` (TCKM53WUD6). A host on
+  react-router 8 installs without a peer warning. `@jsudc/react/react-router` uses only
+  `useNavigate` and `useSearchParams`, which version 8 kept as they were; the package's
+  tests and typecheck pass against 7.18 and 8.5.
+
+### Fixed
+
+- The web's `datetime` editor reads and writes in the display zone (TCKYRE3WMJ). It opened at the
+  first 16 characters of the stored text (the UTC wall time of a `…Z` value) and read what was
+  typed in the browser's zone, so a browser in New York with Belgrade on display saved 09:00 as
+  `14:00Z` instead of `08:00Z`. Now the inline cell editor and the calendar's event detail open at
+  the instant's wall time in `useTimezone().timeZone` and resolve what is typed there: a wall time
+  the clocks skip lands past the gap (`02:30` on 28 Mar 2027 in Belgrade is `01:30Z`), one they
+  repeat is the first of the two (`02:30` on 31 Oct 2027 is `00:30Z`). `toEditorValue(v, kind,
+  timeZone?)` and `fromEditorValue(raw, kind, def, timeZone?)` take the zone (default the
+  browser's, now the same both ways); `CellEditor` takes an optional `timeZone` (default the
+  display zone); `wallInputValue` / `wallInputIso` are the conversions on their own. Text that is
+  not a date and time is a field error ("must be a date and time") instead of a thrown
+  `RangeError`. The chart's custom window was already zoned and is unchanged.
+
+- `verticalSpan` on the day the clocks go back: an event that starts before the change and ends
+  after it inside the repeated hour (02:30 → 03:00 UTC+2, which the new clock reads 02:00) was
+  drawn with no height; its end is now read on the old clock while that is inside the repeated
+  stretch (TCKCHJM5X9).
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its
@@ -1123,7 +1328,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-react/compare/v0.8.0...v0.8.1

@@ -49,6 +49,7 @@ import { type RowActivationProps, useRowActivation } from "../rows/useRowActivat
 import type { RowSelection } from "../rows/useRowSelection.js";
 import { ColumnHeaderMenu } from "../schema-editor/ColumnHeaderMenu.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
+import { useTimezone } from "../time/timezone.js";
 import { busyToast } from "../udc/busy.js";
 import type { UdcCollectionResult } from "../udc/hooks.js";
 import { useUdcMutate } from "../udc/hooks.js";
@@ -139,6 +140,7 @@ export function TableRenderer(props: TableRendererProps) {
   const { collection, describe, data, mode, sort } = props;
   const { view, schema, capabilities } = describe;
   const { t, locale, intlLocale } = useI18n();
+  const { timeZone } = useTimezone();
   const { toast } = useToast();
   const mutate = useUdcMutate(collection);
   const section = tableSection(collection);
@@ -368,7 +370,7 @@ export function TableRenderer(props: TableRendererProps) {
   ) => {
     const { config, def } = meta(col);
     const target = { rowId: row.__meta.id, colId: col.id };
-    const parsed = fromEditorValue(raw, editorKind(def), def);
+    const parsed = fromEditorValue(raw, editorKind(def), def, timeZone);
     if ("error" in parsed) {
       setEditError((e) => ({ message: capitalize(parsed.error), seq: (e?.seq ?? 0) + 1 }));
       return;
@@ -762,6 +764,7 @@ export function TableRenderer(props: TableRendererProps) {
               error={editError?.message ?? null}
               errorSeq={editError?.seq ?? 0}
               align={config.align}
+              timeZone={timeZone}
               onCommit={(raw, reason) => void commit(row, c, raw, reason)}
               onCancel={() => {
                 setEdit(null);

@@ -142,6 +142,9 @@ is a whole Expo app over the backend of the live example, every renderer in it.
 | `scheme` | `light`, `dark` or `system` (default) until the user picks one with `useUdcScheme().setScheme`, which is stored under the web's key `udc-theme`. |
 | `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
 | `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
+| `now` | The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`). Mounts headless's `UdcClockProvider`: the calendar's today and now line, the freshness pill, overdue cards, the date an empty picker opens on and a new reply's timestamp follow it. Default `Date.now()`. See the web README's "Host clock". |
+| `zone` | The display zone, owned by the host (a preference of the user's account): headless's `TimezoneProvider zone`. Nothing is read from or written to `udc-tz`, a new value re-renders without a remount, an invalid zone is the device's. Default: the user's pick under `udc-tz`, the device's zone until there is one. See the web README's "Host time zone". |
+| `onPick` | The host's zone picker, called when the calendar's zone label is pressed instead of opening the package's sheet. Without it a host-owned `zone` makes the label plain text. |
 | `fallback` | What shows while the storage hydrates. Default nothing. |
 
 What the provider wires on its own:
@@ -152,7 +155,8 @@ What the provider wires on its own:
 - **Touch.** `setUdcCanHover(false)`: a view's `hover` row actions show as the "⋮" button.
 - **Time zones.** `TimezoneProvider`, the choice stored under `udc-tz`: every date and time is
   drawn in the zone of `useTimezone()`; `setTimeZone(zone)`, or `setTimeZone(BROWSER_TZ)` for the
-  device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list them
+  device's. A host that keeps the zone itself passes `zone` (and `onPick`, its picker): then
+  `udc-tz` is neither read nor written and `setTimeZone` does nothing. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list them
   for a picker.
 - **Links.** `links` is the web's `UdcLinks` contract. Without it a lookup draws as plain text and
   a `row_link` does nothing: there is no `window.history` to fall back on. See
@@ -425,7 +429,10 @@ the day headers, a one-day grid and the month) step the window; the title is the
 the zone label opens a zone picker. Day is one column; the work week, the week and two weeks show
 as many day columns of at least 96 dp as fit and scroll sideways through the rest. The month has a
 dot per event (up to three, then the count) and the selected day's agenda under it; a second tap
-on a day opens it. Long-press an event to lift it and move it, across days too; the lifted event
+on a day opens it. The `agenda` preset lists the `agenda_days` from the anchor (14 by default), a
+header per day with its events in the month agenda's rows, all-day ones first, days without events
+left out ("Nothing in this period" when the window is empty); a row opens the detail sheet, and
+the arrows step by `agenda_days`. Long-press an event to lift it and move it, across days too; the lifted event
 stays selected with a handle at each end that resizes it; both snap to `snap_minutes`. A tap on an
 event opens its detail sheet (`detail.fields`, the editable ones editable; "Move…" with the
 platform's pickers and steps of `snap_minutes`, the path without a drag; Delete when
@@ -690,6 +697,25 @@ not apply).
 (Android 35) by the mobile example's Maestro suite, and the package's own component tests under
 `jest-expo`. Nothing in the package is Android-only, but iOS has not been run yet.
 
+The native peers take the versions Expo SDK 58 pins (its `bundledNativeModules.json`, what Expo
+Go carries and `npx expo install --check` holds a development build to) and the newer ones of the
+same major, so `npx expo install` of each leaves no unmet peer:
+
+| Peer | Range | Expo SDK 58.1 |
+|---|---|---|
+| `react-native-gesture-handler` | `>=3.3.0 <4` | `~3.3.0` |
+| `react-native-reanimated` | `>=4.7.1 <5` | `4.7.1` |
+| `@react-native-async-storage/async-storage` | `^2.2.0 \|\| ^3.1.1` | `2.2.0` |
+| `react-native-svg` | `>=15.16.0 <16` | `15.16.0` |
+| `@react-native-community/datetimepicker` | `>=9.2.1 <10` | `9.2.1` |
+| `@react-native-community/slider` | `>=5.2.1 <6` | `5.2.1` |
+
+The package's tests and the mobile example run on the SDK's versions, the low end of each range;
+`@react-native-community/netinfo`, `react-native-safe-area-context` and `@shopify/flash-list`
+already agreed with the SDK. AsyncStorage reads several keys with `getMany` in 3.x and with
+`multiGet` in 2.x; the preferences' storage uses whichever the installed one has, and so does a
+store of your own passed as an `AsyncKeyValueStore`.
+
 **Bare React Native** (without Expo modules) works with what Expo otherwise provides:
 
 - polyfills for `TextEncoder` / `TextDecoder` (with `fatal`), `btoa` / `atob` and a
@@ -823,15 +849,23 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: the loading bar and the all-rows cap notice (`AllRowsStatus`) | done (exported from the root for the renderers after it) |
 | Renderers | Calendar: `start_field`, `end_field`, `title_field` | done (`toEvents`; an end missing or before the start makes it an hour long) |
 | Renderers | Calendar: `available_presets`, `default_preset` | differs: a segmented control under the tabs (scrolls past four); `preset` and `date` in the view's URL state (`useCalendarUrl`) |
-| Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz` |
+| Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz`; with `UdcProvider zone` it calls `onPick`, or is plain text without one |
 | Renderers | Calendar: `workweek_days`, `week_starts_on` | done |
+| Renderers | Calendar: `agenda` preset, `agenda_days` | done |
 | Renderers | Calendar: time grid columns | differs: one day fills the pane; more days show as many columns of at least 96 dp as fit and scroll sideways through the rest, snapping to a column, the headers and the all-day row moving with them (the web fits every column) |
 | Renderers | Calendar: `hour_height_px` | done (read as dp) |
 | Renderers | Calendar: `business_hours` | done (shaded outside) |
+| Renderers | Calendar: `UdcDataView calendar` (`workingWindows`) | done: the minute ranges of each day column, shaded outside, as on the web |
 | Renderers | Calendar: `show_now_line` | done |
 | Renderers | Calendar: `scroll_to_hour` | done (the grid opens there, else at the first business hour) |
-| Renderers | Calendar: overlap lanes, the all-day row | done (`layoutLanes`; lanes 1 dp apart) |
+| Renderers | Calendar: overlap lanes, the all-day row | done (`layoutLanes`; lanes 1 dp apart; the all-day row holds events 24 h or longer, a shorter one across midnight is a segment in each day it touches, `segmentOf`) |
 | Renderers | Calendar: `color_field`, `color_map` | done (through `resolveToken`, so a token colours by the theme); the colours are also told as the calendar's accessible summary, "N events in K colours" |
+| Renderers | Calendar: `color_value_field`, `style_field`, `editable_field` | done: the row's own colour (only a CSS colour; else `color_map`, then the accent); `tentative` a dashed outline (one width all round, as iOS needs), `cancelled` struck through, `busy` diagonal stripes (views turned 45°, no gradient) with "Busy" for a title, no detail sheet, no long-press; a month dot is a dashed ring, faint or a ring, an agenda row a dashed bar, struck or hatched; `editable_field` `false` lifts nothing and its detail has no editors, Move… or Delete |
+| Renderers | Calendar: `group_field` (legend) | differs: the legend is a sheet from the toolbar's "Calendars" button, a switch per value (the web: a strip of toggles under the toolbar); the hidden values (`hide`) and the `list` condition are the web's |
+| Renderers | Calendar: `series_field` | done: a repeat mark in the block's top corner, before an all-day bar's title and an agenda row's title (the month's selected day and the `agenda` preset), ", Repeats" in the label (the web also marks the month chip, which a phone does not draw) |
+| Renderers | Calendar: clock changes | done: the day header's mark (an arrow and the new offset, the change in its accessibility label), the skipped hour hatched and labelled, the repeated one labelled with both offsets, lanes from the drawn span (`layoutDayLanes`) |
+| Renderers | Calendar: `zone_field` | done: the event's own wall time and the zone's city in its block, its label and the detail sheet (`eventTimeLabel`, `eventWhenText`) |
+| Renderers | Calendar: `UdcDataView calendar` (`beforeChange`) | done: asked before a drag, a handle, "Move…" (`resize` when the length changed), Save in the detail sheet (`edit`, through `useRecordEditor`'s `beforeSave`) and Delete; `"handled"` also closes the sheet, whose copy of the row is the old one |
 | Renderers | Calendar: `month_max_chips_per_day` | differs: a phone's month draws a dot per event in its colour, up to three, then the count (no chips and no "+N more" popover); the selected day's agenda lists every event under the grid |
 | Renderers | Calendar: month day | differs: a tap selects the day (its agenda); a second tap opens its day view (the web: the day number opens it) |
 | Renderers | Calendar: move and resize by drag | differs: a long-press lifts an event and moves it, across the window's days; the lifted event stays selected, with a handle at each end that resizes it (a mouse drag of the body or an edge on the web; no Escape); no scroll while a finger holds an event at the grid's edge. `dragResult`, the optimistic draw, the conflict toast and the snap back to the server's value are the web's. A month cell is not a drop target: "Move…" changes the day |

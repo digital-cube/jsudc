@@ -7,6 +7,126 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Read first: two changes in behaviour
+
+- **The calendar's `list` filter is an overlap, not `between` on the start** (TCKY7TU6NT). Where a
+  host's server saw `start_field between [window start, window end]`, it now sees
+  `and(start_field lte <window end>, or(end_field gte <window start>, start_field gte <window
+  start>))`, so an event begun before the window and still running is listed (yesterday's
+  23:00–01:30 in today's day view, a three-day event begun last week in this week). Every
+  `@jsudc/server` source applies it as it is; a server that reads the filter by hand (a proxy, an
+  API mapping `between` to its own query parameters) must answer `and` / `or` / `lte` / `gte` on
+  `start_field` and `end_field`, or the calendar stays empty or lists too little. With
+  `all_day_field` (TCKFCUF6WK) the filter gains an `or` on the two dates, with `group_field`
+  (TCK2EEYK7J) an `in` / `not_in` on the group.
+- **A timed event across midnight is no longer in the all-day row** (TCKY7TU6NT). Only an event
+  24 hours or longer is all-day (with `all_day_field`, only a row whose flag is `true`); 23:00–01:30
+  is a segment in each day column of the time grid it touches.
+
+### Added
+
+- Working windows per day from the host (TCKXF2PC3J), as on the web: `UdcDataView calendar`'s
+  `workingWindows(day, timeZone)` shades everything outside its minute ranges in each day column
+  of the time grid (`cal-off-hours:<day>:<from>-<to>`), in place of `business_hours`; the grid
+  still opens at `scroll_to_hour`, else at `business_hours`.
+
+- The calendar across zones (TCKCHJM5X9), as on the web: the day the display zone changes its
+  offset is marked in its header (`cal-clock-change:<day>`, an arrow and the new offset, the
+  change in words in the header's accessibility label), the wall time the clocks skip is hatched
+  and labelled "2:00 AM–3:00 AM does not exist" (`cal-clock-skipped:<day>`), the one they repeat
+  labelled with both offsets (`cal-clock-repeated:<day>`), and a day column's lanes come from
+  where the events are drawn (headless' `layoutDayLanes`), so two events an hour apart on the
+  repeated hour sit side by side. With `calendar_options.zone_field` an event kept in another
+  zone adds its own wall time and the zone's city to its block, its label and the detail sheet
+  (`eventTimeLabel`, `eventWhenText`).
+
+- The calendar's host channel and series (TCK3JWFQ96), as on the web: `UdcDataView calendar`
+  (`CalendarHostOptions` of `@jsudc/react/headless`) reaches the calendar, whose `beforeChange`
+  is asked before a drag or a handle (`move`, `resize`), "Move…" (`move`, or `resize` when the
+  length changed), Save in the detail sheet (`edit`) and Delete writes; a patch is sent in place
+  of the calendar's, `false` sends nothing (the event snaps back, the sheet drops its edits) and
+  `"handled"` sends nothing and lists the window again (closing the sheet). With `series_field`
+  an occurrence of a series has a repeat mark in its block's corner, its all-day bar and its
+  agenda row (the month's selected day included), and ", Repeats" in its label.
+  `useRecordEditor` takes an optional fourth argument, `RecordEditorOptions` (`beforeSave`),
+  exported from the root.
+
+- All-day events as dates (TCKFCUF6WK), over the web's model: with `all_day_field`,
+  `start_date_field` and `end_date_field` a flagged row is a bar over its dates in the time grid's
+  all-day row (laid out by headless' `allDayBars`) in every zone, a dot on every day it covers in
+  the month and "All day" in the day's agenda and the `agenda` preset; a timed row of any length
+  stays in the time grid. Its detail's "Move…" opens `MoveDaysSheet`: the first day (the length
+  kept) and the last day, each a date picker or a day either way, written as the two dates and no
+  timestamp. With the keys the all-day row is there even empty, and a tap on an empty day opens
+  the new-event sheet for an all-day event of that day ("All day" in place of the time).
+
+- The calendar's `agenda` preset (TCKFW2NY2Q), as on the web: `AgendaList` lists the
+  `agenda_days` from the anchor, a header per day and its events in the month agenda's rows
+  (`AgendaRow`, now exported, with an `allDay` prop that shows "All day" in place of the times),
+  all-day ones first, days without events left out, "Nothing in this period" for an empty window.
+  A row opens the detail sheet; nothing is dragged or created. The arrows (and the toolbar's
+  swipe) step by `agenda_days`; the preset lives in the view's URL state.
+
+- The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` the toolbar has a
+  "Calendars" button (with the hidden count in its label) that opens a sheet of switches, one
+  per value with its swatch, and "Show all". The state and the `list` condition are the web's
+  (`useCalendarGroups`): the hidden values live in the view's URL state (`hide`).
+
+- The calendar draws a row's own look (TCKJ3WC5W9), as on the web: `color_value_field`'s colour
+  (only a CSS colour; else `color_map`, then the accent), `tentative` with a dashed outline,
+  `cancelled` struck through, `busy` hatched (diagonal stripes) with "Busy" for its title, no
+  detail sheet and no long-press, and `editable_field` `false`: no lift, no handles, and a
+  detail without editors, Move… or Delete. A month dot is a dashed ring (tentative), faint
+  (cancelled) or a ring (busy); an agenda row has a dashed bar, a struck title or stripes, and
+  a busy row shows none of the detail's fields. Without the three keys, as before.
+
+- `UdcProvider zone={…} onPick={…}`: a display zone the host owns (TCK5NQ69C6), passed through
+  to headless's `TimezoneProvider`. Every date and time is drawn in it, nothing is read from or
+  written to `udc-tz`, and a new `zone` re-renders without a remount; an invalid zone is the
+  device's. The calendar's zone label calls `onPick` instead of opening the package's zone
+  picker sheet, and is plain text (`accessibilityRole="text"`) without one. Default: the user's
+  pick under `udc-tz`, as before.
+
+- A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R), as on the
+  web: the cell, the record sheet and the cards through headless' `displayText`, the calendar's
+  detail sheet through `eventWhenText` (`whenText` takes the optional `offsets` too). A column's
+  `datetime_offset` (`ambiguous` by default, `always`, `never`) chooses.
+
+- `UdcProvider now={() => epochMs}`: the host's clock (TCKHNYFX2M), through headless's
+  `UdcClockProvider`. The calendar's today and now line, the freshness pill, overdue kanban
+  cards, the date an empty date picker opens on, the zone picker's offsets and a new tree
+  reply's timestamp read it instead of `Date.now()`; a moved clock is picked up without a
+  remount. Default `Date.now()`, as before. A calendar day header's `dataSet.today` says
+  whether it is today.
+
+### Changed
+
+- The zone picker sheet and `allZones()` list today's IANA names (TCKTYUPM2M), through
+  headless' `allZones` / `browserZone` (see `@jsudc/react`'s entry): `Asia/Kathmandu`,
+  `Europe/Kyiv`, not Hermes' `Asia/Katmandu`, `Europe/Kiev`. The device smoke test checks for
+  `Asia/Kathmandu`.
+
+- The native peers take what Expo SDK 58 installs (TCKK6993MW): `react-native-gesture-handler`
+  `>=3.3.0 <4` (was `^3.5.0`), `react-native-reanimated` `>=4.7.1 <5` (was `^4.8.0`),
+  `@react-native-async-storage/async-storage` `^2.2.0 || ^3.1.1` (was `^3.1.1`),
+  `react-native-svg` `>=15.16.0 <16` (was `^15.16.1`), `@react-native-community/datetimepicker`
+  `>=9.2.1 <10` (was `^9.3.0`) and `@react-native-community/slider` `>=5.2.1 <6` (was
+  `^5.2.2`). An app on Expo Go, or held to the SDK by `npx expo install --check`, no longer has
+  unmet peers. The tests and the mobile example now run on the SDK's versions. The preferences'
+  storage reads AsyncStorage 2.x through `multiGet` (3.x's `getMany` is not there), and
+  `AsyncKeyValueStore` takes either.
+
+- The calendar asks for every event that overlaps its window, and a timed event across midnight
+  stays in the time grid (TCKY7TU6NT), through headless' `windowFilter`, `isAllDay`,
+  `eventsOnDay`, `verticalSpan` and the new `segmentOf` (see `@jsudc/react`'s entry). Such an
+  event is a segment in each day column it touches, clipped at 00:00 / 24:00 (`dataSet`
+  `continuesBefore` / `continuesAfter`); a long-press on any segment lifts the whole event and a
+  move keeps its length, counted from the column pressed; selected, its start handle is on the
+  first segment and its end handle on the last. The month and its agenda keep a timed event on
+  its start day (`eventsStartingOn`).
+
 ## [0.12.0] - 2026-12-03
 
 The first release of `@jsudc/react-native`: the same views as `@jsudc/react` on a phone, over its
@@ -455,5 +575,6 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/releases/tag/v0.12.0

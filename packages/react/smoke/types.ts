@@ -4,6 +4,7 @@
 // declarations cannot resolve turns its types into `any`; the @ts-expect-error lines fail then.
 import type { DescribeResponse, FilterNode, Row, SortKey } from "@jsudc/core";
 import {
+  type CalendarHostOptions,
   type CellProps,
   type CellRegistry,
   createCellRegistry,
@@ -128,6 +129,7 @@ export const rendererContract: Equal<
     onActiveRowChange?: ((row: Row | null) => void) | undefined;
     selection?: RowSelection | undefined;
     rowActions?: RowActions | undefined;
+    calendar?: CalendarHostOptions | undefined;
     virtualize?: TableVirtualizeProp | undefined;
   }
 > = true;

@@ -10,10 +10,9 @@ import {
   sameValue,
 } from "../table/CellEditor.js";
 import { CellValue } from "../table/cells.js";
-import { formatDay, formatTime, zonedParts } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { eventTint } from "./EventBlock.js";
-import type { CalendarEvent } from "./model.js";
+import { type CalendarEvent, eventOffsets, eventWhenText } from "./model.js";
 
 /**
  * The popover a clicked event opens: its time in the display zone, then
@@ -56,22 +55,11 @@ export function EventDetail({
     (f) => schema.fields[f.field] && !schema.fields[f.field]?.deleted,
   );
 
-  const sameDate = (() => {
-    const a = zonedParts(ev.start, timeZone);
-    const b = zonedParts(ev.end - 1, timeZone);
-    return a.y === b.y && a.m === b.m && a.d === b.d;
-  })();
-  const dateOf = (instant: number) => {
-    const p = zonedParts(instant, timeZone);
-    return formatDay(p, intlLocale, { weekday: "short", day: "numeric", month: "short" });
-  };
-  const when = sameDate
-    ? `${dateOf(ev.start)}, ${formatTime(ev.start, intlLocale, timeZone)} – ${formatTime(ev.end, intlLocale, timeZone)}`
-    : `${dateOf(ev.start)} ${formatTime(ev.start, intlLocale, timeZone)} – ${dateOf(ev.end)} ${formatTime(ev.end, intlLocale, timeZone)}`;
+  const when = eventWhenText(ev, intlLocale, timeZone, eventOffsets(opts, view.columns));
 
   const commit = async (field: string, raw: EditorRaw) => {
     const def = schema.fields[field];
-    const parsed = fromEditorValue(raw, editorKind(def), def);
+    const parsed = fromEditorValue(raw, editorKind(def), def, timeZone);
     if ("error" in parsed) {
       setError((e) => ({ message: parsed.error, seq: (e?.seq ?? 0) + 1 }));
       return;
@@ -140,6 +128,7 @@ export function EventDetail({
                         saving={saving}
                         error={error?.message ?? null}
                         errorSeq={error?.seq ?? 0}
+                        timeZone={timeZone}
                         onCommit={(raw) => void commit(field, raw)}
                         onCancel={() => {
                           setEditing(null);

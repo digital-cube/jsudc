@@ -194,6 +194,7 @@ export {
 } from "./record/RecordHost.js";
 export {
   type RecordEditor,
+  type RecordEditorOptions,
   RecordSheet,
   type RecordSheetProps,
   useRecordEditor,

@@ -20,6 +20,18 @@ function expect(what, got, want) {
   if (got !== want) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
 }
 const between = (field, from, to) => ({ field, op: "between", value: [from, to] });
+// The calendar's window condition (`windowFilter`): every event that overlaps [from, to].
+const overlap = (start, end, from, to) => ({
+  and: [
+    { field: start, op: "lte", value: to },
+    {
+      or: [
+        { field: end, op: "gte", value: from },
+        { field: start, op: "gte", value: from },
+      ],
+    },
+  ],
+});
 const list = (collection, filter) =>
   udc("list", { collection, filter, sort: [{ field: "start" }], page: { limit: 500 } }).rows;
 const count = (collection, filter) => udc("list", { collection, filter, page: { limit: 1 } }).total;
@@ -36,18 +48,23 @@ if (STEP === "seed") {
   output.seedEnd = demo.end;
   output.seedRoom = demo.room ?? "";
   output.room = demo.room === "B2" ? "C1" : "B2";
-  const week = between("start", "2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00");
+  const week = overlap(
+    "start",
+    "end",
+    "2026-10-26T00:00:00.000+01:00",
+    "2026-10-30T23:59:59.999+01:00",
+  );
   output.weekCount = String(count("appointments", week));
   output.nextCount = String(
     count(
       "appointments",
-      between("start", "2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"),
+      overlap("start", "end", "2026-11-02T00:00:00.000+01:00", "2026-11-06T23:59:59.999+01:00"),
     ),
   );
   output.beforeCount = String(
     count(
       "appointments",
-      between("start", "2026-10-19T00:00:00.000+02:00", "2026-10-23T23:59:59.999+02:00"),
+      overlap("start", "end", "2026-10-19T00:00:00.000+02:00", "2026-10-23T23:59:59.999+02:00"),
     ),
   );
   output.anaCount = String(
@@ -56,7 +73,7 @@ if (STEP === "seed") {
   output.nyCount = String(
     count(
       "appointments",
-      between("start", "2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"),
+      overlap("start", "end", "2026-10-26T00:00:00.000-04:00", "2026-10-30T23:59:59.999-04:00"),
     ),
   );
   // The tickets calendar: the second board's week (Mon 26 – Sun 1 Nov), coloured by priority.
@@ -73,7 +90,12 @@ if (STEP === "seed") {
     filter: {
       and: [
         { field: "board_id", op: "eq", value: board.__meta.id },
-        between("starts_at", "2026-10-26T00:00:00.000+01:00", "2026-11-01T23:59:59.999+01:00"),
+        overlap(
+          "starts_at",
+          "ends_at",
+          "2026-10-26T00:00:00.000+01:00",
+          "2026-11-01T23:59:59.999+01:00",
+        ),
       ],
     },
     page: { limit: 200 },

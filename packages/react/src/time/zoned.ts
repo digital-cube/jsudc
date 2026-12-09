@@ -5,7 +5,8 @@
  * A civil day ({y, m, d}) has no zone; adding days to it is plain UTC maths.
  */
 
-import { IANA_ZONES } from "./zoneList.js";
+import type { DatetimeOffset } from "@jsudc/core";
+import { IANA_ZONES, ZONE_RENAMES } from "./zoneList.js";
 
 export interface CivilDay {
   y: number;
@@ -97,6 +98,25 @@ export function zonedToInstant(wall: WallTime, timeZone: string): number {
   return early;
 }
 
+/**
+ * Whether the wall time `instant` reads in `timeZone` occurs twice there: the
+ * clocks go back across it (02:30 on Belgrade's fall-back night is both
+ * 00:30Z and 01:30Z), so the wall time alone does not say which is meant. The
+ * offsets an hour before and after differ only next to a change; it repeats
+ * when both of them read back to the same wall time.
+ */
+export function wallTimeRepeats(instant: number, timeZone: string): boolean {
+  const before = offsetMinutes(instant - HOUR, timeZone);
+  const after = offsetMinutes(instant + HOUR, timeZone);
+  if (before <= after) return false;
+  const wall = instant + offsetMinutes(instant, timeZone) * MINUTE;
+  const readsWall = (offset: number) => {
+    const t = wall - offset * MINUTE;
+    return t + offsetMinutes(t, timeZone) * MINUTE === wall;
+  };
+  return readsWall(before) && readsWall(after);
+}
+
 const pad = (n: number, w = 2) => String(Math.abs(n)).padStart(w, "0");
 
 /** `+01:00`, `-04:00`, `+05:30`; `Z` never (the patch says which zone it was written in). */
@@ -124,6 +144,21 @@ export function offsetLabel(minutes: number): string {
   const h = Math.floor(Math.abs(minutes) / 60);
   const m = Math.abs(minutes) % 60;
   return `UTC${minutes < 0 ? "−" : "+"}${h}${m ? `:${pad(m)}` : ""}`;
+}
+
+/**
+ * What a `datetime` text adds after its wall time under a column's
+ * `datetime_offset`: ` UTC+2` (with its leading space), or `""`. `ambiguous`
+ * (the default) adds it only when the wall time repeats in `timeZone`.
+ */
+export function offsetSuffix(
+  instant: number,
+  timeZone: string,
+  mode: DatetimeOffset = "ambiguous",
+): string {
+  if (mode === "never" || Number.isNaN(instant)) return "";
+  if (mode === "ambiguous" && !wallTimeRepeats(instant, timeZone)) return "";
+  return ` ${offsetLabel(offsetMinutes(instant, timeZone))}`;
 }
 
 // --- civil days ----------------------------------------------------------------------
@@ -213,9 +248,10 @@ export function formatTime(instant: number, intlLocale: string, timeZone: string
 
 // --- zones ---------------------------------------------------------------------------------
 
+/** The runtime's own zone, under today's name (`Europe/Kiev` → `Europe/Kyiv`, see `currentZone`). */
 export function browserZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    return currentZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   } catch {
     return "UTC";
   }
@@ -231,18 +267,50 @@ export function isValidZone(zone: unknown): zone is string {
   }
 }
 
+const RENAMES = new Map(Object.entries(ZONE_RENAMES));
+const OLD_NAMES = new Map([...RENAMES].map(([old, today]) => [today, old]));
+const currentNames = new Map<string, string>();
+
+/**
+ * `zone` under today's IANA name: ICU, so `Intl` in Node, Chromium and Hermes, still answers
+ * `Asia/Calcutta`, `Asia/Katmandu`, `Europe/Kiev` for `Asia/Kolkata`, `Asia/Kathmandu`,
+ * `Europe/Kyiv` (`ZONE_RENAMES`). A runtime that cannot format the new name keeps the old one.
+ * Both name the same zone: the old name stays a valid zone (`isValidZone`), and a stored one works.
+ */
+export function currentZone(zone: string): string {
+  const renamed = RENAMES.get(zone);
+  if (renamed === undefined) return zone;
+  let name = currentNames.get(zone);
+  if (name === undefined) {
+    name = isValidZone(renamed) ? renamed : zone;
+    currentNames.set(zone, name);
+  }
+  return name;
+}
+
 let listedZones: string[] | null = null;
 
 /**
- * Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included. A runtime without it
- * (Hermes, React Native's engine) gets the built-in IANA list, kept to the zones it can format.
+ * Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included, each once and under
+ * today's name (`currentZone`), sorted. A runtime without it (Hermes, React Native's engine) gets
+ * the built-in IANA list, kept to the zones it can format (under the old name where only that one
+ * formats).
  */
 export function allZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
   let zones: string[];
-  if (typeof intl.supportedValuesOf === "function") zones = intl.supportedValuesOf("timeZone");
-  else {
-    listedZones ??= IANA_ZONES.split(" ").filter(isValidZone);
+  if (typeof intl.supportedValuesOf === "function") {
+    zones = [...new Set(intl.supportedValuesOf("timeZone").map(currentZone))].sort();
+  } else {
+    listedZones ??= [
+      ...new Set(
+        IANA_ZONES.split(" ").flatMap((zone) => {
+          if (isValidZone(zone)) return [zone];
+          const old = OLD_NAMES.get(zone);
+          return old !== undefined && isValidZone(old) ? [old] : [];
+        }),
+      ),
+    ];
     zones = listedZones;
   }
   return zones.includes("UTC") ? zones : ["UTC", ...zones];

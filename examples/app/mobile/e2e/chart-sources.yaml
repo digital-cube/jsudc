@@ -6,10 +6,8 @@
 # ten slices and Other. quakes is asked for the 7d window of the frozen clock (jsudc://clock,
 # src/clock.ts): from 2026-10-21T00:00+02:00 to the end of 2026-10-27 in Belgrade. As the web spec
 # does, the flow takes the count the server answers and checks the chart draws that many points
-# and a bar each; it does not fix the number. (The fixture has 24 quakes in that window; the
-# server answers 26: core's evaluateFilter compares an http source's instants as text, so two
-# quakes of 2026-10-27 23:14Z and 23:43Z pass `lte 2026-10-27T23:59:59.999+01:00`. Filed as its
-# own ticket.)
+# and a bar each; it does not fix the number. (The fixture has 24 quakes in that window, and the
+# server answers 24: packages/server/test/http-api.test.ts holds that.)
 #
 # Covered: "repos: shows at most ten slices plus Other" (and a tap on a slice reads it); "quakes:
 # asks for the 7d window on time and draws one bar per quake in it" (framed on the magnitudes).

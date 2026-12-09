@@ -16,9 +16,35 @@ function asText(v: unknown, ci: boolean): string {
   return ci ? s.toLowerCase() : s;
 }
 
-/** Numbers compare numerically when both sides are numbers; anything else compares as text. */
+/** An ISO instant with a zone: `2026-10-27T23:43:51.480Z`, `2026-10-27T23:59:59.999+01:00`. */
+const ZONED_INSTANT =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/i;
+
+/**
+ * The instant a zoned ISO string names, as [epoch milliseconds, the fraction below the
+ * millisecond] (Postgres keeps microseconds), or `null` for anything else — a plain date, an
+ * instant without a zone, any other text.
+ */
+function instantOf(v: unknown): [number, number] | null {
+  if (typeof v !== "string") return null;
+  const m = ZONED_INSTANT.exec(v);
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  const ms = Date.parse(`${m[1]}.${frac.slice(0, 3).padEnd(3, "0")}${m[3]}`);
+  if (Number.isNaN(ms)) return null;
+  return [ms, Number(`0.${frac.slice(3) || "0"}`)];
+}
+
+/**
+ * Numbers compare numerically when both sides are numbers; two ISO instants with a zone compare
+ * by the instant, as `timestamptz` does on the server (an in-memory source keeps UTC, a chart
+ * window sends the viewer's offset); anything else compares as text.
+ */
 function compare(a: unknown, b: unknown, ci: boolean): number {
   if (typeof a === "number" && typeof b === "number") return a - b;
+  const ia = instantOf(a);
+  const ib = ia && instantOf(b);
+  if (ia && ib) return ia[0] - ib[0] || ia[1] - ib[1];
   const x = asText(a, ci);
   const y = asText(b, ci);
   return x < y ? -1 : x > y ? 1 : 0;

@@ -9,9 +9,9 @@ import {
   type CivilDay,
   dayKey,
   displayText,
-  eventsOnDay,
   formatDay,
   formatTime,
+  monthCellEvents,
   renderKind,
   sameDay,
 } from "@jsudc/react/headless";
@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
+import { Hatch, lookDot, lookTitle, SeriesMark, seriesLabel } from "./look.js";
 import { monthMarks } from "./model.js";
 import { useSwipe } from "./swipe.js";
 
@@ -66,7 +67,8 @@ export function MonthView({
 
   const weeks: CivilDay[][] = [];
   for (let i = 0; i < win.days.length; i += 7) weeks.push(win.days.slice(i, i + 7));
-  const agenda = eventsOnDay(events, selected, timeZone);
+  // An all-day event with dates (`all_day_field`) is on every day it covers, first.
+  const agenda = monthCellEvents(events, selected, timeZone);
 
   return (
     <View testID="cal-month" style={styles.root}>
@@ -85,7 +87,7 @@ export function MonthView({
           <View key={dayKey(week[0] ?? win.anchor)} style={styles.week}>
             {week.map((day) => {
               const key = dayKey(day);
-              const list = eventsOnDay(events, day, timeZone);
+              const list = monthCellEvents(events, day, timeZone);
               const marks = monthMarks(list);
               const outside = day.m !== win.anchor.m;
               const isToday = sameDay(day, today);
@@ -151,7 +153,8 @@ export function MonthView({
                         <View
                           key={ev.id}
                           testID="cal-month-dot"
-                          style={[styles.dot, { backgroundColor: ev.color ?? c.primary }]}
+                          {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
+                          style={[styles.dot, lookDot(ev.look, ev.color ?? c.primary)]}
                         />
                       ))
                     )}
@@ -197,6 +200,7 @@ export function MonthView({
               describe={describe}
               opts={opts}
               timeZone={timeZone}
+              allDay={!!ev.days}
               onOpen={onOpen}
             />
           ))
@@ -206,28 +210,44 @@ export function MonthView({
   );
 }
 
-/** One event of the selected day: its times, its colour, the title and the detail's next fields. */
-function AgendaRow({
+/**
+ * One event of a day: its times ("All day" with `allDay`), its colour, the title and the
+ * detail's next fields. The month's agenda and the `agenda` preset's list draw it.
+ */
+export function AgendaRow({
   ev,
   describe,
   opts,
   timeZone,
+  allDay = false,
   onOpen,
 }: {
   ev: CalendarEvent;
   describe: Pick<DescribeResponse, "schema" | "view">;
   opts: CalendarOptions;
   timeZone: string;
+  /** Shown as "All day" in place of its times. */
+  allDay?: boolean;
   onOpen: (ev: CalendarEvent) => void;
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const { locale, intlLocale } = useI18n();
-  const from = formatTime(ev.start, intlLocale, timeZone);
-  const to = formatTime(ev.end, intlLocale, timeZone);
-  // The second line: the detail's fields after the title, as the table draws them.
-  const second = (opts.detail?.fields ?? [])
+  const { t, locale, intlLocale } = useI18n();
+  const from = allDay ? t("APP", "CAL_ALL_DAY") : formatTime(ev.start, intlLocale, timeZone);
+  const to = allDay ? "" : formatTime(ev.end, intlLocale, timeZone);
+  const busy = ev.look === "busy";
+  const color = ev.color ?? c.primary;
+  const label = seriesLabel(
+    to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`,
+    ev,
+    t("APP", "CAL_SERIES"),
+  );
+  // A busy row's stripes cover the row as it is laid out.
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  // The second line: the detail's fields after the title, as the table draws them. A busy row
+  // shows nothing of itself.
+  const second = (busy ? [] : (opts.detail?.fields ?? []))
     .map((f) => f.field)
     .filter((f) => f !== opts.title_field && describe.schema.fields[f])
     .slice(0, 2)
@@ -240,31 +260,40 @@ function AgendaRow({
     })
     .filter(Boolean)
     .join(" · ");
-  return (
-    <Pressable
-      testID={`cal-agenda-event:${ev.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={`${ev.title}, ${from} – ${to}`}
-      onPress={() => onOpen(ev)}
-      style={({ pressed }) => [
-        styles.agendaRow,
-        { borderBottomColor: c.border, backgroundColor: pressed ? c.hover : c.surface },
-      ]}
-    >
+  const body = (
+    <>
       <View style={styles.agendaTimes}>
         <Text style={[styles.agendaTime, { color: c.foreground, fontFamily: sans }]}>{from}</Text>
-        <Text style={[styles.agendaTime, { color: c.mutedForeground, fontFamily: sans }]}>
-          {to}
-        </Text>
+        {to ? (
+          <Text style={[styles.agendaTime, { color: c.mutedForeground, fontFamily: sans }]}>
+            {to}
+          </Text>
+        ) : null}
       </View>
-      <View style={[styles.agendaBar, { backgroundColor: ev.color ?? c.primary }]} />
+      <View
+        testID="cal-agenda-bar"
+        style={[
+          styles.agendaBar,
+          ev.look === "tentative"
+            ? { borderWidth: 1.5, borderStyle: "dashed", borderColor: color }
+            : { backgroundColor: color, opacity: ev.look === "cancelled" ? 0.4 : 1 },
+        ]}
+      />
       <View style={styles.flex}>
-        <Text
-          numberOfLines={1}
-          style={[styles.agendaTitle, { color: c.foreground, fontFamily: sans }]}
-        >
-          {ev.title}
-        </Text>
+        <View style={styles.agendaTitleRow}>
+          <SeriesMark ev={ev} color={c.mutedForeground} />
+          <Text
+            testID="cal-agenda-title"
+            numberOfLines={1}
+            style={[
+              styles.agendaTitle,
+              { color: c.foreground, fontFamily: sans },
+              lookTitle(ev.look),
+            ]}
+          >
+            {ev.title}
+          </Text>
+        </View>
         {second ? (
           <Text
             numberOfLines={1}
@@ -274,6 +303,40 @@ function AgendaRow({
           </Text>
         ) : null}
       </View>
+    </>
+  );
+  // A busy row is not a control: no detail to open. Hatched, as its block.
+  if (busy) {
+    return (
+      <View
+        testID={`cal-agenda-event:${ev.id}`}
+        accessible
+        accessibilityLabel={label}
+        {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width !== size.width || height !== size.height) setSize({ width, height });
+        }}
+        style={[styles.agendaRow, { borderBottomColor: c.border, backgroundColor: c.surface }]}
+      >
+        <Hatch color={color} width={size.width} height={size.height} opacity={0.1} />
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={`cal-agenda-event:${ev.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => onOpen(ev)}
+      {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
+      style={({ pressed }) => [
+        styles.agendaRow,
+        { borderBottomColor: c.border, backgroundColor: pressed ? c.hover : c.surface },
+      ]}
+    >
+      {body}
     </Pressable>
   );
 }
@@ -322,6 +385,7 @@ const styles = StyleSheet.create({
   agendaTimes: { width: 64 },
   agendaTime: { fontSize: 13, fontVariant: ["tabular-nums"] },
   agendaBar: { width: 3, alignSelf: "stretch", borderRadius: 2 },
-  agendaTitle: { fontSize: 15, fontWeight: "600" },
+  agendaTitle: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  agendaTitleRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   agendaSecond: { fontSize: 13, marginTop: 1 },
 });

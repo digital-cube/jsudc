@@ -1,7 +1,7 @@
 // The native root provider (spec 2026-11-30 §7.2): the web's props with native types, plus
 // `theme`, `scheme`, `storage` and `i18n`. Under it: the hydrated storage, the theme, the
-// translations, the display time zone (`TimezoneProvider`, kept in the storage), the kit and its
-// toasts, the client, the change feed and the registries.
+// translations, the display time zone (`TimezoneProvider`: the host's `zone`, or kept in the
+// storage), the kit and its toasts, the client, the change feed and the registries.
 import type { UdcClient } from "@jsudc/core/client";
 import {
   type BulkActionHandlers,
@@ -15,7 +15,9 @@ import {
   UdcChangeFeedContext,
   type UdcChangeFeedOptions,
   UdcClientContext,
+  UdcClockProvider,
   type UdcLinks,
+  type UdcNow,
   UdcRenderersProvider,
   type UdcStorage,
 } from "@jsudc/react/headless";
@@ -82,6 +84,26 @@ export interface UdcProviderProps {
   i18n?: UdcProviderI18n;
   /** Mounts a `QueryClientProvider` with it; leave it out when the host mounts its own. */
   queryClient?: QueryClient;
+  /**
+   * The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`): mounts the
+   * `UdcClockProvider` of `@jsudc/react/headless`, so the calendar's today and now line, the
+   * freshness pill, overdue cards, an empty picker and a new reply follow it. A new function
+   * whose clock moved is seen at once, without a remount. Default `Date.now()`.
+   */
+  now?: UdcNow;
+  /**
+   * The zone every date and time is shown in, owned by the host (a preference of the user's
+   * account): `TimezoneProvider zone` of `@jsudc/react/headless`. With it nothing is read from or
+   * written to `udc-tz`, the package's zone picker never opens, and a new value re-renders in it
+   * without a remount; an invalid zone is the device's. Default: the user's pick, stored under
+   * `udc-tz`, the device's zone until there is one.
+   */
+  zone?: string;
+  /**
+   * The host's zone picker, called when the calendar's zone label is pressed (`TimezoneProvider
+   * onPick`). Without it a `zone` the host owns makes the label plain text.
+   */
+  onPick?: () => void;
   /** What shows while the storage hydrates. Default nothing. */
   fallback?: ReactNode;
   children?: ReactNode;
@@ -128,6 +150,9 @@ function Ready({
   scheme,
   i18n = {},
   queryClient,
+  now,
+  zone,
+  onPick,
   children,
 }: Omit<UdcProviderProps, "storage" | "fallback">) {
   const feed = useNativeChangeFeed(client, changes);
@@ -143,9 +168,14 @@ function Ready({
   if (renderers) inner = <UdcRenderersProvider renderers={renderers}>{inner}</UdcRenderersProvider>;
   if (queryClient) inner = <QueryClientProvider client={queryClient}>{inner}</QueryClientProvider>;
   inner = <UdcToastProvider>{inner}</UdcToastProvider>;
-  // The zone every date and time is drawn in: the device's until the user picks one, kept in
-  // the storage under the web's key (`udc-tz`).
-  inner = <TimezoneProvider>{inner}</TimezoneProvider>;
+  if (now) inner = <UdcClockProvider now={now}>{inner}</UdcClockProvider>;
+  // The zone every date and time is drawn in: the host's `zone`, or the device's until the user
+  // picks one, kept in the storage under the web's key (`udc-tz`).
+  inner = (
+    <TimezoneProvider {...(zone !== undefined ? { zone } : {})} {...(onPick ? { onPick } : {})}>
+      {inner}
+    </TimezoneProvider>
+  );
   if (kit) inner = <NativeUiKitProvider kit={kit}>{inner}</NativeUiKitProvider>;
   if (i18n !== false) inner = <NativeI18n {...i18n}>{inner}</NativeI18n>;
   return (

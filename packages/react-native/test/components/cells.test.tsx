@@ -125,6 +125,25 @@ describe.each([
     expect(screen.getByText(/Mar 5, 2024/)).toBeTruthy();
   });
 
+  it("datetime with datetime_offset: always writes the zone's offset after the wall time", async () => {
+    await draw(
+      "2024-03-05T10:30:00Z",
+      { field: "at", datetime_offset: "always" },
+      {
+        type: "datetime",
+      },
+    );
+    expect(screen.getByText(/^Mar 5, 2024, .+ UTC([+−]\d+(:\d\d)?)?$/)).toBeTruthy();
+    await draw(
+      "2024-03-05T10:30:00Z",
+      { field: "at", datetime_offset: "never" },
+      {
+        type: "datetime",
+      },
+    );
+    expect(screen.queryByText(/UTC/)).toBeNull();
+  });
+
   it("badge toned by render_options.map, a string array as one badge each", async () => {
     await draw("open", {
       field: "status",

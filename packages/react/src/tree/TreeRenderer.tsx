@@ -33,6 +33,7 @@ import { CardDetailDialog } from "../kanban/CardDetailDialog.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { EmptyState, ErrorState } from "../table/states.js";
+import { useUdcClock } from "../time/clock.js";
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcCollection, useUdcMutate } from "../udc/hooks.js";
 import { udcKeys } from "../udc/keys.js";
@@ -254,6 +255,7 @@ function Tree({
     reparent: opts.interactive.reparent && capabilities.mutate && capabilities.tree_reparent,
   };
   const mutate = useUdcMutate(collection);
+  const clock = useUdcClock();
   const fail = useCallback(
     (err: unknown, title: string) => {
       const busy = busyToast(err, t);
@@ -295,7 +297,7 @@ function Tree({
           parent,
           tree.children.get(idOf(parent)) ?? [],
           text,
-          new Date(),
+          new Date(clock()),
         ),
       });
       setOpen(idOf(parent), true);

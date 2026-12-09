@@ -1,6 +1,6 @@
 // The calendar renderer on React Native (spec 2026-11-30 §5.4, §8.4): the window of a preset,
 // asked from the server in the display zone, drawn as a time grid (day, work week, week, two
-// weeks) or a month with the selected day's agenda. The model is headless' and the web's:
+// weeks), a month with the selected day's agenda, or an agenda of the window (`agenda`). The model is headless' and the web's:
 // `useCalendarUrl` (`preset` and `date` in the view's URL state), `computeWindow`, `windowFilter`,
 // `windowLabel`, `toEvents`, `movePatch`, `newEventRow`, `canCreate`, `prefillFromFilter`.
 //
@@ -8,6 +8,9 @@
 // (`pending`); a conflict is a toast, and `useUdcMutate` puts the server's row in the cache, so the
 // event snaps back to it. A tap on an event opens the detail sheet (`detail.fields`, the editable
 // ones editable, "Move…" with pickers, Delete); a tap on empty time opens the new-event sheet.
+// With `all_day_field`, an all-day event is a date: "Move…" changes its first and last day and
+// writes `allDayPatch`'s two dates, and a tap on an empty day of the all-day row opens the
+// new-event sheet for an all-day event of that day.
 // On a kanban collection the calendar shows the board the board tab shows (`board`), and its
 // toolbar is the board switcher (index.ts).
 import {
@@ -17,31 +20,42 @@ import {
   isVersionConflict,
 } from "@jsudc/core";
 import {
+  allDayPatch,
   busyMessage,
   type CalendarEvent,
   type CivilDay,
   canCreate,
+  canCreateAllDay,
   computeWindow,
   dayKey,
   dayOf,
+  type EventDays,
   isoInZone,
+  moveDaysKind,
+  moveKind,
   movePatch,
   newEventRow,
   offsetLabel,
   offsetMinutes,
   prefillFromFilter,
   toEvents,
+  useCalendarGroups,
+  useCalendarHost,
   useCalendarUrl,
   useKanbanBoard,
+  useLegendEntries,
   useTimezone,
   useUdcAllRows,
   useUdcMutate,
+  useUdcNow,
   windowFilter,
   windowLabel,
+  withDays,
+  withGroupCondition,
   zoneCity,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
-import { ChevronLeftIcon, ChevronRightIcon, GlobeIcon } from "lucide-react-native";
+import { ChevronLeftIcon, ChevronRightIcon, GlobeIcon, LayersIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { EmptyState, ErrorState } from "../data-view/states.js";
@@ -52,25 +66,17 @@ import { MIN_TOUCH } from "../kit/types.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { fontFamilyOf, useResolveToken, useUdcTheme } from "../theme/theme.js";
+import { AgendaList } from "./AgendaList.js";
+import { LegendSheet } from "./legend.js";
 import { MonthView } from "./MonthView.js";
-import { EventDetailSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
+import { EventDetailSheet, MoveDaysSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
 import { useSwipe } from "./swipe.js";
 import { TimeGrid } from "./TimeGrid.js";
-
-/** The clock, a tick a minute: the now line and "today". */
-function useNow(everyMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
-}
 
 type Sheet =
   | { kind: "detail"; id: string }
   | { kind: "move"; id: string }
-  | { kind: "new"; day: CivilDay; minutes: number };
+  | { kind: "new"; day: CivilDay; minutes: number; allDay?: boolean };
 
 /**
  * The `calendar` tab.
@@ -97,6 +103,7 @@ function Calendar({
   filtered,
   onClearFilters,
   onCount,
+  calendar,
   opts,
 }: RendererProps & { opts: CalendarOptions }) {
   const { Button, IconButton, Segmented } = useNativeUiKit();
@@ -106,9 +113,10 @@ function Calendar({
   const { t, intlLocale } = useI18n();
   const kt = useKitT();
   const toast = useToast();
-  const { timeZone } = useTimezone();
+  const { timeZone, controlled, onPick } = useTimezone();
   const { schema, capabilities } = describe;
-  const now = useNow();
+  // The host's clock (`UdcProvider now`), a tick a minute: the now line and "today".
+  const now = useUdcNow();
   const today = dayOf(now, timeZone);
   const url = useCalendarUrl(opts, today);
   const { preset, anchor } = url;
@@ -124,30 +132,47 @@ function Calendar({
     return filter ? { and: [filter, onBoard] } : onBoard;
   }, [filter, kanban, boardId]);
 
+  // The legend (`group_field`): a hidden value is not asked for. Every one hidden: nothing is.
+  const groups = useCalendarGroups(opts, schema);
+  const noneShown = groups?.condition === null;
   const q = useUdcAllRows({
     collection,
-    filter: windowFilter(base, opts, win, timeZone),
+    filter: windowFilter(
+      withGroupCondition(base, groups?.condition ?? undefined),
+      opts,
+      win,
+      timeZone,
+    ),
     sort: [{ field: opts.start_field }],
     capabilities,
-    enabled: !kanban || boardId !== null,
+    // With a value hidden, the lookup's targets decide the condition: wait for them, ask once.
+    enabled:
+      (!kanban || boardId !== null) &&
+      !noneShown &&
+      (!groups || groups.hidden.length === 0 || groups.ready),
     refetchInterval: describe.view.refresh_interval_ms,
     search: listSearch,
   });
 
   // Moves in flight: drawn where they were dropped until the server answers.
-  const [pending, setPending] = useState<ReadonlyMap<string, { start: number; end: number }>>(
-    new Map(),
-  );
+  // An all-day event's are its new dates.
+  const [pending, setPending] = useState<
+    ReadonlyMap<string, { start: number; end: number } | { days: EventDays }>
+  >(new Map());
   const events = useMemo(
     () =>
-      toEvents(q.rows, opts).map((e) => {
+      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }, timeZone).map((e) => {
         const p = pending.get(e.id);
         // The colour as the theme draws it: a token (`var(--chart-3)`) or a plain colour.
         const color = e.color ? resolve(e.color) : null;
-        return p ? { ...e, ...p, color } : { ...e, color };
+        if (!p) return { ...e, color };
+        return "days" in p ? { ...withDays(e, p.days, timeZone), color } : { ...e, ...p, color };
       }),
-    [q.rows, opts, pending, resolve],
+    [q.rows, noneShown, opts, pending, resolve, t, timeZone],
   );
+  const legend = useLegendEntries(groups, events, opts);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const hiddenCount = legend.filter((e) => !e.visible).length;
 
   useEffect(() => {
     onCount({ shown: events.length, total: q.total ?? events.length });
@@ -156,11 +181,17 @@ function Calendar({
 
   const readOnly = !capabilities.mutate;
   const creatable = !readOnly && canCreate(opts, schema);
+  const allDayCreatable = !readOnly && canCreateAllDay(opts, schema);
   const mutate = useUdcMutate(collection);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
+  // The host's picker, the package's sheet, or none: the host owns the zone and has no picker.
+  const pickZone = onPick ?? (controlled ? null : () => setZoneOpen(true));
+  // A busy block has no detail and is never moved.
   const sheetEvent =
-    sheet && sheet.kind !== "new" ? events.find((e) => e.id === sheet.id) : undefined;
+    sheet && sheet.kind !== "new"
+      ? events.find((e) => e.id === sheet.id && e.look !== "busy")
+      : undefined;
 
   const fail = useCallback(
     (err: unknown, title: string) => {
@@ -179,15 +210,45 @@ function Calendar({
     [toast, t],
   );
 
-  const move = (ev: CalendarEvent, start: number, end: number) => {
+  // The host's `beforeChange` (`calendar` prop), asked before every move, resize, edit and Delete.
+  const ask = useCalendarHost(calendar);
+  /** The host wrote the change itself: the window is listed again. */
+  const relist = () => q.refetch();
+
+  const move = (
+    ev: CalendarEvent,
+    start: number,
+    end: number,
+    kind: "move" | "resize" = moveKind(ev, start, end),
+  ) => {
     if (start === ev.start && end === ev.end) return;
-    setPending((m) => new Map(m).set(ev.id, { start, end }));
-    mutate
-      .mutateAsync({
-        op: "update",
-        id: ev.id,
-        row: movePatch(opts, start, end, timeZone),
-        expected_version: ev.row.__meta.version,
+    write(ev, kind, { start, end }, movePatch(opts, start, end, timeZone));
+  };
+  /** An all-day event: its two dates, never a timestamp. */
+  const moveDays = (ev: CalendarEvent, days: EventDays) =>
+    write(ev, ev.days ? moveDaysKind(ev.days, days) : "move", { days }, allDayPatch(opts, days));
+
+  // Drawn where it was dropped while the host is asked and the server answers; `false` from the
+  // host (or a failure) lets it snap back.
+  const write = (
+    ev: CalendarEvent,
+    kind: "move" | "resize",
+    shown: { start: number; end: number } | { days: EventDays },
+    patch: Record<string, string>,
+  ) => {
+    setPending((m) => new Map(m).set(ev.id, shown));
+    ask({ row: ev.row, kind, patch })
+      .then(async (out) => {
+        if ("skip" in out) {
+          if (out.skip === "handled") await relist();
+          return;
+        }
+        await mutate.mutateAsync({
+          op: "update",
+          id: ev.id,
+          row: out.send,
+          expected_version: ev.row.__meta.version,
+        });
       })
       .catch((err: unknown) => fail(err, t("APP", "CAL_MOVE_FAILED")))
       .finally(() =>
@@ -199,8 +260,32 @@ function Calendar({
       );
   };
 
+  /**
+   * The detail sheet's Save asks first: `false` keeps the sheet with the row's values,
+   * `handled` closes it (its copy of the row is the old one) and lists the window again.
+   */
+  const beforeSave = async (ev: CalendarEvent, patch: Record<string, unknown>) => {
+    const out = await ask({ row: ev.row, kind: "edit", patch });
+    if ("skip" in out) {
+      if (out.skip === "handled") {
+        setSheet(null);
+        void relist();
+      }
+      return out.skip === "handled" ? ("handled" as const) : false;
+    }
+    return out.send;
+  };
+
   const remove = async (ev: CalendarEvent) => {
     try {
+      const out = await ask({ row: ev.row, kind: "delete", patch: null });
+      if ("skip" in out) {
+        if (out.skip === "handled") {
+          setSheet(null);
+          void relist();
+        }
+        return;
+      }
       await mutate.mutateAsync({
         op: "delete",
         id: ev.id,
@@ -213,8 +298,8 @@ function Calendar({
   };
 
   const prefill = useMemo(() => prefillFromFilter(filter, schema), [filter, schema]);
-  const create = (title: string, start: number) => {
-    const row = newEventRow({ opts, schema, title, start, timeZone, prefill });
+  const create = (title: string, start: number, allDay?: CivilDay) => {
+    const row = newEventRow({ opts, schema, title, start, timeZone, prefill, allDay });
     if (!row) return;
     mutate
       .mutateAsync({ op: "insert", row })
@@ -240,11 +325,24 @@ function Calendar({
     timeZone,
     today,
     readOnly,
-    onOpen: (ev: CalendarEvent) => setSheet({ kind: "detail", id: ev.id }),
+    onOpen: (ev: CalendarEvent) =>
+      ev.look === "busy" ? undefined : setSheet({ kind: "detail", id: ev.id }),
     onDay: url.openDay,
     onStep: url.step,
   };
 
+  const zoneLabel = (
+    <>
+      <GlobeIcon size={12} color={c.mutedForeground} />
+      <Text
+        testID="cal-zone-label"
+        numberOfLines={1}
+        style={[styles.zoneText, { color: c.mutedForeground, fontFamily: sans }]}
+      >
+        {zoneText}
+      </Text>
+    </>
+  );
   return (
     <View
       testID="calendar"
@@ -305,27 +403,46 @@ function Calendar({
           >
             {label}
           </Text>
-          <Pressable
-            testID="cal-zone"
-            accessibilityRole="button"
-            accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
-            accessibilityHint={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
-            onPress={() => setZoneOpen(true)}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.zone,
-              { backgroundColor: pressed ? c.selected : c.muted, borderRadius: 999 },
-            ]}
-          >
-            <GlobeIcon size={12} color={c.mutedForeground} />
-            <Text
-              testID="cal-zone-label"
-              numberOfLines={1}
-              style={[styles.zoneText, { color: c.mutedForeground, fontFamily: sans }]}
+          {groups && legend.length > 0 ? (
+            <IconButton
+              testID="cal-legend-open"
+              icon={LayersIcon}
+              label={
+                hiddenCount > 0
+                  ? `${t("APP", "CAL_LEGEND")} (${hiddenCount}/${legend.length})`
+                  : t("APP", "CAL_LEGEND")
+              }
+              variant={hiddenCount > 0 ? "outline" : "ghost"}
+              onPress={() => setLegendOpen(true)}
+            />
+          ) : null}
+          {pickZone ? (
+            <Pressable
+              testID="cal-zone"
+              accessibilityRole="button"
+              accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
+              accessibilityHint={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
+              onPress={pickZone}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.zone,
+                { backgroundColor: pressed ? c.selected : c.muted, borderRadius: 999 },
+              ]}
             >
-              {zoneText}
-            </Text>
-          </Pressable>
+              {zoneLabel}
+            </Pressable>
+          ) : (
+            // The host owns the zone and has no picker to offer: the zone, as text.
+            <View
+              testID="cal-zone"
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
+              style={[styles.zone, { backgroundColor: c.muted, borderRadius: 999 }]}
+            >
+              {zoneLabel}
+            </View>
+          )}
         </View>
         {/* What a flow cannot see: the colours. Read by a screen reader and asserted by a flow. */}
         <View
@@ -341,7 +458,14 @@ function Calendar({
           <EmptyState collection={collection} filtered onClear={onClearFilters} />
         </View>
       ) : null}
-      {preset === "month" ? (
+      {preset === "agenda" ? (
+        <AgendaList
+          {...grid}
+          describe={describe}
+          // Fetching, or the filter's own empty state is up: no second "nothing".
+          hideEmpty={q.isFetching || filtered}
+        />
+      ) : preset === "month" ? (
         <MonthView {...grid} describe={describe} />
       ) : (
         <TimeGrid
@@ -350,6 +474,9 @@ function Calendar({
           creatable={creatable}
           onMove={move}
           onCreate={(day, minutes) => setSheet({ kind: "new", day, minutes })}
+          allDayCreatable={allDayCreatable}
+          onCreateAllDay={(day) => setSheet({ kind: "new", day, minutes: 0, allDay: true })}
+          host={calendar}
         />
       )}
       {sheet?.kind === "detail" && sheetEvent ? (
@@ -359,13 +486,23 @@ function Calendar({
           describe={describe}
           opts={opts}
           timeZone={timeZone}
-          readOnly={readOnly}
+          readOnly={readOnly || !sheetEvent.editable}
           onClose={() => setSheet(null)}
           onMove={() => setSheet({ kind: "move", id: sheetEvent.id })}
           onDelete={() => remove(sheetEvent)}
+          beforeSave={(patch) => beforeSave(sheetEvent, patch)}
         />
       ) : null}
-      {sheet?.kind === "move" && sheetEvent ? (
+      {sheet?.kind === "move" && sheetEvent?.days && !readOnly && sheetEvent.editable ? (
+        <MoveDaysSheet
+          ev={sheetEvent}
+          onClose={() => setSheet({ kind: "detail", id: sheetEvent.id })}
+          onMove={(days, base) => {
+            moveDays(base, days);
+            setSheet(null);
+          }}
+        />
+      ) : sheet?.kind === "move" && sheetEvent && !readOnly && sheetEvent.editable ? (
         <MoveSheet
           ev={sheetEvent}
           opts={opts}
@@ -381,6 +518,7 @@ function Calendar({
         <NewEventSheet
           day={sheet.day}
           minutes={sheet.minutes}
+          allDay={sheet.allDay}
           collection={collection}
           schema={schema}
           prefill={prefill}
@@ -388,11 +526,20 @@ function Calendar({
           onClose={() => setSheet(null)}
           onCreate={(title, start) => {
             setSheet(null);
-            create(title, start);
+            create(title, start, sheet.allDay ? sheet.day : undefined);
           }}
         />
       ) : null}
       <ZonePicker open={zoneOpen} onClose={() => setZoneOpen(false)} />
+      {groups ? (
+        <LegendSheet
+          open={legendOpen}
+          entries={legend}
+          onClose={() => setLegendOpen(false)}
+          onToggle={groups.toggle}
+          onShowAll={groups.showAll}
+        />
+      ) : null}
     </View>
   );
 }

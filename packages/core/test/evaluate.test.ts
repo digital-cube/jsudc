@@ -138,3 +138,57 @@ describe("evaluateFilter", () => {
     expect(() => evaluateFilter({ field: "city", op: "in", value: "Beograd" }, row)).toThrow(/in/);
   });
 });
+
+// An in-memory source holds instants in UTC; the chart window sends its bounds in the viewer's
+// zone. Two instants with a zone compare as instants, as `timestamptz` does on the server.
+describe("evaluateFilter on instants with a zone", () => {
+  const at = (ts: string) => ({ ts });
+  const LATE = at("2026-10-27T23:43:51.480Z"); // 00:43 on the 28th in Belgrade
+  const EDGE = at("2026-10-27T22:59:59.999Z"); // 23:59:59.999 on the 27th in Belgrade
+  const EARLY = at("2026-10-20T22:00:00.000Z"); // 00:00 on the 21st in Belgrade (+02:00)
+  const BEFORE = at("2026-10-20T21:59:59.999Z");
+  const HI = "2026-10-27T23:59:59.999+01:00";
+  const LO = "2026-10-21T00:00:00.000+02:00";
+
+  it("lte refuses an instant after the bound and keeps the bound itself", () => {
+    expect(evaluateFilter(f.lte("ts", HI), LATE)).toBe(false);
+    expect(evaluateFilter(f.lte("ts", HI), EDGE)).toBe(true);
+    expect(evaluateFilter(f.lt("ts", HI), EDGE)).toBe(false);
+    expect(evaluateFilter(f.gt("ts", HI), LATE)).toBe(true);
+  });
+
+  it("gte refuses an instant before the bound and keeps the bound itself", () => {
+    expect(evaluateFilter(f.gte("ts", LO), EARLY)).toBe(true);
+    expect(evaluateFilter(f.gte("ts", LO), BEFORE)).toBe(false);
+    expect(evaluateFilter(f.gt("ts", LO), EARLY)).toBe(false);
+  });
+
+  it("between keeps the window by instants", () => {
+    const win = f.between("ts", LO, HI);
+    expect([LATE, EDGE, EARLY, BEFORE].map((r) => evaluateFilter(win, r))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("eq matches the same instant written in another zone", () => {
+    expect(evaluateFilter(f.eq("ts", "2026-10-27T23:59:59.999+01:00"), EDGE)).toBe(true);
+  });
+
+  it("orders below the millisecond", () => {
+    const row = at("2026-10-27T22:00:00.000500Z");
+    expect(evaluateFilter(f.gt("ts", "2026-10-27T23:00:00.000+01:00"), row)).toBe(true);
+    expect(evaluateFilter(f.lt("ts", "2026-10-27T22:00:00.0006Z"), row)).toBe(true);
+  });
+
+  it("leaves plain dates and an instant without a zone as text", () => {
+    // As text "2026-10-28" > "2026-10-27T23:43:51.480Z"; no instant is read into a plain date.
+    expect(evaluateFilter(f.lte("ts", "2026-10-28"), LATE)).toBe(true);
+    expect(evaluateFilter(f.gt("ts", "2026-10-27"), LATE)).toBe(true);
+    expect(evaluateFilter(f.lte("ts", "2026-10-27T23:59:59"), at("2026-10-27T23:00:00"))).toBe(
+      true,
+    );
+  });
+});

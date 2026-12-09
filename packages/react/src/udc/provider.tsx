@@ -6,6 +6,7 @@ import { type IconRegistry, UdcIconsProvider } from "../icons/registry.js";
 import { type UdcLinks, UdcLinksProvider } from "../lookup/links.js";
 import type { RendererRegistry } from "../renderers/types.js";
 import { UdcRenderersProvider } from "../renderers/web.js";
+import { UdcClockProvider, type UdcNow } from "../time/clock.js";
 import { UdcUiProvider } from "../ui-kit/context.js";
 import type { UiKit } from "../ui-kit/types.js";
 import { UdcChangeFeed, type UdcChangeFeedOptions } from "./changeFeed.js";
@@ -51,6 +52,7 @@ export function UdcProvider({
   icons,
   actions,
   changes,
+  now,
   children,
 }: {
   client: UdcClient;
@@ -89,6 +91,12 @@ export function UdcProvider({
    * client's `headers` changes.
    */
   changes?: boolean | UdcProviderChangesOptions;
+  /**
+   * The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`): mounts a
+   * `UdcClockProvider`, so today, the now line, ages and overdue follow it. Default
+   * `Date.now()`.
+   */
+  now?: UdcNow;
   children: ReactNode;
 }) {
   const outer = useContext(UdcChangeFeedContext);
@@ -126,5 +134,6 @@ export function UdcProvider({
   if (icons) inner = <UdcIconsProvider icons={icons}>{inner}</UdcIconsProvider>;
   if (actions) inner = <UdcActionsProvider actions={actions}>{inner}</UdcActionsProvider>;
   if (renderers) inner = <UdcRenderersProvider renderers={renderers}>{inner}</UdcRenderersProvider>;
+  if (now) inner = <UdcClockProvider now={now}>{inner}</UdcClockProvider>;
   return kit ? <UdcUiProvider kit={kit}>{inner}</UdcUiProvider> : inner;
 }

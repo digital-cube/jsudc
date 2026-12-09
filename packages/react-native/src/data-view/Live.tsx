@@ -8,6 +8,7 @@ import {
   ttlText,
   type UdcChangeFeedStatus,
   useTimezone,
+  useUdcClock,
   zonedFormat,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
@@ -91,14 +92,15 @@ export function FreshnessPill({
   const kt = useKitT();
   const { timeZone } = useTimezone();
   const theme = useUdcTheme();
-  const [now, setNow] = useState(() => Date.now());
+  const clock = useUdcClock();
+  const [now, setNow] = useState(clock);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!fetchedAt) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), FRESHNESS_TICK_MS);
+    setNow(clock());
+    const id = setInterval(() => setNow(clock()), FRESHNESS_TICK_MS);
     return () => clearInterval(id);
-  }, [fetchedAt]);
+  }, [fetchedAt, clock]);
   if (!fetchedAt) return null;
   const when = zonedFormat(intlLocale, timeZone, {
     dateStyle: "medium",

@@ -46,6 +46,7 @@ import {
   useTreeExpand,
   useUdcAllRows,
   useUdcClient,
+  useUdcClock,
   useUdcCollection,
   useUdcMutate,
   withMoves,
@@ -367,6 +368,7 @@ function Tree({
     reparent: opts.interactive.reparent && capabilities.mutate && capabilities.tree_reparent,
   };
   const mutate = useUdcMutate(collection);
+  const clock = useUdcClock();
   const fail = useCallback(
     (err: unknown, title: string) => {
       const busy = busyMessage(err, t);
@@ -405,7 +407,7 @@ function Tree({
     try {
       await mutate.mutateAsync({
         op: "insert",
-        row: replyRow(opts, schema, parent, siblings, text, new Date()),
+        row: replyRow(opts, schema, parent, siblings, text, new Date(clock())),
       });
       setReplyTo(null);
       setOpen(idOf(parent), true);

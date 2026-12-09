@@ -19,7 +19,8 @@ npm pkg set "peerDependencies.@jsudc/core=^$V" "devDependencies.@jsudc/core=^$V"
 npm pkg set "peerDependencies.@jsudc/react=^$V" "devDependencies.@jsudc/react=^$V" -w @jsudc/react-native
 npm pkg set "dependencies.@jsudc/core=^$V" -w @jsudc/shared -w @jsudc/backend -w @jsudc/frontend -w jsudc-website
 npm pkg set "dependencies.@jsudc/server=^$V" -w @jsudc/backend
-npm pkg set "dependencies.@jsudc/react=^$V" -w @jsudc/frontend
+npm pkg set "dependencies.@jsudc/react=^$V" -w @jsudc/frontend -w @jsudc/shared
+npm pkg set "dependencies.@jsudc/core=^$V" "dependencies.@jsudc/react=^$V" "dependencies.@jsudc/react-native=^$V" -w @jsudc/mobile
 npm install --package-lock-only --ignore-scripts
 ```
 

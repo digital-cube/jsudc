@@ -2,17 +2,28 @@ import type { CalendarOptions } from "@jsudc/core";
 import { useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
-import { type CivilDay, dayKey, formatDay, formatTime, sameDay } from "../time/zoned.js";
+import {
+  type CivilDay,
+  dayKey,
+  formatDay,
+  formatTime,
+  parseDayKey,
+  sameDay,
+} from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { eventTint } from "./EventBlock.js";
-import { type CalendarEvent, type CalendarWindow, eventsOnDay } from "./model.js";
+import { eventTint, SeriesMark, titleLook } from "./EventBlock.js";
+import { type CalendarEvent, type CalendarWindow, monthCellEvents } from "./model.js";
 
 const DRAG_TYPE = "application/x-udc-event";
+/** The cell a chip was dragged from: an all-day event over several days moves by the difference. */
+const FROM_TYPE = "application/x-udc-from-day";
 
 /**
  * A cell per day of the weeks the month touches: up to
  * `month_max_chips_per_day` chips, then "+N more" for the rest. A chip drags
  * to another day (keeping its time and length); the day number opens that day.
+ * An all-day event with dates (`all_day_field`) is at the top of every cell it
+ * covers, without a time; dragged from one of them, it moves by as many days.
  */
 export function MonthGrid({
   win,
@@ -31,7 +42,8 @@ export function MonthGrid({
   timeZone: string;
   today: CivilDay;
   readOnly: boolean;
-  onMoveToDay: (ev: CalendarEvent, day: CivilDay) => void;
+  /** `from`: the cell the chip was dragged from. */
+  onMoveToDay: (ev: CalendarEvent, day: CivilDay, from: CivilDay) => void;
   onOpen: (ev: CalendarEvent, el: HTMLElement) => void;
   onDay: (day: CivilDay) => void;
 }) {
@@ -42,33 +54,75 @@ export function MonthGrid({
   const byId = new Map(events.map((e) => [e.id, e]));
   const max = opts.month_max_chips_per_day;
 
-  const chip = (ev: CalendarEvent, inPopover = false) => (
-    <button
-      key={ev.id}
-      type="button"
-      draggable={!readOnly}
-      data-testid="cal-chip"
-      data-event-id={ev.id}
-      data-color={ev.color ?? ""}
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DRAG_TYPE, ev.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      onClick={(e) => onOpen(ev, e.currentTarget)}
-      className={cn(
-        "udc-calendar-event",
-        "udc:flex udc:w-full udc:min-w-0 udc:items-center udc:gap-1 udc:rounded-sm udc:border-l-[3px] udc:px-1 udc:py-px udc:text-left udc:text-[11px] udc:leading-4 udc:text-foreground",
-        !readOnly && "udc:cursor-grab",
-        inPopover && "udc:py-0.5",
-      )}
-      style={eventTint(ev.color, 14)}
-    >
-      <span className="udc:shrink-0 udc:text-muted-foreground udc:tabular-nums">
-        {formatTime(ev.start, intlLocale, timeZone)}
-      </span>
-      <span className="udc:truncate udc:font-medium">{ev.title}</span>
-    </button>
-  );
+  const chip = (ev: CalendarEvent, day: CivilDay, inPopover = false) => {
+    const busy = ev.look === "busy";
+    const movable = !readOnly && ev.editable;
+    const className = cn(
+      "udc-calendar-event",
+      "udc:flex udc:w-full udc:min-w-0 udc:items-center udc:gap-1 udc:rounded-sm udc:border-l-[3px] udc:px-1 udc:py-px udc:text-left udc:text-[11px] udc:leading-4 udc:text-foreground",
+      movable && "udc:cursor-grab",
+      inPopover && "udc:py-0.5",
+    );
+    const body = (
+      <>
+        {ev.days ? null : (
+          <span className="udc:shrink-0 udc:text-muted-foreground udc:tabular-nums">
+            {formatTime(ev.start, intlLocale, timeZone)}
+          </span>
+        )}
+        <SeriesMark ev={ev} label={t("APP", "CAL_SERIES")} />
+        <span
+          className="udc:truncate udc:font-medium"
+          data-testid="cal-chip-title"
+          style={titleLook(ev.look)}
+        >
+          {ev.title}
+        </span>
+      </>
+    );
+    // A busy chip opens nothing and does not move.
+    return busy ? (
+      <div
+        key={ev.id}
+        data-testid="cal-chip"
+        data-event-id={ev.id}
+        data-color={ev.color ?? ""}
+        data-look={ev.look}
+        data-series={ev.series || undefined}
+        data-all-day={ev.days ? true : undefined}
+        className={className}
+        style={eventTint(ev.color, 14, ev.look)}
+      >
+        {body}
+      </div>
+    ) : (
+      <button
+        key={ev.id}
+        type="button"
+        draggable={movable}
+        data-testid="cal-chip"
+        data-event-id={ev.id}
+        data-color={ev.color ?? ""}
+        data-look={ev.look}
+        data-series={ev.series || undefined}
+        data-all-day={ev.days ? true : undefined}
+        onDragStart={(e) => {
+          if (!movable) {
+            e.preventDefault();
+            return;
+          }
+          e.dataTransfer.setData(DRAG_TYPE, ev.id);
+          e.dataTransfer.setData(FROM_TYPE, dayKey(day));
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onClick={(e) => onOpen(ev, e.currentTarget)}
+        className={className}
+        style={eventTint(ev.color, 14, ev.look)}
+      >
+        {body}
+      </button>
+    );
+  };
 
   return (
     <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col" data-testid="cal-month">
@@ -88,7 +142,7 @@ export function MonthGrid({
       >
         {win.days.map((day) => {
           const key = dayKey(day);
-          const list = eventsOnDay(events, day, timeZone);
+          const list = monthCellEvents(events, day, timeZone);
           const outside = day.m !== win.anchor.m;
           const hidden = list.length - max;
           return (
@@ -108,7 +162,8 @@ export function MonthGrid({
                 e.preventDefault();
                 setOver(null);
                 const ev = byId.get(e.dataTransfer.getData(DRAG_TYPE));
-                if (ev && !readOnly) onMoveToDay(ev, day);
+                const from = parseDayKey(e.dataTransfer.getData(FROM_TYPE)) ?? day;
+                if (ev && !readOnly && ev.editable) onMoveToDay(ev, day, from);
               }}
               className={cn(
                 "udc:flex udc:min-w-0 udc:flex-col udc:gap-0.5 udc:border-b udc:border-l udc:border-border udc:p-1 udc:[&:nth-child(7n+1)]:border-l-0",
@@ -131,7 +186,7 @@ export function MonthGrid({
                   ? formatDay(day, intlLocale, { day: "numeric", month: "short" })
                   : day.d}
               </button>
-              {list.slice(0, max).map((ev) => chip(ev))}
+              {list.slice(0, max).map((ev) => chip(ev, day))}
               {hidden > 0 ? (
                 <Popover>
                   <PopoverTrigger asChild>
@@ -152,7 +207,7 @@ export function MonthGrid({
                       })}
                     </div>
                     <div className="udc:flex udc:max-h-72 udc:flex-col udc:gap-0.5 udc:overflow-y-auto">
-                      {list.map((ev) => chip(ev, true))}
+                      {list.map((ev) => chip(ev, day, true))}
                     </div>
                   </PopoverContent>
                 </Popover>

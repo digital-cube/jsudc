@@ -7,6 +7,59 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Added
+
+- `calendar_options.zone_field` (TCKCHJM5X9): a field holding the IANA zone an event is kept in
+  (a series kept in New York's zone, a meeting a guest set in Kathmandu). Optional, any type;
+  `calendarOptionsProblems` refuses a field the schema does not have. The calendar renderers add
+  the event's own wall time and the zone's city to its label and detail.
+
+- `calendar_options.series_field` (TCK3JWFQ96): a field naming the series a row is an occurrence
+  of; a non-empty value draws a repeat mark on the event. Optional, any type;
+  `calendarOptionsProblems` refuses a field the schema does not have. jsudc knows no RRULE: the
+  host's server expands a series in the window, one row per occurrence with an id of its own.
+
+- All-day events as dates (TCKFCUF6WK): `calendar_options.all_day_field` (a `bool`),
+  `start_date_field` and `end_date_field` (`date`, both inclusive). The three are optional and
+  come together: `calendarOptionsProblems` refuses one without the others, and a field of another
+  type. `calendarAllDay(opts)` returns the three when a block has them all, else `null`. A block
+  without them parses as before.
+
+- The calendar preset `agenda` (TCKFW2NY2Q) in `CALENDAR_PRESETS`, and
+  `calendar_options.agenda_days` (an integer from 1 to 366, default 14): the days the agenda lists
+  from the anchor, and how far its step moves. `available_presets: [week, agenda]` and
+  `default_preset: agenda` parse; a view that names no `agenda` parses and draws as before.
+
+- `calendar_options.group_field` (TCK2EEYK7J): an `enum` or `lookup` field whose values the
+  calendar lists as a legend, one toggle per value. `calendarOptionsProblems` refuses a field that
+  does not exist or is of another type (a legend names its entries; a bare id does not).
+
+- A row's own look in `calendar_options` (TCKJ3WC5W9), all three optional:
+  `color_value_field` (a field holding a CSS colour the row is drawn in; it wins over
+  `color_map`), `style_field` (`solid`, `tentative`, `cancelled` or `busy`; an unknown or empty
+  value is `solid`) and `editable_field` (a `bool` field; `false` makes the row read-only).
+  `calendarOptionsProblems` checks that the fields exist and that `editable_field` is `bool`.
+  New exports: `safeCssColor(value)` (a hex colour, `rgb()`, `rgba()`, `hsl()`, `hsla()` or a
+  named colour, else `null`: a value from data can carry nothing but a colour into a `style`),
+  `calendarEventStyle(value)`, `CALENDAR_EVENT_STYLES` and the type `CalendarEventStyle`. A view
+  without the keys parses as before.
+
+- `datetime_offset` on a column (TCKJP59Y9R): `ambiguous` (the default), `always` or `never` —
+  whether a `datetime` value shows its zone's offset after the wall time. `DATETIME_OFFSET_MODES`,
+  `DatetimeOffsetSchema` and the type `DatetimeOffset` are exported. A view without the key parses
+  as before; the renderers read its absence as `ambiguous`.
+
+### Fixed
+
+- `evaluateFilter` (TCKJW2XD2P): `gt`, `gte`, `lt`, `lte`, `between` (and `eq`, `neq`, `in`)
+  compare two ISO instants that carry a zone (`Z` or `±hh:mm`) by the instant, as `timestamptz`
+  does on the server, down to the microsecond. An in-memory source (`array`, `http_api`) holds
+  UTC instants while a chart window sends the viewer's offset: compared as text,
+  `2026-10-27T23:43:51.480Z` passed `lte 2026-10-27T23:59:59.999+01:00`. Plain dates, instants
+  without a zone and other text still compare as text, numbers as numbers.
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its
@@ -318,7 +371,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-core/compare/v0.8.0...v0.8.1

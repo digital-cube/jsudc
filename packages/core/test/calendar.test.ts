@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   CalendarOptionsSchema,
+  calendarAllDay,
+  calendarEventStyle,
   calendarOptionsProblems,
   SchemaDocSchema,
+  safeCssColor,
   ViewConfigSchema,
 } from "../src/index.js";
 
@@ -18,6 +21,7 @@ describe("CalendarOptions", () => {
       default_preset: "week",
       available_presets: ["day", "workweek", "week", "month"],
       workweek_days: 5,
+      agenda_days: 14,
       snap_minutes: 15,
       min_event_minutes: 15,
       business_hours: [9, 18],
@@ -50,7 +54,23 @@ describe("CalendarOptions", () => {
     expect(opts).toHaveProperty("n_days", 3);
   });
 
+  it("accepts the agenda preset and its window (agenda_days)", () => {
+    const opts = CalendarOptionsSchema.parse({
+      available_presets: ["week", "agenda"],
+      default_preset: "agenda",
+      agenda_days: 30,
+    });
+    expect(opts.available_presets).toEqual(["week", "agenda"]);
+    expect(opts.default_preset).toBe("agenda");
+    expect(opts.agenda_days).toBe(30);
+    expect(
+      CalendarOptionsSchema.parse({ available_presets: ["agenda"], default_preset: "agenda" }),
+    ).toHaveProperty("agenda_days", 14);
+  });
+
   it.each([
+    [{ agenda_days: 0 }, "agenda_days"],
+    [{ agenda_days: 1.5 }, "agenda_days"],
     [{ business_hours: [18, 9] }, "business_hours"],
     [{ default_preset: "month", available_presets: ["day", "week"] }, "default_preset"],
     [{ available_presets: [] }, "available_presets"],
@@ -152,5 +172,223 @@ describe("calendarOptionsProblems", () => {
       "color_field: dentist is not a field of the schema",
       "detail.fields[0]: note is not a field of the schema",
     ]);
+  });
+});
+
+describe("all-day events as dates: all_day_field, start_date_field, end_date_field", () => {
+  const schema = SchemaDocSchema.parse({
+    version: "v1",
+    fields: {
+      title: { type: "string" },
+      start: { type: "datetime" },
+      end: { type: "datetime" },
+      is_all_day: { type: "bool" },
+      start_date: { type: "date" },
+      end_date: { type: "date" },
+      label: { type: "string" },
+      gone: { type: "date", deleted: true },
+    },
+  });
+  const problems = (block: Record<string, unknown>) =>
+    calendarOptionsProblems(CalendarOptionsSchema.parse(block), schema);
+  const all = {
+    all_day_field: "is_all_day",
+    start_date_field: "start_date",
+    end_date_field: "end_date",
+  };
+
+  it("parses the three keys, all optional; a block without them parses as before", () => {
+    const opts = CalendarOptionsSchema.parse(all);
+    expect(opts).toMatchObject(all);
+    expect(calendarAllDay(opts)).toEqual(all);
+    const plain = CalendarOptionsSchema.parse({});
+    expect("all_day_field" in plain).toBe(false);
+    expect(calendarAllDay(plain)).toBeNull();
+    expect(problems({})).toEqual([]);
+  });
+
+  it("is empty when the three fit: bool, date, date", () => {
+    expect(problems(all)).toEqual([]);
+  });
+
+  it("refuses one without the others", () => {
+    expect(problems({ all_day_field: "is_all_day" })).toEqual([
+      "all_day_field: all_day_field, start_date_field and end_date_field come together, start_date_field and end_date_field missing",
+    ]);
+    expect(problems({ start_date_field: "start_date", end_date_field: "end_date" })).toEqual([
+      "start_date_field, end_date_field: all_day_field, start_date_field and end_date_field come together, all_day_field missing",
+    ]);
+    expect(calendarAllDay(CalendarOptionsSchema.parse({ all_day_field: "is_all_day" }))).toBeNull();
+  });
+
+  it("wants bool for the first and date for the two dates", () => {
+    expect(
+      problems({ all_day_field: "label", start_date_field: "start", end_date_field: "gone" }),
+    ).toEqual([
+      "all_day_field: label is string, it needs bool",
+      "start_date_field: start is datetime, it needs date",
+      "end_date_field: gone is not a field of the schema",
+    ]);
+  });
+});
+
+describe("a row's own look: color_value_field, style_field, editable_field", () => {
+  const schema = SchemaDocSchema.parse({
+    version: "v1",
+    fields: {
+      title: { type: "string" },
+      start: { type: "datetime" },
+      end: { type: "datetime" },
+      label_color: { type: "string" },
+      display_style: { type: "enum", values: ["solid", "tentative", "cancelled", "busy"] },
+      can_edit: { type: "bool" },
+      owner: { type: "string" },
+    },
+  });
+  const problems = (block: Record<string, unknown>) =>
+    calendarOptionsProblems(CalendarOptionsSchema.parse(block), schema);
+
+  it("parses the three keys, all optional", () => {
+    const opts = CalendarOptionsSchema.parse({
+      color_value_field: "label_color",
+      style_field: "display_style",
+      editable_field: "can_edit",
+    });
+    expect(opts).toMatchObject({
+      color_value_field: "label_color",
+      style_field: "display_style",
+      editable_field: "can_edit",
+    });
+    const none = CalendarOptionsSchema.parse({});
+    expect(none).not.toHaveProperty("color_value_field");
+    expect(none).not.toHaveProperty("style_field");
+    expect(none).not.toHaveProperty("editable_field");
+  });
+
+  it("checks them against the schema", () => {
+    expect(
+      problems({
+        color_value_field: "label_color",
+        style_field: "display_style",
+        editable_field: "can_edit",
+      }),
+    ).toEqual([]);
+    expect(
+      problems({ color_value_field: "tint", style_field: "look", editable_field: "may" }),
+    ).toEqual([
+      "color_value_field: tint is not a field of the schema",
+      "style_field: look is not a field of the schema",
+      "editable_field: may is not a field of the schema",
+    ]);
+    expect(problems({ editable_field: "owner" })).toEqual([
+      "editable_field: owner is string, it needs bool",
+    ]);
+  });
+
+  it("series_field: optional, any type, but a field of the schema", () => {
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("series_field");
+    expect(CalendarOptionsSchema.parse({ series_field: "owner" })).toMatchObject({
+      series_field: "owner",
+    });
+    expect(() => CalendarOptionsSchema.parse({ series_field: "" })).toThrow();
+    expect(problems({ series_field: "owner" })).toEqual([]);
+    expect(problems({ series_field: "series_id" })).toEqual([
+      "series_field: series_id is not a field of the schema",
+    ]);
+  });
+
+  it("zone_field: optional, any type, but a field of the schema", () => {
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("zone_field");
+    expect(CalendarOptionsSchema.parse({ zone_field: "owner" })).toMatchObject({
+      zone_field: "owner",
+    });
+    expect(() => CalendarOptionsSchema.parse({ zone_field: "" })).toThrow();
+    expect(problems({ zone_field: "owner" })).toEqual([]);
+    expect(problems({ zone_field: "tz" })).toEqual(["zone_field: tz is not a field of the schema"]);
+  });
+
+  it("checks group_field: an enum or a lookup, something a legend can name", () => {
+    const grouped = SchemaDocSchema.parse({
+      version: "v1",
+      fields: {
+        title: { type: "string" },
+        start: { type: "datetime" },
+        end: { type: "datetime" },
+        kind: { type: "enum", values: ["work", "home"] },
+        owner: { type: "lookup", lookup: { collection: "people", label_field: "name" } },
+        owner_id: { type: "string" },
+        tags: { type: "lookup_array", lookup: { collection: "tags", label_field: "name" } },
+      },
+    });
+    const check = (group_field: string) =>
+      calendarOptionsProblems(CalendarOptionsSchema.parse({ group_field }), grouped);
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("group_field");
+    expect(check("kind")).toEqual([]);
+    expect(check("owner")).toEqual([]);
+    expect(check("owner_id")).toEqual([
+      "group_field: owner_id is string, it needs enum or lookup (with a label_field)",
+    ]);
+    expect(check("tags")).toEqual([
+      "group_field: tags is lookup_array, it needs enum or lookup (with a label_field)",
+    ]);
+    expect(check("nope")).toEqual(["group_field: nope is not a field of the schema"]);
+  });
+
+  it.each([
+    ["#e11d48"],
+    ["#2563EB"],
+    ["#abc"],
+    ["#abcd"],
+    ["#11223344"],
+    ["rgb(225, 29, 72)"],
+    ["rgba(225,29,72,0.5)"],
+    ["rgb(225 29 72 / 50%)"],
+    ["hsl(350 89% 60%)"],
+    ["hsla(350deg, 89%, 60%, .4)"],
+    ["red"],
+    ["RebeccaPurple"],
+    ["transparent"],
+  ])("safeCssColor keeps the colour %s", (value) => {
+    expect(safeCssColor(value)).toBe(value);
+  });
+
+  it.each([
+    ["red; background:url(x)"],
+    ["#e11d48;color:red"],
+    ["url(x)"],
+    ["var(--primary)"],
+    ["rgb(1,2,3)) , url(//evil)"],
+    ["rgb()"],
+    ["rgb(a,b,c)"],
+    ["expression(alert(1))"],
+    ["notacolour"],
+    ["#12"],
+    ["#ggg"],
+    [""],
+    [" "],
+    [null],
+    [undefined],
+    [42],
+    [{ color: "red" }],
+  ])("safeCssColor refuses %j", (value) => {
+    expect(safeCssColor(value)).toBeNull();
+  });
+
+  it("safeCssColor trims what it keeps", () => {
+    expect(safeCssColor("  #e11d48 ")).toBe("#e11d48");
+  });
+
+  it.each([
+    ["solid", "solid"],
+    ["tentative", "tentative"],
+    ["Cancelled", "cancelled"],
+    [" busy ", "busy"],
+    ["maybe", "solid"],
+    ["", "solid"],
+    [null, "solid"],
+    [undefined, "solid"],
+    [1, "solid"],
+  ])("calendarEventStyle(%j) is %s", (value, style) => {
+    expect(calendarEventStyle(value)).toBe(style);
   });
 });

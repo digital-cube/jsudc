@@ -7,6 +7,28 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+No change in `@jsudc/server`; released with core, react and react-native.
+
+### Read first: what a host's server sees from the calendar
+
+- **The calendar's `list` filter is an overlap, not `between` on the start** (TCKY7TU6NT). Where a
+  host's server saw `start_field between [window start, window end]`, it now sees
+  `and(start_field lte <window end>, or(end_field gte <window start>, start_field gte <window
+  start>))`, so an event begun before the window and still running is listed (yesterday's
+  23:00–01:30 in today's day view, a three-day event begun last week in this week). Every
+  `@jsudc/server` source applies it as it is; a server that reads the filter by hand (a proxy, an
+  API mapping `between` to its own query parameters) must answer `and` / `or` / `lte` / `gte` on
+  `start_field` and `end_field`, or the calendar stays empty or lists too little. With
+  `all_day_field` (TCKFCUF6WK) the filter gains an `or` on the two dates, with `group_field`
+  (TCK2EEYK7J) an `in` / `not_in` on the group.
+
+Through `@jsudc/core`'s `evaluateFilter` (TCKJW2XD2P), the in-memory sources (`array`,
+`http_api`) now compare two ISO instants that carry a zone by the instant, as `timestamptz` does,
+so the calendar's and the chart's windows (sent with the viewer's offset) match UTC instants held
+in memory.
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it (it had
@@ -648,7 +670,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/server-v0.9.0...v0.10.0
 [0.9.0]: https://github.com/digital-cube/jsudc-server/compare/v0.8.0...v0.9.0

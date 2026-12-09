@@ -86,24 +86,6 @@ export function describeOf(
   } as unknown as DescribeResponse;
 }
 
-/** An instant with an offset (`…T12:00:00.000+01:00`): what the chart window sends. */
-const OFFSET_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?[+-]\d{2}:\d{2}$/;
-
-/**
- * The filter with every instant written with an offset rewritten in UTC (`…Z`), as the rows of
- * these fakes are: `evaluateFilter` compares strings, a server compares the instants.
- */
-function utcInstants(node: unknown): unknown {
-  if (typeof node === "string") {
-    return OFFSET_INSTANT.test(node) ? new Date(node).toISOString() : node;
-  }
-  if (Array.isArray(node)) return node.map(utcInstants);
-  if (node && typeof node === "object") {
-    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, utcInstants(v)]));
-  }
-  return node;
-}
-
 function sortRows(rows: Row[], sort: SortKey[] | undefined): Row[] {
   if (!sort?.length) return rows;
   return [...rows].sort((a, b) => {
@@ -306,7 +288,7 @@ export function fakeServer(
     if (!target) return json(action, false, { code: "not_found", message: "no such collection" });
     if (action === "describe") return json(action, true, target.describe);
     if (action === "list") {
-      const filter = utcInstants(body.filter) as FilterNode | undefined;
+      const filter = body.filter as FilterNode | undefined;
       const matched = sortRows(
         target.rows.filter((r) => evaluateFilter(filter, r)),
         body.sort as SortKey[] | undefined,
@@ -447,19 +429,24 @@ export async function renderServer(
     },
   });
   const storage = props.storage ?? memoryStorage();
-  const utils = await render(
+  const tree = (more: Partial<Omit<UdcProviderProps, "client" | "children">> = {}) => (
     <UdcProvider
       client={client}
       queryClient={queryClient}
       renderers={BOTH}
       scheme="light"
       {...props}
+      {...more}
       storage={storage}
     >
       {ui}
-    </UdcProvider>,
+    </UdcProvider>
   );
-  return { ...utils, queryClient, storage };
+  const utils = await render(tree());
+  /** The same provider and client again with some props changed: an update, not a remount. */
+  const update = (more: Partial<Omit<UdcProviderProps, "client" | "children">>) =>
+    utils.rerender(tree(more));
+  return { ...utils, queryClient, storage, update };
 }
 
 /** The `f` parameter of an href, decoded (base64url JSON, as `encodeFilterParam` writes it). */

@@ -8,8 +8,9 @@ import { KanbanBoardSwitcher } from "../kanban/KanbanBoardSwitcher.js";
 import type { RendererDefinition } from "../renderers/types.js";
 import { CalendarRenderer } from "./CalendarRenderer.js";
 
+export { AgendaList, type AgendaListProps } from "./AgendaList.js";
 export { CalendarRenderer } from "./CalendarRenderer.js";
-export { MonthView, type MonthViewProps } from "./MonthView.js";
+export { AgendaRow, MonthView, type MonthViewProps } from "./MonthView.js";
 export {
   blockFrame,
   DAY_COLUMN_MIN,

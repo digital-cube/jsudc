@@ -46,6 +46,11 @@ export type ColumnColor = z.infer<typeof ColumnColorSchema>;
 /** A column `width` that takes the rest of the table's width (0.6.0). */
 export const COLUMN_WIDTH_FILL = "fill" as const;
 
+/** When a `datetime` column writes its zone's offset after the wall time (0.13.0). */
+export const DATETIME_OFFSET_MODES = ["ambiguous", "always", "never"] as const;
+export const DatetimeOffsetSchema = z.enum(DATETIME_OFFSET_MODES);
+export type DatetimeOffset = z.infer<typeof DatetimeOffsetSchema>;
+
 export const ColumnConfigSchema = z
   .looseObject({
     field: z.string().min(1),
@@ -107,6 +112,13 @@ export const ColumnConfigSchema = z
      * source does not sort (`describe.sortable`); the server does not read it.
      */
     sortable: z.boolean().optional(),
+    /**
+     * Whether a `datetime` value shows its zone's offset after the wall time
+     * (`31 Oct 2027, 02:30 UTC+2`) (0.13.0). `ambiguous` (the default): only
+     * when the wall time occurs twice in the display zone, on the night the
+     * clocks go back; `always`; `never`.
+     */
+    datetime_offset: DatetimeOffsetSchema.optional(),
   })
   .superRefine((c, ctx) => {
     // `grow` and `min_width` size a fill column; on a fixed width they would be silently ignored.

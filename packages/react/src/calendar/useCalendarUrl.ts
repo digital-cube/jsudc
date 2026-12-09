@@ -34,7 +34,7 @@ export function useCalendarUrl(opts: CalendarOptions, today: CivilDay) {
     setPreset: (p: CalendarPreset) => update(() => ({ [PRESET_PARAM]: p })),
     setAnchor: (d: CivilDay) => update(() => ({ [DATE_PARAM]: dayKey(d) })),
     step: (dir: 1 | -1) =>
-      update((p) => ({ [DATE_PARAM]: dayKey(stepAnchor(presetOf(p), anchorOf(p), dir)) })),
+      update((p) => ({ [DATE_PARAM]: dayKey(stepAnchor(presetOf(p), anchorOf(p), dir, opts)) })),
     openDay: (d: CivilDay) => update(() => ({ [PRESET_PARAM]: "day", [DATE_PARAM]: dayKey(d) })),
   };
 }
