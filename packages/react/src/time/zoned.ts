@@ -6,7 +6,7 @@
  */
 
 import type { DatetimeOffset } from "@jsudc/core";
-import { IANA_ZONES } from "./zoneList.js";
+import { IANA_ZONES, ZONE_RENAMES } from "./zoneList.js";
 
 export interface CivilDay {
   y: number;
@@ -248,9 +248,10 @@ export function formatTime(instant: number, intlLocale: string, timeZone: string
 
 // --- zones ---------------------------------------------------------------------------------
 
+/** The runtime's own zone, under today's name (`Europe/Kiev` → `Europe/Kyiv`, see `currentZone`). */
 export function browserZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    return currentZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   } catch {
     return "UTC";
   }
@@ -266,18 +267,50 @@ export function isValidZone(zone: unknown): zone is string {
   }
 }
 
+const RENAMES = new Map(Object.entries(ZONE_RENAMES));
+const OLD_NAMES = new Map([...RENAMES].map(([old, today]) => [today, old]));
+const currentNames = new Map<string, string>();
+
+/**
+ * `zone` under today's IANA name: ICU, so `Intl` in Node, Chromium and Hermes, still answers
+ * `Asia/Calcutta`, `Asia/Katmandu`, `Europe/Kiev` for `Asia/Kolkata`, `Asia/Kathmandu`,
+ * `Europe/Kyiv` (`ZONE_RENAMES`). A runtime that cannot format the new name keeps the old one.
+ * Both name the same zone: the old name stays a valid zone (`isValidZone`), and a stored one works.
+ */
+export function currentZone(zone: string): string {
+  const renamed = RENAMES.get(zone);
+  if (renamed === undefined) return zone;
+  let name = currentNames.get(zone);
+  if (name === undefined) {
+    name = isValidZone(renamed) ? renamed : zone;
+    currentNames.set(zone, name);
+  }
+  return name;
+}
+
 let listedZones: string[] | null = null;
 
 /**
- * Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included. A runtime without it
- * (Hermes, React Native's engine) gets the built-in IANA list, kept to the zones it can format.
+ * Every zone the runtime knows (`Intl.supportedValuesOf`), UTC included, each once and under
+ * today's name (`currentZone`), sorted. A runtime without it (Hermes, React Native's engine) gets
+ * the built-in IANA list, kept to the zones it can format (under the old name where only that one
+ * formats).
  */
 export function allZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
   let zones: string[];
-  if (typeof intl.supportedValuesOf === "function") zones = intl.supportedValuesOf("timeZone");
-  else {
-    listedZones ??= IANA_ZONES.split(" ").filter(isValidZone);
+  if (typeof intl.supportedValuesOf === "function") {
+    zones = [...new Set(intl.supportedValuesOf("timeZone").map(currentZone))].sort();
+  } else {
+    listedZones ??= [
+      ...new Set(
+        IANA_ZONES.split(" ").flatMap((zone) => {
+          if (isValidZone(zone)) return [zone];
+          const old = OLD_NAMES.get(zone);
+          return old !== undefined && isValidZone(old) ? [old] : [];
+        }),
+      ),
+    ];
     zones = listedZones;
   }
   return zones.includes("UTC") ? zones : ["UTC", ...zones];

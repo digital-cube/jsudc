@@ -35,6 +35,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Changed
 
+- `allZones()` and `browserZone()` answer today's IANA names (TCKTYUPM2M). ICU, so `Intl` in
+  Node 24, Chromium and Hermes, still answers 19 old names (`Asia/Katmandu`, `Asia/Calcutta`,
+  `Europe/Kiev`, `America/Godthab`, …): `allZones()` lists `Asia/Kathmandu`, `Asia/Kolkata`,
+  `Europe/Kyiv`, `America/Nuuk` instead, each once and sorted, on the `Intl.supportedValuesOf`
+  path and on the bundled `IANA_ZONES` path (Hermes), whose list now holds the current names; a
+  runtime browsing from Kyiv gets `browserZone() === "Europe/Kyiv"`. The table is
+  `ZONE_RENAMES`; a runtime that cannot format a new name keeps the old one. `isValidZone` still
+  accepts the old names, and a stored `udc-tz` with one keeps working: the provider reads it,
+  and `setTimeZone` stores it, under today's name.
+
 - The calendar lists every event that overlaps its window, and a timed event across midnight
   stays in the time grid (TCKY7TU6NT). `windowFilter` no longer sends `between` on the start: it
   asks for `start <= window end AND (end >= window start OR start >= window start)` with `and` /

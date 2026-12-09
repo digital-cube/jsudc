@@ -150,6 +150,9 @@ export function runDeviceSmokeTest(): SmokeCheck[] {
     check("time zones (supportedValuesOf or headless' list)", () => {
       const zones = allZones();
       if (zones.length <= 100 || !zones.includes("Europe/Belgrade")) return `${zones.length} zones`;
+      // Today's names, not ICU's old ones (Asia/Katmandu).
+      if (!zones.includes("Asia/Kathmandu") || zones.includes("Asia/Katmandu"))
+        return "old zone names (Asia/Katmandu)";
       const native =
         typeof (Intl as { supportedValuesOf?: unknown }).supportedValuesOf === "function";
       return native

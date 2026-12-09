@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { storage } from "../lib/storage.js";
-import { browserZone, isValidZone } from "./zoned.js";
+import { browserZone, currentZone, isValidZone } from "./zoned.js";
 
 /** The zone this browser shows instants in: a preference, not URL state. */
 export const TZ_STORAGE_KEY = "udc-tz";
@@ -39,9 +39,15 @@ export interface TimezoneState {
   setPickerOpen: (open: boolean) => void;
 }
 
+/** `BROWSER_TZ`, or a valid zone under today's name (a stored `Europe/Kiev` is `Europe/Kyiv`). */
+function known(zone: string): string {
+  if (zone === BROWSER_TZ || !isValidZone(zone)) return BROWSER_TZ;
+  return currentZone(zone);
+}
+
 function stored(): string {
   const v = storage.get(TZ_STORAGE_KEY);
-  return v && (v === BROWSER_TZ || isValidZone(v)) ? v : BROWSER_TZ;
+  return v ? known(v) : BROWSER_TZ;
 }
 
 const fallback: TimezoneState = {
@@ -61,7 +67,7 @@ export function TimezoneProvider({ children }: { children: ReactNode }) {
   const browser = useMemo(browserZone, []);
 
   const setTimeZone = useCallback((zone: string) => {
-    const next = zone === BROWSER_TZ || isValidZone(zone) ? zone : BROWSER_TZ;
+    const next = known(zone);
     storage.set(TZ_STORAGE_KEY, next);
     setChoice(next);
   }, []);
