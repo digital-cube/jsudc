@@ -7,6 +7,8 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
 ### Added
 
 - `calendar_options.zone_field` (TCKCHJM5X9): a field holding the IANA zone an event is kept in
@@ -369,7 +371,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-core/compare/v0.8.0...v0.8.1

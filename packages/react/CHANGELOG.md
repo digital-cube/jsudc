@@ -7,6 +7,26 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Read first: two changes in behaviour
+
+- **The calendar's `list` filter is an overlap, not `between` on the start** (TCKY7TU6NT). Where a
+  host's server saw `start_field between [window start, window end]`, it now sees
+  `and(start_field lte <window end>, or(end_field gte <window start>, start_field gte <window
+  start>))`, so an event begun before the window and still running is listed (yesterday's
+  23:00–01:30 in today's day view, a three-day event begun last week in this week). Every
+  `@jsudc/server` source applies it as it is; a server that reads the filter by hand (a proxy, an
+  API mapping `between` to its own query parameters) must answer `and` / `or` / `lte` / `gte` on
+  `start_field` and `end_field`, or the calendar stays empty or lists too little. With
+  `all_day_field` (TCKFCUF6WK) the filter gains an `or` on the two dates, with `group_field`
+  (TCK2EEYK7J) an `in` / `not_in` on the group.
+- **A timed event across midnight is no longer in the all-day row** (TCKY7TU6NT). Only an event
+  24 hours or longer is all-day (with `all_day_field`, only a row whose flag is `true`); 23:00–01:30
+  is drawn in the time grid as a segment in each day column it touches. `isAllDay` is the length
+  alone, `eventsOnDay` returns the events that overlap the day: a host that called it for a
+  month list switches to `eventsStartingOn`.
+
 ### Added
 
 - Working windows per day from the host (TCKXF2PC3J). `CalendarHostOptions.workingWindows(day,
@@ -34,13 +54,6 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `ClockChange`, `wallTimeText`, `layoutDayLanes`, `eventZoneOf`, `ownZone`, `eventTimeLabel` and
   `CalendarEvent.zone`; `eventWhenText` adds the own zone. New i18n keys `APP.CAL_CLOCK_FORWARD`,
   `CAL_CLOCK_BACK`, `CAL_CLOCK_SKIPPED`, `CAL_CLOCK_TWICE`, in every locale.
-
-### Fixed
-
-- `verticalSpan` on the day the clocks go back: an event that starts before the change and ends
-  after it inside the repeated hour (02:30 → 03:00 UTC+2, which the new clock reads 02:00) was
-  drawn with no height; its end is now read on the old clock while that is inside the repeated
-  stretch (TCKCHJM5X9).
 
 - The calendar's host channel and series (TCK3JWFQ96). `UdcDataView` takes a `calendar` prop
   (`CalendarHostOptions`, functions only), handed to the renderer as `RendererProps.calendar`
@@ -193,6 +206,11 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   display zone); `wallInputValue` / `wallInputIso` are the conversions on their own. Text that is
   not a date and time is a field error ("must be a date and time") instead of a thrown
   `RangeError`. The chart's custom window was already zoned and is unchanged.
+
+- `verticalSpan` on the day the clocks go back: an event that starts before the change and ends
+  after it inside the repeated hour (02:30 → 03:00 UTC+2, which the new clock reads 02:00) was
+  drawn with no height; its end is now read on the old clock while that is inside the repeated
+  stretch (TCKCHJM5X9).
 
 ## [0.12.0] - 2026-12-03
 
@@ -1310,7 +1328,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0
 [0.8.1]: https://github.com/digital-cube/jsudc-react/compare/v0.8.0...v0.8.1

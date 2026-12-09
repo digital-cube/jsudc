@@ -7,6 +7,24 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Read first: two changes in behaviour
+
+- **The calendar's `list` filter is an overlap, not `between` on the start** (TCKY7TU6NT). Where a
+  host's server saw `start_field between [window start, window end]`, it now sees
+  `and(start_field lte <window end>, or(end_field gte <window start>, start_field gte <window
+  start>))`, so an event begun before the window and still running is listed (yesterday's
+  23:00–01:30 in today's day view, a three-day event begun last week in this week). Every
+  `@jsudc/server` source applies it as it is; a server that reads the filter by hand (a proxy, an
+  API mapping `between` to its own query parameters) must answer `and` / `or` / `lte` / `gte` on
+  `start_field` and `end_field`, or the calendar stays empty or lists too little. With
+  `all_day_field` (TCKFCUF6WK) the filter gains an `or` on the two dates, with `group_field`
+  (TCK2EEYK7J) an `in` / `not_in` on the group.
+- **A timed event across midnight is no longer in the all-day row** (TCKY7TU6NT). Only an event
+  24 hours or longer is all-day (with `all_day_field`, only a row whose flag is `true`); 23:00–01:30
+  is a segment in each day column of the time grid it touches.
+
 ### Added
 
 - Working windows per day from the host (TCKXF2PC3J), as on the web: `UdcDataView calendar`'s
@@ -84,6 +102,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   whether it is today.
 
 ### Changed
+
+- The zone picker sheet and `allZones()` list today's IANA names (TCKTYUPM2M), through
+  headless' `allZones` / `browserZone` (see `@jsudc/react`'s entry): `Asia/Kathmandu`,
+  `Europe/Kyiv`, not Hermes' `Asia/Katmandu`, `Europe/Kiev`. The device smoke test checks for
+  `Asia/Kathmandu`.
 
 - The native peers take what Expo SDK 58 installs (TCKK6993MW): `react-native-gesture-handler`
   `>=3.3.0 <4` (was `^3.5.0`), `react-native-reanimated` `>=4.7.1 <5` (was `^4.8.0`),
@@ -552,5 +575,6 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/releases/tag/v0.12.0
