@@ -37,7 +37,7 @@ describe("KanbanOptions", () => {
         show_add_ticket_button: true,
         min_width_px: 280,
       },
-      board: { extendable_with_buckets: true, buckets_sortable: true },
+      board: { extendable_with_buckets: true, buckets_sortable: true, buckets_editable: true },
       permissions: { read_only: false },
     });
   });
@@ -56,6 +56,15 @@ describe("KanbanOptions", () => {
   ])("requires %s", (key) => {
     const { [key as keyof typeof minimal]: _, ...rest } = minimal;
     expect(KanbanOptionsSchema.safeParse(rest).success).toBe(false);
+  });
+
+  it("takes buckets_editable: false, the other board switches defaulting", () => {
+    const opts = KanbanOptionsSchema.parse({ ...minimal, board: { buckets_editable: false } });
+    expect(opts.board).toEqual({
+      extendable_with_buckets: true,
+      buckets_sortable: true,
+      buckets_editable: false,
+    });
   });
 
   it("rejects a bad density", () => {

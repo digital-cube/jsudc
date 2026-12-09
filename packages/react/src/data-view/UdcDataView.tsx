@@ -460,6 +460,7 @@ function DataViewBody(props: UdcDataViewProps) {
             {...(rowActions ? { rowActions } : {})}
             {...(virtualize === undefined ? {} : { virtualize })}
             {...(props.calendar ? { calendar: props.calendar } : {})}
+            {...(props.kanban ? { kanban: props.kanban } : {})}
           />
         ) : live ? (
           <NoRendererState name={state.tab} />

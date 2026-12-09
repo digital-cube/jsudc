@@ -298,6 +298,68 @@ opens at `scroll_to_hour`, else at the first `business_hours` hour.
 `normalizeWindows`, `outsideWindows` and `shadedMinutes` (headless) are the
 arithmetic, for a renderer of your own.
 
+### The kanban's host: `beforeMove`, `canDrop`, `onCardOpen`
+
+`kanban_options` says everything declarative about a board; the code a host
+needs around a card move goes in the data view's `kanban` prop
+(`KanbanHostOptions`, from `@jsudc/react` and `@jsudc/react/headless`; the
+same prop on React Native's `UdcDataView`):
+
+```tsx
+<UdcDataView
+  collection="deals"
+  kanban={{
+    beforeMove: async ({ row, fromBucket, toBucket, order, patch }) => {
+      if (toBucket !== WON) return patch; // as the kanban would send it
+      const reason = await askWhyWon(row); // the host's own dialog
+      if (!reason) return false; // cancelled: the card goes back
+      if (reason.viaAction) {
+        await runHostAction("close-won", row, reason);
+        return "handled"; // written by the host: the cards are listed again
+      }
+      return { ...patch, won_reason: reason.text }; // sent in place of the kanban's
+    },
+    canDrop: (row, { bucket }) => bucket !== LOST || row.amount === 0,
+    onCardOpen: (row) => navigate(`/deals/${row.__meta.id}`),
+  }}
+/>
+```
+
+- `beforeMove({ row, fromBucket, toBucket, fromLane, toLane, order, patch })`
+  is asked **once per card drop**, a reorder inside a column included, before
+  anything is written. `order` and `patch` are what the kanban would send:
+  the order, and the bucket field when the column changed. When the
+  neighbours left no room the column is renumbered first (`reindex`) and the
+  host is asked with the final order. `fromLane` / `toLane` are `null`
+  (lanes come later). Quick-add, a column's reorder, rename and delete are
+  not asked about.
+- It answers (or resolves to) a **patch**, sent in place of the kanban's
+  with the row's id and `expected_version`, in one `update`; **`false`**,
+  nothing is sent and the card goes back; or **`"handled"`**, nothing is
+  sent and the cards are listed again. While it is pending the card stays
+  where it was dropped. A rejection, or any other answer, is shown as a
+  failed move.
+- `canDrop(row, { bucket, lane })` is asked when a drag starts, once for
+  each other column: one it refuses is no drop target (no placeholder, no
+  drop) and is drawn dimmed, with `data-drop-refused` on its
+  `kanban-column`. The card's own column always takes it back (a reorder).
+- `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
+  own read-only card dialog does not open.
+- The prop is read anew on each call, so an inline object needs no
+  `useMemo`. Without it the board behaves, draws and writes as before.
+
+**Fixed column names.** `kanban_options.board.buckets_editable: false` turns
+off renaming (the double click on a name and the menu item) and deleting a
+column while cards still move; with nothing left in the column menu, the
+menu button is not drawn. Adding a column (`extendable_with_buckets`) and
+reordering them (`buckets_sortable`) stay their own switches.
+
+```yaml
+kanban_options:
+  board:
+    buckets_editable: false # the pipeline's stages are the host's
+```
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -677,6 +739,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
+| `kanban`                     | `{ beforeMove, canDrop, onCardOpen }`: asked before a card move is written, which columns a dragged card may land in, and the host's own card screen; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

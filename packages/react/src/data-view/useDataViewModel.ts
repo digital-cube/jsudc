@@ -25,6 +25,7 @@ import { rowActionDefs, rowActionsDisplay, rowActionsMax } from "../actions/row.
 import type { CalendarHostOptions } from "../calendar/host.js";
 import { useChartWindow } from "../chart/useChartWindow.js";
 import { andWindow } from "../chart/window.js";
+import type { KanbanHostOptions } from "../kanban/host.js";
 import { humanize } from "../lib/storage.js";
 import type { Translate } from "../lib/translate.js";
 import type { FolderNav, RendererCount, RendererEntryBase } from "../renderers/base.js";
@@ -122,6 +123,16 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * on each call, so an inline object is fine. Other renderers ignore it.
    */
   calendar?: CalendarHostOptions | undefined;
+  /**
+   * The host's functions for the kanban tab (`KanbanHostOptions`): `beforeMove` is asked once
+   * per card drop before anything is written, and answers with the patch to send, `false`
+   * (nothing is sent, the card goes back) or `"handled"` (the host wrote it; the cards are
+   * listed again); `canDrop` says which columns a dragged card may land in; `onCardOpen`
+   * replaces the kanban's own card detail. Functions only: the kanban's settings are
+   * `kanban_options`. Read anew on each call, so an inline object is fine. Other renderers
+   * ignore it.
+   */
+  kanban?: KanbanHostOptions | undefined;
 }
 
 /**

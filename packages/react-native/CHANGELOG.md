@@ -7,6 +7,17 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- The kanban's host channel (TCKCRNTQPD), as on the web: `UdcDataView kanban`
+  (`KanbanHostOptions` from `@jsudc/react/headless`). `beforeMove` is asked once before a dropped
+  or "Move to…" card is written (a patch, `false`, `"handled"`; the card stays where it was dropped
+  while pending; a rejection is the failed-move toast). `canDrop` is asked when a card is lifted
+  and when "Move to…" opens: a refused column is dimmed and takes no drop, and "Move to…" does not
+  offer it. `onCardOpen` replaces the read-only detail sheet, on a tap and on "Details".
+- `kanban_options.board.buckets_editable: false`: no Rename and no Delete in the column menu, and
+  no column menu when Move left / right are off too (`buckets_sortable: false`).
+
 ## [0.13.0] - 2026-12-09
 
 ### Read first: two changes in behaviour

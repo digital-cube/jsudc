@@ -7,6 +7,32 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The kanban's host channel (TCKCRNTQPD): `UdcDataView kanban` takes `KanbanHostOptions`, functions
+  only, read anew on each call (`useKanbanHost`), as the calendar's `calendar` prop. Types from the
+  root, the types and helpers from `@jsudc/react/headless` (`kanban/host.ts`).
+  - `beforeMove({ row, fromBucket, toBucket, fromLane, toLane, order, patch })` is asked once per
+    card drop (a reorder inside a column included) before anything is written, with the order and
+    patch the kanban would send (after a reindex, the final ones). A patch is sent in its place in
+    one `update` with the row's id and version; `false` sends nothing and the card goes back;
+    `"handled"` sends nothing and lists the cards again. While pending the card stays where it was
+    dropped; a rejection or any other answer is the failed-move toast. `askBeforeMove` is the pure
+    part. Quick-add, column reorder, rename and delete are not asked about.
+  - `canDrop(row, { bucket, lane })` is asked at drag start for every other column; a refused one
+    is no drop target (left out of the collision detection, no placeholder shift) and is drawn
+    dimmed with `data-drop-refused` on `kanban-column` (`refusedBuckets`).
+  - `onCardOpen(row)` replaces `CardDetailDialog`: a click and Enter call it.
+  - `lane` / `fromLane` / `toLane` are `null` until the lanes mode exists.
+- `persistOrder` takes an optional `confirm(order, row)`, asked once after any reindex with the
+  final update row; it answers `{ send }` or `{ skip: "cancel" | "handled" }`, reported back as
+  `skipped`.
+- `kanban_options.board.buckets_editable: false` hides rename (double click and menu item) and
+  delete; the column menu is not drawn when it would be empty.
+
+Without the `kanban` prop and `buckets_editable`, the board's DOM, test ids and requests are as in
+0.13.0.
+
 ## [0.13.0] - 2026-12-09
 
 ### Read first: two changes in behaviour

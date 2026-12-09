@@ -6,6 +6,7 @@ import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
+import type { KanbanHostOptions } from "../kanban/host.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
@@ -120,6 +121,12 @@ export interface RendererPropsBase {
    * Passed only when the host set it; the calendar renderer reads it, the others ignore it.
    */
   calendar?: CalendarHostOptions | undefined;
+  /**
+   * The host's kanban functions (`UdcDataView`'s `kanban` prop): `beforeMove`, `canDrop`,
+   * `onCardOpen`. Passed only when the host set it; the kanban renderer reads it, the others
+   * ignore it.
+   */
+  kanban?: KanbanHostOptions | undefined;
 }
 
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */

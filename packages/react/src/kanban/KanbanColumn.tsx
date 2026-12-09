@@ -28,6 +28,8 @@ export interface KanbanColumnProps {
   opts: KanbanOptions;
   schema: SchemaDoc;
   readOnly: boolean;
+  /** The host's `canDrop` refused the dragged card here: no drop target, drawn dimmed. */
+  dropRefused?: boolean;
   pending: readonly PendingAdd[];
   onOpen: (row: Row) => void;
   onQuickAdd: (where: AddWhere, title: string) => void;
@@ -95,6 +97,8 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const [renaming, setRenaming] = useState(false);
   const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
   const sortable = opts.board.buckets_sortable && !readOnly;
+  // Rename and delete; with neither there is nothing in the column menu.
+  const editable = opts.board.buckets_editable !== false && !readOnly;
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -130,6 +134,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
       data-bucket-id={bucket.id}
       data-bucket-name={bucket.label}
       data-count={ids.length}
+      data-drop-refused={props.dropRefused || undefined}
       style={{
         transform: CSS.Translate.toString(transform),
         transition,
@@ -140,6 +145,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
         "udc-kanban-column",
         "udc:flex udc:max-h-full udc:shrink-0 udc:flex-col udc:rounded-xl udc:border udc:border-border/80 udc:bg-muted/45 udc:dark:bg-muted/30",
         isDragging && "udc:opacity-50",
+        props.dropRefused && "udc:opacity-45 udc:saturate-50",
       )}
     >
       <header
@@ -173,7 +179,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
             data-testid="kanban-column-name"
             className="udc:min-w-0 udc:truncate udc:text-[13px] udc:font-semibold udc:tracking-tight"
             title={bucket.label}
-            onDoubleClick={readOnly ? undefined : () => setRenaming(true)}
+            onDoubleClick={editable ? () => setRenaming(true) : undefined}
           >
             {bucket.label}
           </h3>
@@ -187,7 +193,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
           </span>
         ) : null}
         <span className="udc:flex-1" />
-        {readOnly ? null : (
+        {editable ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -216,7 +222,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        ) : null}
       </header>
 
       {showAdd ? (

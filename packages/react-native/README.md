@@ -412,7 +412,16 @@ A card tap opens its read-only detail. To move a card, long-press it and drag: t
 where it lands, and resting at the screen's edge turns the board one column. "Move to…" in the
 card's "⋮" menu (and the card's accessibility action) does the same without a drag. Quick-add is at
 the foot of each column; "+ Add bucket" after the last; the column menu renames, moves left or
-right and deletes an empty column. `permissions.read_only` turns all of it off.
+right and deletes an empty column. `permissions.read_only` turns all of it off;
+`board.buckets_editable: false` only rename and delete (the column menu is left out when nothing is
+in it).
+
+The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/headless`):
+`beforeMove` is asked once before a dragged or "Move to…" card is written (a patch to send instead,
+`false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
+dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
+and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
+replaces the read-only detail on a tap and on "Details".
 
 ### Calendar
 
@@ -844,6 +853,8 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: `card.footer_fields`, `cards.density` | done |
 | Renderers | Kanban: drag and drop of cards | differs: a long-press lifts the card (a mouse drag on the web); the drop slot is a bar between the cards; resting at the screen's edge turns the board one column; a column does not scroll by itself while a card is held over its top or bottom. The plan, the reindex on a collision, the conflict toast and the own-slot no-op are the web's. "Move to…" in the card menu is the no-drag path (the web's keyboard move: Space, arrows, Space) |
 | Renderers | Kanban: card detail | differs: a read-only bottom sheet (the web's dialog), the same fields and names |
+| Renderers | Kanban: `UdcDataView kanban` (`beforeMove`, `canDrop`, `onCardOpen`) | done: `beforeMove` around a drop and "Move to…"; `canDrop` dims a refused column while a card is lifted (an opacity, no `data-drop-refused`) and leaves it out of "Move to…"; `onCardOpen` on a tap and on "Details" |
+| Renderers | Kanban: `board.buckets_editable` | done (no Rename and no Delete in the column menu; no menu when Move left / right are off too) |
 | Renderers | Kanban: board switcher, `board`, a drill-down onto one board | differs: a button and a picker sheet under the tabs (the web's select in the toolbar) |
 | Renderers | Kanban: search, chips and the filter tree narrow the cards; the count | done (the footer counts the cards shown against the board's) |
 | Renderers | Kanban: the loading bar and the all-rows cap notice (`AllRowsStatus`) | done (exported from the root for the renderers after it) |

@@ -7,6 +7,7 @@
 // `board`; search narrows the cards; the read-only detail; fixed columns and `read_only`; the
 // table and cards tabs still work; the column widths, "show more" and the card's options.
 import { orderBetween, type Row } from "@jsudc/core";
+import type { KanbanHostOptions, KanbanMove, KanbanMoveAnswer } from "@jsudc/react/headless";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { AllRowsStatus, UdcDataView } from "../../src";
@@ -861,5 +862,147 @@ describe("AllRowsStatus", () => {
     );
     expect(screen.queryByTestId("all-rows-progress")).toBeNull();
     expect(screen.getByTestId("all-rows-capped")).toHaveTextContent(/7.*12,000/);
+  });
+});
+
+describe("the host's kanban prop (beforeMove, canDrop, onCardOpen) and buckets_editable", () => {
+  async function openWith(s: Server, kanban: KanbanHostOptions) {
+    await renderServer(<UdcDataView collection="tickets" kanban={kanban} />, s, {
+      renderers: RENDERERS,
+    });
+    await screen.findByText("Showing 6 of 6");
+  }
+  async function moveTo(id: string, columnName: string, position: string) {
+    await press(within(screen.getByTestId(`kanban-card:${id}`)).getByTestId("kanban-card-menu"));
+    await press(screen.getByTestId("kanban-card-actions-move"));
+    await press(screen.getByTestId(`move-to-column:${columnName}`));
+    await press(screen.getByTestId(position));
+  }
+  const ticketLists = (s: Server) =>
+    s.calls.filter((c) => c.action === "list" && c.body.collection === "tickets").length;
+
+  it("Move to…: beforeMove is asked once with both buckets and the patch; its patch is sent", async () => {
+    const s = server();
+    const beforeMove = jest.fn(
+      (_m: KanbanMove): KanbanMoveAnswer => ({ bucket_id: "progress", stage: 2 }),
+    );
+    await openWith(s, { beforeMove });
+    await moveTo("t1", "In progress", "move-to-top");
+    await waitFor(() => expect(mutates(s)).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    const order = orderBetween(null, 100);
+    expect(beforeMove.mock.calls[0]?.[0]).toMatchObject({
+      fromBucket: "backlog",
+      toBucket: "progress",
+      fromLane: null,
+      toLane: null,
+      order,
+      patch: { bucket_id: "progress", order },
+      row: { __meta: { id: "t1" } },
+    });
+    expect(mutates(s)[0]).toEqual({
+      collection: "tickets",
+      op: "update",
+      id: "t1",
+      row: { bucket_id: "progress", stage: 2 },
+      expected_version: 1,
+    });
+  });
+
+  it("false sends nothing and the card is back", async () => {
+    const s = server();
+    await openWith(s, { beforeMove: () => false });
+    await moveTo("t1", "In progress", "move-to-top");
+    await waitFor(() => expect(cardIds("Backlog")).toEqual(["t1", "t2", "t3"]));
+    expect(cardIds("In progress")).toEqual(["t4", "t5"]);
+    expect(mutates(s)).toHaveLength(0);
+  });
+
+  it('"handled" sends nothing and lists the cards again', async () => {
+    const s = server();
+    await openWith(s, { beforeMove: async () => "handled" as const });
+    const before = ticketLists(s);
+    await moveTo("t1", "In progress", "move-to-top");
+    await waitFor(() => expect(ticketLists(s)).toBeGreaterThan(before));
+    expect(mutates(s)).toHaveLength(0);
+  });
+
+  it("while the answer is pending the card stays where it was moved; a rejection is a failed move", async () => {
+    const s = server();
+    let answer: (e: Error) => void = () => {};
+    await openWith(s, {
+      beforeMove: () => new Promise<KanbanMoveAnswer>((_ok, no) => (answer = no)),
+    });
+    await moveTo("t1", "In progress", "move-to-top");
+    await waitFor(() => expect(cardIds("In progress")).toEqual(["t1", "t4", "t5"]));
+    await act(async () => answer(new Error("not now")));
+    expect(await screen.findByText(/not now/)).toBeOnTheScreen();
+    await waitFor(() => expect(cardIds("Backlog")).toEqual(["t1", "t2", "t3"]));
+    expect(mutates(s)).toHaveLength(0);
+  });
+
+  it("canDrop: a refused column is not offered by Move to…", async () => {
+    const canDrop = jest.fn((_r: Row, t: { bucket: string }) => t.bucket !== "review");
+    await openWith(server(), { canDrop });
+    await press(within(screen.getByTestId("kanban-card:t1")).getByTestId("kanban-card-menu"));
+    await press(screen.getByTestId("kanban-card-actions-move"));
+    expect(screen.getByTestId("move-to-column:In progress")).toBeOnTheScreen();
+    expect(screen.getByTestId("move-to-column:Backlog")).toBeOnTheScreen();
+    expect(screen.queryByTestId("move-to-column:Review")).toBeNull();
+    // Asked for every other bucket, never the card's own.
+    expect(canDrop.mock.calls.map((c) => c[1])).toEqual(
+      ["ready", "progress", "review", "done"].map((bucket) => ({ bucket, lane: null })),
+    );
+  });
+
+  it("canDrop: a refused column is dimmed while a card is lifted and takes no drop", async () => {
+    const s = server();
+    const beforeMove = jest.fn(() => ({}));
+    await openWith(s, { canDrop: (_r, t) => t.bucket !== "progress", beforeMove });
+    await lay();
+    await scrollBoard(700);
+    await drag(
+      "t1",
+      [
+        [100, slotFinger(0)],
+        [200, slotFinger(0)],
+      ],
+      false,
+    );
+    expect(StyleSheet.flatten(column("In progress").props.style).opacity).toBe(0.45);
+    expect(StyleSheet.flatten(column("Backlog").props.style).opacity).toBeUndefined();
+    expect(within(column("In progress")).queryByTestId("kanban-drop-slot")).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByTestId("kanban-board"), "responderRelease", at(200, slotFinger(0)));
+    });
+    expect(beforeMove).not.toHaveBeenCalled();
+    expect(mutates(s)).toHaveLength(0);
+    expect(StyleSheet.flatten(column("In progress").props.style).opacity).toBeUndefined();
+  });
+
+  it("onCardOpen replaces the detail: a tap and Details call it", async () => {
+    const onCardOpen = jest.fn();
+    await openWith(server(), { onCardOpen });
+    await press(cardPress("t1"));
+    expect(onCardOpen).toHaveBeenCalledTimes(1);
+    expect(onCardOpen.mock.calls[0]?.[0]).toMatchObject({ __meta: { id: "t1" } });
+    await press(within(screen.getByTestId("kanban-card:t2")).getByTestId("kanban-card-menu"));
+    await press(screen.getByTestId("kanban-card-actions-details"));
+    expect(onCardOpen).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("kanban-detail")).toBeNull();
+  });
+
+  it("buckets_editable: false hides rename and delete; Move left / right stay", async () => {
+    await open(server({ kanban: { board: { buckets_editable: false } } }));
+    await press(within(column("Ready")).getByTestId("kanban-column-menu"));
+    expect(screen.queryByTestId("kanban-bucket-rename")).toBeNull();
+    expect(screen.queryByTestId("kanban-bucket-delete")).toBeNull();
+    expect(screen.getByTestId("kanban-bucket-left")).toBeOnTheScreen();
+  });
+
+  it("buckets_editable and buckets_sortable both off: no column menu at all", async () => {
+    await open(server({ kanban: { board: { buckets_editable: false, buckets_sortable: false } } }));
+    expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
+    expect(within(column("Backlog")).getByTestId("kanban-add-bottom")).toBeOnTheScreen();
   });
 });

@@ -19,15 +19,31 @@ export interface PersistOrderArgs {
   mutate: (vars: UdcMutateVars) => Promise<unknown>;
   /** The order the row is drawn at changed (after a reindex). */
   onOrder?: (order: number) => void;
+  /**
+   * Asked once, after any reindex, with the final order and the `update` row the move would
+   * send (the kanban's `beforeMove`): a `send` row goes in its place, a `skip` sends nothing.
+   */
+  confirm?: (order: number, row: Record<string, unknown>) => Promise<PersistConfirm>;
+}
+
+/** `confirm`'s answer: the row to send, or nothing (`cancel`: given up; `handled`: written elsewhere). */
+export type PersistConfirm = { send: Record<string, unknown> } | { skip: "cancel" | "handled" };
+
+/** Whether a reindex ran, and, when `confirm` sent nothing, why. */
+export interface PersistOrderResult {
+  reindexed: boolean;
+  skipped?: "cancel" | "handled";
 }
 
 /**
  * Write a dropped row's new order. When its neighbours left no room, the
  * scope is renumbered (`reindex`), the neighbours are read again and the
  * move is tried once more with their new orders; a second collision gives
- * up. Answers whether a reindex ran (the caller's lists are then stale).
+ * up. Answers whether a reindex ran (the caller's lists are then stale). With
+ * `confirm`, the final row is asked about before the update (once, after the
+ * reindex), and may be replaced or not sent at all.
  */
-export async function persistOrder(args: PersistOrderArgs): Promise<{ reindexed: boolean }> {
+export async function persistOrder(args: PersistOrderArgs): Promise<PersistOrderResult> {
   const { client, collection, orderField, scope } = args;
   let plan = args.plan;
   let version = args.version;
@@ -58,10 +74,16 @@ export async function persistOrder(args: PersistOrderArgs): Promise<{ reindexed:
     args.onOrder?.(plan.order);
   }
 
+  let row: Record<string, unknown> = { ...args.patch, [orderField]: plan.order };
+  if (args.confirm) {
+    const answer = await args.confirm(plan.order, row);
+    if ("skip" in answer) return { reindexed, skipped: answer.skip };
+    row = answer.send;
+  }
   await args.mutate({
     op: "update",
     id: plan.id,
-    row: { ...args.patch, [orderField]: plan.order },
+    row,
     ...(version === undefined ? {} : { expected_version: version }),
   });
   return { reindexed };

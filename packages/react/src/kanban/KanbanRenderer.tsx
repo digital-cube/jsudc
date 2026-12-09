@@ -41,6 +41,7 @@ import { udcKeys } from "../udc/keys.js";
 import { useUdcClient } from "../udc/provider.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { CardDetailDialog } from "./CardDetailDialog.js";
+import { useKanbanHost } from "./host.js";
 import { cardShellClass, KanbanCardBody } from "./KanbanCard.js";
 import {
   AddBucketSlot,
@@ -75,12 +76,32 @@ type Active = { type: "card" | "bucket"; id: string } | null;
 
 const asBucketId = (dndId: string) => (dndId.startsWith("bucket:") ? dndId.slice(7) : null);
 
+const NO_BUCKETS: ReadonlySet<string> = new Set();
+
 /**
  * A dragged column only meets other columns. A dragged card meets the card
  * under the pointer, else what is nearest (the keyboard has no pointer); when
  * that is a column holding cards, the nearest of its cards instead, so a
  * drop always lands next to a card and not just "somewhere in the column".
+ * The columns the host's `canDrop` refused (`refused()`, read on each call)
+ * and their cards are no targets for a card.
  */
+const collisionFor =
+  (refused: () => ReadonlySet<string>): CollisionDetection =>
+  (args) => {
+    const out = refused();
+    if (out.size === 0 || args.active.data.current?.type === "bucket") return collision(args);
+    return collision({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => {
+        const bucket =
+          asBucketId(String(c.id)) ??
+          String(c.data.current?.sortable?.containerId ?? "").replace(/^cards:/, "");
+        return !out.has(bucket);
+      }),
+    });
+  };
+
 const collision: CollisionDetection = (args) => {
   if (args.active.data.current?.type === "bucket") {
     return closestCenter({
@@ -129,6 +150,7 @@ function Board({
   filtered,
   onClearFilters,
   onCount,
+  kanban,
   opts,
 }: RendererProps & { opts: KanbanOptions }) {
   const { Skeleton, useToast } = useUiKit();
@@ -140,6 +162,7 @@ function Board({
   const readOnly = isReadOnly(opts, capabilities);
   const board = useKanbanBoard(describe);
   const { boardId } = board;
+  const host = useKanbanHost(kanban);
 
   // --- data ------------------------------------------------------------------
   const bucketsQ = useUdcCollection({
@@ -235,26 +258,44 @@ function Board({
   );
 
   const moveCard = async (plan: DropPlan) => {
+    const row = rowById.get(plan.id);
+    const fromBucket = row ? String(row[opts.ticket_bucket_field] ?? "") : plan.bucketId;
     const draw = (order: number) =>
       setPendingMoves((m) => new Map(m).set(plan.id, { bucketId: plan.bucketId, order }));
     draw(plan.order);
-    let reindexed = plan.collision;
+    // A reindex, or a move the host wrote itself: the card lists are stale.
+    let stale = plan.collision;
     try {
-      ({ reindexed } = await persistOrder({
+      const done = await persistOrder({
         client,
         collection,
         orderField: opts.ticket_order_field,
         scope: { [opts.ticket_bucket_field]: plan.bucketId },
         plan,
-        version: rowById.get(plan.id)?.__meta.version,
+        version: row?.__meta.version,
         patch: plan.moved ? { [opts.ticket_bucket_field]: plan.bucketId } : {},
         mutate: (vars) => cardMutate.mutateAsync(vars),
         onOrder: draw,
-      }));
+        ...(row
+          ? {
+              confirm: (order: number, patch: Record<string, unknown>) =>
+                host.beforeMove({
+                  row,
+                  fromBucket,
+                  toBucket: plan.bucketId,
+                  fromLane: null,
+                  toLane: null,
+                  order,
+                  patch,
+                }),
+            }
+          : {}),
+      });
+      stale = done.reindexed || done.skipped === "handled";
     } catch (err) {
       fail(err, t("APP", "KANBAN_MOVE_FAILED"));
     } finally {
-      if (reindexed) await qc.invalidateQueries({ queryKey: udcKeys.lists(collection) });
+      if (stale) await qc.invalidateQueries({ queryKey: udcKeys.lists(collection) });
       setPendingMoves((m) => {
         const next = new Map(m);
         next.delete(plan.id);
@@ -387,10 +428,31 @@ function Board({
   const containerOf = (dndId: string, from: Record<string, string[]>) =>
     asBucketId(dndId) ?? Object.keys(from).find((b) => from[b]?.includes(dndId)) ?? null;
 
+  // The columns the host's `canDrop` refused the dragged card: asked once, when the drag starts.
+  const [refused, setRefused] = useState<ReadonlySet<string>>(NO_BUCKETS);
+  const refusedRef = useRef<ReadonlySet<string>>(NO_BUCKETS);
+  const refuse = (next: ReadonlySet<string>) => {
+    refusedRef.current = next;
+    setRefused(next);
+  };
+  const collisionDetection = useMemo(() => collisionFor(() => refusedRef.current), []);
+
   const onDragStart = ({ active: a }: DragStartEvent) => {
     const type = a.data.current?.type === "bucket" ? "bucket" : "card";
     setActive({ type, id: String(a.id) });
-    if (type === "card") setDragIds(baseIds);
+    if (type !== "card") return;
+    setDragIds(baseIds);
+    const row = rowById.get(String(a.id));
+    if (row) {
+      const own = containerOf(String(a.id), baseIds);
+      refuse(
+        host.refused(
+          row,
+          own,
+          buckets.map((b) => b.id),
+        ),
+      );
+    }
   };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
@@ -400,7 +462,7 @@ function Board({
       if (!prev) return prev;
       const from = containerOf(id, prev);
       const to = containerOf(String(over.id), prev);
-      if (!from || !to || from === to) return prev;
+      if (!from || !to || from === to || refusedRef.current.has(to)) return prev;
       const target = prev[to] ?? [];
       const overIndex = target.indexOf(String(over.id));
       const translated = a.rect.current.translated;
@@ -417,7 +479,9 @@ function Board({
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     const id = String(a.id);
     const type = active?.type;
+    const out = refusedRef.current;
     setActive(null);
+    if (out.size > 0) refuse(NO_BUCKETS);
     if (type === "bucket") {
       const from = buckets.findIndex((b) => bucketDndId(b.id) === id);
       const to = over ? buckets.findIndex((b) => bucketDndId(b.id) === String(over.id)) : -1;
@@ -430,7 +494,7 @@ function Board({
     if (!over) return;
     const to = containerOf(String(over.id), current);
     const fromBucket = containerOf(id, baseIds);
-    if (!to || !fromBucket) return;
+    if (!to || !fromBucket || out.has(to)) return;
     let toIds = current[to] ?? [];
     const oldIndex = toIds.indexOf(id);
     const overIndex = toIds.indexOf(String(over.id));
@@ -521,13 +585,14 @@ function Board({
           ) : (
             <DndContext
               sensors={sensors}
-              collisionDetection={collision}
+              collisionDetection={collisionDetection}
               onDragStart={onDragStart}
               onDragOver={onDragOver}
               onDragEnd={onDragEnd}
               onDragCancel={() => {
                 setActive(null);
                 setDragIds(null);
+                if (refusedRef.current.size > 0) refuse(NO_BUCKETS);
               }}
             >
               <SortableContext
@@ -543,8 +608,11 @@ function Board({
                     opts={opts}
                     schema={schema}
                     readOnly={readOnly}
+                    dropRefused={refused.has(bucket.id)}
                     pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
-                    onOpen={(row: Row) => setDetailId(row.__meta.id)}
+                    onOpen={(row: Row) => {
+                      if (!host.openCard(row)) setDetailId(row.__meta.id);
+                    }}
                     onQuickAdd={(where, title) => void quickAdd(bucket.id, where, title)}
                     onRename={(name) => renameBucket(bucket.id, name)}
                     onDelete={() => void deleteBucket(bucket.id)}

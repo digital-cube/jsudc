@@ -26,6 +26,8 @@ export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
 export * from "./data-view/urlState.js";
 export * from "./data-view/useDataViewState.js";
+// The kanban's host channel: `KanbanHostOptions` (the data view's `kanban` prop), `beforeMove`.
+export * from "./kanban/host.js";
 export * from "./kanban/model.js";
 export * from "./kanban/persist.js";
 export * from "./kanban/useKanbanBoard.js";

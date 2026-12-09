@@ -540,6 +540,7 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
                 {...(m.rowActions ? { rowActions: m.rowActions } : {})}
                 {...(m.selecting ? { selection: m.selection } : {})}
                 {...(props.calendar ? { calendar: props.calendar } : {})}
+                {...(props.kanban ? { kanban: props.kanban } : {})}
               />
             </SwipeGroup>
           </RecordHost>

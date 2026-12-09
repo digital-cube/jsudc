@@ -7,6 +7,12 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `kanban_options.board.buckets_editable` (TCKCRNTQPD), a boolean, default `true` (as before).
+  `false` turns off renaming and deleting a column; adding one (`extendable_with_buckets`) and
+  reordering them (`buckets_sortable`) stay their own switches.
+
 ## [0.13.0] - 2026-12-09
 
 ### Added

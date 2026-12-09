@@ -1,0 +1,143 @@
+// The kanban's host channel (TCKCRNTQPD): functions a host hands the kanban renderer through the
+// data view's `kanban` prop, on the web and on React Native — the calendar's channel
+// (`calendar/host.ts`) for the board. Everything declarative stays in `view.yaml`
+// (`kanban_options`); this holds only what a YAML file cannot: code.
+import type { Row } from "@jsudc/core";
+import { useMemo, useRef } from "react";
+
+/** One card drop the kanban is about to write, as `beforeMove` is asked about it. */
+export interface KanbanMove {
+  /** The card as the board draws it. */
+  row: Row;
+  /** The bucket (column) id the card was in. */
+  fromBucket: string;
+  /** The bucket id it was dropped in: the same as `fromBucket` for a reorder inside a column. */
+  toBucket: string;
+  /** The lane the card was in: `null` until the kanban has lanes. */
+  fromLane: string | null;
+  /** The lane it was dropped in: `null` until the kanban has lanes. */
+  toLane: string | null;
+  /** The order the kanban would write (after a reindex, the order planned on the new numbers). */
+  order: number;
+  /** What the kanban would send (`update`'s `row`): the order, and the bucket field when it changed. */
+  patch: Record<string, unknown>;
+}
+
+/**
+ * `beforeMove`'s answer: a patch — sent in place of the kanban's, with the row's id and version,
+ * in one `update` —, `false` — nothing is sent, the card goes back where it was — or
+ * `"handled"` — the host wrote the move itself; nothing is sent and the cards are listed again.
+ */
+export type KanbanMoveAnswer = Record<string, unknown> | false | "handled";
+
+/** Where a card may be dropped, as `canDrop` is asked about it. */
+export interface KanbanDropTarget {
+  bucket: string;
+  /** `null` until the kanban has lanes. */
+  lane: string | null;
+}
+
+/**
+ * What a host hands the kanban renderer (`<UdcDataView kanban={…}>`). Functions only. The kanban
+ * reads the latest value on each call, so a host need not memoise it.
+ */
+export interface KanbanHostOptions {
+  /**
+   * Asked once per card drop (a reorder inside a column included; on React Native also "Move
+   * to…"), before anything is written. Quick-add, a column's reorder, rename and delete are not
+   * asked about. While the answer is pending the card stays drawn where it was dropped; a
+   * rejection is shown as a failed move.
+   */
+  beforeMove?: ((move: KanbanMove) => KanbanMoveAnswer | Promise<KanbanMoveAnswer>) | undefined;
+  /**
+   * Asked when a drag starts, once per bucket, for the dragged card: `false` makes that column
+   * refuse the drop (drawn dimmed, not a target). The card's own bucket is always allowed (a
+   * reorder), and is not asked about. Without it every column takes every card.
+   */
+  canDrop?: ((row: Row, target: KanbanDropTarget) => boolean) | undefined;
+  /**
+   * A click on a card (Enter on the web, a tap or "Details" on React Native) calls it instead of
+   * opening the kanban's own read-only card detail.
+   */
+  onCardOpen?: ((row: Row) => void) | undefined;
+}
+
+/** What the kanban does after asking: send a patch, or send nothing (`cancel`, `handled`). */
+export type KanbanMoveOutcome = { send: Record<string, unknown> } | { skip: "cancel" | "handled" };
+
+/**
+ * Ask the host about a move: without `beforeMove` the kanban's own patch is sent. An answer
+ * that is neither a patch, `false` nor `"handled"` rejects.
+ */
+export async function askBeforeMove(
+  host: KanbanHostOptions | undefined,
+  move: KanbanMove,
+): Promise<KanbanMoveOutcome> {
+  const ask = host?.beforeMove;
+  if (!ask) return { send: move.patch };
+  const answer = await ask(move);
+  if (answer === false) return { skip: "cancel" };
+  if (answer === "handled") return { skip: "handled" };
+  if (typeof answer === "object" && answer !== null && !Array.isArray(answer)) {
+    return { send: answer };
+  }
+  throw new Error(
+    `kanban.beforeMove answered ${JSON.stringify(answer) ?? String(answer)}: a patch, false or "handled" was expected`,
+  );
+}
+
+/**
+ * The buckets a dragged card may not be dropped in: each asked of `canDrop` once, the card's own
+ * bucket never. Empty without `canDrop`.
+ */
+export function refusedBuckets(
+  host: KanbanHostOptions | undefined,
+  row: Row,
+  ownBucket: string | null,
+  bucketIds: readonly string[],
+): ReadonlySet<string> {
+  const can = host?.canDrop;
+  if (!can) return NONE;
+  const out = new Set<string>();
+  for (const bucket of bucketIds) {
+    if (bucket !== ownBucket && !can(row, { bucket, lane: null })) out.add(bucket);
+  }
+  return out;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** The kanban's way to reach its host: stable across renders, each call reads the latest prop. */
+export interface KanbanHost {
+  beforeMove: (move: KanbanMove) => Promise<KanbanMoveOutcome>;
+  refused: (
+    row: Row,
+    ownBucket: string | null,
+    bucketIds: readonly string[],
+  ) => ReadonlySet<string>;
+  /** Hands the card to the host's `onCardOpen`; `false` when there is none (open the own detail). */
+  openCard: (row: Row) => boolean;
+}
+
+/**
+ * The kanban's host functions, stable across renders: they read the `kanban` prop of the latest
+ * render, so an inline object of the host's is called as it is now.
+ */
+export function useKanbanHost(host: KanbanHostOptions | undefined): KanbanHost {
+  const latest = useRef(host);
+  latest.current = host;
+  return useMemo(
+    () => ({
+      beforeMove: (move) => askBeforeMove(latest.current, move),
+      refused: (row, ownBucket, bucketIds) =>
+        refusedBuckets(latest.current, row, ownBucket, bucketIds),
+      openCard: (row) => {
+        const open = latest.current?.onCardOpen;
+        if (!open) return false;
+        open(row);
+        return true;
+      },
+    }),
+    [],
+  );
+}

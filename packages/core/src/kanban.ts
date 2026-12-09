@@ -38,6 +38,12 @@ export const KanbanBoardSchema = z.looseObject({
   extendable_with_buckets: z.boolean().default(true),
   /** Columns reorder by dragging their headers. */
   buckets_sortable: z.boolean().default(true),
+  /**
+   * Columns can be renamed (a double click on the name, "Rename" in the column menu) and
+   * deleted. `false` keeps the columns as the data has them while cards still move; adding
+   * (`extendable_with_buckets`) and reordering (`buckets_sortable`) are their own switches.
+   */
+  buckets_editable: z.boolean().default(true),
 });
 
 export const KanbanPermissionsSchema = z.looseObject({
