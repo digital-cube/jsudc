@@ -476,6 +476,7 @@ function Calendar({
           onCreate={(day, minutes) => setSheet({ kind: "new", day, minutes })}
           allDayCreatable={allDayCreatable}
           onCreateAllDay={(day) => setSheet({ kind: "new", day, minutes: 0, allDay: true })}
+          host={calendar}
         />
       )}
       {sheet?.kind === "detail" && sheetEvent ? (

@@ -25,6 +25,7 @@ import {
 } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { EventBlock, eventTint, SeriesMark, titleLook } from "./EventBlock.js";
+import { type CalendarHostOptions, shadedMinutes } from "./host.js";
 import {
   allDayBars,
   type CalendarEvent,
@@ -81,6 +82,8 @@ export interface TimeGridProps {
   onMoveDays?: (ev: CalendarEvent, days: EventDays, kind: "move" | "resize") => void;
   /** An all-day event of `day`, from the all-day row. */
   onCreateAllDay?: (title: string, day: CivilDay) => void;
+  /** The host's `calendar` prop: `workingWindows` decides the shading per day. */
+  host?: CalendarHostOptions | undefined;
 }
 
 /**
@@ -222,7 +225,6 @@ export function TimeGrid(props: TimeGridProps) {
     zonedFormat(intlLocale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
       Date.UTC(2000, 0, 1, h),
     );
-  const [bizFrom, bizTo] = opts.business_hours;
   const cols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
   const clockText = (change: ClockChange) =>
     t("APP", change.forward ? "CAL_CLOCK_FORWARD" : "CAL_CLOCK_BACK", {
@@ -335,15 +337,19 @@ export function TimeGrid(props: TimeGridProps) {
                     backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hh - 1}px, var(--border) ${hh - 1}px, var(--border) ${hh}px)`,
                   }}
                 >
-                  {/* Outside business hours: shaded. */}
-                  <div
-                    className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:top-0 udc:bg-muted/55"
-                    style={{ height: bizFrom * hh }}
-                  />
-                  <div
-                    className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:bottom-0 udc:bg-muted/55"
-                    style={{ height: (24 - bizTo) * hh }}
-                  />
+                  {/* Outside the working windows (the host's, else business hours): shaded. */}
+                  {shadedMinutes(props.host, day, timeZone, opts.business_hours).map(
+                    ([from, to]) => (
+                      <div
+                        key={from}
+                        data-testid="cal-off-hours"
+                        data-from={from}
+                        data-to={to}
+                        className="udc:pointer-events-none udc:absolute udc:inset-x-0 udc:bg-muted/55"
+                        style={{ top: (from / 60) * hh, height: ((to - from) / 60) * hh }}
+                      />
+                    ),
+                  )}
                   {change ? <ClockChangeBand change={change} hourHeight={hh} /> : null}
                   {dayEvents.map((ev) => {
                     const span = verticalSpan(ev, day, timeZone);

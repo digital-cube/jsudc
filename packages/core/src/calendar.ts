@@ -179,7 +179,10 @@ export const CalendarOptionsSchema = z
     agenda_days: z.number().int().min(1).max(366).default(14),
     snap_minutes: z.number().int().min(1).max(240).default(15),
     min_event_minutes: z.number().int().min(1).default(15),
-    /** `[from, to]` in hours of the day, shaded as working time. */
+    /**
+     * `[from, to]` in hours of the day, the working time; the rest is shaded. A host's
+     * `workingWindows` (`CalendarHostOptions` of `@jsudc/react/headless`) overrides the shading.
+     */
     business_hours: z.tuple([Hour, Hour]).default([9, 18]),
     hour_height_px: z.number().int().min(16).max(240).default(48),
     show_now_line: z.boolean().default(true),

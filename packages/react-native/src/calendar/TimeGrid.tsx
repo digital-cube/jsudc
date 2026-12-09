@@ -1,8 +1,9 @@
 // The time grid (day, work week, week, two weeks) on a phone (spec 2026-11-30 §5.4): hour rows of
-// `hour_height_px` dp, the hours outside `business_hours` shaded, the now line, the all-day row,
-// events in overlap lanes (`layoutLanes`), opened at `scroll_to_hour`. One day fills the pane;
-// more show as many columns of at least 96 dp as fit and scroll sideways through the rest, the
-// day headers and the all-day row moving with them.
+// `hour_height_px` dp, the time outside the working windows shaded (the host's `workingWindows`,
+// else `business_hours`), the now line, the all-day row, events in overlap lanes (`layoutLanes`),
+// opened at `scroll_to_hour`. One day fills the pane; more show as many columns of at least
+// 96 dp as fit and scroll sideways through the rest, the day headers and the all-day row moving
+// with them.
 //
 // Moves. A long-press lifts an event (it is selected: its two handles show) and, without letting
 // go, moves it, across days too; a handle of the selected event resizes it. The grid then takes
@@ -29,6 +30,7 @@ import {
   addDays,
   allDayBars,
   type CalendarEvent,
+  type CalendarHostOptions,
   type CalendarWindow,
   type CivilDay,
   type ClockChange,
@@ -46,6 +48,7 @@ import {
   offsetLabel,
   sameDay,
   segmentOf,
+  shadedMinutes,
   startOfDay,
   verticalSpan,
   wallTimeText,
@@ -111,6 +114,8 @@ export interface TimeGridProps {
   /** A tap on an empty day of the all-day row adds an all-day event (`all_day_field`). */
   allDayCreatable?: boolean;
   onCreateAllDay?: (day: CivilDay) => void;
+  /** The host's `calendar` prop: `workingWindows` decides the shading per day. */
+  host?: CalendarHostOptions | undefined;
 }
 
 /**
@@ -255,7 +260,6 @@ export function TimeGrid(props: TimeGridProps) {
     zonedFormat(intlLocale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
       Date.UTC(2000, 0, 1, h),
     );
-  const [bizFrom, bizTo] = opts.business_hours;
   const timeLabel = (ev: CalendarEvent) => eventTimeLabel(ev, intlLocale, timeZone);
   const clockText = (change: ClockChange) =>
     t("APP", change.forward ? "CAL_CLOCK_FORWARD" : "CAL_CLOCK_BACK", {
@@ -470,21 +474,24 @@ export function TimeGrid(props: TimeGridProps) {
                         { left: i * colWidth, width: colWidth, borderLeftColor: c.border },
                       ]}
                     >
-                      {/* Outside business hours: shaded. */}
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.shade,
-                          { top: 0, height: bizFrom * hh, backgroundColor: c.muted },
-                        ]}
-                      />
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.shade,
-                          { bottom: 0, height: (24 - bizTo) * hh, backgroundColor: c.muted },
-                        ]}
-                      />
+                      {/* Outside the working windows (the host's, else business hours): shaded. */}
+                      {shadedMinutes(props.host, day, timeZone, opts.business_hours).map(
+                        ([from, to]) => (
+                          <View
+                            key={from}
+                            testID={`cal-off-hours:${dayKey(day)}:${from}-${to}`}
+                            pointerEvents="none"
+                            style={[
+                              styles.shade,
+                              {
+                                top: (from / 60) * hh,
+                                height: ((to - from) / 60) * hh,
+                                backgroundColor: c.muted,
+                              },
+                            ]}
+                          />
+                        ),
+                      )}
                       {change ? (
                         <ClockChangeBand
                           day={day}

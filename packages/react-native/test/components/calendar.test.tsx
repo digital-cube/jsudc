@@ -1882,3 +1882,71 @@ describe("a series and the host's beforeChange (TCK3JWFQ96)", () => {
     expect(mutates(s)).toEqual([]);
   });
 });
+
+describe("the time grid's working windows (TCKXF2PC3J)", () => {
+  const WEEKDAYS = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30"];
+  /** The shaded minute ranges of `day`'s column, from their test ids. */
+  const shaded = (day: string) =>
+    screen
+      .queryAllByTestId(new RegExp(`^cal-off-hours:${day}:`))
+      .map((el) => el.props.testID.split(":")[2].split("-").map(Number));
+  const shadeOf = (day: string, from: number, to: number) =>
+    StyleSheet.flatten(screen.getByTestId(`cal-off-hours:${day}:${from}-${to}`).props.style);
+  async function openWeek(calendar?: CalendarHostOptions) {
+    await open(server(), {
+      params: { date: "2026-10-27", preset: "week" },
+      count: null,
+      ...(calendar ? { calendar } : {}),
+    });
+    await screen.findByTestId("cal-timegrid");
+    await lay();
+    await screen.findByTestId("cal-day-column:2026-11-01");
+  }
+
+  it("weekdays [[540, 1020]] and Saturday []: Saturday shaded whole, weekdays before 09:00 and after 17:00", async () => {
+    const workingWindows = jest.fn((day: { y: number; m: number; d: number }) => {
+      const wd = new Date(Date.UTC(day.y, day.m - 1, day.d)).getUTCDay();
+      return wd === 0 || wd === 6 ? [] : [[540, 1020] as const];
+    });
+    await openWeek({ workingWindows });
+    expect(shaded("2026-10-31")).toEqual([[0, 1440]]);
+    expect(shaded("2026-11-01")).toEqual([[0, 1440]]);
+    for (const d of WEEKDAYS) {
+      expect(shaded(d)).toEqual([
+        [0, 540],
+        [1020, 1440],
+      ]);
+    }
+    expect(shadeOf("2026-10-31", 0, 1440)).toMatchObject({ top: 0, height: 24 * HOUR });
+    expect(workingWindows).toHaveBeenCalledWith({ y: 2026, m: 10, d: 31 }, BG);
+  });
+
+  it("a lunch break between two windows stays shaded", async () => {
+    await openWeek({
+      workingWindows: () => [
+        [540, 780],
+        [840, 1020],
+      ],
+    });
+    expect(shaded("2026-10-28")).toEqual([
+      [0, 540],
+      [780, 840],
+      [1020, 1440],
+    ]);
+    expect(shadeOf("2026-10-28", 780, 840)).toMatchObject({ top: 13 * HOUR, height: HOUR });
+  });
+
+  it("without workingWindows the shading is business_hours (08–20), as before; the grid opens at scroll_to_hour", async () => {
+    await openWeek();
+    for (const d of [...WEEKDAYS, "2026-10-31", "2026-11-01"]) {
+      expect(shaded(d)).toEqual([
+        [0, 480],
+        [1200, 1440],
+      ]);
+    }
+    expect(screen.getByTestId("cal-scroll").props.contentOffset).toEqual({
+      x: 0,
+      y: 7.5 * HOUR - 8,
+    });
+  });
+});

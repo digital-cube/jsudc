@@ -55,6 +55,7 @@ export type {
   CalendarChangeAnswer,
   CalendarChangeKind,
   CalendarHostOptions,
+  MinuteRange,
 } from "./calendar/host.js";
 // Custom cells: components a column's `render` names, registered like the renderers.
 export {

@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- Working windows per day from the host (TCKXF2PC3J), as on the web: `UdcDataView calendar`'s
+  `workingWindows(day, timeZone)` shades everything outside its minute ranges in each day column
+  of the time grid (`cal-off-hours:<day>:<from>-<to>`), in place of `business_hours`; the grid
+  still opens at `scroll_to_hour`, else at `business_hours`.
+
 - The calendar across zones (TCKCHJM5X9), as on the web: the day the display zone changes its
   offset is marked in its header (`cal-clock-change:<day>`, an arrow and the new offset, the
   change in words in the header's accessibility label), the wall time the clocks skip is hatched

@@ -277,6 +277,27 @@ otherwise than the display zone's, the block and the detail add the event's
 own wall time and the zone's city, `15:00 – 16:00 (9:00 New York)`. The event
 is still drawn, moved and written in the display zone.
 
+**Working windows.** `business_hours` (whole hours, the same every day) is
+what the time grid shades by default. A host that knows a person's hours per
+weekday, with exceptions by date, kept in that person's zone, hands them as
+`workingWindows` in the same prop: for each day column it is asked for
+`[from, to)` ranges in minutes of the **display zone's** wall clock, and
+everything outside them is shaded.
+
+```tsx
+calendar={{
+  // A colleague's Mon–Thu 09:00–13:00 and 14:00–17:00, already in `timeZone`.
+  workingWindows: (day, timeZone) => hoursOf(colleague, day, timeZone),
+}}
+```
+
+The host does the zone conversion; jsudc clamps the ranges to 0–1440, sorts
+and merges them, ignores one with `from >= to`, and shades the whole day for
+an empty array. It is called while drawing, so keep it cheap. The grid still
+opens at `scroll_to_hour`, else at the first `business_hours` hour.
+`normalizeWindows`, `outsideWindows` and `shadedMinutes` (headless) are the
+arithmetic, for a renderer of your own.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a

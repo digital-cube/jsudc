@@ -443,6 +443,7 @@ function Calendar({
           allDayCreatable={allDayCreatable}
           onMoveDays={moveDays}
           onCreateAllDay={createAllDay}
+          host={calendar}
         />
       )}
       {detail && detailEvent ? (

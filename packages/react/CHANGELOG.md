@@ -9,6 +9,15 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- Working windows per day from the host (TCKXF2PC3J). `CalendarHostOptions.workingWindows(day,
+  timeZone)` returns `[from, to)` ranges in minutes of the display zone's wall clock for one day
+  column of the time grid; everything outside them is shaded (`cal-off-hours`, `data-from` /
+  `data-to`), in place of `business_hours`. Ranges are clamped to 0–1440, sorted and merged, one
+  with `from >= to` is ignored, an empty array shades the whole day. The host converts the
+  owner's hours into the display zone. The grid still opens at `scroll_to_hour`, else at
+  `business_hours`. Headless: `normalizeWindows`, `outsideWindows`, `shadedMinutes` and the type
+  `MinuteRange` (also from the root). Without the key the shading is `business_hours`, as before.
+
 - The calendar across zones (TCKCHJM5X9). The day the display zone changes its offset keeps its
   24 equal hour rows (drag, resize and the now line count on them), and is marked: its day
   header carries an arrow and the new offset (`cal-clock-change`, `data-direction`
