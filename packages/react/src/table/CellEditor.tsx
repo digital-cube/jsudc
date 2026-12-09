@@ -2,6 +2,7 @@ import { type FieldDef, lookupOf } from "@jsudc/core";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/utils.js";
 import { LookupCombobox } from "../lookup/LookupCombobox.js";
+import { useTimezone } from "../time/timezone.js";
 import { useUiKit } from "../ui-kit/context.js";
 
 export type CommitReason = "enter" | "tab" | "shift-tab" | "blur";
@@ -28,6 +29,7 @@ export function CellEditor({
   error,
   errorSeq = 0,
   align,
+  timeZone,
   onCommit,
   onCancel,
 }: {
@@ -38,14 +40,21 @@ export function CellEditor({
   /** Bumped on every failed save, so the same message twice still re-arms the editor. */
   errorSeq?: number;
   align?: "left" | "right" | "center" | undefined;
+  /**
+   * The zone a `datetime` is edited in: the input shows the instant's wall time there, and what
+   * is typed is read there (pass the same zone to `fromEditorValue`). Default the display zone.
+   */
+  timeZone?: string | undefined;
   onCommit: (raw: EditorRaw, reason: CommitReason) => void;
   onCancel: () => void;
 }) {
   const { Spinner } = useUiKit();
+  const displayZone = useTimezone().timeZone;
+  const zone = timeZone ?? displayZone;
   const kind = editorKind(def);
   const lookup = lookupOf(def);
   const [raw, setRaw] = useState<string | boolean>(() =>
-    kind === "lookup" ? "" : toEditorValue(initial, kind),
+    kind === "lookup" ? "" : toEditorValue(initial, kind, zone),
   );
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const done = useRef(false);

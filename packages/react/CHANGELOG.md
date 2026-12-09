@@ -75,6 +75,21 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `useNavigate` and `useSearchParams`, which version 8 kept as they were; the package's
   tests and typecheck pass against 7.18 and 8.5.
 
+### Fixed
+
+- The web's `datetime` editor reads and writes in the display zone (TCKYRE3WMJ). It opened at the
+  first 16 characters of the stored text (the UTC wall time of a `…Z` value) and read what was
+  typed in the browser's zone, so a browser in New York with Belgrade on display saved 09:00 as
+  `14:00Z` instead of `08:00Z`. Now the inline cell editor and the calendar's event detail open at
+  the instant's wall time in `useTimezone().timeZone` and resolve what is typed there: a wall time
+  the clocks skip lands past the gap (`02:30` on 28 Mar 2027 in Belgrade is `01:30Z`), one they
+  repeat is the first of the two (`02:30` on 31 Oct 2027 is `00:30Z`). `toEditorValue(v, kind,
+  timeZone?)` and `fromEditorValue(raw, kind, def, timeZone?)` take the zone (default the
+  browser's, now the same both ways); `CellEditor` takes an optional `timeZone` (default the
+  display zone); `wallInputValue` / `wallInputIso` are the conversions on their own. Text that is
+  not a date and time is a field error ("must be a date and time") instead of a thrown
+  `RangeError`. The chart's custom window was already zoned and is unchanged.
+
 ## [0.12.0] - 2026-12-03
 
 0.11.0 was prepared (2026-11-30) but never published; this release contains it, and its

@@ -59,7 +59,7 @@ export function EventDetail({
 
   const commit = async (field: string, raw: EditorRaw) => {
     const def = schema.fields[field];
-    const parsed = fromEditorValue(raw, editorKind(def), def);
+    const parsed = fromEditorValue(raw, editorKind(def), def, timeZone);
     if ("error" in parsed) {
       setError((e) => ({ message: parsed.error, seq: (e?.seq ?? 0) + 1 }));
       return;
@@ -128,6 +128,7 @@ export function EventDetail({
                         saving={saving}
                         error={error?.message ?? null}
                         errorSeq={error?.seq ?? 0}
+                        timeZone={timeZone}
                         onCommit={(raw) => void commit(field, raw)}
                         onCancel={() => {
                           setEditing(null);
