@@ -20,6 +20,7 @@ import {
   offsetLabel,
   offsetMinutes,
   useTimezone,
+  useUdcClock,
   zonedParts,
 } from "@jsudc/react/headless";
 import { tableSection, useI18n } from "@jsudc/react/i18n";
@@ -472,9 +473,10 @@ export function ZonePicker({ open, onClose }: { open: boolean; onClose: () => vo
   const { Picker } = useNativeUiKit();
   const kt = useKitT();
   const tz = useTimezone();
+  const clock = useUdcClock();
   const options = useMemo<PickerOption<string>[]>(() => {
     if (!open) return [];
-    const at = Date.now();
+    const at = clock();
     const off = (zone: string) => offsetLabel(offsetMinutes(at, zone));
     const common = COMMON_ZONES as readonly string[];
     return [
@@ -490,7 +492,7 @@ export function ZonePicker({ open, onClose }: { open: boolean; onClose: () => vo
         description: off(zone),
       })),
     ];
-  }, [open, kt, tz.browserZone]);
+  }, [open, kt, tz.browserZone, clock]);
   return (
     <Picker
       testID="cal-tz"

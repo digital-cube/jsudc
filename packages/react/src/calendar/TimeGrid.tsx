@@ -205,6 +205,7 @@ export function TimeGrid(props: TimeGridProps) {
                 type="button"
                 data-testid="cal-day-header"
                 data-day={dayKey(day)}
+                data-today={isToday || undefined}
                 onClick={() => props.onDay(day)}
                 className="udc:flex udc:items-baseline udc:justify-center udc:gap-1.5 udc:border-l udc:border-border udc:py-2 udc:text-xs udc:text-muted-foreground udc:hover:bg-hover"
               >

@@ -14,6 +14,7 @@ import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useLookupLabels } from "../lookup/LookupValue.js";
 import { formatDate } from "../table/format.js";
+import { useUdcClock } from "../time/clock.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { isOverdue, priorityTone } from "./model.js";
 
@@ -79,7 +80,9 @@ export function KanbanCardBody({ row, opts, schema }: KanbanCardBodyProps) {
   const tags = card.tags_field ? strings(row[card.tags_field]) : [];
   const shownTags = tags.slice(0, cards.tags_max_visible);
   const due = card.due_field ? row[card.due_field] : null;
-  const overdue = isOverdue(due);
+  // Against the host's clock (`UdcClockProvider`), read as the card draws.
+  const clock = useUdcClock();
+  const overdue = isOverdue(due, new Date(clock()));
   // A lookup_array of people shows their labels, not their keys.
   const assigneesDef = card.assignees_field ? schema.fields[card.assignees_field] : undefined;
   const assigneeLabels = useLookupLabels(

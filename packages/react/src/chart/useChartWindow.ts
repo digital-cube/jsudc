@@ -1,5 +1,6 @@
 import type { ChartWindow, FilterNode, ViewConfig } from "@jsudc/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useUdcClock } from "../time/clock.js";
 import { useTimezone } from "../time/timezone.js";
 import { useUrlSearchParams } from "../url-state/UrlState.js";
 import { readWindow, type WindowSel, windowCondition, windowRange, writeWindow } from "./window.js";
@@ -22,20 +23,22 @@ export interface ChartWindowState {
 /**
  * The instant a window is computed from. It is taken when the window or the
  * zone changes, and again every `everyMs` when the view polls, so the window
- * of a list key stays put between two polls instead of changing every render.
+ * of a list key stays put between two polls instead of changing every render. It is the host's
+ * clock (`UdcClockProvider`), read again when that clock moves.
  */
 function useWindowNow(key: string, everyMs: number | undefined): number {
-  const [state, setState] = useState(() => ({ key, now: Date.now() }));
+  const clock = useUdcClock();
+  const [state, setState] = useState(() => ({ key, clock, now: clock() }));
   let current = state;
-  if (state.key !== key) {
-    current = { key, now: Date.now() };
+  if (state.key !== key || state.clock !== clock) {
+    current = { key, clock, now: clock() };
     setState(current);
   }
   useEffect(() => {
     if (!everyMs || everyMs <= 0) return;
-    const id = setInterval(() => setState((s) => ({ ...s, now: Date.now() })), everyMs);
+    const id = setInterval(() => setState((s) => ({ ...s, now: clock() })), everyMs);
     return () => clearInterval(id);
-  }, [everyMs]);
+  }, [everyMs, clock]);
   return current.now;
 }
 

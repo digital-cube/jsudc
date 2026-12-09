@@ -253,6 +253,8 @@ export function TimeGrid(props: TimeGridProps) {
                 <Pressable
                   key={dayKey(day)}
                   testID={`cal-day-header:${dayKey(day)}`}
+                  // Whether it is today, as the web's `data-today`.
+                  {...{ dataSet: { today: isToday ? "true" : "false" } }}
                   accessibilityRole="button"
                   accessibilityLabel={formatDay(day, intlLocale, {
                     weekday: "long",

@@ -142,6 +142,7 @@ is a whole Expo app over the backend of the live example, every renderer in it.
 | `scheme` | `light`, `dark` or `system` (default) until the user picks one with `useUdcScheme().setScheme`, which is stored under the web's key `udc-theme`. |
 | `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
 | `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
+| `now` | The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`). Mounts headless's `UdcClockProvider`: the calendar's today and now line, the freshness pill, overdue cards, the date an empty picker opens on and a new reply's timestamp follow it. Default `Date.now()`. See the web README's "Host clock". |
 | `fallback` | What shows while the storage hydrates. Default nothing. |
 
 What the provider wires on its own:

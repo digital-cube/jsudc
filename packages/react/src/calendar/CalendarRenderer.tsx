@@ -11,6 +11,7 @@ import { useKanbanBoard } from "../kanban/useKanbanBoard.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { EmptyState, ErrorState } from "../table/states.js";
+import { useUdcNow } from "../time/clock.js";
 import { useTimezone } from "../time/timezone.js";
 import { dayKey, dayOf, offsetLabel, offsetMinutes, zoneCity } from "../time/zoned.js";
 import { busyToast } from "../udc/busy.js";
@@ -33,16 +34,6 @@ import {
 import { prefillFromFilter } from "./prefill.js";
 import { TimeGrid } from "./TimeGrid.js";
 import { useCalendarUrl } from "./useCalendarUrl.js";
-
-/** The clock, a tick a minute: the now line and "today". */
-function useNow(everyMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
-}
 
 export { prefillFromFilter };
 
@@ -78,7 +69,8 @@ function Calendar({
   const { toast } = useToast();
   const { timeZone, setPickerOpen } = useTimezone();
   const { schema, capabilities } = describe;
-  const now = useNow();
+  // The host's clock, a tick a minute: the now line and "today".
+  const now = useUdcNow();
   const today = dayOf(now, timeZone);
   const url = useCalendarUrl(opts, today);
   const { preset, anchor } = url;

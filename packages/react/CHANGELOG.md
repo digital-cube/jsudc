@@ -7,6 +7,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The host's clock (TCKHNYFX2M): `UdcClockProvider now={() => epochMs}`, and `UdcProvider
+  now={…}` which mounts it, exported from the root and `@jsudc/react/headless` with
+  `useUdcNow(everyMs)` and `useUdcClock()`. The calendar's today and now line, the freshness
+  pill's age, the end of a chart's window, a kanban card's overdue and a new tree reply's
+  timestamp read it instead of `Date.now()`. A new `now` whose clock moved is picked up at
+  once, without a remount; a new function on a clock that did not move is not a move (so
+  an inline `now` does not refetch a chart every render). Without a provider nothing
+  changes. The calendar's day headers carry `data-today` on today's.
+
 ### Changed
 
 - The optional peer `react-router` accepts version 8: `^7 || ^8` (TCKM53WUD6). A host on

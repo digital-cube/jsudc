@@ -36,6 +36,7 @@ import {
   useTimezone,
   useUdcAllRows,
   useUdcMutate,
+  useUdcNow,
   windowFilter,
   windowLabel,
   zoneCity,
@@ -56,16 +57,6 @@ import { MonthView } from "./MonthView.js";
 import { EventDetailSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
 import { useSwipe } from "./swipe.js";
 import { TimeGrid } from "./TimeGrid.js";
-
-/** The clock, a tick a minute: the now line and "today". */
-function useNow(everyMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
-}
 
 type Sheet =
   | { kind: "detail"; id: string }
@@ -108,7 +99,8 @@ function Calendar({
   const toast = useToast();
   const { timeZone } = useTimezone();
   const { schema, capabilities } = describe;
-  const now = useNow();
+  // The host's clock (`UdcProvider now`), a tick a minute: the now line and "today".
+  const now = useUdcNow();
   const today = dayOf(now, timeZone);
   const url = useCalendarUrl(opts, today);
   const { preset, anchor } = url;

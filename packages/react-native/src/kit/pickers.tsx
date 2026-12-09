@@ -1,6 +1,7 @@
 // The two primitives over optional peers (spec 2026-11-30 §7.4): `@react-native-community/
 // datetimepicker` and `@react-native-community/slider`, reached only when one of these draws.
 // Without the peer each falls back to something usable: a typed ISO date, a − / + stepper.
+import { useUdcClock } from "@jsudc/react/headless";
 import { CalendarDaysIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -36,11 +37,15 @@ export function isoText(value: Date | null, mode: DatePickerProps["mode"]): stri
   return mode === "time" ? t : mode === "datetime" ? `${d} ${t}` : d;
 }
 
-/** The fallback's parse: `null` for text that is not a whole date (or time) yet. */
+/**
+ * The fallback's parse: `null` for text that is not a whole date (or time) yet. A time with no
+ * `base` lands on the day of `now` (epoch ms; the host's clock where the picker draws).
+ */
 export function parseIsoText(
   text: string,
   mode: DatePickerProps["mode"],
   base: Date | null,
+  now: number = Date.now(),
 ): Date | null {
   const s = text.trim();
   const time = /^(\d{1,2}):(\d{2})$/;
@@ -49,7 +54,7 @@ export function parseIsoText(
   if (mode === "time") {
     const m = time.exec(s);
     if (!m) return null;
-    const d = new Date(base ?? new Date());
+    const d = new Date(base ?? now);
     d.setHours(Number(m[1]), Number(m[2]), 0, 0);
     return Number.isNaN(d.getTime()) ? null : d;
   }
@@ -89,15 +94,17 @@ function NativeDatePicker({
   const theme = useUdcTheme();
   const t = useKitT();
   const locale = useIntlLocale();
+  // An empty value opens on the host's "now" (`UdcProvider now`).
+  const clock = useUdcClock();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Date>(value ?? new Date());
+  const [draft, setDraft] = useState<Date>(() => value ?? new Date(clock()));
   const Picker = mod.default;
   const limits = {
     ...(minimumDate ? { minimumDate } : {}),
     ...(maximumDate ? { maximumDate } : {}),
   };
   const press = () => {
-    const start = value ?? new Date();
+    const start = value ?? new Date(clock());
     const android = Platform.OS === "android" ? mod.DateTimePickerAndroid : undefined;
     if (android) {
       // Android's dialogs pick a date or a time; `datetime` is the one then the other.
@@ -174,6 +181,7 @@ function TypedDatePicker({
   testID,
 }: DatePickerProps) {
   const { TextField } = useNativeUiKit();
+  const clock = useUdcClock();
   const [text, setText] = useState(isoText(value, mode));
   const [error, setError] = useState<string | null>(null);
   const placeholder =
@@ -192,7 +200,7 @@ function TypedDatePicker({
           setError(null);
           return onChange(null);
         }
-        const parsed = parseIsoText(next, mode, value);
+        const parsed = parseIsoText(next, mode, value, clock());
         setError(parsed || next.length < placeholder.length ? null : placeholder);
         if (parsed) onChange(parsed);
       }}

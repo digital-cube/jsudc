@@ -429,19 +429,24 @@ export async function renderServer(
     },
   });
   const storage = props.storage ?? memoryStorage();
-  const utils = await render(
+  const tree = (more: Partial<Omit<UdcProviderProps, "client" | "children">> = {}) => (
     <UdcProvider
       client={client}
       queryClient={queryClient}
       renderers={BOTH}
       scheme="light"
       {...props}
+      {...more}
       storage={storage}
     >
       {ui}
-    </UdcProvider>,
+    </UdcProvider>
   );
-  return { ...utils, queryClient, storage };
+  const utils = await render(tree());
+  /** The same provider and client again with some props changed: an update, not a remount. */
+  const update = (more: Partial<Omit<UdcProviderProps, "client" | "children">>) =>
+    utils.rerender(tree(more));
+  return { ...utils, queryClient, storage, update };
 }
 
 /** The `f` parameter of an href, decoded (base64url JSON, as `encodeFilterParam` writes it). */

@@ -20,6 +20,7 @@ import {
   lookupLabel,
   priorityTone,
   useLookupRows,
+  useUdcClock,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import { CalendarDaysIcon, EllipsisVerticalIcon } from "lucide-react-native";
@@ -71,7 +72,9 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
   const tags = card.tags_field ? strings(row[card.tags_field]) : [];
   const shownTags = tags.slice(0, cards.tags_max_visible);
   const due = card.due_field ? row[card.due_field] : null;
-  const overdue = isOverdue(due);
+  // Against the host's clock (`UdcProvider now`), read as the card draws.
+  const clock = useUdcClock();
+  const overdue = isOverdue(due, new Date(clock()));
   const assigneesDef = card.assignees_field ? schema.fields[card.assignees_field] : undefined;
   // A lookup's people by their labels; a key whose label has not arrived yet draws nothing (its
   // initials would be the id's).

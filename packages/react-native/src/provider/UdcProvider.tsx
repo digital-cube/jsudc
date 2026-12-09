@@ -15,7 +15,9 @@ import {
   UdcChangeFeedContext,
   type UdcChangeFeedOptions,
   UdcClientContext,
+  UdcClockProvider,
   type UdcLinks,
+  type UdcNow,
   UdcRenderersProvider,
   type UdcStorage,
 } from "@jsudc/react/headless";
@@ -82,6 +84,13 @@ export interface UdcProviderProps {
   i18n?: UdcProviderI18n;
   /** Mounts a `QueryClientProvider` with it; leave it out when the host mounts its own. */
   queryClient?: QueryClient;
+  /**
+   * The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`): mounts the
+   * `UdcClockProvider` of `@jsudc/react/headless`, so the calendar's today and now line, the
+   * freshness pill, overdue cards, an empty picker and a new reply follow it. A new function
+   * whose clock moved is seen at once, without a remount. Default `Date.now()`.
+   */
+  now?: UdcNow;
   /** What shows while the storage hydrates. Default nothing. */
   fallback?: ReactNode;
   children?: ReactNode;
@@ -128,6 +137,7 @@ function Ready({
   scheme,
   i18n = {},
   queryClient,
+  now,
   children,
 }: Omit<UdcProviderProps, "storage" | "fallback">) {
   const feed = useNativeChangeFeed(client, changes);
@@ -143,6 +153,7 @@ function Ready({
   if (renderers) inner = <UdcRenderersProvider renderers={renderers}>{inner}</UdcRenderersProvider>;
   if (queryClient) inner = <QueryClientProvider client={queryClient}>{inner}</QueryClientProvider>;
   inner = <UdcToastProvider>{inner}</UdcToastProvider>;
+  if (now) inner = <UdcClockProvider now={now}>{inner}</UdcClockProvider>;
   // The zone every date and time is drawn in: the device's until the user picks one, kept in
   // the storage under the web's key (`udc-tz`).
   inner = <TimezoneProvider>{inner}</TimezoneProvider>;

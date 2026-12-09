@@ -219,6 +219,7 @@ export {
   type TableVirtualizeProp,
   virtualizationApplies,
 } from "./table/useRowWindow.js";
+export { UdcClockProvider, type UdcNow, useUdcClock, useUdcNow } from "./time/clock.js";
 export {
   BROWSER_TZ,
   COMMON_ZONES,

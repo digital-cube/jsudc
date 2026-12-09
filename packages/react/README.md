@@ -94,7 +94,35 @@ collections, so each one starts from a fresh view.
 | `UdcUrlStateProvider` / `UdcReactRouterUrlState`      | no     | where search, filters, sort, paging and the tab live; without it `window.location` (see [URL state](#url-state))                                                             |
 | `UdcLinksProvider` / `collectionPath`                 | no     | where lookup links and `row_link`s go; without it `/c/<collection>` (see [Lookups and drill-down](#lookups-and-drill-down))                                                  |
 | `TimezoneProvider`                                    | no     | without it instants are shown in the browser's zone; with it the user's pick, kept in `localStorage` (`udc-tz`)                                                              |
+| `UdcClockProvider now={…}`                            | no     | without it "now" is the machine's (`Date.now()`); with it today, the now line, ages and overdue follow the host's clock (see [Host clock](#host-clock))                      |
 | `ThemeProvider`                                       | no     | `useTheme()` toggles the `dark` class on `<html>` and keeps the choice (`udc-theme`); any other way of setting that class works too                                          |
+
+### Host clock
+
+What a user sees as "now" reads the host's clock when there is one: the
+calendar's today and its now line, the "updated … ago" pill, the end of a
+chart's window, a kanban card's overdue and the timestamp of a new tree reply.
+Without a provider it is the machine's (`Date.now()`), as before.
+
+```tsx
+import { UdcClockProvider } from "@jsudc/react/headless";
+
+<UdcClockProvider now={() => clock.now().epochMilliseconds}>
+  <UdcDataView collection="appointments" />
+</UdcClockProvider>;
+```
+
+`UdcProvider now={…}` mounts the same provider. `now` returns epoch
+milliseconds and may be a new function every render: when the clock it reads
+has moved (its distance from the machine's clock changed, as when a developer
+clock panel jumps or a test steps a fixed clock), every view below reads it
+again at once, without a remount; a function that only follows the machine's
+clock changes nothing. A `now` that stays the same function while the clock
+behind it jumps is seen on the views' next tick (the calendar's is a minute).
+For a renderer of your own: `useUdcNow(everyMs)` is "now", read again every
+`everyMs` (default a minute, `0` never) and when the clock moves;
+`useUdcClock()` is the function to call in an event handler. Pure helpers keep
+their argument (`isOverdue(value, today)`): pass the clock's value.
 
 ## Renderers
 
@@ -275,7 +303,8 @@ URL state.
   calendar window model, the card, map and tree models (`planTreeDrop`,
   `TreeDropPlan`: the tree's names, prefixed), `useTreeExpand`;
 - `applyTransforms`, `displayText`, `renderKind` and the cell formatters;
-  the zone helpers and `useTimezone`;
+  the zone helpers and `useTimezone`; the host's clock (`UdcClockProvider`,
+  `useUdcNow`, `useUdcClock`, see [Host clock](#host-clock));
 - `useRowActivation` (the active row and the keys, see
   [Row activation and keyboard](#row-activation-and-keyboard)), `useRowSelection`
   and what runs a bulk action (`planBulkAction`, `bulkActionEligible`, see

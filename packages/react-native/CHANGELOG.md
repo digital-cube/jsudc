@@ -7,6 +7,15 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- `UdcProvider now={() => epochMs}`: the host's clock (TCKHNYFX2M), through headless's
+  `UdcClockProvider`. The calendar's today and now line, the freshness pill, overdue kanban
+  cards, the date an empty date picker opens on, the zone picker's offsets and a new tree
+  reply's timestamp read it instead of `Date.now()`; a moved clock is picked up without a
+  remount. Default `Date.now()`, as before. A calendar day header's `dataSet.today` says
+  whether it is today.
+
 ## [0.12.0] - 2026-12-03
 
 The first release of `@jsudc/react-native`: the same views as `@jsudc/react` on a phone, over its

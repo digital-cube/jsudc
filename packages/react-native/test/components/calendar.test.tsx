@@ -140,11 +140,14 @@ async function open(
     zone = BG,
     filter,
     count = WEEK_IDS.length,
+    now,
   }: {
     params?: Record<string, string>;
     zone?: string;
     filter?: Parameters<typeof UdcDataView>[0]["filter"];
     count?: number | null;
+    /** `UdcProvider now`: the host's clock. */
+    now?: () => number;
   } = {},
 ) {
   const storage = memoryStorage({ "udc-tz": zone });
@@ -155,7 +158,7 @@ async function open(
       {...(filter ? { filter } : {})}
     />,
     s,
-    { renderers: RENDERERS, storage },
+    { renderers: RENDERERS, storage, ...(now ? { now } : {}) },
   );
   if (count !== null) await screen.findByText(`Showing ${count} of ${count}`);
   return r;
@@ -261,6 +264,29 @@ describe("the calendar", () => {
       value: ["2026-10-26T00:00:00.000+01:00", "2026-10-30T23:59:59.999+01:00"],
     });
     expect(lists(s).at(-1)?.sort).toEqual([{ field: "start" }]);
+  });
+
+  it("UdcProvider now: today and the now line are the host's clock's, and follow it without a remount", async () => {
+    // 2027-03-25T08:40Z is 09:40 in Belgrade (+01:00 until 28 March 2027); the machine is elsewhere.
+    const host = Date.parse("2027-03-25T08:40:00Z");
+    const s = server();
+    const r = await open(s, { params: {}, count: null, now: () => host });
+    await screen.findByTestId("cal-now-line");
+    expect(data()).toMatchObject({ preset: "workweek", date: "2027-03-25" });
+    const today = screen
+      .getAllByTestId(/^cal-day-header:/)
+      .filter((h) => h.props.dataSet?.today === "true")
+      .map((h) => String(h.props.testID).slice("cal-day-header:".length));
+    expect(today).toEqual(["2027-03-25"]);
+    const top = () => StyleSheet.flatten(screen.getByTestId("cal-now-line").props.style).top;
+    expect(top()).toBeCloseTo(((9 * 60 + 40) / 60) * HOUR);
+    // An hour later: the line moves, the grid is the same one.
+    const grid = screen.getByTestId("cal-timegrid");
+    await act(async () => {
+      r.update({ now: () => host + 60 * 60_000 });
+    });
+    expect(top()).toBeCloseTo(((10 * 60 + 40) / 60) * HOUR);
+    expect(screen.getByTestId("cal-timegrid")).toBe(grid);
   });
 
   it("previous, next and Today move the window and the between of the request", async () => {

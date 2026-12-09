@@ -3,6 +3,7 @@ import { CloudOff, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
+import { useUdcClock } from "../time/clock.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { ageText, ttlText } from "./freshnessText.js";
 
@@ -27,13 +28,14 @@ export function Freshness({
 }) {
   const { Tip } = useUiKit();
   const { t, intlLocale } = useI18n();
-  const [now, setNow] = useState(() => Date.now());
+  const clock = useUdcClock();
+  const [now, setNow] = useState(clock);
   useEffect(() => {
     if (!fetchedAt) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 5000);
+    setNow(clock());
+    const id = setInterval(() => setNow(clock()), 5000);
     return () => clearInterval(id);
-  }, [fetchedAt]);
+  }, [fetchedAt, clock]);
   if (!fetchedAt) return null;
   return (
     <span className="udc:flex udc:items-center udc:gap-1.5">
