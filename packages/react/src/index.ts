@@ -224,6 +224,7 @@ export {
   BROWSER_TZ,
   COMMON_ZONES,
   TimezoneProvider,
+  type TimezoneProviderProps,
   type TimezoneState,
   TZ_STORAGE_KEY,
   useTimezone,

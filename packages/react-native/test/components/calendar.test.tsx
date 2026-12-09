@@ -141,6 +141,7 @@ async function open(
     filter,
     count = WEEK_IDS.length,
     now,
+    host,
   }: {
     params?: Record<string, string>;
     zone?: string;
@@ -148,9 +149,11 @@ async function open(
     count?: number | null;
     /** `UdcProvider now`: the host's clock. */
     now?: () => number;
+    /** `UdcProvider zone` / `onPick`: the host owns the zone; nothing is stored (`zone` unused). */
+    host?: { zone: string; onPick?: () => void };
   } = {},
 ) {
-  const storage = memoryStorage({ "udc-tz": zone });
+  const storage = memoryStorage(host ? {} : { "udc-tz": zone });
   const r = await renderServer(
     <UdcDataView
       collection="appointments"
@@ -158,7 +161,7 @@ async function open(
       {...(filter ? { filter } : {})}
     />,
     s,
-    { renderers: RENDERERS, storage, ...(now ? { now } : {}) },
+    { renderers: RENDERERS, storage, ...(now ? { now } : {}), ...host },
   );
   if (count !== null) await screen.findByText(`Showing ${count} of ${count}`);
   return r;
@@ -824,6 +827,63 @@ describe("filters, zones and boards", () => {
     expect((storage as ReturnType<typeof memoryStorage>).data.get("udc-tz")).toBe(
       "America/New_York",
     );
+  });
+
+  describe("UdcProvider zone / onPick: the host owns the zone", () => {
+    const native = Intl.DateTimeFormat.prototype.resolvedOptions;
+    beforeEach(() => {
+      // The device is in New York; the user's account says Kathmandu.
+      jest.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+        this: Intl.DateTimeFormat,
+      ) {
+        return { ...native.call(this), timeZone: "America/New_York" };
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const stored = (storage: unknown) => (storage as ReturnType<typeof memoryStorage>).data;
+
+    it("draws in it, the label reads Kathmandu · UTC+5:45, and udc-tz is never written", async () => {
+      const s = server();
+      const { storage } = await open(s, { host: { zone: "Asia/Kathmandu", onPick: jest.fn() } });
+      expect(data()).toMatchObject({ tz: "Asia/Kathmandu", from: "2026-10-26T00:00:00.000+05:45" });
+      // 2026-10-27T07:00Z is 12:45 in Kathmandu.
+      expect(event("a1").props.dataSet.start).toBe("2026-10-27T12:45:00+05:45");
+      expect(screen.getByTestId("cal-zone-label")).toHaveTextContent("Kathmandu · UTC+5:45");
+      expect(stored(storage).has("udc-tz")).toBe(false);
+    });
+
+    it("a new zone re-renders in it, without a remount", async () => {
+      const s = server();
+      const r = await open(s, { host: { zone: "Asia/Kathmandu" } });
+      const grid = screen.getByTestId("cal-timegrid");
+      await act(async () => {
+        r.update({ zone: "Asia/Tokyo" });
+      });
+      await waitFor(() => expect(data().tz).toBe("Asia/Tokyo"));
+      await waitFor(() =>
+        expect(event("a1").props.dataSet.start).toBe("2026-10-27T16:00:00+09:00"),
+      );
+      expect(screen.getByTestId("cal-zone-label")).toHaveTextContent("Tokyo · UTC+9");
+      expect(screen.getByTestId("cal-timegrid")).toBe(grid);
+      expect(stored(r.storage).has("udc-tz")).toBe(false);
+    });
+
+    it("the zone label calls onPick once and opens no picker of the package", async () => {
+      const onPick = jest.fn();
+      await open(server(), { host: { zone: "Asia/Kathmandu", onPick } });
+      expect(screen.getByTestId("cal-zone").props.accessibilityRole).toBe("button");
+      await press(screen.getByTestId("cal-zone"));
+      expect(onPick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId("cal-tz-search")).toBeNull();
+    });
+
+    it("without onPick the label is plain text, not a button", async () => {
+      await open(server(), { host: { zone: "Asia/Kathmandu" } });
+      const label = screen.getByTestId("cal-zone");
+      expect(label.props.accessibilityRole).toBe("text");
+      expect(label.props.onPress).toBeUndefined();
+      expect(screen.getByTestId("cal-zone-label")).toHaveTextContent("Kathmandu · UTC+5:45");
+    });
   });
 
   it("no calendar_options: the message", async () => {

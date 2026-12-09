@@ -11,7 +11,7 @@ import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { CalendarRenderer, prefillFromFilter } from "../src/calendar/CalendarRenderer";
 import {
@@ -418,6 +418,13 @@ describe("the display zone in cells", () => {
   });
 });
 
+/** The display zone the calendar's tree sees, last render. */
+let tzSeen: ReturnType<typeof useTimezone> | null = null;
+function TzProbe() {
+  tzSeen = useTimezone();
+  return null;
+}
+
 describe("CalendarRenderer", () => {
   const schema = SchemaDocSchema.parse({
     version: "v1",
@@ -444,9 +451,18 @@ describe("CalendarRenderer", () => {
   function renderCalendar(
     mutate: boolean,
     zone = BG,
-    { rows = [checkUp], query = "date=2026-10-27" }: { rows?: Row[]; query?: string } = {},
+    {
+      rows = [checkUp],
+      query = "date=2026-10-27",
+      host,
+    }: {
+      rows?: Row[];
+      query?: string;
+      /** `TimezoneProvider zone` / `onPick`: the host owns the zone (`zone` is then unused). */
+      host?: { zone: string; onPick?: () => void };
+    } = {},
   ) {
-    localStorage.setItem(TZ_STORAGE_KEY, zone);
+    if (!host) localStorage.setItem(TZ_STORAGE_KEY, zone);
     const mock = mockUdcFetch({
       list: () => ({ ok: listOf(rows) }),
       mutate: (body) => ({ ok: { row: { ...rows[0], ...(body.row as object) } } }),
@@ -488,11 +504,13 @@ describe("CalendarRenderer", () => {
       resetKey: "",
       onCount: vi.fn(),
     };
-    render(
+    const queryClient = createUdcQueryClient();
+    const tree = (tz: typeof host) => (
       <UdcI18nProvider>
-        <TimezoneProvider>
+        <TimezoneProvider {...tz}>
+          <TzProbe />
           <UdcProvider client={client} renderers={RENDERERS}>
-            <QueryClientProvider client={createUdcQueryClient()}>
+            <QueryClientProvider client={queryClient}>
               <TooltipProvider>
                 <Toaster>
                   <MemoryRouter initialEntries={[`/udc/appointments?${query}`]}>
@@ -505,9 +523,12 @@ describe("CalendarRenderer", () => {
             </QueryClientProvider>
           </UdcProvider>
         </TimezoneProvider>
-      </UdcI18nProvider>,
+      </UdcI18nProvider>
     );
-    return { props, mock };
+    const { rerender } = render(tree(host));
+    /** The same tree with another host zone: an update, not a remount. */
+    const setHost = (next: typeof host) => rerender(tree(next));
+    return { props, mock, setHost };
   }
 
   it("is registered without paging", () => {
@@ -535,6 +556,67 @@ describe("CalendarRenderer", () => {
     expect(screen.getAllByTestId("cal-day-column")).toHaveLength(5);
     await waitFor(() => expect(props.onCount).toHaveBeenCalledWith({ shown: 1, total: 1 }));
     expect(screen.getByTestId("cal-resize-end")).toBeInTheDocument();
+  });
+
+  describe("the host's zone (TimezoneProvider zone / onPick)", () => {
+    const native = Intl.DateTimeFormat.prototype.resolvedOptions;
+    beforeEach(() => {
+      // The browser is in New York; the user's account says Kathmandu.
+      vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+        this: Intl.DateTimeFormat,
+      ) {
+        return { ...native.call(this), timeZone: NY };
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("draws in it, the header reads Kathmandu · UTC+5:45, and udc-tz is never written", async () => {
+      const onPick = vi.fn();
+      renderCalendar(true, BG, { host: { zone: "Asia/Kathmandu", onPick } });
+      const event = await screen.findByTestId("cal-event");
+      // 2026-10-27T07:00Z is 12:45 in Kathmandu (+05:45).
+      expect(event).toHaveAttribute("data-start", "2026-10-27T12:45:00+05:45");
+      expect(screen.getByTestId("cal-zone")).toHaveTextContent("Kathmandu · UTC+5:45");
+      expect(localStorage.getItem(TZ_STORAGE_KEY)).toBeNull();
+    });
+
+    it("a new zone re-renders the calendar in it, without a remount", async () => {
+      const { setHost } = renderCalendar(true, BG, { host: { zone: "Asia/Kathmandu" } });
+      await screen.findByTestId("cal-event");
+      const root = screen.getByTestId("calendar");
+      setHost({ zone: TOKYO });
+      await waitFor(() =>
+        expect(screen.getByTestId("cal-event")).toHaveAttribute(
+          "data-start",
+          "2026-10-27T16:00:00+09:00",
+        ),
+      );
+      expect(screen.getByTestId("cal-zone")).toHaveTextContent("Tokyo · UTC+9");
+      expect(screen.getByTestId("calendar")).toBe(root);
+      expect(tzSeen?.timeZone).toBe(TOKYO);
+      expect(localStorage.getItem(TZ_STORAGE_KEY)).toBeNull();
+    });
+
+    it("the zone chip calls onPick once and opens no jsudc picker", async () => {
+      const onPick = vi.fn();
+      renderCalendar(true, BG, { host: { zone: "Asia/Kathmandu", onPick } });
+      await screen.findByTestId("cal-event");
+      const chip = screen.getByTestId("cal-zone");
+      expect(chip.tagName).toBe("BUTTON");
+      fireEvent.click(chip);
+      expect(onPick).toHaveBeenCalledTimes(1);
+      // jsudc's picker (the header's, `pickerOpen`) stays shut.
+      expect(tzSeen?.pickerOpen).toBe(false);
+    });
+
+    it("without onPick the chip is plain text, not a button", async () => {
+      renderCalendar(true, BG, { host: { zone: "Asia/Kathmandu" } });
+      await screen.findByTestId("cal-event");
+      const chip = screen.getByTestId("cal-zone");
+      expect(chip.tagName).toBe("SPAN");
+      expect(chip).not.toHaveAttribute("role", "button");
+      expect(chip).toHaveTextContent("Kathmandu · UTC+5:45");
+    });
   });
 
   describe("an event across midnight", () => {

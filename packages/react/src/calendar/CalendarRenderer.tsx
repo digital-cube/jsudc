@@ -67,7 +67,9 @@ function Calendar({
   const { Button, Segmented, useToast } = useUiKit();
   const { t, intlLocale } = useI18n();
   const { toast } = useToast();
-  const { timeZone, setPickerOpen } = useTimezone();
+  const { timeZone, controlled, onPick, setPickerOpen } = useTimezone();
+  // The host's picker, jsudc's (the header's), or none: the host owns the zone and has no picker.
+  const pick = onPick ?? (controlled ? null : () => setPickerOpen(true));
   const { schema, capabilities } = describe;
   // The host's clock, a tick a minute: the now line and "today".
   const now = useUdcNow();
@@ -207,6 +209,8 @@ function Calendar({
 
   const [from, to] = windowBetween(win, timeZone);
   const zoneOffset = offsetLabel(offsetMinutes(win.from, timeZone));
+  const zoneText =
+    zoneCity(timeZone) === zoneOffset ? zoneOffset : `${zoneCity(timeZone)} · ${zoneOffset}`;
   const grid = {
     win,
     events,
@@ -261,16 +265,28 @@ function Calendar({
         >
           {windowLabel(win, intlLocale)}
         </h2>
-        <button
-          type="button"
-          data-testid="cal-zone"
-          title={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
-          onClick={() => setPickerOpen(true)}
-          className="udc:inline-flex udc:h-6 udc:items-center udc:gap-1 udc:rounded-full udc:bg-muted udc:px-2 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:hover:bg-selected udc:hover:text-foreground"
-        >
-          <Globe className="udc:size-3" />
-          {zoneCity(timeZone) === zoneOffset ? zoneOffset : `${zoneCity(timeZone)} · ${zoneOffset}`}
-        </button>
+        {pick ? (
+          <button
+            type="button"
+            data-testid="cal-zone"
+            title={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
+            onClick={pick}
+            className="udc:inline-flex udc:h-6 udc:items-center udc:gap-1 udc:rounded-full udc:bg-muted udc:px-2 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:hover:bg-selected udc:hover:text-foreground"
+          >
+            <Globe className="udc:size-3" />
+            {zoneText}
+          </button>
+        ) : (
+          // The host owns the zone and has no picker to offer: the zone, as text.
+          <span
+            data-testid="cal-zone"
+            title={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
+            className="udc:inline-flex udc:h-6 udc:items-center udc:gap-1 udc:rounded-full udc:bg-muted udc:px-2 udc:text-[11px] udc:font-medium udc:text-muted-foreground"
+          >
+            <Globe className="udc:size-3" />
+            {zoneText}
+          </span>
+        )}
         <Segmented<CalendarPreset>
           className="udc:ml-auto"
           aria-label={t("APP", "CAL_PRESETS")}

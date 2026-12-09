@@ -9,6 +9,14 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- A display zone the host owns (TCK5NQ69C6): `TimezoneProvider zone={…} onPick={…}`, the way
+  `UdcI18nProvider locale` is controlled. With `zone`, `useTimezone().timeZone` is that zone (an
+  old IANA name under today's, an invalid one the browser's), `followsBrowser` is `false`,
+  nothing is read from or written to `udc-tz`, and `setTimeZone` / `setPickerOpen` do nothing; a
+  new `zone` re-renders without a remount. The calendar header's zone chip calls `onPick`, and
+  is plain text, not a button, for a host-owned zone without one. `TimezoneState` gains
+  `controlled` and `onPick`; `TimezoneProviderProps` is exported. Without `zone`, as before.
+
 - A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R). On the
   night the clocks go back, `2027-10-31T00:30Z` and `2027-10-31T01:30Z` both read `02:30` in
   `Europe/Belgrade`; they now read `31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`, while

@@ -93,7 +93,7 @@ collections, so each one starts from a fresh view.
 | `Toaster`                                             | yes    | save, conflict, busy and schema-edit toasts (`useToast`); with your own kit, `kit.Toaster`                                                                                   |
 | `UdcUrlStateProvider` / `UdcReactRouterUrlState`      | no     | where search, filters, sort, paging and the tab live; without it `window.location` (see [URL state](#url-state))                                                             |
 | `UdcLinksProvider` / `collectionPath`                 | no     | where lookup links and `row_link`s go; without it `/c/<collection>` (see [Lookups and drill-down](#lookups-and-drill-down))                                                  |
-| `TimezoneProvider`                                    | no     | without it instants are shown in the browser's zone; with it the user's pick, kept in `localStorage` (`udc-tz`)                                                              |
+| `TimezoneProvider`                                    | no     | without it instants are shown in the browser's zone; with it the user's pick, kept in `localStorage` (`udc-tz`), or the host's `zone` (see [Host time zone](#host-time-zone)) |
 | `UdcClockProvider now={…}`                            | no     | without it "now" is the machine's (`Date.now()`); with it today, the now line, ages and overdue follow the host's clock (see [Host clock](#host-clock))                      |
 | `ThemeProvider`                                       | no     | `useTheme()` toggles the `dark` class on `<html>` and keeps the choice (`udc-theme`); any other way of setting that class works too                                          |
 
@@ -123,6 +123,28 @@ For a renderer of your own: `useUdcNow(everyMs)` is "now", read again every
 `everyMs` (default a minute, `0` never) and when the clock moves;
 `useUdcClock()` is the function to call in an event handler. Pure helpers keep
 their argument (`isOverdue(value, today)`): pass the clock's value.
+
+### Host time zone
+
+Where the display zone is a preference of the user's account rather than of
+this browser, the host owns it, as `UdcI18nProvider locale` owns the locale:
+
+```tsx
+<TimezoneProvider zone={preferences.zone} onPick={openHostZonePicker}>
+  {app}
+</TimezoneProvider>
+```
+
+With `zone`, `useTimezone().timeZone` is that zone (an old IANA name under
+today's, `Asia/Katmandu` → `Asia/Kathmandu`; an invalid one is the browser's),
+`followsBrowser` and `pickerOpen` are `false`, and nothing is read from or
+written to `udc-tz`. `setTimeZone` and `setPickerOpen` do nothing: a new `zone`
+is how the zone changes, and every instant on screen re-renders in it without a
+remount. The calendar header's zone chip calls `onPick`; without `onPick` a
+host-owned zone is plain text, not a button. `useTimezone().controlled` and
+`.onPick` tell a renderer of your own the same. Without `zone` everything is as
+before: the user's pick, stored under `udc-tz`, and the chip opens jsudc's
+picker (or calls `onPick` when there is one).
 
 ## Renderers
 

@@ -97,7 +97,7 @@ function Calendar({
   const { t, intlLocale } = useI18n();
   const kt = useKitT();
   const toast = useToast();
-  const { timeZone } = useTimezone();
+  const { timeZone, controlled, onPick } = useTimezone();
   const { schema, capabilities } = describe;
   // The host's clock (`UdcProvider now`), a tick a minute: the now line and "today".
   const now = useUdcNow();
@@ -151,6 +151,8 @@ function Calendar({
   const mutate = useUdcMutate(collection);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
+  // The host's picker, the package's sheet, or none: the host owns the zone and has no picker.
+  const pickZone = onPick ?? (controlled ? null : () => setZoneOpen(true));
   const sheetEvent =
     sheet && sheet.kind !== "new" ? events.find((e) => e.id === sheet.id) : undefined;
 
@@ -237,6 +239,18 @@ function Calendar({
     onStep: url.step,
   };
 
+  const zoneLabel = (
+    <>
+      <GlobeIcon size={12} color={c.mutedForeground} />
+      <Text
+        testID="cal-zone-label"
+        numberOfLines={1}
+        style={[styles.zoneText, { color: c.mutedForeground, fontFamily: sans }]}
+      >
+        {zoneText}
+      </Text>
+    </>
+  );
   return (
     <View
       testID="calendar"
@@ -297,27 +311,33 @@ function Calendar({
           >
             {label}
           </Text>
-          <Pressable
-            testID="cal-zone"
-            accessibilityRole="button"
-            accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
-            accessibilityHint={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
-            onPress={() => setZoneOpen(true)}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.zone,
-              { backgroundColor: pressed ? c.selected : c.muted, borderRadius: 999 },
-            ]}
-          >
-            <GlobeIcon size={12} color={c.mutedForeground} />
-            <Text
-              testID="cal-zone-label"
-              numberOfLines={1}
-              style={[styles.zoneText, { color: c.mutedForeground, fontFamily: sans }]}
+          {pickZone ? (
+            <Pressable
+              testID="cal-zone"
+              accessibilityRole="button"
+              accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
+              accessibilityHint={t("APP", "CAL_ZONE_HINT", { zone: timeZone })}
+              onPress={pickZone}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.zone,
+                { backgroundColor: pressed ? c.selected : c.muted, borderRadius: 999 },
+              ]}
             >
-              {zoneText}
-            </Text>
-          </Pressable>
+              {zoneLabel}
+            </Pressable>
+          ) : (
+            // The host owns the zone and has no picker to offer: the zone, as text.
+            <View
+              testID="cal-zone"
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={`${kt("CAL_ZONE")}: ${zoneText}`}
+              style={[styles.zone, { backgroundColor: c.muted, borderRadius: 999 }]}
+            >
+              {zoneLabel}
+            </View>
+          )}
         </View>
         {/* What a flow cannot see: the colours. Read by a screen reader and asserted by a flow. */}
         <View

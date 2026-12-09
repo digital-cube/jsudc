@@ -9,6 +9,13 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- `UdcProvider zone={…} onPick={…}`: a display zone the host owns (TCK5NQ69C6), passed through
+  to headless's `TimezoneProvider`. Every date and time is drawn in it, nothing is read from or
+  written to `udc-tz`, and a new `zone` re-renders without a remount; an invalid zone is the
+  device's. The calendar's zone label calls `onPick` instead of opening the package's zone
+  picker sheet, and is plain text (`accessibilityRole="text"`) without one. Default: the user's
+  pick under `udc-tz`, as before.
+
 - A `datetime` shows its zone's offset when its wall time is ambiguous (TCKJP59Y9R), as on the
   web: the cell, the record sheet and the cards through headless' `displayText`, the calendar's
   detail sheet through `eventWhenText` (`whenText` takes the optional `offsets` too). A column's

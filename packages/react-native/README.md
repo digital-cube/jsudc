@@ -143,6 +143,8 @@ is a whole Expo app over the backend of the live example, every renderer in it.
 | `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
 | `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
 | `now` | The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`). Mounts headless's `UdcClockProvider`: the calendar's today and now line, the freshness pill, overdue cards, the date an empty picker opens on and a new reply's timestamp follow it. Default `Date.now()`. See the web README's "Host clock". |
+| `zone` | The display zone, owned by the host (a preference of the user's account): headless's `TimezoneProvider zone`. Nothing is read from or written to `udc-tz`, a new value re-renders without a remount, an invalid zone is the device's. Default: the user's pick under `udc-tz`, the device's zone until there is one. See the web README's "Host time zone". |
+| `onPick` | The host's zone picker, called when the calendar's zone label is pressed instead of opening the package's sheet. Without it a host-owned `zone` makes the label plain text. |
 | `fallback` | What shows while the storage hydrates. Default nothing. |
 
 What the provider wires on its own:
@@ -153,7 +155,8 @@ What the provider wires on its own:
 - **Touch.** `setUdcCanHover(false)`: a view's `hover` row actions show as the "⋮" button.
 - **Time zones.** `TimezoneProvider`, the choice stored under `udc-tz`: every date and time is
   drawn in the zone of `useTimezone()`; `setTimeZone(zone)`, or `setTimeZone(BROWSER_TZ)` for the
-  device's. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list them
+  device's. A host that keeps the zone itself passes `zone` (and `onPick`, its picker): then
+  `udc-tz` is neither read nor written and `setTimeZone` does nothing. `allZones()`, `COMMON_ZONES`, `offsetMinutes` and `offsetLabel` of headless list them
   for a picker.
 - **Links.** `links` is the web's `UdcLinks` contract. Without it a lookup draws as plain text and
   a `row_link` does nothing: there is no `window.history` to fall back on. See
@@ -843,7 +846,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: the loading bar and the all-rows cap notice (`AllRowsStatus`) | done (exported from the root for the renderers after it) |
 | Renderers | Calendar: `start_field`, `end_field`, `title_field` | done (`toEvents`; an end missing or before the start makes it an hour long) |
 | Renderers | Calendar: `available_presets`, `default_preset` | differs: a segmented control under the tabs (scrolls past four); `preset` and `date` in the view's URL state (`useCalendarUrl`) |
-| Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz` |
+| Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz`; with `UdcProvider zone` it calls `onPick`, or is plain text without one |
 | Renderers | Calendar: `workweek_days`, `week_starts_on` | done |
 | Renderers | Calendar: time grid columns | differs: one day fills the pane; more days show as many columns of at least 96 dp as fit and scroll sideways through the rest, snapping to a column, the headers and the all-day row moving with them (the web fits every column) |
 | Renderers | Calendar: `hour_height_px` | done (read as dp) |
