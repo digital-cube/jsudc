@@ -1354,3 +1354,102 @@ describe("the legend (group_field)", () => {
     expect(screen.queryByTestId("cal-legend-open")).toBeNull();
   });
 });
+
+describe("the agenda preset (TCKFW2NY2Q)", () => {
+  const AGENDA = {
+    default_preset: "agenda",
+    available_presets: ["week", "agenda"],
+    agenda_days: 7,
+  };
+  const listed = () =>
+    screen.getAllByTestId(/^cal-agenda-list-day:/).map((d) => [
+      String(d.props.testID).slice("cal-agenda-list-day:".length),
+      within(d)
+        .getAllByTestId(/^cal-agenda-event:/)
+        .map((e) => String(e.props.testID).slice("cal-agenda-event:".length)),
+    ]);
+
+  it("opens on it: the days with events, all-day first, then by start; an empty day is left out", async () => {
+    const s = server({ calendar: AGENDA });
+    s.rows.push(
+      appt("hol", "2026-10-27T00:00:00+01:00", "2026-10-28T00:00:00+01:00", "Holiday"),
+      appt("trip", "2026-10-31T08:00:00+01:00", "2026-11-02T08:00:00+01:00", "Trip"),
+    );
+    await open(s, { params: { date: "2026-10-27" }, count: 8 });
+    expect(data().preset).toBe("agenda");
+    expect(data().from).toBe("2026-10-27T00:00:00.000+01:00");
+    expect(data().to).toBe("2026-11-02T23:59:59.999+01:00");
+    expect(screen.getByTestId("cal-label")).toHaveTextContent(/Oct 27\s–\sNov 2, 2026/);
+    expect(listed()).toEqual([
+      ["2026-10-27", ["hol", "a1", "a2", "a3", "a4"]],
+      ["2026-10-28", ["a6"]],
+      ["2026-10-29", ["a7"]],
+      ["2026-10-31", ["trip"]],
+      ["2026-11-01", ["trip"]],
+      ["2026-11-02", ["trip"]],
+    ]);
+    expect(screen.getByTestId("cal-agenda-list-head:2026-10-27")).toHaveTextContent(
+      "TUESDAY, OCTOBER 27",
+    );
+    // The all-day one says so; a timed one shows its times and the detail's next fields.
+    const tuesday = screen.getByTestId("cal-agenda-list-day:2026-10-27");
+    expect(within(tuesday).getByTestId("cal-agenda-event:hol")).toHaveTextContent(/^All day/);
+    expect(within(tuesday).getByTestId("cal-agenda-event:a1")).toHaveTextContent(
+      /8:00 AM8:30 AM.*Ana Vuković · Patient a1/,
+    );
+    // Nothing is dragged or created: no time grid.
+    expect(screen.queryByTestId("cal-timegrid")).toBeNull();
+    expect(screen.queryByTestId("cal-agenda-list-empty")).toBeNull();
+  });
+
+  it("a row opens the event's detail", async () => {
+    await open(server({ calendar: AGENDA }), { params: { date: "2026-10-27" }, count: 6 });
+    await press(screen.getByTestId("cal-agenda-event:a3"));
+    expect(await screen.findByTestId("cal-detail")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-detail-when")).toHaveTextContent(
+      "Tue, Oct 27, 11:00 AM – 11:30 AM",
+    );
+  });
+
+  it("an empty window says so, translated", async () => {
+    await open(server({ calendar: AGENDA }), { params: { date: "2026-12-01" }, count: null });
+    expect(await screen.findByTestId("cal-agenda-list-empty")).toHaveTextContent(
+      "Nothing in this period",
+    );
+    expect(screen.queryAllByTestId(/^cal-agenda-list-day:/)).toHaveLength(0);
+  });
+
+  it("next and previous move the window by agenda_days", async () => {
+    const s = server({ calendar: AGENDA });
+    await open(s, { params: { date: "2026-10-27" }, count: 6 });
+    await press(screen.getByTestId("cal-next"));
+    await waitFor(() => expect(data().date).toBe("2026-11-03"));
+    await waitFor(() => expect(listed()).toEqual([["2026-11-03", ["a8"]]]));
+    await press(screen.getByTestId("cal-prev"));
+    await press(screen.getByTestId("cal-prev"));
+    await waitFor(() => expect(data().date).toBe("2026-10-20"));
+    expect(data().to).toBe("2026-10-26T23:59:59.999+01:00");
+  });
+
+  it("the preset is URL state: ?preset=agenda opens it, the toolbar switches to it", async () => {
+    await open(server({ calendar: { ...AGENDA, default_preset: "week" } }), {
+      params: { date: "2026-10-29", preset: "agenda" },
+      count: 2,
+    });
+    expect(data().preset).toBe("agenda");
+    expect(listed()[0]).toEqual(["2026-10-29", ["a7"]]);
+    await press(screen.getByTestId("cal-preset-week"));
+    await waitFor(() => expect(data().preset).toBe("week"));
+    expect(screen.queryByTestId("cal-agenda-list")).toBeNull();
+    await press(screen.getByTestId("cal-preset-agenda"));
+    await waitFor(() => expect(data().preset).toBe("agenda"));
+    expect(screen.getByTestId("cal-preset-agenda")).toHaveTextContent("Agenda");
+  });
+
+  it("a view that names no agenda ignores ?preset=agenda", async () => {
+    await open(server(), { params: { date: "2026-10-27", preset: "agenda" } });
+    expect(data().preset).toBe("workweek");
+    expect(screen.queryByTestId("cal-preset-agenda")).toBeNull();
+    expect(screen.queryByTestId("cal-agenda-list")).toBeNull();
+  });
+});

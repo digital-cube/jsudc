@@ -208,26 +208,32 @@ export function MonthView({
   );
 }
 
-/** One event of the selected day: its times, its colour, the title and the detail's next fields. */
-function AgendaRow({
+/**
+ * One event of a day: its times ("All day" with `allDay`), its colour, the title and the
+ * detail's next fields. The month's agenda and the `agenda` preset's list draw it.
+ */
+export function AgendaRow({
   ev,
   describe,
   opts,
   timeZone,
+  allDay = false,
   onOpen,
 }: {
   ev: CalendarEvent;
   describe: Pick<DescribeResponse, "schema" | "view">;
   opts: CalendarOptions;
   timeZone: string;
+  /** Shown as "All day" in place of its times. */
+  allDay?: boolean;
   onOpen: (ev: CalendarEvent) => void;
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const { locale, intlLocale } = useI18n();
-  const from = formatTime(ev.start, intlLocale, timeZone);
-  const to = formatTime(ev.end, intlLocale, timeZone);
+  const { t, locale, intlLocale } = useI18n();
+  const from = allDay ? t("APP", "CAL_ALL_DAY") : formatTime(ev.start, intlLocale, timeZone);
+  const to = allDay ? "" : formatTime(ev.end, intlLocale, timeZone);
   const busy = ev.look === "busy";
   const color = ev.color ?? c.primary;
   // A busy row's stripes cover the row as it is laid out.
@@ -251,9 +257,11 @@ function AgendaRow({
     <>
       <View style={styles.agendaTimes}>
         <Text style={[styles.agendaTime, { color: c.foreground, fontFamily: sans }]}>{from}</Text>
-        <Text style={[styles.agendaTime, { color: c.mutedForeground, fontFamily: sans }]}>
-          {to}
-        </Text>
+        {to ? (
+          <Text style={[styles.agendaTime, { color: c.mutedForeground, fontFamily: sans }]}>
+            {to}
+          </Text>
+        ) : null}
       </View>
       <View
         testID="cal-agenda-bar"
@@ -293,7 +301,7 @@ function AgendaRow({
       <View
         testID={`cal-agenda-event:${ev.id}`}
         accessible
-        accessibilityLabel={`${ev.title}, ${from} – ${to}`}
+        accessibilityLabel={to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`}
         {...{ dataSet: { look: ev.look } }}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
@@ -310,7 +318,7 @@ function AgendaRow({
     <Pressable
       testID={`cal-agenda-event:${ev.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${ev.title}, ${from} – ${to}`}
+      accessibilityLabel={to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`}
       onPress={() => onOpen(ev)}
       {...{ dataSet: { look: ev.look } }}
       style={({ pressed }) => [

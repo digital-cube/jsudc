@@ -23,7 +23,7 @@ calendar_options:
     "Nina Savić": "#dc2626"
     "Uroš Lazić": "#4d7c0f"
   default_preset: workweek
-  available_presets: [day, workweek, week, month]
+  available_presets: [day, workweek, week, month, agenda]
   workweek_days: 5
   week_starts_on: monday
   # The clinic is open 08:00-20:00 Belgrade time; shown in the header's zone.

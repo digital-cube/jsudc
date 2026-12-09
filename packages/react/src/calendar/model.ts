@@ -53,11 +53,22 @@ export function weekStart(day: CivilDay, startsOn: CalendarOptions["week_starts_
   return addDays(day, -((weekdayOf(day) - first + 7) % 7));
 }
 
-/** The days a preset shows around `anchor`. */
+/** The window options a preset reads: `agenda_days` is optional for callers from before it. */
+export type WindowOptions = Pick<CalendarOptions, "week_starts_on" | "workweek_days"> &
+  Partial<Pick<CalendarOptions, "agenda_days">>;
+
+/** `agenda_days`, or its default (14) when the caller's options predate it. */
+export const AGENDA_DAYS_DEFAULT = 14;
+function agendaLength(opts?: Partial<Pick<CalendarOptions, "agenda_days">>): number {
+  const n = opts?.agenda_days;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 ? n : AGENDA_DAYS_DEFAULT;
+}
+
+/** The days a preset shows around `anchor`: an agenda's are `agenda_days` from the anchor. */
 export function presetDays(
   preset: CalendarPreset,
   anchor: CivilDay,
-  opts: Pick<CalendarOptions, "week_starts_on" | "workweek_days">,
+  opts: WindowOptions,
 ): CivilDay[] {
   const run = (from: CivilDay, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
   switch (preset) {
@@ -76,13 +87,15 @@ export function presetDays(
       const weeks = Math.ceil((daysBetween(start, last) + 1) / 7);
       return run(start, weeks * 7);
     }
+    case "agenda":
+      return run(anchor, agendaLength(opts));
   }
 }
 
 export function computeWindow(
   preset: CalendarPreset,
   anchor: CivilDay,
-  opts: Pick<CalendarOptions, "week_starts_on" | "workweek_days">,
+  opts: WindowOptions,
   timeZone: string,
 ): CalendarWindow {
   const days = presetDays(preset, anchor, opts);
@@ -132,8 +145,16 @@ export function windowFilter(
   return base ? { and: [base, overlap] } : overlap;
 }
 
-/** The anchor one step back (`-1`) or on (`1`): a day, a week, two weeks or a month. */
-export function stepAnchor(preset: CalendarPreset, anchor: CivilDay, dir: 1 | -1): CivilDay {
+/**
+ * The anchor one step back (`-1`) or on (`1`): a day, a week, two weeks, a month, or an agenda's
+ * `agenda_days` (14 without `opts`).
+ */
+export function stepAnchor(
+  preset: CalendarPreset,
+  anchor: CivilDay,
+  dir: 1 | -1,
+  opts?: Partial<Pick<CalendarOptions, "agenda_days">>,
+): CivilDay {
   switch (preset) {
     case "day":
       return addDays(anchor, dir);
@@ -144,12 +165,17 @@ export function stepAnchor(preset: CalendarPreset, anchor: CivilDay, dir: 1 | -1
       return addDays(anchor, 14 * dir);
     case "month":
       return addMonths({ ...anchor, d: 1 }, dir);
+    case "agenda":
+      return addDays(anchor, agendaLength(opts) * dir);
   }
 }
 
-/** `Tue, Oct 27, 2026`, `Oct 26 – 30, 2026`, `October 2026`: the toolbar's title. */
+/**
+ * `Tue, Oct 27, 2026`, `Oct 26 – 30, 2026`, `October 2026`: the toolbar's title. An agenda is
+ * named by its first and last day, as a week (one day long, as a day).
+ */
 export function windowLabel(win: CalendarWindow, intlLocale: string): string {
-  if (win.preset === "day") {
+  if (win.preset === "day" || (win.preset === "agenda" && win.days.length === 1)) {
     return formatDay(win.anchor, intlLocale, {
       weekday: "short",
       day: "numeric",
@@ -296,6 +322,33 @@ export function eventsStartingOn<E extends Pick<CalendarEvent, "start">>(
   const from = startOfDay(day, timeZone);
   const to = startOfDay(addDays(day, 1), timeZone);
   return events.filter((e) => e.start >= from && e.start < to);
+}
+
+/** One day of an agenda: the day and its events, all-day ones first. */
+export interface AgendaDay<E> {
+  day: CivilDay;
+  events: E[];
+}
+
+/**
+ * The agenda of a window: each day with the events that overlap it (one across several days is
+ * listed on each), all-day events first (`isAllDay`), then the timed ones by start (the longer
+ * first on a tie, as `toEvents`); a day without events is left out, so an empty window is `[]`.
+ */
+export function agendaDays<E extends Pick<CalendarEvent, "start" | "end">>(
+  events: readonly E[],
+  days: readonly CivilDay[],
+  timeZone: string,
+): AgendaDay<E>[] {
+  const out: AgendaDay<E>[] = [];
+  for (const day of days) {
+    const list = eventsOnDay(events, day, timeZone);
+    if (list.length === 0) continue;
+    const allDay = (e: E) => (isAllDay(e, timeZone) ? 0 : 1);
+    list.sort((a, b) => allDay(a) - allDay(b) || a.start - b.start || b.end - a.end);
+    out.push({ day, events: list });
+  }
+  return out;
 }
 
 /**

@@ -17,6 +17,7 @@ import { dayKey, dayOf, offsetLabel, offsetMinutes, zoneCity } from "../time/zon
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { AgendaList } from "./AgendaList.js";
 import { CalendarLegend } from "./CalendarLegend.js";
 import { EventDetail } from "./EventDetail.js";
 import { useCalendarGroups, useLegendEntries, withGroupCondition } from "./legend.js";
@@ -328,7 +329,17 @@ function Calendar({
           <EmptyState collection={collection} filtered onClear={onClearFilters} />
         </div>
       ) : null}
-      {preset === "month" ? (
+      {preset === "agenda" ? (
+        <AgendaList
+          win={win}
+          events={events}
+          timeZone={timeZone}
+          today={today}
+          // Fetching, or the filter's own empty state is up: no second "nothing".
+          hideEmpty={q.isFetching || filtered}
+          onOpen={grid.onOpen}
+        />
+      ) : preset === "month" ? (
         <MonthGrid
           {...grid}
           onMoveToDay={(ev, day) => {

@@ -1,6 +1,6 @@
 // The calendar renderer on React Native (spec 2026-11-30 §5.4, §8.4): the window of a preset,
 // asked from the server in the display zone, drawn as a time grid (day, work week, week, two
-// weeks) or a month with the selected day's agenda. The model is headless' and the web's:
+// weeks), a month with the selected day's agenda, or an agenda of the window (`agenda`). The model is headless' and the web's:
 // `useCalendarUrl` (`preset` and `date` in the view's URL state), `computeWindow`, `windowFilter`,
 // `windowLabel`, `toEvents`, `movePatch`, `newEventRow`, `canCreate`, `prefillFromFilter`.
 //
@@ -56,6 +56,7 @@ import { MIN_TOUCH } from "../kit/types.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { fontFamilyOf, useResolveToken, useUdcTheme } from "../theme/theme.js";
+import { AgendaList } from "./AgendaList.js";
 import { LegendSheet } from "./legend.js";
 import { MonthView } from "./MonthView.js";
 import { EventDetailSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
@@ -389,7 +390,14 @@ function Calendar({
           <EmptyState collection={collection} filtered onClear={onClearFilters} />
         </View>
       ) : null}
-      {preset === "month" ? (
+      {preset === "agenda" ? (
+        <AgendaList
+          {...grid}
+          describe={describe}
+          // Fetching, or the filter's own empty state is up: no second "nothing".
+          hideEmpty={q.isFetching || filtered}
+        />
+      ) : preset === "month" ? (
         <MonthView {...grid} describe={describe} />
       ) : (
         <TimeGrid

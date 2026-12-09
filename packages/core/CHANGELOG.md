@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- The calendar preset `agenda` (TCKFW2NY2Q) in `CALENDAR_PRESETS`, and
+  `calendar_options.agenda_days` (an integer from 1 to 366, default 14): the days the agenda lists
+  from the anchor, and how far its step moves. `available_presets: [week, agenda]` and
+  `default_preset: agenda` parse; a view that names no `agenda` parses and draws as before.
+
 - `calendar_options.group_field` (TCK2EEYK7J): an `enum` or `lookup` field whose values the
   calendar lists as a legend, one toggle per value. `calendarOptionsProblems` refuses a field that
   does not exist or is of another type (a legend names its entries; a bare id does not).

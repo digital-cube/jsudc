@@ -9,6 +9,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The calendar's `agenda` preset (TCKFW2NY2Q): the `agenda_days` from the anchor as a list, a
+  day per section with its events, all-day ones first ("All day") and then the timed ones by
+  start; a day without events is left out, and an empty window shows "Nothing in this period"
+  (`CAL_AGENDA_EMPTY`). An event across several days is listed on each. A row opens the detail
+  popover as a block does (a busy row opens nothing); nothing is dragged and nothing is created
+  in an agenda. Previous / next move the window by `agenda_days`; the preset is kept in the URL
+  (`?preset=agenda`) like the others. Headless: `agendaDays(events, days, timeZone)`, the type
+  `AgendaDay`, `WindowOptions`, `AGENDA_DAYS_DEFAULT`; `presetDays` and `computeWindow` read
+  `agenda_days` (optional in their options type), and `stepAnchor` takes the options as an
+  optional fourth argument (without it an agenda steps 14 days). New i18n keys
+  `CAL_PRESET_AGENDA` and `CAL_AGENDA_EMPTY` in every locale.
+
 - The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` a strip under the
   toolbar lists one toggle per value, an enum's value or a lookup target's `label_field`, with a
   swatch (`color_map`'s when the group is the `color_field`, else the colour of the value's first

@@ -429,7 +429,10 @@ the day headers, a one-day grid and the month) step the window; the title is the
 the zone label opens a zone picker. Day is one column; the work week, the week and two weeks show
 as many day columns of at least 96 dp as fit and scroll sideways through the rest. The month has a
 dot per event (up to three, then the count) and the selected day's agenda under it; a second tap
-on a day opens it. Long-press an event to lift it and move it, across days too; the lifted event
+on a day opens it. The `agenda` preset lists the `agenda_days` from the anchor (14 by default), a
+header per day with its events in the month agenda's rows, all-day ones first, days without events
+left out ("Nothing in this period" when the window is empty); a row opens the detail sheet, and
+the arrows step by `agenda_days`. Long-press an event to lift it and move it, across days too; the lifted event
 stays selected with a handle at each end that resizes it; both snap to `snap_minutes`. A tap on an
 event opens its detail sheet (`detail.fields`, the editable ones editable; "Move…" with the
 platform's pickers and steps of `snap_minutes`, the path without a drag; Delete when
@@ -848,6 +851,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Calendar: `available_presets`, `default_preset` | differs: a segmented control under the tabs (scrolls past four); `preset` and `date` in the view's URL state (`useCalendarUrl`) |
 | Renderers | Calendar: Today, previous, next, the range title, the zone label | differs: a sideways swipe also steps the window (on the toolbar, the day headers, a one-day grid and the month); the zone label opens the package's zone picker sheet (the web's opens the header's), the choice stored under `udc-tz`; with `UdcProvider zone` it calls `onPick`, or is plain text without one |
 | Renderers | Calendar: `workweek_days`, `week_starts_on` | done |
+| Renderers | Calendar: `agenda` preset, `agenda_days` | done |
 | Renderers | Calendar: time grid columns | differs: one day fills the pane; more days show as many columns of at least 96 dp as fit and scroll sideways through the rest, snapping to a column, the headers and the all-day row moving with them (the web fits every column) |
 | Renderers | Calendar: `hour_height_px` | done (read as dp) |
 | Renderers | Calendar: `business_hours` | done (shaded outside) |

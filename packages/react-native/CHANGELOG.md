@@ -9,6 +9,13 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- The calendar's `agenda` preset (TCKFW2NY2Q), as on the web: `AgendaList` lists the
+  `agenda_days` from the anchor, a header per day and its events in the month agenda's rows
+  (`AgendaRow`, now exported, with an `allDay` prop that shows "All day" in place of the times),
+  all-day ones first, days without events left out, "Nothing in this period" for an empty window.
+  A row opens the detail sheet; nothing is dragged or created. The arrows (and the toolbar's
+  swipe) step by `agenda_days`; the preset lives in the view's URL state.
+
 - The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` the toolbar has a
   "Calendars" button (with the hidden count in its label) that opens a sheet of switches, one
   per value with its swatch, and "Show all". The state and the `list` condition are the web's

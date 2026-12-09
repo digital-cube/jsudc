@@ -20,6 +20,7 @@ describe("CalendarOptions", () => {
       default_preset: "week",
       available_presets: ["day", "workweek", "week", "month"],
       workweek_days: 5,
+      agenda_days: 14,
       snap_minutes: 15,
       min_event_minutes: 15,
       business_hours: [9, 18],
@@ -52,7 +53,23 @@ describe("CalendarOptions", () => {
     expect(opts).toHaveProperty("n_days", 3);
   });
 
+  it("accepts the agenda preset and its window (agenda_days)", () => {
+    const opts = CalendarOptionsSchema.parse({
+      available_presets: ["week", "agenda"],
+      default_preset: "agenda",
+      agenda_days: 30,
+    });
+    expect(opts.available_presets).toEqual(["week", "agenda"]);
+    expect(opts.default_preset).toBe("agenda");
+    expect(opts.agenda_days).toBe(30);
+    expect(
+      CalendarOptionsSchema.parse({ available_presets: ["agenda"], default_preset: "agenda" }),
+    ).toHaveProperty("agenda_days", 14);
+  });
+
   it.each([
+    [{ agenda_days: 0 }, "agenda_days"],
+    [{ agenda_days: 1.5 }, "agenda_days"],
     [{ business_hours: [18, 9] }, "business_hours"],
     [{ default_preset: "month", available_presets: ["day", "week"] }, "default_preset"],
     [{ available_presets: [] }, "available_presets"],

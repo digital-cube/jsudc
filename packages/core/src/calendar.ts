@@ -3,8 +3,11 @@ import type { SchemaDoc } from "./schema.js";
 
 const Field = z.string().min(1);
 
-/** The calendar's views of time. `biweekly` parses for dclabs views; jsudc draws it as two weeks. */
-export const CALENDAR_PRESETS = ["day", "workweek", "week", "biweekly", "month"] as const;
+/**
+ * The calendar's views of time. `biweekly` parses for dclabs views; jsudc draws it as two weeks.
+ * `agenda` is a list of the days of a window (`agenda_days` from the anchor) with their events.
+ */
+export const CALENDAR_PRESETS = ["day", "workweek", "week", "biweekly", "month", "agenda"] as const;
 export const CalendarPresetSchema = z.enum(CALENDAR_PRESETS);
 export type CalendarPreset = z.infer<typeof CalendarPresetSchema>;
 
@@ -143,6 +146,8 @@ export const CalendarOptionsSchema = z
       .default(["day", "workweek", "week", "month"]),
     /** Days a work week shows, from the week's first day. */
     workweek_days: z.number().int().min(1).max(7).default(5),
+    /** Days the `agenda` preset lists, from the anchor; its step moves the window by as many. */
+    agenda_days: z.number().int().min(1).max(366).default(14),
     snap_minutes: z.number().int().min(1).max(240).default(15),
     min_event_minutes: z.number().int().min(1).default(15),
     /** `[from, to]` in hours of the day, shaded as working time. */
