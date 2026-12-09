@@ -1453,3 +1453,186 @@ describe("the agenda preset (TCKFW2NY2Q)", () => {
     expect(screen.queryByTestId("cal-agenda-list")).toBeNull();
   });
 });
+
+// All-day events as dates (TCKFCUF6WK): with `all_day_field`, `start_date_field` and
+// `end_date_field` a flagged row is a bar over its dates in every zone; the window asks for the
+// dates' overlap next to the timed one; "Move…" of an all-day event writes its two dates; a tap on
+// an empty day of the all-day row adds an all-day event of that day.
+describe("all-day events as dates (all_day_field)", () => {
+  const ALL_DAY = {
+    all_day_field: "is_all_day",
+    start_date_field: "start_date",
+    end_date_field: "end_date",
+  };
+  // The timestamps are optional: an all-day row leaves them empty.
+  const FIELDS = {
+    start: { type: "datetime" },
+    end: { type: "datetime" },
+    is_all_day: { type: "bool" },
+    start_date: { type: "date" },
+    end_date: { type: "date" },
+  };
+  const holiday = (id: string, start_date: string, end_date: string | null, title = id): Row =>
+    appt(id, null as never, null as never, title, "Ana Vuković", {
+      is_all_day: true,
+      start_date,
+      end_date,
+    });
+  async function openWith(rows: Row[], params: Record<string, string>, zone = BG, count = 1) {
+    const s = server({ calendar: ALL_DAY, fields: FIELDS });
+    s.rows.splice(0, s.rows.length, ...rows);
+    await open(s, { params, zone, count });
+    if (params.preset !== "month") await lay();
+    return s;
+  }
+  const barLeft = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(`cal-all-day-event:${id}`).props.style).left;
+
+  for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
+    it(`a 1 May all-day event is on 1 May only, in ${zone}`, async () => {
+      await openWith(
+        [holiday("h1", "2027-05-01", "2027-05-01")],
+        { preset: "week", date: "2027-05-01" },
+        zone,
+      );
+      // The week of Monday 26 April at 120 dp a column: Saturday is the sixth.
+      expect(barLeft("h1")).toBe(5 * 120 + 2);
+      expect(StyleSheet.flatten(screen.getByTestId("cal-all-day-event:h1").props.style).width).toBe(
+        120 - 4,
+      );
+      expect(eventIds()).toEqual([]);
+    });
+  }
+
+  it("an all-day 28 March 2027 is in the all-day row on the 23-hour Sunday in Belgrade", async () => {
+    await openWith([holiday("dst", "2027-03-28", null)], { preset: "week", date: "2027-03-28" });
+    expect(barLeft("dst")).toBe(6 * 120 + 2);
+    expect(eventIds()).toEqual([]);
+  });
+
+  it("a timed 30-hour row is drawn in the time grid over its columns, not in the all-day row", async () => {
+    await openWith(
+      [
+        appt(
+          "long",
+          "2027-05-03T08:00:00+02:00",
+          "2027-05-04T14:00:00+02:00",
+          "Long",
+          "Ana Vuković",
+          {
+            is_all_day: false,
+          },
+        ),
+      ],
+      { preset: "week", date: "2027-05-03" },
+    );
+    expect(screen.queryByTestId("cal-all-day-event:long")).toBeNull();
+    for (const day of ["2027-05-03", "2027-05-04"]) {
+      expect(
+        within(screen.getByTestId(`cal-day-column:${day}`)).getByTestId("cal-event:long"),
+      ).toBeOnTheScreen();
+    }
+  });
+
+  it("lists by the timed overlap or the dates' overlap; one begun before the window is drawn from its first day", async () => {
+    const s = await openWith([holiday("three", "2027-05-01", "2027-05-03")], {
+      preset: "week",
+      date: "2027-05-05",
+    });
+    expect(lists(s).at(-1)?.filter).toEqual({
+      or: [
+        overlap("start", "end", "2027-05-03T00:00:00.000+02:00", "2027-05-09T23:59:59.999+02:00"),
+        {
+          and: [
+            { field: "is_all_day", op: "eq", value: true },
+            { field: "start_date", op: "lte", value: "2027-05-09" },
+            {
+              or: [
+                { field: "end_date", op: "gte", value: "2027-05-03" },
+                { field: "start_date", op: "gte", value: "2027-05-03" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(barLeft("three")).toBe(2);
+  });
+
+  it("Move…: a day later writes start_date and end_date a day later and no timestamp", async () => {
+    const s = await openWith([holiday("trip", "2027-04-27", "2027-04-28", "Trip")], {
+      preset: "week",
+      date: "2027-05-01",
+    });
+    await press(screen.getByTestId("cal-all-day-event:trip"));
+    expect(await screen.findByTestId("cal-detail-when")).toHaveTextContent(
+      /Tue, Apr 27\s–\sWed, Apr 28, 2027/,
+    );
+    await press(screen.getByTestId("cal-move"));
+    expect(await screen.findByTestId("cal-move-sheet")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-move-save").props.accessibilityState.disabled).toBe(true);
+    await press(screen.getByTestId("cal-move-first-more"));
+    expect(screen.getByTestId("cal-move-when")).toHaveTextContent(
+      /Wed, Apr 28\s–\sThu, Apr 29, 2027/,
+    );
+    await press(screen.getByTestId("cal-move-save"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "update",
+          id: "trip",
+          expected_version: 1,
+          row: { start_date: "2027-04-28", end_date: "2027-04-29" },
+        },
+      ]),
+    );
+    // Its end steps resize it, never before its first day.
+    await press(screen.getByTestId("cal-all-day-event:trip"));
+    await press(await screen.findByTestId("cal-move"));
+    for (let i = 0; i < 3; i++) await press(screen.getByTestId("cal-move-last-less"));
+    expect(screen.getByTestId("cal-move-when")).toHaveTextContent("Wed, Apr 28, 2027");
+  });
+
+  it("a tap on an empty day of the all-day row adds an all-day event of that day", async () => {
+    const s = await openWith([], { preset: "week", date: "2027-05-01" }, BG, 0);
+    await press(screen.getByTestId("cal-all-day-cell:2027-04-30"));
+    expect(await screen.findByTestId("cal-new")).toBeOnTheScreen();
+    expect(screen.getByTestId("cal-new-when")).toHaveTextContent("Fri, Apr 30, All day");
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("cal-new-title"), "Holiday");
+    });
+    await press(screen.getByTestId("cal-new-save"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "insert",
+          row: {
+            title: "Holiday",
+            is_all_day: true,
+            start_date: "2027-04-30",
+            end_date: "2027-04-30",
+            doctor: "Ana Vuković",
+          },
+        },
+      ]),
+    );
+  });
+
+  it("the month: a dot on every day it covers; the day's agenda says All day", async () => {
+    await openWith([holiday("span", "2027-05-03", "2027-05-05", "Congress")], {
+      preset: "month",
+      date: "2027-05-04",
+    });
+    for (const day of ["2027-05-03", "2027-05-04", "2027-05-05"]) {
+      expect(
+        within(screen.getByTestId(`cal-month-marks:${day}`)).getAllByTestId("cal-month-dot"),
+      ).toHaveLength(1);
+    }
+    expect(
+      within(screen.getByTestId("cal-month-marks:2027-05-06")).queryAllByTestId("cal-month-dot"),
+    ).toHaveLength(0);
+    expect(screen.getByTestId("cal-agenda-event:span")).toHaveTextContent(/All day/);
+  });
+});

@@ -110,6 +110,18 @@ export const CalendarOptionsSchema = z
     start_field: Field.default("start"),
     /** A `datetime` field: where the event ends. */
     end_field: Field.default("end"),
+    /**
+     * A `bool` field: `true` makes the row an all-day event, a date and not an instant — a bar
+     * over `start_date_field` .. `end_date_field` in every display zone, its timestamps not read.
+     * With it, the all-day row is decided by this field only: a timed row of any length stays
+     * in the time grid. Without it, an event 24 hours or longer is drawn as all-day.
+     * The three keys come together (`calendarOptionsProblems`).
+     */
+    all_day_field: Field.optional(),
+    /** A `date` field: an all-day event's first day (inclusive). */
+    start_date_field: Field.optional(),
+    /** A `date` field: an all-day event's last day (inclusive); empty is the first day. */
+    end_date_field: Field.optional(),
     title_field: Field.default("title"),
     /** The field whose value picks the event's colour from `color_map`. */
     color_field: Field.optional(),
@@ -176,10 +188,22 @@ export const CalendarOptionsSchema = z
 export type CalendarOptionsInput = z.input<typeof CalendarOptionsSchema>;
 export type CalendarOptions = z.output<typeof CalendarOptionsSchema>;
 
+/** The all-day keys of a block, when it has all three (`all_day_field` and its two dates). */
+export function calendarAllDay(
+  opts: Pick<CalendarOptions, "all_day_field" | "start_date_field" | "end_date_field">,
+): { all_day_field: string; start_date_field: string; end_date_field: string } | null {
+  const { all_day_field, start_date_field, end_date_field } = opts;
+  return all_day_field && start_date_field && end_date_field
+    ? { all_day_field, start_date_field, end_date_field }
+    : null;
+}
+
 /**
  * What a schema says against a calendar block: start and end must be
- * `datetime` fields, and every other field the calendar reads must exist.
- * Empty when the block fits. The registry refuses a collection otherwise.
+ * `datetime` fields, `all_day_field` (`bool`) comes with `start_date_field`
+ * and `end_date_field` (`date`) or not at all, and every other field the
+ * calendar reads must exist. Empty when the block fits. The registry refuses
+ * a collection otherwise.
  */
 export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc): string[] {
   const problems: string[] = [];
@@ -193,6 +217,24 @@ export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc
     else if (def.type !== "datetime") {
       problems.push(`${key}: ${opts[key]} is ${def.type}, a calendar needs datetime`);
     }
+  }
+  const allDayKeys = [
+    ["all_day_field", "bool"],
+    ["start_date_field", "date"],
+    ["end_date_field", "date"],
+  ] as const;
+  const given = allDayKeys.filter(([key]) => opts[key]);
+  if (given.length > 0 && given.length < allDayKeys.length) {
+    const missing = allDayKeys.filter(([key]) => !opts[key]).map(([key]) => key);
+    problems.push(
+      `${given.map(([key]) => key).join(", ")}: all_day_field, start_date_field and end_date_field come together, ${missing.join(" and ")} missing`,
+    );
+  }
+  for (const [key, type] of given) {
+    const field = opts[key] as string;
+    const def = live(field);
+    if (!def) problems.push(`${key}: ${field} is not a field of the schema`);
+    else if (def.type !== type) problems.push(`${key}: ${field} is ${def.type}, it needs ${type}`);
   }
   const read = [
     ["title_field", opts.title_field],

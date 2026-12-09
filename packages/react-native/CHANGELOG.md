@@ -9,6 +9,15 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- All-day events as dates (TCKFCUF6WK), over the web's model: with `all_day_field`,
+  `start_date_field` and `end_date_field` a flagged row is a bar over its dates in the time grid's
+  all-day row (laid out by headless' `allDayBars`) in every zone, a dot on every day it covers in
+  the month and "All day" in the day's agenda and the `agenda` preset; a timed row of any length
+  stays in the time grid. Its detail's "Move…" opens `MoveDaysSheet`: the first day (the length
+  kept) and the last day, each a date picker or a day either way, written as the two dates and no
+  timestamp. With the keys the all-day row is there even empty, and a tap on an empty day opens
+  the new-event sheet for an all-day event of that day ("All day" in place of the time).
+
 - The calendar's `agenda` preset (TCKFW2NY2Q), as on the web: `AgendaList` lists the
   `agenda_days` from the anchor, a header per day and its events in the month agenda's rows
   (`AgendaRow`, now exported, with an `allDay` prop that shows "All day" in place of the times),

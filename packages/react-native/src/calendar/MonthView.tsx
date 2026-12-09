@@ -9,9 +9,9 @@ import {
   type CivilDay,
   dayKey,
   displayText,
-  eventsStartingOn,
   formatDay,
   formatTime,
+  monthCellEvents,
   renderKind,
   sameDay,
 } from "@jsudc/react/headless";
@@ -67,7 +67,8 @@ export function MonthView({
 
   const weeks: CivilDay[][] = [];
   for (let i = 0; i < win.days.length; i += 7) weeks.push(win.days.slice(i, i + 7));
-  const agenda = eventsStartingOn(events, selected, timeZone);
+  // An all-day event with dates (`all_day_field`) is on every day it covers, first.
+  const agenda = monthCellEvents(events, selected, timeZone);
 
   return (
     <View testID="cal-month" style={styles.root}>
@@ -86,7 +87,7 @@ export function MonthView({
           <View key={dayKey(week[0] ?? win.anchor)} style={styles.week}>
             {week.map((day) => {
               const key = dayKey(day);
-              const list = eventsStartingOn(events, day, timeZone);
+              const list = monthCellEvents(events, day, timeZone);
               const marks = monthMarks(list);
               const outside = day.m !== win.anchor.m;
               const isToday = sameDay(day, today);
@@ -199,6 +200,7 @@ export function MonthView({
               describe={describe}
               opts={opts}
               timeZone={timeZone}
+              allDay={!!ev.days}
               onOpen={onOpen}
             />
           ))

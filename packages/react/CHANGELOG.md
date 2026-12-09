@@ -9,6 +9,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- All-day events as dates (TCKFCUF6WK). With `all_day_field`, `start_date_field` and
+  `end_date_field`, a row whose flag is `true` is an all-day event over its two dates in every
+  display zone: a 1 May holiday is on 1 May at UTC+14 and in Los Angeles, and an all-day
+  28 March 2027 is all-day on Belgrade's 23-hour Sunday. Its timestamps are not read. The flag
+  alone decides the all-day row: a timed row of any length stays in the time grid, a segment per
+  day. The window lists, next to the timed overlap, the flagged rows whose dates overlap its days
+  (one `or`), so a three-day event begun before the window is listed and drawn from its first
+  day. An all-day bar drags sideways and resizes by its ends a day at a time, writing the two
+  dates and no timestamp; a click on an empty day of the all-day row (shown even empty) adds an
+  all-day row of that day. In the month an all-day event is a chip at the top of every cell it
+  covers, and a drag moves it by days; the agenda lists it as "All day" on each of its days; the
+  detail names its dates. Headless: `CalendarEvent.allDay` and `days` (`EventDays`, two
+  `CivilDay`s), `toEvents(rows, opts, labels, timeZone)`, `civilDayOf`, `daysSpan`, `withDays`,
+  `monthCellEvents`, `coversDay`, `allDayBars` (`AllDayBar`), `allDayPatch`, `dragDays`,
+  `sameDays`, `canCreateAllDay`, `daysText`, and `newEventRow({ allDay })`. Without the three keys
+  nothing changes: an event 24 hours or longer is all-day, as before.
+
 - The calendar's `agenda` preset (TCKFW2NY2Q): the `agenda_days` from the anchor as a list, a
   day per section with its events, all-day ones first ("All day") and then the timed ones by
   start; a day without events is left out, and an empty window shows "Nothing in this period"

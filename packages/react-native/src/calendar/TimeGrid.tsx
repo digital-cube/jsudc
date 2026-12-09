@@ -13,9 +13,15 @@
 // `verticalSpan`); any segment lifts the whole event, the first has the start handle, the last
 // the end handle (`segmentOf`). A tap on empty time opens the
 // new-event sheet; a tap on an event its detail.
+//
+// The all-day row: bars over the days they cover (`allDayBars`; an all-day event with dates, from
+// `all_day_field`, by its dates in every zone). With `all_day_field` the row is there even
+// empty, and a tap on an empty day of it opens the new-event sheet for an all-day event of that
+// day. An all-day event moves through its detail's "Move…" (`MoveDaysSheet`), a day at a time.
 import type { CalendarOptions } from "@jsudc/core";
 import {
   addDays,
+  allDayBars,
   type CalendarEvent,
   type CalendarWindow,
   type CivilDay,
@@ -90,6 +96,9 @@ export interface TimeGridProps {
   onCreate: (day: CivilDay, minutes: number) => void;
   onDay: (day: CivilDay) => void;
   onStep: (dir: 1 | -1) => void;
+  /** A tap on an empty day of the all-day row adds an all-day event (`all_day_field`). */
+  allDayCreatable?: boolean;
+  onCreateAllDay?: (day: CivilDay) => void;
 }
 
 /**
@@ -301,7 +310,7 @@ export function TimeGrid(props: TimeGridProps) {
         </View>
       </View>
 
-      {allDay.length > 0 ? (
+      {allDay.length > 0 || (props.allDayCreatable && !readOnly) ? (
         <AllDayRow
           win={win}
           events={allDay}
@@ -311,6 +320,7 @@ export function TimeGrid(props: TimeGridProps) {
           shift={shift}
           label={t("APP", "CAL_ALL_DAY")}
           onOpen={props.onOpen}
+          onCreate={props.allDayCreatable && !readOnly ? props.onCreateAllDay : undefined}
         />
       ) : null}
 
@@ -705,7 +715,10 @@ function EventBlock({
   );
 }
 
-/** Events a day or longer, as bars across the day columns they cover. */
+/**
+ * All-day events (a day or longer, or flagged all-day), as bars across the day columns they
+ * cover; with `onCreate`, a tap on an empty day adds an all-day event there.
+ */
 function AllDayRow({
   win,
   events,
@@ -715,6 +728,7 @@ function AllDayRow({
   shift,
   label,
   onOpen,
+  onCreate,
 }: {
   win: CalendarWindow;
   events: CalendarEvent[];
@@ -724,25 +738,16 @@ function AllDayRow({
   shift: ReturnType<typeof Animated.multiply>;
   label: string;
   onOpen: (ev: CalendarEvent) => void;
+  onCreate?: (day: CivilDay) => void;
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const n = win.days.length;
-  const colOf = (instant: number) => {
-    const i = win.days.findIndex((d) => instant < startOfDay(addDays(d, 1), timeZone));
-    return i < 0 ? n - 1 : i;
-  };
+  const { intlLocale } = useI18n();
+  const kt = useKitT();
   // Greedy rows: a bar takes the first row where it does not overlap.
-  const rows: number[][] = [];
-  const placed = events.map((ev) => {
-    const a = ev.start < win.from ? 0 : colOf(ev.start);
-    const b = ev.end > win.to ? n - 1 : colOf(ev.end - 1);
-    let r = rows.findIndex((cols) => cols.every((x) => x < a || x > b));
-    if (r < 0) r = rows.push([]) - 1;
-    for (let x = a; x <= b; x++) rows[r]?.push(x);
-    return { ev, a, b, r };
-  });
+  const placed = allDayBars(events, win, timeZone);
+  const rowCount = placed.reduce((m, p) => Math.max(m, p.r + 1), 0);
   const BAR = 22;
   return (
     <View
@@ -754,8 +759,24 @@ function AllDayRow({
       >
         {label}
       </Text>
-      <View style={[styles.clip, { height: rows.length * (BAR + 2) + 6 }]}>
-        <Animated.View style={{ width: total, transform: [{ translateX: shift }] }}>
+      <View style={[styles.clip, { height: Math.max(rowCount, onCreate ? 1 : 0) * (BAR + 2) + 6 }]}>
+        <Animated.View style={{ width: total, height: "100%", transform: [{ translateX: shift }] }}>
+          {onCreate
+            ? win.days.map((day, i) => (
+                <Pressable
+                  key={dayKey(day)}
+                  testID={`cal-all-day-cell:${dayKey(day)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${kt("CAL_NEW")}, ${formatDay(day, intlLocale, {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}`}
+                  onPress={() => onCreate(day)}
+                  style={[styles.allDayCell, { left: i * colWidth, width: colWidth }]}
+                />
+              ))
+            : null}
           {placed.map(({ ev, a, b, r }) => {
             const color = ev.color ?? c.primary;
             const width = (b - a + 1) * colWidth - 4;
@@ -894,4 +915,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   allDayText: { fontSize: 11, fontWeight: "500" },
+  allDayCell: { position: "absolute", top: 0, bottom: 0 },
 });

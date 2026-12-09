@@ -9,6 +9,12 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- All-day events as dates (TCKFCUF6WK): `calendar_options.all_day_field` (a `bool`),
+  `start_date_field` and `end_date_field` (`date`, both inclusive). The three are optional and
+  come together: `calendarOptionsProblems` refuses one without the others, and a field of another
+  type. `calendarAllDay(opts)` returns the three when a block has them all, else `null`. A block
+  without them parses as before.
+
 - The calendar preset `agenda` (TCKFW2NY2Q) in `CALENDAR_PRESETS`, and
   `calendar_options.agenda_days` (an integer from 1 to 366, default 14): the days the agenda lists
   from the anchor, and how far its step moves. `available_presets: [week, agenda]` and

@@ -3,7 +3,9 @@
 // "Move…"; Delete with a confirmation when `detail.delete`), "Move…" itself (the no-drag path:
 // the date and the start and end times with the platform's pickers, and steps of `snap_minutes`;
 // the write is `movePatch`'s), the new event's title (the active enum chip prefills it, as on the
-// web), and the time zone picker the zone label opens.
+// web), and the time zone picker the zone label opens. An all-day event with dates
+// (`all_day_field`) moves in its own sheet (`MoveDaysSheet`): its first and last day, written as
+// `allDayPatch`'s two dates.
 import type { CalendarOptions, DescribeResponse, SchemaDoc } from "@jsudc/core";
 import {
   addDays,
@@ -13,6 +15,10 @@ import {
   type CivilDay,
   COMMON_ZONES,
   dayOf,
+  daysBetween,
+  daysText,
+  dragDays,
+  type EventDays,
   type EventOffsets,
   eventOffsets,
   eventWhenText,
@@ -22,6 +28,7 @@ import {
   minuteOfDay,
   offsetLabel,
   offsetMinutes,
+  sameDays,
   useTimezone,
   useUdcClock,
   zonedParts,
@@ -59,7 +66,7 @@ import {
  * (headless' `eventWhenText`).
  */
 export function whenText(
-  ev: Pick<CalendarEvent, "start" | "end">,
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "days">>,
   intlLocale: string,
   timeZone: string,
   offsets?: EventOffsets,
@@ -385,9 +392,127 @@ export function MoveSheet({ ev: opened, opts, timeZone, onClose, onMove }: MoveS
   );
 }
 
+export interface MoveDaysSheetProps {
+  ev: CalendarEvent;
+  onClose: () => void;
+  /** Move: the new dates, and the event as the sheet opened on it (its version is expected). */
+  onMove: (days: EventDays, base: CalendarEvent) => void;
+}
+
+/**
+ * "Move…" of an all-day event: its first day (a picker, or a day either way; the length kept)
+ * and its last day (a picker, or a day either way; never before the first). Civil days: no zone
+ * moves them.
+ */
+export function MoveDaysSheet({ ev: opened, onClose, onMove }: MoveDaysSheetProps) {
+  const { Sheet, Button, DatePicker, IconButton } = useNativeUiKit();
+  const theme = useUdcTheme();
+  const c = theme.colors;
+  const sans = fontFamilyOf(theme, "sans");
+  const { intlLocale } = useI18n();
+  const kt = useKitT();
+  const [ev] = useState(opened);
+  const [draft, setDraft] = useState<EventDays | undefined>(ev.days);
+  if (!ev.days || !draft) return null;
+  const base = ev.days;
+  const changed = !sameDays(draft, base);
+  const local = (d: CivilDay) => new Date(d.y, d.m - 1, d.d);
+  const civil = (d: Date): CivilDay => ({
+    y: d.getFullYear(),
+    m: d.getMonth() + 1,
+    d: d.getDate(),
+  });
+  const shift = (kind: "move" | "resize-end", n: number) =>
+    setDraft((x) => (x ? dragDays(x, kind, n) : x));
+  const row = (id: string, picker: ReactNode, onLess: () => void, onMore: () => void) => (
+    <View style={styles.moveRow}>
+      <View style={styles.flex}>{picker}</View>
+      <IconButton
+        testID={`cal-move-${id}-less`}
+        icon={ChevronLeftIcon}
+        label={kt("CAL_PREV_DAY")}
+        onPress={onLess}
+      />
+      <IconButton
+        testID={`cal-move-${id}-more`}
+        icon={ChevronRightIcon}
+        label={kt("CAL_NEXT_DAY")}
+        onPress={onMore}
+      />
+    </View>
+  );
+  return (
+    <Sheet
+      testID="cal-move-sheet"
+      open
+      onClose={onClose}
+      title={kt("CAL_MOVE_TITLE")}
+      footer={
+        <>
+          <Button testID="cal-move-cancel" variant="ghost" label={kt("CANCEL")} onPress={onClose} />
+          <Button
+            testID="cal-move-save"
+            variant="primary"
+            label={kt("CAL_MOVE_SAVE")}
+            disabled={!changed}
+            onPress={() => onMove(draft, ev)}
+          />
+        </>
+      }
+    >
+      <Text
+        testID="cal-move-when"
+        style={[styles.moveWhen, { color: c.foreground, fontFamily: sans }]}
+      >
+        {daysText(draft, intlLocale)}
+      </Text>
+      {row(
+        "first",
+        <DatePicker
+          testID="cal-move-first"
+          label={kt("CAL_STARTS")}
+          mode="date"
+          value={local(draft.first)}
+          onChange={(d) =>
+            d &&
+            setDraft((x) => {
+              if (!x) return x;
+              const to = civil(d);
+              return dragDays(x, "move", daysBetween(x.first, to));
+            })
+          }
+        />,
+        () => shift("move", -1),
+        () => shift("move", 1),
+      )}
+      {row(
+        "last",
+        <DatePicker
+          testID="cal-move-last"
+          label={kt("CAL_ENDS")}
+          mode="date"
+          value={local(draft.last)}
+          onChange={(d) =>
+            d &&
+            setDraft((x) => {
+              if (!x) return x;
+              const to = civil(d);
+              return dragDays(x, "resize-end", daysBetween(x.last, to));
+            })
+          }
+        />,
+        () => shift("resize-end", -1),
+        () => shift("resize-end", 1),
+      )}
+    </Sheet>
+  );
+}
+
 export interface NewEventSheetProps {
   day: CivilDay;
   minutes: number;
+  /** An all-day event of `day` (the all-day row's tap): no time. */
+  allDay?: boolean;
   collection: string;
   schema: SchemaDoc;
   /** The enum values the active chips pin (`prefillFromFilter`): shown, and written with the title. */
@@ -403,6 +528,7 @@ export interface NewEventSheetProps {
 export function NewEventSheet({
   day,
   minutes,
+  allDay = false,
   collection,
   schema,
   prefill,
@@ -446,7 +572,7 @@ export function NewEventSheet({
         testID="cal-new-when"
         style={[styles.moveWhen, { color: c.mutedForeground, fontFamily: sans }]}
       >
-        {`${formatDay(day, intlLocale, { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(start, intlLocale, timeZone)}`}
+        {`${formatDay(day, intlLocale, { weekday: "short", day: "numeric", month: "short" })}, ${allDay ? t("APP", "CAL_ALL_DAY") : formatTime(start, intlLocale, timeZone)}`}
       </Text>
       <TextField
         testID="cal-new-title"

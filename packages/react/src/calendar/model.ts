@@ -3,6 +3,7 @@ import {
   type CalendarOptions,
   type CalendarPreset,
   type ColumnConfig,
+  calendarAllDay,
   calendarEventStyle,
   type DatetimeOffset,
   type FilterNode,
@@ -16,6 +17,7 @@ import {
   addMonths,
   type CivilDay,
   DAY,
+  dayKey,
   dayOf,
   daysBetween,
   formatDay,
@@ -24,6 +26,7 @@ import {
   MINUTE,
   minuteOfDay,
   offsetSuffix,
+  parseDayKey,
   startOfDay,
   weekdayOf,
   zonedParts,
@@ -121,12 +124,18 @@ export function windowBetween(win: CalendarWindow, timeZone: string): [string, s
  * window's end and ends at or after its start, so yesterday's 23:00–01:30 and
  * a three-day event begun last week are listed too. A row whose end is empty
  * (or not after its start: `toEvents` draws it an hour long) is listed when
- * its start is in the window. Only `and` / `or` / `lte` / `gte`, which every
- * source that answers `list` answers.
+ * its start is in the window. Only `and` / `or` / `eq` / `lte` / `gte`, which
+ * every source that answers `list` answers.
+ *
+ * With `all_day_field` (and its two date fields) the window also lists the
+ * all-day rows whose dates overlap its days — `start_date <= last day` and
+ * `end_date >= first day` (or, without an end date, a start in the window) —
+ * one `or` of the two halves, since an all-day row's timestamps are empty.
  */
 export function windowFilter(
   base: FilterNode | undefined,
-  opts: Pick<CalendarOptions, "start_field" | "end_field">,
+  opts: Pick<CalendarOptions, "start_field" | "end_field"> &
+    Partial<Pick<CalendarOptions, "all_day_field" | "start_date_field" | "end_date_field">>,
   win: CalendarWindow,
   timeZone: string,
 ): FilterNode {
@@ -142,7 +151,30 @@ export function windowFilter(
       },
     ],
   };
-  return base ? { and: [base, overlap] } : overlap;
+  const keys = calendarAllDay(opts);
+  const list: FilterNode = keys ? { or: [overlap, dateOverlap(keys, win)] } : overlap;
+  return base ? { and: [base, list] } : list;
+}
+
+/** The all-day half of the window: rows flagged all-day whose dates overlap the window's days. */
+function dateOverlap(
+  keys: { all_day_field: string; start_date_field: string; end_date_field: string },
+  win: CalendarWindow,
+): FilterNode {
+  const first = dayKey(win.days[0] ?? win.anchor);
+  const last = dayKey(win.days.at(-1) ?? win.anchor);
+  return {
+    and: [
+      { field: keys.all_day_field, op: "eq", value: true },
+      { field: keys.start_date_field, op: "lte", value: last },
+      {
+        or: [
+          { field: keys.end_date_field, op: "gte", value: first },
+          { field: keys.start_date_field, op: "gte", value: first },
+        ],
+      },
+    ],
+  };
 }
 
 /**
@@ -200,11 +232,30 @@ export function windowLabel(win: CalendarWindow, intlLocale: string): string {
 
 // --- events -----------------------------------------------------------------------------
 
+/** An all-day event's dates: its first and last day, both included. */
+export interface EventDays {
+  first: CivilDay;
+  last: CivilDay;
+}
+
 export interface CalendarEvent {
   id: string;
   row: Row;
+  /**
+   * Where it starts. An all-day event's (`days`) is 00:00 of its first day in the display zone,
+   * derived from the date for the day arithmetic: the date is the truth, never this instant.
+   */
   start: number;
+  /** Where it ends: an all-day event's is 00:00 of the day after its last, in the display zone. */
   end: number;
+  /**
+   * Set when the view has `all_day_field`: the row's own say whether it is all-day (`true`, and
+   * `days` holds its dates) or timed (`false`: the time grid, whatever its length). Absent
+   * without the key: `isAllDay` decides by length.
+   */
+  allDay?: boolean;
+  /** An all-day row's dates (`start_date_field`, `end_date_field`), as civil days: no zone moves them. */
+  days?: EventDays;
   /** The title the event shows: `title_field`'s value, or the "Busy" label of a `busy` row. */
   title: string;
   color: string | null;
@@ -255,46 +306,85 @@ export interface EventLabels {
   busy: string;
 }
 
+/** A `date` value as a civil day: `2027-05-01` (a longer ISO string by its first ten characters). */
+export function civilDayOf(value: unknown): CivilDay | null {
+  if (typeof value !== "string") return null;
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+  return m ? parseDayKey(m[1]) : null;
+}
+
+/** An all-day event's span in the display zone: 00:00 of its first day to 00:00 after its last. */
+export function daysSpan(days: EventDays, timeZone: string): { start: number; end: number } {
+  return {
+    start: startOfDay(days.first, timeZone),
+    end: startOfDay(addDays(days.last, 1), timeZone),
+  };
+}
+
+/** The event with other dates: `days` and the span derived from them in the zone. */
+export function withDays<E extends CalendarEvent>(ev: E, days: EventDays, timeZone: string): E {
+  return { ...ev, days, ...daysSpan(days, timeZone) };
+}
+
 /**
  * Rows with a start become events; an end missing or before the start makes it an hour long. A
  * `busy` row's title is never read: it shows `labels.busy`.
+ *
+ * With `all_day_field`, a row with it `true` is an all-day event over its two dates (an end date
+ * missing or before the first is the first day), drawn over those days in `timeZone`, its
+ * timestamps not read; a row without a start date is left out. Every other row is timed.
  */
 export function toEvents(
   rows: readonly Row[],
   opts: CalendarOptions,
   labels: EventLabels = { busy: "Busy" },
+  timeZone = "UTC",
 ): CalendarEvent[] {
+  const keys = calendarAllDay(opts);
   const out: CalendarEvent[] = [];
   for (const row of rows) {
+    const look = eventLook(row, opts);
+    const rawTitle = look === "busy" ? labels.busy : row[opts.title_field];
+    const common = {
+      id: row.__meta.id,
+      row,
+      title:
+        rawTitle === null || rawTitle === undefined || rawTitle === "" ? "—" : String(rawTitle),
+      color: eventColor(row, opts),
+      look,
+      editable: look !== "busy" && rowEditable(row, opts),
+    };
+    if (keys && row[keys.all_day_field] === true) {
+      const first = civilDayOf(row[keys.start_date_field]);
+      if (!first) continue;
+      const end = civilDayOf(row[keys.end_date_field]);
+      const days = { first, last: end && daysBetween(first, end) >= 0 ? end : first };
+      out.push({ ...common, ...daysSpan(days, timeZone), allDay: true, days });
+      continue;
+    }
     const start = Date.parse(String(row[opts.start_field] ?? ""));
     if (Number.isNaN(start)) continue;
     const rawEnd = Date.parse(String(row[opts.end_field] ?? ""));
     const end =
       Number.isNaN(rawEnd) || rawEnd <= start ? start + DEFAULT_LENGTH_MIN * MINUTE : rawEnd;
-    const look = eventLook(row, opts);
-    const title = look === "busy" ? labels.busy : row[opts.title_field];
-    out.push({
-      id: row.__meta.id,
-      row,
-      start,
-      end,
-      title: title === null || title === undefined || title === "" ? "—" : String(title),
-      color: eventColor(row, opts),
-      look,
-      editable: look !== "busy" && rowEditable(row, opts),
-    });
+    out.push(keys ? { ...common, start, end, allDay: false } : { ...common, start, end });
   }
   return out.sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
 /**
- * An event 24 hours or longer: drawn in the all-day row. A shorter one that
- * crosses midnight stays in the time grid, a segment in each day it touches.
- * (`timeZone` is unused since crossing midnight stopped deciding; it stays in
- * the signature for the hosts that call it.)
+ * Whether the event is drawn in the all-day row. With `all_day_field` the row
+ * decides (`ev.allDay`), never its length: a timed 30-hour row stays in the
+ * time grid. Without it, an event 24 hours or longer is all-day; a shorter
+ * one that crosses midnight stays in the time grid, a segment in each day it
+ * touches. (`timeZone` is unused since crossing midnight stopped deciding; it
+ * stays in the signature for the hosts that call it.)
  */
-export function isAllDay(ev: Pick<CalendarEvent, "start" | "end">, _timeZone?: string): boolean {
-  return ev.end - ev.start >= DAY;
+export function isAllDay(
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "allDay">>,
+  _timeZone?: string,
+): boolean {
+  return ev.allDay ?? ev.end - ev.start >= DAY;
 }
 
 /**
@@ -324,6 +414,83 @@ export function eventsStartingOn<E extends Pick<CalendarEvent, "start">>(
   return events.filter((e) => e.start >= from && e.start < to);
 }
 
+/**
+ * A month cell's list: the all-day events whose dates cover `day` first (one of several days is
+ * at the top of each cell it covers), then the other events that start on it (`eventsStartingOn`).
+ * Without `all_day_field` no event has dates, so this is `eventsStartingOn`.
+ */
+export function monthCellEvents<
+  E extends Pick<CalendarEvent, "start"> & Partial<Pick<CalendarEvent, "days">>,
+>(events: readonly E[], day: CivilDay, timeZone: string): E[] {
+  const covering = events.filter((e) => e.days && coversDay(e.days, day));
+  const starting = eventsStartingOn(
+    events.filter((e) => !e.days),
+    day,
+    timeZone,
+  );
+  return covering.length > 0 ? [...covering, ...starting] : starting;
+}
+
+/** Whether `day` is one of the dates. */
+export function coversDay(days: EventDays, day: CivilDay): boolean {
+  return daysBetween(days.first, day) >= 0 && daysBetween(day, days.last) >= 0;
+}
+
+/** An all-day bar in the all-day row: its first and last column, its row, and where it is cut. */
+export interface AllDayBar<E> {
+  ev: E;
+  /** The first column (0-based) the bar covers. */
+  a: number;
+  /** The last column it covers. */
+  b: number;
+  /** Its row: bars that would overlap take the next one. */
+  r: number;
+  /** It began before the window: the bar's start is cut (no resize-start handle). */
+  before: boolean;
+  /** It goes on past the window: the end is cut (no resize-end handle). */
+  after: boolean;
+}
+
+/**
+ * The all-day row's bars: each event over the columns it covers (an all-day event with dates by
+ * its dates, any other by its instants in the zone), clipped to the window, in greedy rows.
+ */
+export function allDayBars<E extends Pick<CalendarEvent, "start" | "end" | "days">>(
+  events: readonly E[],
+  win: CalendarWindow,
+  timeZone: string,
+): AllDayBar<E>[] {
+  const n = win.days.length;
+  const first = win.days[0] ?? win.anchor;
+  const colOf = (instant: number) => {
+    const i = win.days.findIndex((d) => instant < startOfDay(addDays(d, 1), timeZone));
+    return i < 0 ? n - 1 : i;
+  };
+  const rows: number[][] = [];
+  const out: AllDayBar<E>[] = [];
+  for (const ev of events) {
+    let a: number;
+    let b: number;
+    if (ev.days) {
+      a = daysBetween(first, ev.days.first);
+      b = daysBetween(first, ev.days.last);
+    } else {
+      a = ev.start < win.from ? -1 : colOf(ev.start);
+      b = ev.end > win.to + 1 ? n : colOf(ev.end - 1);
+    }
+    if (b < 0 || a > n - 1) continue;
+    const before = a < 0;
+    const after = b > n - 1;
+    a = Math.max(0, a);
+    b = Math.min(n - 1, b);
+    let r = rows.findIndex((cols) => cols.every((c) => c < a || c > b));
+    if (r < 0) r = rows.push([]) - 1;
+    for (let c = a; c <= b; c++) rows[r]?.push(c);
+    out.push({ ev, a, b, r, before, after });
+  }
+  return out;
+}
+
 /** One day of an agenda: the day and its events, all-day ones first. */
 export interface AgendaDay<E> {
   day: CivilDay;
@@ -335,11 +502,9 @@ export interface AgendaDay<E> {
  * listed on each), all-day events first (`isAllDay`), then the timed ones by start (the longer
  * first on a tie, as `toEvents`); a day without events is left out, so an empty window is `[]`.
  */
-export function agendaDays<E extends Pick<CalendarEvent, "start" | "end">>(
-  events: readonly E[],
-  days: readonly CivilDay[],
-  timeZone: string,
-): AgendaDay<E>[] {
+export function agendaDays<
+  E extends Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "allDay">>,
+>(events: readonly E[], days: readonly CivilDay[], timeZone: string): AgendaDay<E>[] {
   const out: AgendaDay<E>[] = [];
   for (const day of days) {
     const list = eventsOnDay(events, day, timeZone);
@@ -495,6 +660,43 @@ export function dragResult(
   return { start: Math.min(start, ev.end - min), end: ev.end };
 }
 
+/**
+ * What a move or resize of an all-day bar writes: its two dates (`YYYY-MM-DD`), never a
+ * timestamp. Empty without the all-day keys.
+ */
+export function allDayPatch(
+  opts: Partial<Pick<CalendarOptions, "all_day_field" | "start_date_field" | "end_date_field">>,
+  days: EventDays,
+): Record<string, string> {
+  const keys = calendarAllDay(opts);
+  if (!keys) return {};
+  return {
+    [keys.start_date_field]: dayKey(days.first),
+    [keys.end_date_field]: dayKey(days.last),
+  };
+}
+
+/**
+ * Where a dragged all-day bar ends up, `dayShift` days over: a move keeps its length; a resize
+ * keeps the other end and never ends before it starts (a day at the least).
+ */
+export function dragDays(days: EventDays, kind: DragKind, dayShift: number): EventDays {
+  if (kind === "move") {
+    return { first: addDays(days.first, dayShift), last: addDays(days.last, dayShift) };
+  }
+  if (kind === "resize-end") {
+    const last = addDays(days.last, dayShift);
+    return { first: days.first, last: daysBetween(days.first, last) < 0 ? days.first : last };
+  }
+  const first = addDays(days.first, dayShift);
+  return { first: daysBetween(first, days.last) < 0 ? days.last : first, last: days.last };
+}
+
+/** Whether two sets of dates are the same days. */
+export function sameDays(a: EventDays, b: EventDays): boolean {
+  return dayKey(a.first) === dayKey(b.first) && dayKey(a.last) === dayKey(b.last);
+}
+
 /** A month-grid move: the start's wall time and the length kept, the day changed. */
 export function moveToDay(
   ev: Pick<CalendarEvent, "start" | "end">,
@@ -509,6 +711,11 @@ export function moveToDay(
  * The row a click on empty time inserts, or `null` when the schema has a
  * required field the calendar cannot fill. An enum is filled from `prefill`
  * (the active chip) or its first value; nothing else is guessed.
+ *
+ * With `allDay` (a day of the all-day row; the view has `all_day_field`) the
+ * row is an all-day one of that day: the flag `true` and both dates, no
+ * timestamp. A timed row of a view with `all_day_field` writes the flag
+ * `false`. `null` too when `allDay` is asked of a view without the keys.
  */
 export function newEventRow(args: {
   opts: CalendarOptions;
@@ -517,13 +724,24 @@ export function newEventRow(args: {
   start: number;
   timeZone: string;
   prefill?: Record<string, unknown>;
+  allDay?: CivilDay;
 }): Record<string, unknown> | null {
   const { opts, schema, title, start, timeZone } = args;
+  const keys = calendarAllDay(opts);
   const length = Math.max(opts.min_event_minutes, DEFAULT_LENGTH_MIN) * MINUTE;
-  const row: Record<string, unknown> = {
-    [opts.title_field]: title,
-    ...movePatch(opts, start, start + length, timeZone),
-  };
+  if (args.allDay && !keys) return null;
+  const row: Record<string, unknown> =
+    args.allDay && keys
+      ? {
+          [opts.title_field]: title,
+          [keys.all_day_field]: true,
+          ...allDayPatch(opts, { first: args.allDay, last: args.allDay }),
+        }
+      : {
+          [opts.title_field]: title,
+          ...(keys ? { [keys.all_day_field]: false } : {}),
+          ...movePatch(opts, start, start + length, timeZone),
+        };
   for (const [name, def] of Object.entries(schema.fields)) {
     if (def.deleted || name in row) continue;
     const pre = args.prefill?.[name];
@@ -536,6 +754,22 @@ export function newEventRow(args: {
     else return null;
   }
   return row;
+}
+
+/** Whether `newEventRow` can produce an all-day row: the view has the keys, the schema fits. */
+export function canCreateAllDay(opts: CalendarOptions, schema: SchemaDoc): boolean {
+  return (
+    calendarAllDay(opts) !== null &&
+    newEventRow({
+      opts,
+      schema,
+      title: "x",
+      start: 0,
+      timeZone: "UTC",
+      allDay: { y: 2000, m: 1, d: 1 },
+    }) !== null &&
+    !!schema.fields[opts.title_field]
+  );
 }
 
 /** Whether `newEventRow` can produce a row for this schema at all. */
@@ -567,11 +801,12 @@ export function eventOffsets(
  * repeat: `Sun, 31 Oct, 02:30 UTC+2 – 02:30 UTC+1`).
  */
 export function eventWhenText(
-  ev: Pick<CalendarEvent, "start" | "end">,
+  ev: Pick<CalendarEvent, "start" | "end"> & Partial<Pick<CalendarEvent, "days">>,
   intlLocale: string,
   timeZone: string,
   offsets: EventOffsets = {},
 ): string {
+  if (ev.days) return daysText(ev.days, intlLocale);
   const a = zonedParts(ev.start, timeZone);
   const b = zonedParts(ev.end - 1, timeZone);
   const dateOf = (instant: number) =>
@@ -587,4 +822,22 @@ export function eventWhenText(
   return a.y === b.y && a.m === b.m && a.d === b.d
     ? `${dateOf(ev.start)}, ${start} – ${end}`
     : `${dateOf(ev.start)} ${start} – ${dateOf(ev.end)} ${end}`;
+}
+
+/**
+ * An all-day event's dates: `Sat, May 1, 2027`, or `Sat, May 1 – Mon, May 3, 2027` over several
+ * days. Civil days, so the same text in every zone.
+ */
+export function daysText(days: EventDays, intlLocale: string): string {
+  const fmt = new Intl.DateTimeFormat(intlLocale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const noon = (d: CivilDay) => new Date(Date.UTC(d.y, d.m - 1, d.d, 12));
+  return daysBetween(days.first, days.last) === 0
+    ? fmt.format(noon(days.first))
+    : formatDateRange(fmt, noon(days.first), noon(days.last));
 }

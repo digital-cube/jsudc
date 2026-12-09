@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   CalendarOptionsSchema,
+  calendarAllDay,
   calendarEventStyle,
   calendarOptionsProblems,
   SchemaDocSchema,
@@ -170,6 +171,63 @@ describe("calendarOptionsProblems", () => {
       "title_field: name is not a field of the schema",
       "color_field: dentist is not a field of the schema",
       "detail.fields[0]: note is not a field of the schema",
+    ]);
+  });
+});
+
+describe("all-day events as dates: all_day_field, start_date_field, end_date_field", () => {
+  const schema = SchemaDocSchema.parse({
+    version: "v1",
+    fields: {
+      title: { type: "string" },
+      start: { type: "datetime" },
+      end: { type: "datetime" },
+      is_all_day: { type: "bool" },
+      start_date: { type: "date" },
+      end_date: { type: "date" },
+      label: { type: "string" },
+      gone: { type: "date", deleted: true },
+    },
+  });
+  const problems = (block: Record<string, unknown>) =>
+    calendarOptionsProblems(CalendarOptionsSchema.parse(block), schema);
+  const all = {
+    all_day_field: "is_all_day",
+    start_date_field: "start_date",
+    end_date_field: "end_date",
+  };
+
+  it("parses the three keys, all optional; a block without them parses as before", () => {
+    const opts = CalendarOptionsSchema.parse(all);
+    expect(opts).toMatchObject(all);
+    expect(calendarAllDay(opts)).toEqual(all);
+    const plain = CalendarOptionsSchema.parse({});
+    expect("all_day_field" in plain).toBe(false);
+    expect(calendarAllDay(plain)).toBeNull();
+    expect(problems({})).toEqual([]);
+  });
+
+  it("is empty when the three fit: bool, date, date", () => {
+    expect(problems(all)).toEqual([]);
+  });
+
+  it("refuses one without the others", () => {
+    expect(problems({ all_day_field: "is_all_day" })).toEqual([
+      "all_day_field: all_day_field, start_date_field and end_date_field come together, start_date_field and end_date_field missing",
+    ]);
+    expect(problems({ start_date_field: "start_date", end_date_field: "end_date" })).toEqual([
+      "start_date_field, end_date_field: all_day_field, start_date_field and end_date_field come together, all_day_field missing",
+    ]);
+    expect(calendarAllDay(CalendarOptionsSchema.parse({ all_day_field: "is_all_day" }))).toBeNull();
+  });
+
+  it("wants bool for the first and date for the two dates", () => {
+    expect(
+      problems({ all_day_field: "label", start_date_field: "start", end_date_field: "gone" }),
+    ).toEqual([
+      "all_day_field: label is string, it needs bool",
+      "start_date_field: start is datetime, it needs date",
+      "end_date_field: gone is not a field of the schema",
     ]);
   });
 });

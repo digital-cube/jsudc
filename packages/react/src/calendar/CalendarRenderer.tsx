@@ -13,7 +13,15 @@ import type { RendererProps } from "../renderers/types.js";
 import { EmptyState, ErrorState } from "../table/states.js";
 import { useUdcNow } from "../time/clock.js";
 import { useTimezone } from "../time/timezone.js";
-import { dayKey, dayOf, offsetLabel, offsetMinutes, zoneCity } from "../time/zoned.js";
+import {
+  type CivilDay,
+  dayKey,
+  dayOf,
+  daysBetween,
+  offsetLabel,
+  offsetMinutes,
+  zoneCity,
+} from "../time/zoned.js";
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -23,9 +31,13 @@ import { EventDetail } from "./EventDetail.js";
 import { useCalendarGroups, useLegendEntries, withGroupCondition } from "./legend.js";
 import { MonthGrid } from "./MonthGrid.js";
 import {
+  allDayPatch,
   type CalendarEvent,
   canCreate,
+  canCreateAllDay,
   computeWindow,
+  dragDays,
+  type EventDays,
   movePatch,
   moveToDay,
   newEventRow,
@@ -33,6 +45,7 @@ import {
   windowBetween,
   windowFilter,
   windowLabel,
+  withDays,
 } from "./model.js";
 import { prefillFromFilter } from "./prefill.js";
 import { TimeGrid } from "./TimeGrid.js";
@@ -116,16 +129,18 @@ function Calendar({
   });
 
   // Moves in flight: drawn where they were dropped until the server answers.
-  const [pending, setPending] = useState<ReadonlyMap<string, { start: number; end: number }>>(
-    new Map(),
-  );
+  // An all-day bar's are its new dates.
+  const [pending, setPending] = useState<
+    ReadonlyMap<string, { start: number; end: number } | { days: EventDays }>
+  >(new Map());
   const events = useMemo(
     () =>
-      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
+      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }, timeZone).map((e) => {
         const p = pending.get(e.id);
-        return p ? { ...e, ...p } : e;
+        if (!p) return e;
+        return "days" in p ? withDays(e, p.days, timeZone) : { ...e, ...p };
       }),
-    [q.rows, noneShown, opts, pending, t],
+    [q.rows, noneShown, opts, pending, t, timeZone],
   );
   const legend = useLegendEntries(groups, events, opts);
 
@@ -136,6 +151,7 @@ function Calendar({
 
   const readOnly = !capabilities.mutate;
   const creatable = !readOnly && canCreate(opts, schema);
+  const allDayCreatable = !readOnly && canCreateAllDay(opts, schema);
   const mutate = useUdcMutate(collection);
   const [detail, setDetail] = useState<{ id: string; el: HTMLElement } | null>(null);
   const detailEvent = detail
@@ -160,13 +176,23 @@ function Calendar({
     [toast, t],
   );
 
-  const move = (ev: CalendarEvent, start: number, end: number) => {
-    setPending((m) => new Map(m).set(ev.id, { start, end }));
+  const move = (ev: CalendarEvent, start: number, end: number) =>
+    write(ev, { start, end }, movePatch(opts, start, end, timeZone));
+  /** An all-day bar: its two dates, never a timestamp. */
+  const moveDays = (ev: CalendarEvent, days: EventDays) =>
+    write(ev, { days }, allDayPatch(opts, days));
+
+  const write = (
+    ev: CalendarEvent,
+    shown: { start: number; end: number } | { days: EventDays },
+    patch: Record<string, string>,
+  ) => {
+    setPending((m) => new Map(m).set(ev.id, shown));
     mutate
       .mutateAsync({
         op: "update",
         id: ev.id,
-        row: movePatch(opts, start, end, timeZone),
+        row: patch,
         expected_version: ev.row.__meta.version,
       })
       .catch((err: unknown) => fail(err, t("APP", "CAL_MOVE_FAILED")))
@@ -214,6 +240,22 @@ function Calendar({
       start,
       timeZone,
       prefill: prefillFromFilter(filter, schema),
+    });
+    if (!row) return;
+    mutate
+      .mutateAsync({ op: "insert", row })
+      .catch((err: unknown) => fail(err, t("APP", "CAL_ADD_FAILED")));
+  };
+
+  const createAllDay = (title: string, day: CivilDay) => {
+    const row = newEventRow({
+      opts,
+      schema,
+      title,
+      start: 0,
+      timeZone,
+      prefill: prefillFromFilter(filter, schema),
+      allDay: day,
     });
     if (!row) return;
     mutate
@@ -342,13 +384,27 @@ function Calendar({
       ) : preset === "month" ? (
         <MonthGrid
           {...grid}
-          onMoveToDay={(ev, day) => {
+          onMoveToDay={(ev, day, from) => {
+            if (ev.days) {
+              const shift = daysBetween(from, day);
+              if (shift !== 0) moveDays(ev, dragDays(ev.days, "move", shift));
+              return;
+            }
             const next = moveToDay(ev, day, timeZone);
             if (next.start !== ev.start) move(ev, next.start, next.end);
           }}
         />
       ) : (
-        <TimeGrid {...grid} now={now} creatable={creatable} onMove={move} onCreate={create} />
+        <TimeGrid
+          {...grid}
+          now={now}
+          creatable={creatable}
+          onMove={move}
+          onCreate={create}
+          allDayCreatable={allDayCreatable}
+          onMoveDays={moveDays}
+          onCreateAllDay={createAllDay}
+        />
       )}
       {detail && detailEvent ? (
         <EventDetail

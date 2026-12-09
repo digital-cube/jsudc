@@ -8,6 +8,9 @@
 // (`pending`); a conflict is a toast, and `useUdcMutate` puts the server's row in the cache, so the
 // event snaps back to it. A tap on an event opens the detail sheet (`detail.fields`, the editable
 // ones editable, "Move…" with pickers, Delete); a tap on empty time opens the new-event sheet.
+// With `all_day_field`, an all-day event is a date: "Move…" changes its first and last day and
+// writes `allDayPatch`'s two dates, and a tap on an empty day of the all-day row opens the
+// new-event sheet for an all-day event of that day.
 // On a kanban collection the calendar shows the board the board tab shows (`board`), and its
 // toolbar is the board switcher (index.ts).
 import {
@@ -17,13 +20,16 @@ import {
   isVersionConflict,
 } from "@jsudc/core";
 import {
+  allDayPatch,
   busyMessage,
   type CalendarEvent,
   type CivilDay,
   canCreate,
+  canCreateAllDay,
   computeWindow,
   dayKey,
   dayOf,
+  type EventDays,
   isoInZone,
   movePatch,
   newEventRow,
@@ -41,6 +47,7 @@ import {
   useUdcNow,
   windowFilter,
   windowLabel,
+  withDays,
   withGroupCondition,
   zoneCity,
 } from "@jsudc/react/headless";
@@ -59,14 +66,14 @@ import { fontFamilyOf, useResolveToken, useUdcTheme } from "../theme/theme.js";
 import { AgendaList } from "./AgendaList.js";
 import { LegendSheet } from "./legend.js";
 import { MonthView } from "./MonthView.js";
-import { EventDetailSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
+import { EventDetailSheet, MoveDaysSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
 import { useSwipe } from "./swipe.js";
 import { TimeGrid } from "./TimeGrid.js";
 
 type Sheet =
   | { kind: "detail"; id: string }
   | { kind: "move"; id: string }
-  | { kind: "new"; day: CivilDay; minutes: number };
+  | { kind: "new"; day: CivilDay; minutes: number; allDay?: boolean };
 
 /**
  * The `calendar` tab.
@@ -144,18 +151,20 @@ function Calendar({
   });
 
   // Moves in flight: drawn where they were dropped until the server answers.
-  const [pending, setPending] = useState<ReadonlyMap<string, { start: number; end: number }>>(
-    new Map(),
-  );
+  // An all-day event's are its new dates.
+  const [pending, setPending] = useState<
+    ReadonlyMap<string, { start: number; end: number } | { days: EventDays }>
+  >(new Map());
   const events = useMemo(
     () =>
-      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
+      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }, timeZone).map((e) => {
         const p = pending.get(e.id);
         // The colour as the theme draws it: a token (`var(--chart-3)`) or a plain colour.
         const color = e.color ? resolve(e.color) : null;
-        return p ? { ...e, ...p, color } : { ...e, color };
+        if (!p) return { ...e, color };
+        return "days" in p ? { ...withDays(e, p.days, timeZone), color } : { ...e, ...p, color };
       }),
-    [q.rows, noneShown, opts, pending, resolve, t],
+    [q.rows, noneShown, opts, pending, resolve, t, timeZone],
   );
   const legend = useLegendEntries(groups, events, opts);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -168,6 +177,7 @@ function Calendar({
 
   const readOnly = !capabilities.mutate;
   const creatable = !readOnly && canCreate(opts, schema);
+  const allDayCreatable = !readOnly && canCreateAllDay(opts, schema);
   const mutate = useUdcMutate(collection);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [zoneOpen, setZoneOpen] = useState(false);
@@ -198,12 +208,23 @@ function Calendar({
 
   const move = (ev: CalendarEvent, start: number, end: number) => {
     if (start === ev.start && end === ev.end) return;
-    setPending((m) => new Map(m).set(ev.id, { start, end }));
+    write(ev, { start, end }, movePatch(opts, start, end, timeZone));
+  };
+  /** An all-day event: its two dates, never a timestamp. */
+  const moveDays = (ev: CalendarEvent, days: EventDays) =>
+    write(ev, { days }, allDayPatch(opts, days));
+
+  const write = (
+    ev: CalendarEvent,
+    shown: { start: number; end: number } | { days: EventDays },
+    patch: Record<string, string>,
+  ) => {
+    setPending((m) => new Map(m).set(ev.id, shown));
     mutate
       .mutateAsync({
         op: "update",
         id: ev.id,
-        row: movePatch(opts, start, end, timeZone),
+        row: patch,
         expected_version: ev.row.__meta.version,
       })
       .catch((err: unknown) => fail(err, t("APP", "CAL_MOVE_FAILED")))
@@ -230,8 +251,8 @@ function Calendar({
   };
 
   const prefill = useMemo(() => prefillFromFilter(filter, schema), [filter, schema]);
-  const create = (title: string, start: number) => {
-    const row = newEventRow({ opts, schema, title, start, timeZone, prefill });
+  const create = (title: string, start: number, allDay?: CivilDay) => {
+    const row = newEventRow({ opts, schema, title, start, timeZone, prefill, allDay });
     if (!row) return;
     mutate
       .mutateAsync({ op: "insert", row })
@@ -406,6 +427,8 @@ function Calendar({
           creatable={creatable}
           onMove={move}
           onCreate={(day, minutes) => setSheet({ kind: "new", day, minutes })}
+          allDayCreatable={allDayCreatable}
+          onCreateAllDay={(day) => setSheet({ kind: "new", day, minutes: 0, allDay: true })}
         />
       )}
       {sheet?.kind === "detail" && sheetEvent ? (
@@ -421,7 +444,16 @@ function Calendar({
           onDelete={() => remove(sheetEvent)}
         />
       ) : null}
-      {sheet?.kind === "move" && sheetEvent && !readOnly && sheetEvent.editable ? (
+      {sheet?.kind === "move" && sheetEvent?.days && !readOnly && sheetEvent.editable ? (
+        <MoveDaysSheet
+          ev={sheetEvent}
+          onClose={() => setSheet({ kind: "detail", id: sheetEvent.id })}
+          onMove={(days, base) => {
+            moveDays(base, days);
+            setSheet(null);
+          }}
+        />
+      ) : sheet?.kind === "move" && sheetEvent && !readOnly && sheetEvent.editable ? (
         <MoveSheet
           ev={sheetEvent}
           opts={opts}
@@ -437,6 +469,7 @@ function Calendar({
         <NewEventSheet
           day={sheet.day}
           minutes={sheet.minutes}
+          allDay={sheet.allDay}
           collection={collection}
           schema={schema}
           prefill={prefill}
@@ -444,7 +477,7 @@ function Calendar({
           onClose={() => setSheet(null)}
           onCreate={(title, start) => {
             setSheet(null);
-            create(title, start);
+            create(title, start, sheet.allDay ? sheet.day : undefined);
           }}
         />
       ) : null}
