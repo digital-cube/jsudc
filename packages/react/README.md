@@ -219,6 +219,53 @@ the table honours them even in a view parsed by an older core.
 `layoutColumnWidths`, `hiddenAtWidth` and `usePaneWidth`
 (`@jsudc/react/table`) are the pieces, for a renderer of your own.
 
+### The calendar's host: `beforeChange` and series
+
+`calendar_options` in `view.yaml` says everything declarative about a
+calendar. What a YAML file cannot say, code, the host hands the data view's
+`calendar` prop (`CalendarHostOptions`, from `@jsudc/react` and
+`@jsudc/react/headless`; the same prop on React Native's `UdcDataView`):
+
+```tsx
+<UdcDataView
+  collection="events"
+  calendar={{
+    beforeChange: async ({ row, kind, patch }) => {
+      if (!row.series_id) return patch ?? {}; // not a series: as it is
+      const scope = await askThisFollowingAll(); // the host's own dialog
+      if (!scope) return false; // cancelled: the event snaps back
+      if (scope === "all") {
+        await api.updateSeries(row.series_id, patch);
+        return "handled"; // written by the host: the window is listed again
+      }
+      return { ...patch, scope }; // sent in place of the calendar's patch
+    },
+  }}
+/>
+```
+
+- `beforeChange({ row, kind, patch })` is asked before a write: `kind` is
+  `"move"` (a drag of the body, a month drop, "Move…" keeping the length),
+  `"resize"` (an edge, or "Move…" changing the length), `"edit"` (a field of
+  the detail) or `"delete"`; `patch` is the fields the calendar would send
+  (`null` for `delete`). Creating an event is not asked about.
+- It answers (or resolves to) a **patch**, sent in place of the calendar's
+  with the row's id and `expected_version` (for `delete`, any object means
+  "go on and delete"); **`false`**, nothing is sent and the event snaps back;
+  or **`"handled"`**, nothing is sent and the window's `list` is asked
+  again. A rejection is shown as a failed move (or a failed delete).
+- While it is pending a dragged event stays where it was dropped. The prop
+  is read anew on each call, so an inline object needs no `useMemo`.
+
+**Series.** jsudc knows no RRULE: the host's server expands a series in the
+window it is asked for, one row per occurrence, each with an id of its own
+(the series id and the original start, say), which jsudc sends back with a
+patch for the server to map. `calendar_options.series_field` names the field
+that holds the series; a row with a value there gets a repeat mark on its
+block, its all-day bar, its month chip and its agenda row (React Native: the
+block, the all-day bar and the agenda row). A cancelled occurrence is a
+`style_field` value, `cancelled`.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -252,6 +299,7 @@ when this table drifts).
 | `onActiveRowChange(row \| null)`     | function (optional)                        | report the active row moving (keys, a click on another row); set whenever activation is on                                        |
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
+| `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
 | `virtualize`                         | `TableVirtualizeProp` (optional)           | the table's long-list windowing ([Long lists](#long-lists)); passed only when the host set `UdcDataView virtualize`               |
 
 The three activation props are absent unless the host turned activation on;
@@ -596,6 +644,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
+| `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

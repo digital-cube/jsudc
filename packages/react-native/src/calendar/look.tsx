@@ -3,7 +3,9 @@
 // `busy` hatched (diagonal stripes, there is no gradient in a plain view) with "Busy" for a title.
 // The text stays `foreground` on every look, in both themes.
 import type { CalendarEventStyle } from "@jsudc/core";
-import { StyleSheet, type TextStyle, View, type ViewStyle } from "react-native";
+import type { CalendarEvent } from "@jsudc/react/headless";
+import { RepeatIcon } from "lucide-react-native";
+import { type StyleProp, StyleSheet, type TextStyle, View, type ViewStyle } from "react-native";
 
 /** The tint of a look's fill over the surface, for a solid event's `solid`. */
 export function lookTint(look: CalendarEventStyle, solid: number): number {
@@ -87,3 +89,31 @@ const styles = StyleSheet.create({
   clip: { overflow: "hidden" },
   stripe: { position: "absolute", left: 0, right: 0, height: STRIPE },
 });
+
+/**
+ * The repeat mark of an occurrence of a series (`series_field`, TCK3JWFQ96), as the web's: a
+ * small icon; nothing for a row that is not one. Its name goes into the row's own label.
+ */
+export function SeriesMark({
+  ev,
+  color,
+  size = 11,
+  style,
+}: {
+  ev: Pick<CalendarEvent, "series">;
+  color: string;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (!ev.series) return null;
+  return (
+    <View testID="cal-series" pointerEvents="none" style={style}>
+      <RepeatIcon size={size} color={color} />
+    </View>
+  );
+}
+
+/** A row's accessibility label with the repeat mark's name when it is an occurrence of a series. */
+export function seriesLabel(label: string, ev: Pick<CalendarEvent, "series">, repeats: string) {
+  return ev.series ? `${label}, ${repeats}` : label;
+}

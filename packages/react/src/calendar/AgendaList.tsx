@@ -1,7 +1,7 @@
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { type CivilDay, dayKey, formatDay, formatTime, sameDay } from "../time/zoned.js";
-import { eventTint, titleLook } from "./EventBlock.js";
+import { eventTint, SeriesMark, titleLook } from "./EventBlock.js";
 import { agendaDays, type CalendarEvent, type CalendarWindow, isAllDay } from "./model.js";
 
 /**
@@ -67,6 +67,7 @@ export function AgendaList({
         >
           {when}
         </span>
+        <SeriesMark ev={ev} label={t("APP", "CAL_SERIES")} />
         <span
           data-testid="cal-agenda-title"
           className="udc:truncate udc:font-medium"
@@ -82,6 +83,7 @@ export function AgendaList({
       "data-all-day": allDay || undefined,
       "data-color": ev.color ?? "",
       "data-look": ev.look,
+      "data-series": ev.series || undefined,
     };
     // A busy row opens nothing: there is nothing of it to show.
     return (

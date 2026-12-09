@@ -8,6 +8,11 @@
 // drag; delete; the doctor chip leaves one colour; a new event at the tapped time, prefilled from
 // the chip; the zone switch; the lanes at a phone's width; the tickets calendar on its board.
 import type { Row } from "@jsudc/core";
+import type {
+  CalendarChange,
+  CalendarChangeAnswer,
+  CalendarHostOptions,
+} from "@jsudc/react/headless";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { UdcDataView } from "../../src";
@@ -149,7 +154,10 @@ async function open(
     count = WEEK_IDS.length,
     now,
     host,
+    calendar,
   }: {
+    /** `UdcDataView calendar`: the host's `beforeChange`. */
+    calendar?: CalendarHostOptions;
     params?: Record<string, string>;
     zone?: string;
     filter?: Parameters<typeof UdcDataView>[0]["filter"];
@@ -166,6 +174,7 @@ async function open(
       collection="appointments"
       initialParams={params}
       {...(filter ? { filter } : {})}
+      {...(calendar ? { calendar } : {})}
     />,
     s,
     { renderers: RENDERERS, storage, ...(now ? { now } : {}), ...host },
@@ -1634,5 +1643,242 @@ describe("all-day events as dates (all_day_field)", () => {
       within(screen.getByTestId("cal-month-marks:2027-05-06")).queryAllByTestId("cal-month-dot"),
     ).toHaveLength(0);
     expect(screen.getByTestId("cal-agenda-event:span")).toHaveTextContent(/All day/);
+  });
+});
+
+describe("a series and the host's beforeChange (TCK3JWFQ96)", () => {
+  const SERIES = {
+    series_field: "series_id",
+    default_preset: "day",
+    available_presets: ["day", "week", "agenda"],
+  };
+  const FIELDS = { series_id: { type: "string" } };
+  // The host's server expands the series: an occurrence is a row with an id of its own.
+  const seriesRows = (): Row[] => [
+    appt(
+      "s1@0800",
+      "2026-10-27T08:00:00+01:00",
+      "2026-10-27T09:00:00+01:00",
+      "Standup",
+      undefined,
+      {
+        series_id: "S1",
+      },
+    ),
+    appt(
+      "s1@1100",
+      "2026-10-27T11:00:00+01:00",
+      "2026-10-27T12:00:00+01:00",
+      "Standup",
+      undefined,
+      {
+        series_id: "S1",
+      },
+    ),
+    appt("one", "2026-10-27T14:00:00+01:00", "2026-10-27T15:00:00+01:00", "Dentist", undefined, {
+      series_id: "",
+    }),
+  ];
+  async function openSeries(
+    calendar?: CalendarHostOptions,
+    params: Record<string, string> = { date: "2026-10-27", preset: "day" },
+  ) {
+    const s = server({ calendar: SERIES, fields: FIELDS });
+    s.rows.splice(0, s.rows.length, ...seriesRows());
+    await open(s, { params, count: 3, ...(calendar ? { calendar } : {}) });
+    if (params.preset !== "agenda") await lay();
+    return s;
+  }
+  /** A `beforeChange` that answers `answer` and records what it was asked. */
+  const host = (answer: CalendarChangeAnswer | (() => Promise<CalendarChangeAnswer>)) => ({
+    beforeChange: jest.fn(async (_c: CalendarChange) =>
+      typeof answer === "function" ? answer() : answer,
+    ),
+  });
+  const asked = (h: ReturnType<typeof host>) =>
+    h.beforeChange.mock.calls.map(([c]) => ({ id: c.row.__meta.id, kind: c.kind, patch: c.patch }));
+  const anHourDown = () =>
+    drag("s1@0800", [
+      [100, 300],
+      [100, 300 + HOUR / 2],
+      [100, 300 + HOUR],
+    ]);
+
+  it("two occurrences of one series are two blocks, each with the repeat mark; an empty one has none", async () => {
+    await openSeries();
+    expect(eventIds()).toEqual(["s1@0800", "s1@1100", "one"]);
+    for (const id of ["s1@0800", "s1@1100"]) {
+      expect(event(id).props.dataSet.series).toBe("true");
+      expect(within(event(id)).getByTestId("cal-series")).toBeOnTheScreen();
+      expect(event(id).props.accessibilityLabel).toMatch(/, Repeats$/);
+    }
+    expect(event("one").props.dataSet.series).toBe("false");
+    expect(within(event("one")).queryByTestId("cal-series")).toBeNull();
+  });
+
+  it("the agenda row carries the mark", async () => {
+    await openSeries(undefined, { date: "2026-10-27", preset: "agenda" });
+    const row = screen.getByTestId("cal-agenda-event:s1@1100");
+    expect(row.props.dataSet.series).toBe("true");
+    expect(within(row).getByTestId("cal-series")).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId("cal-agenda-event:one")).queryByTestId("cal-series"),
+    ).toBeNull();
+  });
+
+  it("false: asked with the move's patch, nothing sent, the block snaps back", async () => {
+    const h = host(false);
+    const s = await openSeries(h);
+    await anHourDown();
+    await waitFor(() => expect(h.beforeChange).toHaveBeenCalledTimes(1));
+    expect(asked(h)).toEqual([
+      {
+        id: "s1@0800",
+        kind: "move",
+        patch: { start: "2026-10-27T09:00:00+01:00", end: "2026-10-27T10:00:00+01:00" },
+      },
+    ]);
+    await waitFor(() =>
+      expect(event("s1@0800").props.dataSet.start).toBe("2026-10-27T08:00:00+01:00"),
+    );
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("a handle is asked as a resize; while the host decides the block stays where it was dropped", async () => {
+    let answer!: (a: CalendarChangeAnswer) => void;
+    const h = host(() => new Promise<CalendarChangeAnswer>((r) => (answer = r)));
+    const s = await openSeries(h);
+    await act(async () => {
+      fireEvent(event("s1@0800"), "longPress", at(100, 300));
+    });
+    await act(async () => {
+      fireEvent(event("s1@0800"), "pressOut", at(100, 300));
+    });
+    await resize("resize-end", HOUR / 2);
+    await waitFor(() => expect(h.beforeChange).toHaveBeenCalledTimes(1));
+    expect(asked(h)[0]).toMatchObject({
+      kind: "resize",
+      patch: { start: "2026-10-27T08:00:00+01:00", end: "2026-10-27T09:30:00+01:00" },
+    });
+    expect(StyleSheet.flatten(frame("s1@0800")).height).toBeGreaterThan(HOUR);
+    await act(async () => answer(false));
+    await waitFor(() => expect(frame("s1@0800").height).toBeLessThanOrEqual(HOUR));
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("'handled': nothing sent by jsudc, the window is listed again", async () => {
+    const h = host("handled");
+    const s = await openSeries(h);
+    const before = lists(s).length;
+    await anHourDown();
+    await waitFor(() => expect(lists(s).length).toBe(before + 1));
+    expect(lists(s).at(-1)).toEqual(lists(s)[before - 1]);
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("a patch: that patch is sent in place of the calendar's, with the row's id and version", async () => {
+    const h = host({
+      start: "2026-10-27T09:00:00+01:00",
+      end: "2026-10-27T10:00:00+01:00",
+      scope: "this",
+    });
+    const s = await openSeries(h);
+    await anHourDown();
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "update",
+          id: "s1@0800",
+          row: {
+            start: "2026-10-27T09:00:00+01:00",
+            end: "2026-10-27T10:00:00+01:00",
+            scope: "this",
+          },
+          expected_version: 1,
+        },
+      ]),
+    );
+  });
+
+  it("a rejection is shown as a failed move, nothing sent", async () => {
+    const h = host(() => Promise.reject(new Error("the series is locked")));
+    const s = await openSeries(h);
+    await anHourDown();
+    expect(
+      await screen.findByText("The change was not saved: the series is locked"),
+    ).toBeOnTheScreen();
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("Save in the detail is asked as `edit`; false sends nothing and drops the edit", async () => {
+    const h = host(false);
+    const s = await openSeries(h);
+    await press(event("s1@0800"));
+    const sheet = await screen.findByTestId("cal-detail");
+    await press(within(sheet).getByTestId("editor-room"));
+    await press(await screen.findByTestId("editor-room-picker-option-B2"));
+    await press(screen.getByTestId("cal-detail-save"));
+    await waitFor(() => expect(h.beforeChange).toHaveBeenCalledTimes(1));
+    expect(asked(h)).toEqual([{ id: "s1@0800", kind: "edit", patch: { room: "B2" } }]);
+    await waitFor(() => expect(screen.getByTestId("editor-room")).toHaveTextContent("A1"));
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("Save answered with a patch sends that patch", async () => {
+    const h = host({ room: "B2", scope: "following" });
+    const s = await openSeries(h);
+    await press(event("s1@0800"));
+    await press(within(await screen.findByTestId("cal-detail")).getByTestId("editor-room"));
+    await press(await screen.findByTestId("editor-room-picker-option-B2"));
+    await press(screen.getByTestId("cal-detail-save"));
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        {
+          collection: "appointments",
+          op: "update",
+          id: "s1@0800",
+          row: { room: "B2", scope: "following" },
+          expected_version: 1,
+        },
+      ]),
+    );
+  });
+
+  async function deleteFromDetail() {
+    await press(event("s1@0800"));
+    await press(await screen.findByTestId("cal-delete"));
+    await press(screen.getByTestId("cal-delete-dialog-confirm"));
+  }
+
+  it("Delete is asked as `delete` with no patch; an object goes on and deletes", async () => {
+    const h = host({});
+    const s = await openSeries(h);
+    await deleteFromDetail();
+    await waitFor(() =>
+      expect(mutates(s)).toEqual([
+        { collection: "appointments", op: "delete", id: "s1@0800", expected_version: 1 },
+      ]),
+    );
+    expect(asked(h)).toEqual([{ id: "s1@0800", kind: "delete", patch: null }]);
+  });
+
+  it("Delete answered false sends nothing; 'handled' closes the sheet and lists again", async () => {
+    const cancel = host(false);
+    const s = await openSeries(cancel);
+    await deleteFromDetail();
+    await waitFor(() => expect(cancel.beforeChange).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("cal-detail")).toBeOnTheScreen();
+    expect(mutates(s)).toEqual([]);
+  });
+
+  it("Delete answered 'handled': no delete from jsudc, the sheet closes, the window is listed again", async () => {
+    const h = host("handled");
+    const s = await openSeries(h);
+    const before = lists(s).length;
+    await deleteFromDetail();
+    await waitFor(() => expect(lists(s).length).toBe(before + 1));
+    await waitFor(() => expect(screen.queryByTestId("cal-detail")).toBeNull());
+    expect(mutates(s)).toEqual([]);
   });
 });

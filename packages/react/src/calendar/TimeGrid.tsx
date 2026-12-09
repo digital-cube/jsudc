@@ -22,7 +22,7 @@ import {
   zonedFormat,
 } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { EventBlock, eventTint, titleLook } from "./EventBlock.js";
+import { EventBlock, eventTint, SeriesMark, titleLook } from "./EventBlock.js";
 import {
   allDayBars,
   type CalendarEvent,
@@ -63,14 +63,15 @@ export interface TimeGridProps {
   now: number;
   readOnly: boolean;
   creatable: boolean;
-  onMove: (ev: CalendarEvent, start: number, end: number) => void;
+  /** A block dropped: `kind` is `move` for its body, `resize` for an edge. */
+  onMove: (ev: CalendarEvent, start: number, end: number, kind: "move" | "resize") => void;
   onOpen: (ev: CalendarEvent, el: HTMLElement) => void;
   onCreate: (title: string, start: number) => void;
   onDay: (day: CivilDay) => void;
   /** A click on an empty day of the all-day row adds an all-day event (`all_day_field`). */
   allDayCreatable?: boolean;
   /** An all-day bar (one with dates) moved or resized: its new dates. */
-  onMoveDays?: (ev: CalendarEvent, days: EventDays) => void;
+  onMoveDays?: (ev: CalendarEvent, days: EventDays, kind: "move" | "resize") => void;
   /** An all-day event of `day`, from the all-day row. */
   onCreateAllDay?: (title: string, day: CivilDay) => void;
 }
@@ -177,7 +178,7 @@ export function TimeGrid(props: TimeGridProps) {
       }, 0);
       const next = p ?? { id: ev.id, ...where(e.clientX, e.clientY) };
       if (next.start !== ev.start || next.end !== ev.end) {
-        live.current.props.onMove(ev, next.start, next.end);
+        live.current.props.onMove(ev, next.start, next.end, d.kind === "move" ? "move" : "resize");
       }
     };
     const onKey = (e: KeyboardEvent) => {
@@ -340,6 +341,7 @@ export function TimeGrid(props: TimeGridProps) {
                           left: `calc(${(lane.lane / lane.lanes) * 100}% + 2px)`,
                           width: `calc(${100 / lane.lanes}% - 4px)`,
                         }}
+                        seriesLabel={t("APP", "CAL_SERIES")}
                         onPointerDown={(e, kind) => startDrag(e, ev, kind)}
                         onOpen={(el) => !dropClick.current && props.onOpen(ev, el)}
                       />
@@ -467,10 +469,10 @@ function AllDayRow({
   placeholder: string;
   onDraft: (day: CivilDay | null) => void;
   onCreate: (title: string, day: CivilDay) => void;
-  onMoveDays?: (ev: CalendarEvent, days: EventDays) => void;
+  onMoveDays?: (ev: CalendarEvent, days: EventDays, kind: "move" | "resize") => void;
   onOpen: (ev: CalendarEvent, el: HTMLElement) => void;
 }) {
-  const { intlLocale } = useI18n();
+  const { t, intlLocale } = useI18n();
   const n = win.days.length;
   const gridRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DayDrag | null>(null);
@@ -523,7 +525,9 @@ function AllDayRow({
         dropClick.current = false;
       }, 0);
       const next = p?.days ?? where(e.clientX);
-      if (!sameDays(next, days)) live.current.onMoveDays?.(ev, next);
+      if (!sameDays(next, days)) {
+        live.current.onMoveDays?.(ev, next, d.kind === "move" ? "move" : "resize");
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -589,12 +593,18 @@ function AllDayRow({
             "data-testid": "cal-all-day-event",
             "data-event-id": ev.id,
             "data-look": ev.look,
+            "data-series": ev.series || undefined,
             "data-first": ev.days ? dayKey(ev.days.first) : undefined,
             "data-last": ev.days ? dayKey(ev.days.last) : undefined,
           };
           // A busy bar opens nothing.
           return ev.look === "busy" ? (
             <div key={ev.id} {...data} className={className} style={style}>
+              {ev.series ? (
+                <>
+                  <SeriesMark ev={ev} label={t("APP", "CAL_SERIES")} />{" "}
+                </>
+              ) : null}
               {ev.title}
             </div>
           ) : (
@@ -614,6 +624,11 @@ function AllDayRow({
                   onPointerDown={(e) => startDrag(e, ev, "resize-start")}
                   className="udc:absolute udc:inset-y-0 udc:-left-[3px] udc:w-1.5 udc:cursor-ew-resize"
                 />
+              ) : null}
+              {ev.series ? (
+                <>
+                  <SeriesMark ev={ev} label={t("APP", "CAL_SERIES")} />{" "}
+                </>
               ) : null}
               {ev.title}
               {canMove && !after ? (

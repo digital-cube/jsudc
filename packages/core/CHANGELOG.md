@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- `calendar_options.series_field` (TCK3JWFQ96): a field naming the series a row is an occurrence
+  of; a non-empty value draws a repeat mark on the event. Optional, any type;
+  `calendarOptionsProblems` refuses a field the schema does not have. jsudc knows no RRULE: the
+  host's server expands a series in the window, one row per occurrence with an id of its own.
+
 - All-day events as dates (TCKFCUF6WK): `calendar_options.all_day_field` (a `bool`),
   `start_date_field` and `end_date_field` (`date`, both inclusive). The three are optional and
   come together: `calendarOptionsProblems` refuses one without the others, and a field of another

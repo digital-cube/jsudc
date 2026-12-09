@@ -49,7 +49,7 @@ import { useNativeUiKit } from "../kit/context.js";
 import type { PickerOption } from "../kit/types.js";
 import type { RecordField } from "../record/model.js";
 import { RecordFields } from "../record/RecordFields.js";
-import { useRecordEditor } from "../record/RecordSheet.js";
+import { type RecordEditorOptions, useRecordEditor } from "../record/RecordSheet.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import {
   draftEndAt,
@@ -140,6 +140,8 @@ export interface EventDetailSheetProps {
   /** "Move…": the renderer swaps this sheet for the move sheet. */
   onMove: () => void;
   onDelete: () => Promise<void>;
+  /** Asked before Save sends the edited fields (the host's `beforeChange`, kind `edit`). */
+  beforeSave?: RecordEditorOptions["beforeSave"];
 }
 
 /**
@@ -156,12 +158,13 @@ export function EventDetailSheet({
   onClose,
   onMove,
   onDelete,
+  beforeSave,
 }: EventDetailSheetProps) {
   const { Sheet, Button, Dialog } = useNativeUiKit();
   const { t } = useI18n();
   const kt = useKitT();
   const fields = useMemo(() => detailFields(opts, describe, readOnly), [opts, describe, readOnly]);
-  const editor = useRecordEditor(collection, describe, ev.row);
+  const editor = useRecordEditor(collection, describe, ev.row, { beforeSave });
   const editable = fields.some((f) => f.editable);
   const [confirming, setConfirming] = useState(false);
   const canDelete = opts.detail?.delete === true && !readOnly;

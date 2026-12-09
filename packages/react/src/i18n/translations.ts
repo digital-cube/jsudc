@@ -355,6 +355,12 @@ export const TRANSLATIONS: Translations = {
     },
     CAL_LEGEND_ALL: { en: "Show all", sr: "Prikaži sve", de: "Alle zeigen", it: "Mostra tutti" },
     CAL_BUSY: { en: "Busy", sr: "Zauzeto", de: "Beschäftigt", it: "Occupato" },
+    CAL_SERIES: {
+      en: "Repeats",
+      sr: "Ponavlja se",
+      de: "Wiederholt sich",
+      it: "Si ripete",
+    },
     CAL_MORE: { en: "+{n} more", sr: "+{n} još", de: "+{n} weitere", it: "+{n} altri" },
     CAL_NEW_PLACEHOLDER: {
       en: "Title, then Enter",

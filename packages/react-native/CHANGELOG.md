@@ -9,6 +9,17 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- The calendar's host channel and series (TCK3JWFQ96), as on the web: `UdcDataView calendar`
+  (`CalendarHostOptions` of `@jsudc/react/headless`) reaches the calendar, whose `beforeChange`
+  is asked before a drag or a handle (`move`, `resize`), "Move…" (`move`, or `resize` when the
+  length changed), Save in the detail sheet (`edit`) and Delete writes; a patch is sent in place
+  of the calendar's, `false` sends nothing (the event snaps back, the sheet drops its edits) and
+  `"handled"` sends nothing and lists the window again (closing the sheet). With `series_field`
+  an occurrence of a series has a repeat mark in its block's corner, its all-day bar and its
+  agenda row (the month's selected day included), and ", Repeats" in its label.
+  `useRecordEditor` takes an optional fourth argument, `RecordEditorOptions` (`beforeSave`),
+  exported from the root.
+
 - All-day events as dates (TCKFCUF6WK), over the web's model: with `all_day_field`,
   `start_date_field` and `end_date_field` a flagged row is a bar over its dates in the time grid's
   all-day row (laid out by headless' `allDayBars`) in every zone, a dot on every day it covers in

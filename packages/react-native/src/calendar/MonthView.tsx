@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
-import { Hatch, lookDot, lookTitle } from "./look.js";
+import { Hatch, lookDot, lookTitle, SeriesMark, seriesLabel } from "./look.js";
 import { monthMarks } from "./model.js";
 import { useSwipe } from "./swipe.js";
 
@@ -153,7 +153,7 @@ export function MonthView({
                         <View
                           key={ev.id}
                           testID="cal-month-dot"
-                          {...{ dataSet: { look: ev.look } }}
+                          {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
                           style={[styles.dot, lookDot(ev.look, ev.color ?? c.primary)]}
                         />
                       ))
@@ -238,6 +238,11 @@ export function AgendaRow({
   const to = allDay ? "" : formatTime(ev.end, intlLocale, timeZone);
   const busy = ev.look === "busy";
   const color = ev.color ?? c.primary;
+  const label = seriesLabel(
+    to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`,
+    ev,
+    t("APP", "CAL_SERIES"),
+  );
   // A busy row's stripes cover the row as it is laid out.
   const [size, setSize] = useState({ width: 0, height: 0 });
   // The second line: the detail's fields after the title, as the table draws them. A busy row
@@ -275,17 +280,20 @@ export function AgendaRow({
         ]}
       />
       <View style={styles.flex}>
-        <Text
-          testID="cal-agenda-title"
-          numberOfLines={1}
-          style={[
-            styles.agendaTitle,
-            { color: c.foreground, fontFamily: sans },
-            lookTitle(ev.look),
-          ]}
-        >
-          {ev.title}
-        </Text>
+        <View style={styles.agendaTitleRow}>
+          <SeriesMark ev={ev} color={c.mutedForeground} />
+          <Text
+            testID="cal-agenda-title"
+            numberOfLines={1}
+            style={[
+              styles.agendaTitle,
+              { color: c.foreground, fontFamily: sans },
+              lookTitle(ev.look),
+            ]}
+          >
+            {ev.title}
+          </Text>
+        </View>
         {second ? (
           <Text
             numberOfLines={1}
@@ -303,8 +311,8 @@ export function AgendaRow({
       <View
         testID={`cal-agenda-event:${ev.id}`}
         accessible
-        accessibilityLabel={to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`}
-        {...{ dataSet: { look: ev.look } }}
+        accessibilityLabel={label}
+        {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           if (width !== size.width || height !== size.height) setSize({ width, height });
@@ -320,9 +328,9 @@ export function AgendaRow({
     <Pressable
       testID={`cal-agenda-event:${ev.id}`}
       accessibilityRole="button"
-      accessibilityLabel={to ? `${ev.title}, ${from} – ${to}` : `${ev.title}, ${from}`}
+      accessibilityLabel={label}
       onPress={() => onOpen(ev)}
-      {...{ dataSet: { look: ev.look } }}
+      {...{ dataSet: { look: ev.look, series: ev.series ? "true" : "false" } }}
       style={({ pressed }) => [
         styles.agendaRow,
         { borderBottomColor: c.border, backgroundColor: pressed ? c.hover : c.surface },
@@ -377,6 +385,7 @@ const styles = StyleSheet.create({
   agendaTimes: { width: 64 },
   agendaTime: { fontSize: 13, fontVariant: ["tabular-nums"] },
   agendaBar: { width: 3, alignSelf: "stretch", borderRadius: 2 },
-  agendaTitle: { fontSize: 15, fontWeight: "600" },
+  agendaTitle: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  agendaTitleRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   agendaSecond: { fontSize: 13, marginTop: 1 },
 });

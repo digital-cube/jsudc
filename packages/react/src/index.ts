@@ -49,6 +49,13 @@ export {
   setUdcCanHover,
   useCanHover,
 } from "./actions/useCanHover.js";
+// The calendar's host channel, `UdcDataView calendar` (also in `@jsudc/react/headless`).
+export type {
+  CalendarChange,
+  CalendarChangeAnswer,
+  CalendarChangeKind,
+  CalendarHostOptions,
+} from "./calendar/host.js";
 // Custom cells: components a column's `render` names, registered like the renderers.
 export {
   type CellComponent,

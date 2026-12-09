@@ -22,6 +22,7 @@ import {
   useRowActions,
 } from "../actions/executor.js";
 import { rowActionDefs, rowActionsDisplay, rowActionsMax } from "../actions/row.js";
+import type { CalendarHostOptions } from "../calendar/host.js";
 import { useChartWindow } from "../chart/useChartWindow.js";
 import { andWindow } from "../chart/window.js";
 import { humanize } from "../lib/storage.js";
@@ -113,6 +114,14 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * edit costs two counted requests.
    */
   filterMatchCount?: boolean | undefined;
+  /**
+   * The host's functions for the calendar tab (`CalendarHostOptions`): `beforeChange` is asked
+   * before a move, a resize, an edit or a Delete writes, and answers with the patch to send,
+   * `false` (nothing is sent, the event snaps back) or `"handled"` (the host wrote it; the window
+   * is listed again). Functions only: the calendar's settings are `calendar_options`. Read anew
+   * on each call, so an inline object is fine. Other renderers ignore it.
+   */
+  calendar?: CalendarHostOptions | undefined;
 }
 
 /**

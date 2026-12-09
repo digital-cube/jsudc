@@ -48,6 +48,19 @@ export interface RecordEditor {
   save: () => Promise<boolean>;
 }
 
+/** What a surface may add to `useRecordEditor`'s save. */
+export interface RecordEditorOptions {
+  /**
+   * Asked with the changed fields before they are sent (the calendar asks its host's
+   * `beforeChange`): a patch is sent in their place, `false` sends nothing and drops the edits
+   * (`save` answers `false`), `"handled"` sends nothing and drops them (`save` answers `true`).
+   * A rejection is a failed save.
+   */
+  beforeSave?:
+    | ((patch: Record<string, unknown>) => Promise<Record<string, unknown> | false | "handled">)
+    | undefined;
+}
+
 /**
  * The editing state of one row and its save: the drafts, the problems under the fields, and the
  * save paths (validation, conflict, busy, failure) of the record sheet. A surface that draws its
@@ -58,7 +71,9 @@ export function useRecordEditor(
   collection: string,
   describe: Pick<DescribeResponse, "schema">,
   initial: Row,
+  options: RecordEditorOptions = {},
 ): RecordEditor {
+  const { beforeSave } = options;
   const client = useUdcClient();
   const mutate = useUdcMutate(collection);
   const toast = useToast();
@@ -102,10 +117,20 @@ export function useRecordEditor(
     if (fields.length === 0) return true;
     setSaving(true);
     try {
+      let send: Record<string, unknown> = patch;
+      if (beforeSave) {
+        const answer = await beforeSave(patch);
+        if (answer === false || answer === "handled") {
+          setDrafts({});
+          setErrors({});
+          return answer === "handled";
+        }
+        send = answer;
+      }
       const res = await mutate.mutateAsync({
         op: "update",
         id: row.__meta.id,
-        row: patch,
+        row: send,
         expected_version: row.__meta.version,
       });
       setRow(res.row);

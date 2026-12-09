@@ -11,7 +11,7 @@ import {
   sameDay,
 } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { eventTint, titleLook } from "./EventBlock.js";
+import { eventTint, SeriesMark, titleLook } from "./EventBlock.js";
 import { type CalendarEvent, type CalendarWindow, monthCellEvents } from "./model.js";
 
 const DRAG_TYPE = "application/x-udc-event";
@@ -70,6 +70,7 @@ export function MonthGrid({
             {formatTime(ev.start, intlLocale, timeZone)}
           </span>
         )}
+        <SeriesMark ev={ev} label={t("APP", "CAL_SERIES")} />
         <span
           className="udc:truncate udc:font-medium"
           data-testid="cal-chip-title"
@@ -87,6 +88,7 @@ export function MonthGrid({
         data-event-id={ev.id}
         data-color={ev.color ?? ""}
         data-look={ev.look}
+        data-series={ev.series || undefined}
         data-all-day={ev.days ? true : undefined}
         className={className}
         style={eventTint(ev.color, 14, ev.look)}
@@ -102,6 +104,7 @@ export function MonthGrid({
         data-event-id={ev.id}
         data-color={ev.color ?? ""}
         data-look={ev.look}
+        data-series={ev.series || undefined}
         data-all-day={ev.days ? true : undefined}
         onDragStart={(e) => {
           if (!movable) {

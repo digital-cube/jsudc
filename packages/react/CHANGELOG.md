@@ -9,6 +9,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The calendar's host channel and series (TCK3JWFQ96). `UdcDataView` takes a `calendar` prop
+  (`CalendarHostOptions`, functions only), handed to the renderer as `RendererProps.calendar`
+  (optional, so a host renderer keeps compiling). Its `beforeChange({ row, kind, patch })` is
+  asked before a move, a resize, an edit in the detail or a Delete writes (`kind` `move`,
+  `resize`, `edit`, `delete`; `patch` `null` for a delete; creating is not asked about) and
+  answers a patch (sent in place of the calendar's, with the row's id and version; for a delete
+  any object goes on), `false` (nothing sent, the event snaps back) or `"handled"` (nothing sent,
+  the window is listed again); a rejection is a failed move. While it is pending a dragged event
+  stays where it was dropped; the prop is read anew on each call. With `series_field` an
+  occurrence of a series gets a repeat mark (`cal-series`, "Repeats", `data-series`) on its
+  block, all-day bar, month chip and agenda row, and ", Repeats" in its block's label.
+  Headless: `CalendarHostOptions`, `CalendarChange`, `CalendarChangeKind`, `CalendarChangeAnswer`,
+  `CalendarChangeOutcome`, `askBeforeChange`, `useCalendarHost`, `moveKind`, `moveDaysKind`,
+  `isSeriesRow` and `CalendarEvent.series`; the four types also from the root. New i18n key
+  `CAL_SERIES` in every locale. Without the prop and the key nothing changes.
+
 - All-day events as dates (TCKFCUF6WK). With `all_day_field`, `start_date_field` and
   `end_date_field`, a row whose flag is `true` is an all-day event over its two dates in every
   display zone: a 1 May holiday is on 1 May at UTC+14 and in Los Angeles, and an all-day

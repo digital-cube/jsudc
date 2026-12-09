@@ -28,6 +28,7 @@ import { useUiKit } from "../ui-kit/context.js";
 import { AgendaList } from "./AgendaList.js";
 import { CalendarLegend } from "./CalendarLegend.js";
 import { EventDetail } from "./EventDetail.js";
+import { moveDaysKind, moveKind, useCalendarHost } from "./host.js";
 import { useCalendarGroups, useLegendEntries, withGroupCondition } from "./legend.js";
 import { MonthGrid } from "./MonthGrid.js";
 import {
@@ -78,6 +79,7 @@ function Calendar({
   filtered,
   onClearFilters,
   onCount,
+  calendar,
   opts,
 }: RendererProps & { opts: CalendarOptions }) {
   const { Button, Segmented, useToast } = useUiKit();
@@ -176,24 +178,47 @@ function Calendar({
     [toast, t],
   );
 
-  const move = (ev: CalendarEvent, start: number, end: number) =>
-    write(ev, { start, end }, movePatch(opts, start, end, timeZone));
-  /** An all-day bar: its two dates, never a timestamp. */
-  const moveDays = (ev: CalendarEvent, days: EventDays) =>
-    write(ev, { days }, allDayPatch(opts, days));
+  // The host's `beforeChange`, asked before every move, resize, edit and Delete writes.
+  const ask = useCalendarHost(calendar);
+  /** The host wrote the change itself: the window is listed again. */
+  const relist = () => q.refetch();
 
+  const move = (
+    ev: CalendarEvent,
+    start: number,
+    end: number,
+    kind: "move" | "resize" = moveKind(ev, start, end),
+  ) => write(ev, kind, { start, end }, movePatch(opts, start, end, timeZone));
+  /** An all-day bar: its two dates, never a timestamp. */
+  const moveDays = (ev: CalendarEvent, days: EventDays, kind?: "move" | "resize") =>
+    write(
+      ev,
+      kind ?? (ev.days ? moveDaysKind(ev.days, days) : "move"),
+      { days },
+      allDayPatch(opts, days),
+    );
+
+  // Drawn where it was dropped while the host is asked and the server answers; `false` from the
+  // host (or a failure) lets it snap back.
   const write = (
     ev: CalendarEvent,
+    kind: "move" | "resize",
     shown: { start: number; end: number } | { days: EventDays },
     patch: Record<string, string>,
   ) => {
     setPending((m) => new Map(m).set(ev.id, shown));
-    mutate
-      .mutateAsync({
-        op: "update",
-        id: ev.id,
-        row: patch,
-        expected_version: ev.row.__meta.version,
+    ask({ row: ev.row, kind, patch })
+      .then(async (out) => {
+        if ("skip" in out) {
+          if (out.skip === "handled") await relist();
+          return;
+        }
+        await mutate.mutateAsync({
+          op: "update",
+          id: ev.id,
+          row: out.send,
+          expected_version: ev.row.__meta.version,
+        });
       })
       .catch((err: unknown) => fail(err, t("APP", "CAL_MOVE_FAILED")))
       .finally(() =>
@@ -207,10 +232,16 @@ function Calendar({
 
   const save = async (ev: CalendarEvent, field: string, value: unknown) => {
     try {
+      const out = await ask({ row: ev.row, kind: "edit", patch: { [field]: value } });
+      if ("skip" in out) {
+        // `false`: the field shows the row's value again; `handled`: the row as the host left it.
+        if (out.skip === "handled") void relist();
+        return;
+      }
       await mutate.mutateAsync({
         op: "update",
         id: ev.id,
-        row: { [field]: value },
+        row: out.send,
         expected_version: ev.row.__meta.version,
       });
     } catch (err) {
@@ -221,6 +252,14 @@ function Calendar({
 
   const remove = async (ev: CalendarEvent) => {
     try {
+      const out = await ask({ row: ev.row, kind: "delete", patch: null });
+      if ("skip" in out) {
+        if (out.skip === "handled") {
+          setDetail(null);
+          void relist();
+        }
+        return;
+      }
       await mutate.mutateAsync({
         op: "delete",
         id: ev.id,
@@ -387,11 +426,11 @@ function Calendar({
           onMoveToDay={(ev, day, from) => {
             if (ev.days) {
               const shift = daysBetween(from, day);
-              if (shift !== 0) moveDays(ev, dragDays(ev.days, "move", shift));
+              if (shift !== 0) moveDays(ev, dragDays(ev.days, "move", shift), "move");
               return;
             }
             const next = moveToDay(ev, day, timeZone);
-            if (next.start !== ev.start) move(ev, next.start, next.end);
+            if (next.start !== ev.start) move(ev, next.start, next.end, "move");
           }}
         />
       ) : (

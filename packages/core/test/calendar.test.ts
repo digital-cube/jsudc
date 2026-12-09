@@ -285,6 +285,18 @@ describe("a row's own look: color_value_field, style_field, editable_field", () 
     ]);
   });
 
+  it("series_field: optional, any type, but a field of the schema", () => {
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("series_field");
+    expect(CalendarOptionsSchema.parse({ series_field: "owner" })).toMatchObject({
+      series_field: "owner",
+    });
+    expect(() => CalendarOptionsSchema.parse({ series_field: "" })).toThrow();
+    expect(problems({ series_field: "owner" })).toEqual([]);
+    expect(problems({ series_field: "series_id" })).toEqual([
+      "series_field: series_id is not a field of the schema",
+    ]);
+  });
+
   it("checks group_field: an enum or a lookup, something a legend can name", () => {
     const grouped = SchemaDocSchema.parse({
       version: "v1",

@@ -266,6 +266,11 @@ export interface CalendarEvent {
    * it is `busy`. A collection that cannot `mutate` is read-only whatever this says.
    */
   editable: boolean;
+  /**
+   * `true` when the row is an occurrence of a series (`series_field` has a value): drawn with a
+   * repeat mark. Absent otherwise.
+   */
+  series?: boolean;
 }
 
 /** The fallback an event without a colour of its own or a `color_map` entry is drawn in. */
@@ -297,6 +302,17 @@ export function eventLook(
 /** Whether the row lets the viewer edit it: `editable_field` is not `false`. */
 export function rowEditable(row: Row, opts: Pick<CalendarOptions, "editable_field">): boolean {
   return !opts.editable_field || row[opts.editable_field] !== false;
+}
+
+/**
+ * Whether the row is an occurrence of a series: `series_field` holds a value (not `null`, `""`,
+ * blank or `false`). Never without the key.
+ */
+export function isSeriesRow(row: Row, opts: Pick<CalendarOptions, "series_field">): boolean {
+  if (!opts.series_field) return false;
+  const v = row[opts.series_field];
+  if (v === null || v === undefined || v === false) return false;
+  return typeof v !== "string" || v.trim() !== "";
 }
 
 const DEFAULT_LENGTH_MIN = 60;
@@ -353,6 +369,7 @@ export function toEvents(
       color: eventColor(row, opts),
       look,
       editable: look !== "busy" && rowEditable(row, opts),
+      ...(isSeriesRow(row, opts) ? { series: true } : {}),
     };
     if (keys && row[keys.all_day_field] === true) {
       const first = civilDayOf(row[keys.start_date_field]);

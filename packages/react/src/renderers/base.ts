@@ -4,6 +4,7 @@
 import type { DescribeResponse, FilterNode, FolderOptions, Row, SortKey } from "@jsudc/core";
 import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
+import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
@@ -114,6 +115,11 @@ export interface RendererPropsBase {
    * `run(def, row)` (the host's handler, else the server, as the bulk bar).
    */
   rowActions?: RowActions | undefined;
+  /**
+   * The host's calendar functions (`UdcDataView`'s `calendar` prop): `beforeChange`.
+   * Passed only when the host set it; the calendar renderer reads it, the others ignore it.
+   */
+  calendar?: CalendarHostOptions | undefined;
 }
 
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */

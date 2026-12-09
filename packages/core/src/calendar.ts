@@ -144,6 +144,14 @@ export const CalendarOptionsSchema = z
      */
     editable_field: Field.optional(),
     /**
+     * A field naming the series a row is an occurrence of (an iCalendar RRULE's id, say): a
+     * non-empty value draws a repeat mark on the event. The host's server expands the series in
+     * the window, one row per occurrence, each with an id of its own; jsudc knows no RRULE. A
+     * host asks "this one / this and the following / all" through the `calendar` prop's
+     * `beforeChange` (`CalendarHostOptions` of `@jsudc/react/headless`).
+     */
+    series_field: Field.optional(),
+    /**
      * An `enum` or `lookup` field: one calendar per value. The renderer draws a legend with an
      * entry per value (an enum's value, a lookup's `label_field`) and a toggle that hides it; a
      * hidden value is left out of the `list` (`in` on this field).
@@ -241,6 +249,7 @@ export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc
     ...(opts.color_field ? [["color_field", opts.color_field]] : []),
     ...(opts.color_value_field ? [["color_value_field", opts.color_value_field]] : []),
     ...(opts.style_field ? [["style_field", opts.style_field]] : []),
+    ...(opts.series_field ? [["series_field", opts.series_field]] : []),
     ...(opts.detail?.fields ?? []).map((f, i) => [`detail.fields[${i}]`, f.field]),
   ];
   for (const [key, field] of read) {

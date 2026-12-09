@@ -56,7 +56,7 @@ import {
 } from "react-native";
 import { useKitT } from "../i18n/useKitT.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
-import { Hatch, lookBorder, lookTint, lookTitle } from "./look.js";
+import { Hatch, lookBorder, lookTint, lookTitle, SeriesMark, seriesLabel } from "./look.js";
 import {
   blockFrame,
   type DragStart,
@@ -91,7 +91,8 @@ export interface TimeGridProps {
   now: number;
   readOnly: boolean;
   creatable: boolean;
-  onMove: (ev: CalendarEvent, start: number, end: number) => void;
+  /** A block dropped: `kind` is `move` for its body, `resize` for a handle. */
+  onMove: (ev: CalendarEvent, start: number, end: number, kind: "move" | "resize") => void;
   onOpen: (ev: CalendarEvent) => void;
   onCreate: (day: CivilDay, minutes: number) => void;
   onDay: (day: CivilDay) => void;
@@ -221,7 +222,9 @@ export function TimeGrid(props: TimeGridProps) {
     endDrag();
     if (!d || !p || !was) return;
     const ev = live.current.events.find((x) => x.id === d.id);
-    if (ev && (p.start !== ev.start || p.end !== ev.end)) live.current.onMove(ev, p.start, p.end);
+    if (ev && (p.start !== ev.start || p.end !== ev.end)) {
+      live.current.onMove(ev, p.start, p.end, d.kind === "move" ? "move" : "resize");
+    }
   };
 
   /** The finger left the pressed event or handle before the grid took the touch: no drag. */
@@ -478,6 +481,7 @@ export function TimeGrid(props: TimeGridProps) {
                             dragging={drag?.id === ev.id && preview !== null}
                             hint={readOnly || !ev.editable ? undefined : kt("CAL_DRAG_HINT")}
                             resizeLabels={[kt("CAL_RESIZE_START"), kt("CAL_RESIZE_END")]}
+                            repeats={t("APP", "CAL_SERIES")}
                             onPress={() => {
                               setSelected(null);
                               props.onOpen(ev);
@@ -528,6 +532,8 @@ interface EventBlockProps {
   dragging: boolean;
   hint: string | undefined;
   resizeLabels: [string, string];
+  /** The repeat mark's name (`APP.CAL_SERIES`), added to an occurrence's label. */
+  repeats: string;
   onPress: () => void;
   onLongPress: (e: GestureResponderEvent) => void;
   onPressOut: () => void;
@@ -550,6 +556,7 @@ function EventBlock({
   dragging,
   hint,
   resizeLabels,
+  repeats,
   onPress,
   onLongPress,
   onPressOut,
@@ -621,11 +628,14 @@ function EventBlock({
     },
     lookBorder(ev.look, color),
   ];
+  // An occurrence of a series: a repeat mark in the top corner, clear of the title.
+  const mark = <SeriesMark ev={ev} color={c.mutedForeground} size={10} style={styles.seriesMark} />;
   // What a test reads, as the web's data attributes.
   const dataSet = {
     start: startIso,
     color: ev.color ?? "",
     look: ev.look,
+    series: ev.series ? "true" : "false",
     continuesBefore: segment.before ? "true" : "false",
     continuesAfter: segment.after ? "true" : "false",
   };
@@ -642,12 +652,13 @@ function EventBlock({
         <View
           testID={`cal-event:${ev.id}`}
           accessible
-          accessibilityLabel={`${ev.title}, ${timeLabel}`}
+          accessibilityLabel={seriesLabel(`${ev.title}, ${timeLabel}`, ev, repeats)}
           {...{ dataSet }}
           style={bodyStyle}
         >
           {fill}
           {text}
+          {mark}
         </View>
       </View>
     );
@@ -669,7 +680,7 @@ function EventBlock({
       <Pressable
         testID={`cal-event:${ev.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${ev.title}, ${timeLabel}`}
+        accessibilityLabel={seriesLabel(`${ev.title}, ${timeLabel}`, ev, repeats)}
         {...(hint ? { accessibilityHint: hint } : {})}
         accessibilityState={{ selected }}
         delayLongPress={350}
@@ -681,6 +692,7 @@ function EventBlock({
       >
         {fill}
         {text}
+        {mark}
       </Pressable>
       {handles
         ? (["resize-start", "resize-end"] as const).map((kind, i) =>
@@ -743,7 +755,7 @@ function AllDayRow({
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const { intlLocale } = useI18n();
+  const { t, intlLocale } = useI18n();
   const kt = useKitT();
   // Greedy rows: a bar takes the first row where it does not overlap.
   const placed = allDayBars(events, win, timeZone);
@@ -806,6 +818,7 @@ function AllDayRow({
                     ]}
                   />
                 )}
+                <SeriesMark ev={ev} color={c.mutedForeground} size={10} />
                 <Text
                   numberOfLines={1}
                   style={[
@@ -824,7 +837,7 @@ function AllDayRow({
                 key={ev.id}
                 testID={`cal-all-day-event:${ev.id}`}
                 accessible
-                accessibilityLabel={ev.title}
+                accessibilityLabel={seriesLabel(ev.title, ev, t("APP", "CAL_SERIES"))}
                 style={style}
               >
                 {body}
@@ -834,7 +847,7 @@ function AllDayRow({
                 key={ev.id}
                 testID={`cal-all-day-event:${ev.id}`}
                 accessibilityRole="button"
-                accessibilityLabel={ev.title}
+                accessibilityLabel={seriesLabel(ev.title, ev, t("APP", "CAL_SERIES"))}
                 onPress={() => onOpen(ev)}
                 style={style}
               >
@@ -889,6 +902,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   eventTitle: { fontSize: 11.5, fontWeight: "600", flexShrink: 1 },
+  seriesMark: { position: "absolute", top: 3, right: 3 },
   eventTime: { fontSize: 10.5, fontVariant: ["tabular-nums"] },
   handle: {
     position: "absolute",
@@ -911,9 +925,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderLeftWidth: 3,
     overflow: "hidden",
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
     paddingHorizontal: 5,
   },
-  allDayText: { fontSize: 11, fontWeight: "500" },
+  allDayText: { fontSize: 11, fontWeight: "500", flexShrink: 1 },
   allDayCell: { position: "absolute", top: 0, bottom: 0 },
 });

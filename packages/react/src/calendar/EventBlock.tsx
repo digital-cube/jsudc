@@ -1,4 +1,5 @@
 import type { CalendarEventStyle } from "@jsudc/core";
+import { Repeat } from "lucide-react";
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -41,6 +42,22 @@ export function eventTint(
   }
 }
 
+/**
+ * The repeat mark of an occurrence of a series (`series_field`): a small icon before the title,
+ * named for a screen reader. Nothing for a row that is not one.
+ */
+export function SeriesMark({ ev, label }: { ev: Pick<CalendarEvent, "series">; label: string }) {
+  if (!ev.series) return null;
+  return (
+    <Repeat
+      role="img"
+      aria-label={label}
+      data-testid="cal-series"
+      className="udc:inline udc:size-3 udc:shrink-0 udc:self-center udc:text-muted-foreground"
+    />
+  );
+}
+
 /** The title's text style of a look: struck through when cancelled. */
 export function titleLook(look: CalendarEventStyle): CSSProperties | undefined {
   return look === "cancelled" ? { textDecorationLine: "line-through" } : undefined;
@@ -62,6 +79,7 @@ export function EventBlock({
   segment = { before: false, after: false },
   onPointerDown,
   onOpen,
+  seriesLabel = "Repeats",
 }: {
   ev: CalendarEvent;
   style: CSSProperties;
@@ -73,6 +91,8 @@ export function EventBlock({
   onPointerDown: (e: ReactPointerEvent<HTMLElement>, kind: DragKind) => void;
   /** A click (or Enter / Space): the grid drops the click that ends a drag. */
   onOpen: (el: HTMLElement) => void;
+  /** The repeat mark's name (`APP.CAL_SERIES`). */
+  seriesLabel?: string;
 }) {
   const short = typeof style.height === "number" && style.height < 36;
   // A busy block is not a control: no detail to open, nothing to drag.
@@ -84,7 +104,9 @@ export function EventBlock({
         ? {}
         : {
             type: "button" as const,
-            "aria-label": `${ev.title}, ${timeLabel}`,
+            "aria-label": ev.series
+              ? `${ev.title}, ${timeLabel}, ${seriesLabel}`
+              : `${ev.title}, ${timeLabel}`,
             onPointerDown: (e: ReactPointerEvent<HTMLElement>) => onPointerDown(e, "move"),
             onClick: (e: ReactMouseEvent<HTMLElement>) => onOpen(e.currentTarget),
           })}
@@ -93,6 +115,7 @@ export function EventBlock({
       data-start={startIso}
       data-color={ev.color ?? ""}
       data-look={ev.look}
+      data-series={ev.series || undefined}
       data-continues-before={segment.before || undefined}
       data-continues-after={segment.after || undefined}
       className={cn(
@@ -120,12 +143,15 @@ export function EventBlock({
           short ? "udc:items-baseline" : "udc:flex-col udc:gap-0",
         )}
       >
-        <span
-          className="udc:truncate udc:text-[11.5px] udc:leading-tight udc:font-semibold"
-          data-testid="cal-event-title"
-          style={titleLook(ev.look)}
-        >
-          {ev.title}
+        <span className="udc:flex udc:min-w-0 udc:items-center udc:gap-1">
+          <SeriesMark ev={ev} label={seriesLabel} />
+          <span
+            className="udc:truncate udc:text-[11.5px] udc:leading-tight udc:font-semibold"
+            data-testid="cal-event-title"
+            style={titleLook(ev.look)}
+          >
+            {ev.title}
+          </span>
         </span>
         <span
           className="udc:truncate udc:text-[10.5px] udc:leading-tight udc:text-muted-foreground udc:tabular-nums"

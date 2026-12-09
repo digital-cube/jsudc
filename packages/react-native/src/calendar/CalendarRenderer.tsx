@@ -31,6 +31,8 @@ import {
   dayOf,
   type EventDays,
   isoInZone,
+  moveDaysKind,
+  moveKind,
   movePatch,
   newEventRow,
   offsetLabel,
@@ -38,6 +40,7 @@ import {
   prefillFromFilter,
   toEvents,
   useCalendarGroups,
+  useCalendarHost,
   useCalendarUrl,
   useKanbanBoard,
   useLegendEntries,
@@ -100,6 +103,7 @@ function Calendar({
   filtered,
   onClearFilters,
   onCount,
+  calendar,
   opts,
 }: RendererProps & { opts: CalendarOptions }) {
   const { Button, IconButton, Segmented } = useNativeUiKit();
@@ -206,26 +210,45 @@ function Calendar({
     [toast, t],
   );
 
-  const move = (ev: CalendarEvent, start: number, end: number) => {
+  // The host's `beforeChange` (`calendar` prop), asked before every move, resize, edit and Delete.
+  const ask = useCalendarHost(calendar);
+  /** The host wrote the change itself: the window is listed again. */
+  const relist = () => q.refetch();
+
+  const move = (
+    ev: CalendarEvent,
+    start: number,
+    end: number,
+    kind: "move" | "resize" = moveKind(ev, start, end),
+  ) => {
     if (start === ev.start && end === ev.end) return;
-    write(ev, { start, end }, movePatch(opts, start, end, timeZone));
+    write(ev, kind, { start, end }, movePatch(opts, start, end, timeZone));
   };
   /** An all-day event: its two dates, never a timestamp. */
   const moveDays = (ev: CalendarEvent, days: EventDays) =>
-    write(ev, { days }, allDayPatch(opts, days));
+    write(ev, ev.days ? moveDaysKind(ev.days, days) : "move", { days }, allDayPatch(opts, days));
 
+  // Drawn where it was dropped while the host is asked and the server answers; `false` from the
+  // host (or a failure) lets it snap back.
   const write = (
     ev: CalendarEvent,
+    kind: "move" | "resize",
     shown: { start: number; end: number } | { days: EventDays },
     patch: Record<string, string>,
   ) => {
     setPending((m) => new Map(m).set(ev.id, shown));
-    mutate
-      .mutateAsync({
-        op: "update",
-        id: ev.id,
-        row: patch,
-        expected_version: ev.row.__meta.version,
+    ask({ row: ev.row, kind, patch })
+      .then(async (out) => {
+        if ("skip" in out) {
+          if (out.skip === "handled") await relist();
+          return;
+        }
+        await mutate.mutateAsync({
+          op: "update",
+          id: ev.id,
+          row: out.send,
+          expected_version: ev.row.__meta.version,
+        });
       })
       .catch((err: unknown) => fail(err, t("APP", "CAL_MOVE_FAILED")))
       .finally(() =>
@@ -237,8 +260,32 @@ function Calendar({
       );
   };
 
+  /**
+   * The detail sheet's Save asks first: `false` keeps the sheet with the row's values,
+   * `handled` closes it (its copy of the row is the old one) and lists the window again.
+   */
+  const beforeSave = async (ev: CalendarEvent, patch: Record<string, unknown>) => {
+    const out = await ask({ row: ev.row, kind: "edit", patch });
+    if ("skip" in out) {
+      if (out.skip === "handled") {
+        setSheet(null);
+        void relist();
+      }
+      return out.skip === "handled" ? ("handled" as const) : false;
+    }
+    return out.send;
+  };
+
   const remove = async (ev: CalendarEvent) => {
     try {
+      const out = await ask({ row: ev.row, kind: "delete", patch: null });
+      if ("skip" in out) {
+        if (out.skip === "handled") {
+          setSheet(null);
+          void relist();
+        }
+        return;
+      }
       await mutate.mutateAsync({
         op: "delete",
         id: ev.id,
@@ -442,6 +489,7 @@ function Calendar({
           onClose={() => setSheet(null)}
           onMove={() => setSheet({ kind: "move", id: sheetEvent.id })}
           onDelete={() => remove(sheetEvent)}
+          beforeSave={(patch) => beforeSave(sheetEvent, patch)}
         />
       ) : null}
       {sheet?.kind === "move" && sheetEvent?.days && !readOnly && sheetEvent.editable ? (
