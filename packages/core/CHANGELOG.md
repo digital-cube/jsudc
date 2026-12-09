@@ -9,6 +9,10 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- `calendar_options.group_field` (TCK2EEYK7J): an `enum` or `lookup` field whose values the
+  calendar lists as a legend, one toggle per value. `calendarOptionsProblems` refuses a field that
+  does not exist or is of another type (a legend names its entries; a bare id does not).
+
 - A row's own look in `calendar_options` (TCKJ3WC5W9), all three optional:
   `color_value_field` (a field holding a CSS colour the row is drawn in; it wins over
   `color_map`), `style_field` (`solid`, `tentative`, `cancelled` or `busy`; an unknown or empty

@@ -17,7 +17,9 @@ import { dayKey, dayOf, offsetLabel, offsetMinutes, zoneCity } from "../time/zon
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { CalendarLegend } from "./CalendarLegend.js";
 import { EventDetail } from "./EventDetail.js";
+import { useCalendarGroups, useLegendEntries, withGroupCondition } from "./legend.js";
 import { MonthGrid } from "./MonthGrid.js";
 import {
   type CalendarEvent,
@@ -89,13 +91,25 @@ function Calendar({
     return filter ? { and: [filter, onBoard] } : onBoard;
   }, [filter, kanban, boardId]);
 
-  const listFilter = windowFilter(base, opts, win, timeZone);
+  // The legend (`group_field`): a hidden value is not asked for. Every one hidden: nothing is.
+  const groups = useCalendarGroups(opts, schema);
+  const noneShown = groups?.condition === null;
+  const listFilter = windowFilter(
+    withGroupCondition(base, groups?.condition ?? undefined),
+    opts,
+    win,
+    timeZone,
+  );
   const q = useUdcAllRows({
     collection,
     filter: listFilter,
     sort: [{ field: opts.start_field }],
     capabilities,
-    enabled: !kanban || boardId !== null,
+    // With a value hidden, the lookup's targets decide the condition: wait for them, ask once.
+    enabled:
+      (!kanban || boardId !== null) &&
+      !noneShown &&
+      (!groups || groups.hidden.length === 0 || groups.ready),
     refetchInterval: describe.view.refresh_interval_ms,
     search: listSearch,
   });
@@ -106,12 +120,13 @@ function Calendar({
   );
   const events = useMemo(
     () =>
-      toEvents(q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
+      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
         const p = pending.get(e.id);
         return p ? { ...e, ...p } : e;
       }),
-    [q.rows, opts, pending, t],
+    [q.rows, noneShown, opts, pending, t],
   );
+  const legend = useLegendEntries(groups, events, opts);
 
   useEffect(() => {
     onCount({ shown: events.length, total: q.total ?? events.length });
@@ -304,6 +319,9 @@ function Calendar({
           }))}
         />
       </div>
+      {groups && legend.length > 0 ? (
+        <CalendarLegend entries={legend} onToggle={groups.toggle} onShowAll={groups.showAll} />
+      ) : null}
       <AllRowsStatus result={q} />
       {filtered && !q.isFetching && events.length === 0 ? (
         <div className="udc:border-b udc:border-border">

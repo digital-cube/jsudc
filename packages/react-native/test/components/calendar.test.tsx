@@ -1302,3 +1302,55 @@ describe("a row's own look (color_value_field, style_field, editable_field)", ()
     expect(screen.getByTestId("cal-resize-end")).toBeOnTheScreen();
   });
 });
+
+// The legend (TCK2EEYK7J): `group_field` puts a "Calendars" button in the toolbar; its sheet has
+// one switch per value. A value switched off is in the view's URL state (`hide`) and left out of
+// the `list` (`in` on the field with the values still shown).
+describe("the legend (group_field)", () => {
+  const GROUPED = { group_field: "doctor" };
+  const groupOf = (body: Record<string, unknown> | undefined) =>
+    ((body?.filter as { and?: unknown[] } | undefined)?.and ?? []).find(
+      (n) => (n as { field?: string }).field === "doctor",
+    );
+
+  it("switching a calendar off sends `in` without it, and its events go", async () => {
+    const s = server({ calendar: GROUPED });
+    await open(s);
+    expect(groupOf(lists(s).at(-1))).toBeUndefined();
+    await press(screen.getByTestId("cal-legend-open"));
+    expect(screen.getByTestId("cal-legend-Ana Vuković")).toBeOnTheScreen();
+    // The group is the colour field: the swatch is color_map's.
+    expect(
+      StyleSheet.flatten(screen.getByTestId("cal-legend-swatch-Bojan Simić").props.style),
+    ).toMatchObject({ backgroundColor: BOJAN, borderColor: BOJAN });
+    await press(screen.getByTestId("cal-legend-Bojan Simić"));
+    await waitFor(() =>
+      expect(groupOf(lists(s).at(-1))).toEqual({
+        field: "doctor",
+        op: "in",
+        value: ["Ana Vuković"],
+      }),
+    );
+    await waitFor(() => expect(eventIds()).not.toContain("a2"));
+    expect(eventIds()).toContain("a1");
+    // Hollow while hidden; "Show all" brings it back.
+    expect(
+      StyleSheet.flatten(screen.getByTestId("cal-legend-swatch-Bojan Simić").props.style),
+    ).toMatchObject({ backgroundColor: "transparent" });
+    await press(screen.getByTestId("cal-legend-all"));
+    await waitFor(() => expect(groupOf(lists(s).at(-1))).toBeUndefined());
+  });
+
+  it("the hidden ones come from the URL state: the first list already leaves them out", async () => {
+    const s = server({ calendar: GROUPED });
+    await open(s, { params: { date: "2026-10-27", hide: "Bojan Simić" }, count: 4 });
+    const first = lists(s).find((b) => b.collection === "appointments");
+    expect(groupOf(first)).toEqual({ field: "doctor", op: "in", value: ["Ana Vuković"] });
+    expect(screen.getByTestId("cal-legend-open").props.accessibilityLabel).toBe("Calendars (1/2)");
+  });
+
+  it("without group_field there is no legend", async () => {
+    await open(server());
+    expect(screen.queryByTestId("cal-legend-open")).toBeNull();
+  });
+});

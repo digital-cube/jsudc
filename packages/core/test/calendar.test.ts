@@ -210,6 +210,33 @@ describe("a row's own look: color_value_field, style_field, editable_field", () 
     ]);
   });
 
+  it("checks group_field: an enum or a lookup, something a legend can name", () => {
+    const grouped = SchemaDocSchema.parse({
+      version: "v1",
+      fields: {
+        title: { type: "string" },
+        start: { type: "datetime" },
+        end: { type: "datetime" },
+        kind: { type: "enum", values: ["work", "home"] },
+        owner: { type: "lookup", lookup: { collection: "people", label_field: "name" } },
+        owner_id: { type: "string" },
+        tags: { type: "lookup_array", lookup: { collection: "tags", label_field: "name" } },
+      },
+    });
+    const check = (group_field: string) =>
+      calendarOptionsProblems(CalendarOptionsSchema.parse({ group_field }), grouped);
+    expect(CalendarOptionsSchema.parse({})).not.toHaveProperty("group_field");
+    expect(check("kind")).toEqual([]);
+    expect(check("owner")).toEqual([]);
+    expect(check("owner_id")).toEqual([
+      "group_field: owner_id is string, it needs enum or lookup (with a label_field)",
+    ]);
+    expect(check("tags")).toEqual([
+      "group_field: tags is lookup_array, it needs enum or lookup (with a label_field)",
+    ]);
+    expect(check("nope")).toEqual(["group_field: nope is not a field of the schema"]);
+  });
+
   it.each([
     ["#e11d48"],
     ["#2563EB"],

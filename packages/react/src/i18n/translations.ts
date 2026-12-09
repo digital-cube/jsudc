@@ -333,6 +333,20 @@ export const TRANSLATIONS: Translations = {
     CAL_PRESET_BIWEEKLY: { en: "2 weeks", sr: "2 nedelje", de: "2 Wochen", it: "2 settimane" },
     CAL_PRESET_MONTH: { en: "Month", sr: "Mesec", de: "Monat", it: "Mese" },
     CAL_ALL_DAY: { en: "All day", sr: "Ceo dan", de: "Ganztägig", it: "Tutto il giorno" },
+    CAL_LEGEND: { en: "Calendars", sr: "Kalendari", de: "Kalender", it: "Calendari" },
+    CAL_LEGEND_HIDE: {
+      en: "Hide {name}",
+      sr: "Sakrij {name}",
+      de: "{name} ausblenden",
+      it: "Nascondi {name}",
+    },
+    CAL_LEGEND_SHOW: {
+      en: "Show {name}",
+      sr: "Prikaži {name}",
+      de: "{name} einblenden",
+      it: "Mostra {name}",
+    },
+    CAL_LEGEND_ALL: { en: "Show all", sr: "Prikaži sve", de: "Alle zeigen", it: "Mostra tutti" },
     CAL_BUSY: { en: "Busy", sr: "Zauzeto", de: "Beschäftigt", it: "Occupato" },
     CAL_MORE: { en: "+{n} more", sr: "+{n} još", de: "+{n} weitere", it: "+{n} altri" },
     CAL_NEW_PLACEHOLDER: {

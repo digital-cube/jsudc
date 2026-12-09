@@ -9,6 +9,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` a strip under the
+  toolbar lists one toggle per value, an enum's value or a lookup target's `label_field`, with a
+  swatch (`color_map`'s when the group is the `color_field`, else the colour of the value's first
+  event, kept while it is hidden). A hidden value is in the view's URL state (`?hide=`, once per
+  value), so a reload keeps it, and is not asked from the server: the window's `list` gains `in`
+  on the field with the values still shown (`not_in` the hidden ones for a lookup with more
+  targets than one page of options). With every value hidden nothing is asked. Headless:
+  `useCalendarGroups`, `useLegendEntries`, `groupCondition`, `withGroupCondition`,
+  `groupFieldDef`, `HIDE_PARAM`. New i18n keys `CAL_LEGEND`, `CAL_LEGEND_HIDE`,
+  `CAL_LEGEND_SHOW`, `CAL_LEGEND_ALL` in every locale.
+
 - The calendar draws a row's own look (TCKJ3WC5W9). `color_value_field`: the row's colour when
   it is a CSS colour (`safeCssColor`), else the `color_map` entry, else the accent, so labels
   and colleagues' calendars can be coloured at run time; `red; background:url(x)` is drawn in

@@ -31,18 +31,21 @@ import {
   offsetMinutes,
   prefillFromFilter,
   toEvents,
+  useCalendarGroups,
   useCalendarUrl,
   useKanbanBoard,
+  useLegendEntries,
   useTimezone,
   useUdcAllRows,
   useUdcMutate,
   useUdcNow,
   windowFilter,
   windowLabel,
+  withGroupCondition,
   zoneCity,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
-import { ChevronLeftIcon, ChevronRightIcon, GlobeIcon } from "lucide-react-native";
+import { ChevronLeftIcon, ChevronRightIcon, GlobeIcon, LayersIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { EmptyState, ErrorState } from "../data-view/states.js";
@@ -53,6 +56,7 @@ import { MIN_TOUCH } from "../kit/types.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { fontFamilyOf, useResolveToken, useUdcTheme } from "../theme/theme.js";
+import { LegendSheet } from "./legend.js";
 import { MonthView } from "./MonthView.js";
 import { EventDetailSheet, MoveSheet, NewEventSheet, ZonePicker } from "./sheets.js";
 import { useSwipe } from "./swipe.js";
@@ -116,12 +120,24 @@ function Calendar({
     return filter ? { and: [filter, onBoard] } : onBoard;
   }, [filter, kanban, boardId]);
 
+  // The legend (`group_field`): a hidden value is not asked for. Every one hidden: nothing is.
+  const groups = useCalendarGroups(opts, schema);
+  const noneShown = groups?.condition === null;
   const q = useUdcAllRows({
     collection,
-    filter: windowFilter(base, opts, win, timeZone),
+    filter: windowFilter(
+      withGroupCondition(base, groups?.condition ?? undefined),
+      opts,
+      win,
+      timeZone,
+    ),
     sort: [{ field: opts.start_field }],
     capabilities,
-    enabled: !kanban || boardId !== null,
+    // With a value hidden, the lookup's targets decide the condition: wait for them, ask once.
+    enabled:
+      (!kanban || boardId !== null) &&
+      !noneShown &&
+      (!groups || groups.hidden.length === 0 || groups.ready),
     refetchInterval: describe.view.refresh_interval_ms,
     search: listSearch,
   });
@@ -132,14 +148,17 @@ function Calendar({
   );
   const events = useMemo(
     () =>
-      toEvents(q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
+      toEvents(noneShown ? [] : q.rows, opts, { busy: t("APP", "CAL_BUSY") }).map((e) => {
         const p = pending.get(e.id);
         // The colour as the theme draws it: a token (`var(--chart-3)`) or a plain colour.
         const color = e.color ? resolve(e.color) : null;
         return p ? { ...e, ...p, color } : { ...e, color };
       }),
-    [q.rows, opts, pending, resolve, t],
+    [q.rows, noneShown, opts, pending, resolve, t],
   );
+  const legend = useLegendEntries(groups, events, opts);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const hiddenCount = legend.filter((e) => !e.visible).length;
 
   useEffect(() => {
     onCount({ shown: events.length, total: q.total ?? events.length });
@@ -315,6 +334,19 @@ function Calendar({
           >
             {label}
           </Text>
+          {groups && legend.length > 0 ? (
+            <IconButton
+              testID="cal-legend-open"
+              icon={LayersIcon}
+              label={
+                hiddenCount > 0
+                  ? `${t("APP", "CAL_LEGEND")} (${hiddenCount}/${legend.length})`
+                  : t("APP", "CAL_LEGEND")
+              }
+              variant={hiddenCount > 0 ? "outline" : "ghost"}
+              onPress={() => setLegendOpen(true)}
+            />
+          ) : null}
           {pickZone ? (
             <Pressable
               testID="cal-zone"
@@ -409,6 +441,15 @@ function Calendar({
         />
       ) : null}
       <ZonePicker open={zoneOpen} onClose={() => setZoneOpen(false)} />
+      {groups ? (
+        <LegendSheet
+          open={legendOpen}
+          entries={legend}
+          onClose={() => setLegendOpen(false)}
+          onToggle={groups.toggle}
+          onShowAll={groups.showAll}
+        />
+      ) : null}
     </View>
   );
 }

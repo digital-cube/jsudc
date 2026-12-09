@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- The calendar's legend (TCK2EEYK7J): with `calendar_options.group_field` the toolbar has a
+  "Calendars" button (with the hidden count in its label) that opens a sheet of switches, one
+  per value with its swatch, and "Show all". The state and the `list` condition are the web's
+  (`useCalendarGroups`): the hidden values live in the view's URL state (`hide`).
+
 - The calendar draws a row's own look (TCKJ3WC5W9), as on the web: `color_value_field`'s colour
   (only a CSS colour; else `color_map`, then the accent), `tentative` with a dashed outline,
   `cancelled` struck through, `busy` hatched (diagonal stripes) with "Busy" for its title, no

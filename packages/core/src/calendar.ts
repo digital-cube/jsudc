@@ -128,6 +128,12 @@ export const CalendarOptionsSchema = z
      * its detail). A collection that cannot `mutate` stays read-only for every row.
      */
     editable_field: Field.optional(),
+    /**
+     * An `enum` or `lookup` field: one calendar per value. The renderer draws a legend with an
+     * entry per value (an enum's value, a lookup's `label_field`) and a toggle that hides it; a
+     * hidden value is left out of the `list` (`in` on this field).
+     */
+    group_field: Field.optional(),
     default_preset: CalendarPresetSchema.default("week"),
     /** Unknown names (dclabs `ndays`) are dropped, so a dclabs block parses. */
     available_presets: z
@@ -198,6 +204,16 @@ export function calendarOptionsProblems(opts: CalendarOptions, schema: SchemaDoc
     if (!def) problems.push(`editable_field: ${opts.editable_field} is not a field of the schema`);
     else if (def.type !== "bool") {
       problems.push(`editable_field: ${opts.editable_field} is ${def.type}, it needs bool`);
+    }
+  }
+  if (opts.group_field) {
+    const def = live(opts.group_field);
+    if (!def) problems.push(`group_field: ${opts.group_field} is not a field of the schema`);
+    else if (def.type !== "enum" && !(def.type === "lookup" && def.lookup)) {
+      // A legend names its entries: an id with nothing to call it by is not a legend.
+      problems.push(
+        `group_field: ${opts.group_field} is ${def.type}, it needs enum or lookup (with a label_field)`,
+      );
     }
   }
   return problems;

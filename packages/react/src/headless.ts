@@ -9,6 +9,7 @@ export * from "./actions/bulk.js";
 export * from "./actions/row.js";
 // Can the device hover: what turns the `hover` row actions display into `menu` on touch (0.8.1).
 export * from "./actions/useCanHover.js";
+export * from "./calendar/legend.js";
 // Each renderer's model and state hook.
 export * from "./calendar/model.js";
 export * from "./calendar/useCalendarUrl.js";
