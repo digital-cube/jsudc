@@ -432,6 +432,17 @@ describe("KanbanRenderer: lanes", () => {
     expect(reads().length).toBe(before);
   });
 
+  it("the lanes board's scroll box has no scroll anchoring; the plain board's keeps it", async () => {
+    // A hovered card grows its lane; with anchoring the browser shifts the board under the
+    // pointer and the card ping-pongs between two lanes ("Maximum update depth", TCKPFXRCM6).
+    renderBoard({ lanes: { field: "priority", fields: ["priority"] } });
+    await screen.findByText("c1");
+    await waitFor(() => expect(screen.getByTestId("kanban-lanes")).toBeInTheDocument());
+    expect(screen.getByTestId("kanban-scroll").className).toContain("udc:[overflow-anchor:none]");
+    fireEvent.change(screen.getByTestId("kanban-lanes-select"), { target: { value: "" } });
+    expect(screen.getByTestId("kanban-scroll").className).not.toContain("overflow-anchor");
+  });
+
   it("a host's field controls the lanes: no select, and null is the plain board", async () => {
     const { rerender } = renderBoard({
       lanes: { field: "priority", fields: ["priority", "type"] },

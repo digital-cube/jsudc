@@ -7,6 +7,15 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+Planned as 0.15.0.
+
+### Read first: what a host gains, and what stays
+
+- **Kanban lanes (swimlanes) are one optional `view.yaml` block.** `kanban_options.lanes` makes
+  the web board split its cards by a field as well as by column; `board.buckets_editable: false`
+  keeps a board's columns fixed. Both are opt-in: a `view.yaml` without them parses to the same
+  options as on 0.13.0, and a board without them is exactly the 0.13.0 board. Nothing to migrate.
+
 ### Added
 
 - `kanban_options.board.buckets_editable` (TCKCRNTQPD), a boolean, default `true` (as before).

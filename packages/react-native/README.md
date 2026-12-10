@@ -424,7 +424,9 @@ and a refused column is dimmed and takes no drop, and is not offered by "Move to
 replaces the read-only detail on a tap and on "Details".
 
 Lanes (`kanban_options.lanes`, the data view's `kanbanLanes`) are web only: React Native ignores
-them and draws the plain board.
+them and draws the plain board. A view with `lanes` parses and opens as it did before, with no
+"Lanes:" select; `beforeMove`'s `fromLane` / `toLane` are always `null`, and `canDrop` is asked with
+`lane: null`. The same `view.yaml` serves both: the web draws the lanes, the phone the columns.
 
 ### Calendar
 

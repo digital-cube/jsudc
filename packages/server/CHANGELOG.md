@@ -7,6 +7,10 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+Planned as 0.15.0. No change in `@jsudc/server`; released with core, react and react-native. A
+lanes drop is the ordinary `update` (order, bucket field, lane field) with `expected_version`,
+which the server has always accepted: nothing to change on a host's server for lanes.
+
 ## [0.13.0] - 2026-12-09
 
 No change in `@jsudc/server`; released with core, react and react-native.

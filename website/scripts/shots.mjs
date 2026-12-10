@@ -15,6 +15,9 @@
  * SHOTS_CHANNEL  a browser Playwright did not download, e.g. `chrome` for the
  *              installed Google Chrome (default: Playwright's own Chromium,
  *              `npx playwright install chromium` once)
+ * SHOTS_WAIT_UNTIL  when a page counts as loaded (default `networkidle`); `load`
+ *              for a local example whose live change feed (`/udc/changes`, a
+ *              stream that never ends) keeps the network busy
  */
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -29,6 +32,7 @@ const BASE = (process.env.SHOTS_BASE || EXAMPLE_URL).replace(/\/$/, "");
 const SCALE = Number(process.env.SHOTS_SCALE || 2);
 const VIEWPORT = { width: 1280, height: 800 };
 const THEMES = ["light", "dark"];
+const WAIT_UNTIL = process.env.SHOTS_WAIT_UNTIL || "networkidle";
 
 /**
  * One entry per frame of the strip, in its order, then one per example route.
@@ -41,6 +45,15 @@ const SHOTS = [
   { name: "table", path: "/udc/companies?tab=table" },
   { name: "cards", path: "/udc/repos?tab=cards" },
   { name: "kanban", path: "/udc/tickets?tab=kanban" },
+  {
+    // The kanban page's lanes section (0.15.0): the same board, "Lanes: Priority".
+    name: "kanban-lanes",
+    path: "/udc/tickets?tab=kanban",
+    prepare: async (page) => {
+      await page.locator('[data-testid="kanban-lanes-select"]').selectOption("priority");
+      await page.locator('[data-testid="kanban-lanes"]').waitFor();
+    },
+  },
   { name: "calendar", path: "/udc/appointments?tab=calendar" },
   {
     name: "tree",
@@ -154,7 +167,7 @@ try {
     }, theme);
     const page = await context.newPage();
     for (const shot of shots) {
-      await page.goto(BASE + shot.path, { waitUntil: "networkidle" });
+      await page.goto(BASE + shot.path, { waitUntil: WAIT_UNTIL });
       const main = page.locator("main");
       await main.waitFor();
       // Skeletons gone = the first page of rows has drawn.

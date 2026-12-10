@@ -487,6 +487,36 @@ options:
   version_column: version
 ```
 
+### Kanban options: `board` and `lanes`
+
+`KanbanOptionsSchema` parses a view's `kanban_options`. Two of its blocks are
+switches a host flips in YAML (`@jsudc/react`'s README has the board itself):
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `board.extendable_with_buckets` | boolean | `true` | The "+ Add bucket" slot after the last column. |
+| `board.buckets_sortable` | boolean | `true` | Columns reorder by dragging their heads. |
+| `board.buckets_editable` (0.15.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
+| `lanes` (0.15.0) | object | absent | Lanes (swimlanes): the buckets across, one lane per value of a card field down. Absent: the plain kanban, unchanged. |
+| `lanes.field` | field | absent | The lane field the board opens with; absent: no lanes until a person picks one. |
+| `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
+| `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |
+| `lanes.hide_empty` | boolean | `false` | A lane with no card is not drawn. |
+
+A lane field is an `enum`, a `lookup`, a `relation`, a `lookup_array` or a
+`string_array` (`LANE_FIELD_TYPES`; `laneFieldType(def)` answers for one
+field, `null` when it cannot hold lanes). Lanes are drawn by the web kanban
+only; React Native parses the block and ignores it.
+
+```yaml
+# collections/tickets/view.yaml
+kanban_options:
+  board:
+    buckets_editable: false
+  lanes:
+    fields: [priority, assignees] # no `field`: the board opens plain
+```
+
 ## Lookups and drill-down
 
 A field of type `lookup` stores the **key** of a row of another collection,

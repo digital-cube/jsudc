@@ -1,0 +1,47 @@
+import ExampleShot from "../../../../components/ExampleShot.astro";
+
+## Lanes (swimlanes)
+
+`kanban_options.lanes` (0.15.0) splits a board's cards **down** by a field as
+well as across by bucket: one lane per value of the lane field, each card in
+the cell where its bucket and its lane cross. Without a lane field the board is
+exactly the plain kanban.
+
+<ExampleShot
+  dir="renderers"
+  name="kanban-lanes"
+  alt="The example's tickets board in priority lanes: five columns crossed by the lanes low, normal, high, urgent and No value"
+/>
+
+```yaml
+# collections/tickets/view.yaml (the example app)
+kanban_options:
+  lanes:
+    fields: [priority, assignees] # a "Lanes:" select: Priority, Assignees, None
+    # field: priority             # open in lanes; absent: open plain
+    # empty_label: "No priority"  # the no-value lane, always last
+    # hide_empty: true            # leave out lanes with no card
+```
+
+- **Lane fields.** An `enum` (its values, in the enum's order), a `lookup` or
+  `relation` (the values the cards hold, by label), a `lookup_array` or a
+  `string_array` (a card with two values is drawn in both lanes). Any other
+  field is a configuration error shown in place of the board.
+- **A drop** writes one `update`: the order, the bucket field when the column
+  changed and the lane field when the lane did. For a multi-value field the
+  value of the lane the card was dragged from is replaced by the lane it
+  enters: `[A, B]` dragged from A to C writes `[C, B]`.
+- **The host.** The data view's `kanban` prop sees the lanes too:
+  `beforeMove` gets `fromLane` / `toLane`, `canDrop` is asked per cell
+  (`{ bucket, lane }`). `kanbanLanes` controls the field, names the lanes
+  (with `droppable: false`) and the folded state.
+- **Folding, keyboard, phone.** Lanes and columns fold (kept per board in
+  `UdcStorage`); **M** on a focused card opens *Move to…* (column, lane, top
+  or bottom); below 640px of the board's width one lane is shown at a time,
+  under a lane picker.
+- **Not there:** editing lanes on the board, lanes inside lanes, WIP limits.
+  React Native ignores `lanes` and draws the plain board.
+
+The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#kanban-lanes-swimlanes)
+has the whole contract; the example app's tickets board and its Cypress spec
+`kanban-lanes.cy.ts` show every case.

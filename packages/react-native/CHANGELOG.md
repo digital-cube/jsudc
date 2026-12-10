@@ -7,6 +7,16 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+Planned as 0.15.0.
+
+### Read first: what a host gains, and what stays
+
+- **The kanban's host channel works on the phone too**: the same `kanban` prop as the web
+  (`beforeMove`, `canDrop`, `onCardOpen`), asked for a drag and for "Move to…". Without it the
+  board is the 0.13.0 board.
+- **Lanes are web only.** A `view.yaml` with `kanban_options.lanes` parses and the phone draws the
+  plain board from it, so one view serves both; `fromLane` / `toLane` are always `null` here.
+
 ### Added
 
 - The kanban's host channel (TCKCRNTQPD), as on the web: `UdcDataView kanban`

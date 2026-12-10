@@ -207,9 +207,10 @@ function DataViewBody(props: UdcDataViewProps) {
               ) : null}
             </div>
           ) : null}
+          {/* The tabs scroll inside a narrow pane rather than push the page sideways (360px). */}
           <div
             className={cn(
-              "udc:flex udc:flex-wrap udc:items-center udc:gap-2",
+              "udc-scroll-thin udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-2 udc:overflow-x-auto",
               !chrome.header && "udc:ml-auto",
             )}
           >
@@ -346,7 +347,8 @@ function DataViewBody(props: UdcDataViewProps) {
                     />
                   ) : null}
                 </div>
-                <div className="udc:ml-auto udc:flex udc:items-center udc:gap-2">
+                {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
+                <div className="udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-2">
                   {entry?.toolbar && live ? (
                     <entry.toolbar collection={collection} describe={live} />
                   ) : null}

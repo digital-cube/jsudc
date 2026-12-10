@@ -330,9 +330,10 @@ same prop on React Native's `UdcDataView`):
   anything is written. `order` and `patch` are what the kanban would send:
   the order, and the bucket field when the column changed. When the
   neighbours left no room the column is renumbered first (`reindex`) and the
-  host is asked with the final order. `fromLane` / `toLane` are `null`
-  (lanes come later). Quick-add, a column's reorder, rename and delete are
-  not asked about.
+  host is asked with the final order. `fromLane` / `toLane` are `null` on
+  the plain board; on the lanes board (below) they are the lanes the card
+  left and entered, and `patch` carries the lane field too. Quick-add, a
+  column's reorder, rename and delete are not asked about.
 - It answers (or resolves to) a **patch**, sent in place of the kanban's
   with the row's id and `expected_version`, in one `update`; **`false`**,
   nothing is sent and the card goes back; or **`"handled"`**, nothing is
@@ -486,6 +487,21 @@ the viewport: it may sit in a side panel) one lane at a time: a lane picker
 (`kanban-lane-picker`, each lane with its count) above that lane's columns,
 which scroll sideways as the plain board's do. The picked lane is kept with the
 folds; a lane change on a phone goes through Move to….
+
+**What lanes do not do.** Lanes are drawn from the field's values; there is no
+editing of lanes on the board (no add, rename, reorder or delete of a lane:
+an enum's lanes change with the schema, a lookup's with its rows, the host's
+with its list). Lanes are one level deep (no lanes inside lanes), and there
+are no WIP limits, per cell or per column. A board with no lane field (no
+`lanes.field`, "None" in the select, or `kanbanLanes.field: null`) is exactly
+the plain kanban: the same DOM, test ids, requests and writes as before 0.15.0.
+
+**In the example app** the tickets board has `lanes.fields: [priority,
+assignees]` and no `field`: it opens plain, and the "Lanes:" select switches to
+priority or assignee lanes. Its host hands the board a `beforeMove` that asks
+for a confirmation when a ticket enters the board's last column
+(`examples/app/frontend/src/ticketsKanban.tsx`); the Cypress spec
+`kanban-lanes.cy.ts` walks every case above.
 
 Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
 `data-layout="phone"` at phone width), `kanban-lane` (`data-lane`,

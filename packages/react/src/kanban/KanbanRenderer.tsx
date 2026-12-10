@@ -617,11 +617,17 @@ function Board({
             <EmptyState collection={collection} filtered onClear={onClearFilters} />
           </div>
         ) : null}
+        {/*
+          Lanes: no scroll anchoring. A card hovering a cell is drawn there, which may grow its
+          lane; scrolled down, the browser would shift the board to keep what is on screen still,
+          put the pointer over the next lane, move the card there, shrink the lane back, shift
+          again — a loop React stops with "Maximum update depth exceeded" (TCKPFXRCM6).
+        */}
         <div
           data-testid="kanban-scroll"
           className={
             lanesOn
-              ? "udc-scroll-thin udc:min-h-0 udc:min-w-0 udc:flex-1 udc:overflow-auto udc:overscroll-contain udc:bg-background"
+              ? "udc-scroll-thin udc:min-h-0 udc:min-w-0 udc:flex-1 udc:overflow-auto udc:overscroll-contain udc:bg-background udc:[overflow-anchor:none]"
               : "udc-scroll-thin udc:flex udc:min-h-0 udc:flex-1 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overflow-y-hidden udc:bg-background/60 udc:p-4"
           }
         >

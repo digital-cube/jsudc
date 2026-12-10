@@ -7,6 +7,29 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+Planned as 0.15.0.
+
+### Read first: what a host gains, and what stays
+
+- **The kanban board gets a host channel and a lanes mode, both opt-in.** A host on 0.13.0 that
+  changes nothing gets the same board: the same DOM, test ids, requests and writes (the plain
+  kanban's tests run unmodified, ours and the example's `kanban.cy.ts`).
+- **`<UdcDataView kanban={{ beforeMove, canDrop, onCardOpen }}>`** lets the host confirm, rewrite,
+  refuse or take over a card move, refuse a column (or a cell) per card, and open its own card
+  page — the calendar's `calendar` prop, for the board.
+- **`kanban_options.lanes`** (YAML) and **`kanbanLanes`** (a data prop) split the board by a field:
+  buckets across, one lane per value down (an enum, a lookup, or an array field where a card with
+  two values shows in both lanes). A drop is ONE `update` of the order, the bucket and the lane
+  field, through the same `beforeMove` (now with `fromLane` / `toLane`). Lanes and columns fold
+  (kept per board), "Move to…" (`M`) moves a card without a pointer, and below 640px of the
+  board's width one lane is shown at a time under a lane picker.
+- **Not there:** editing lanes on the board, lanes inside lanes, WIP limits. React Native ignores
+  lanes.
+- **To try it:** add `lanes: { fields: [<an enum or lookup field>] }` under `kanban_options`; the
+  board opens plain and a "Lanes:" select appears. The example app's tickets board does exactly
+  that, with a `beforeMove` asking before a ticket enters Done (`examples/app/frontend/src/
+  ticketsKanban.tsx`) and the Cypress spec `kanban-lanes.cy.ts`.
+
 ### Added
 
 - The kanban's host channel (TCKCRNTQPD): `UdcDataView kanban` takes `KanbanHostOptions`, functions
@@ -23,7 +46,8 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
     is no drop target (left out of the collision detection, no placeholder shift) and is drawn
     dimmed with `data-drop-refused` on `kanban-column` (`refusedBuckets`).
   - `onCardOpen(row)` replaces `CardDetailDialog`: a click and Enter call it.
-  - `lane` / `fromLane` / `toLane` are `null` until the lanes mode exists.
+  - `lane` / `fromLane` / `toLane` are `null` on the plain board; the lanes board (below) sets
+    them.
 - `persistOrder` takes an optional `confirm(order, row)`, asked once after any reindex with the
   final update row; it answers `{ send }` or `{ skip: "cancel" | "handled" }`, reported back as
   `skipped`.
@@ -87,6 +111,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 Without the `kanban` / `kanbanLanes` props, `buckets_editable` and `lanes`, the board's DOM, test
 ids and requests are as in 0.13.0.
+
+### Fixed
+
+- The lanes board crashed with "Maximum update depth exceeded" when a card was dragged near a
+  lane's lower edge while the board was scrolled down (found by the lanes e2e, TCKPFXRCM6): the
+  hovered cell grew its lane, the browser's scroll anchoring shifted the board so the pointer
+  was over the next lane, the card moved there, the lane shrank back, and so on. The lanes
+  board's scroll box (`kanban-scroll`) now has `overflow-anchor: none`; the plain board is
+  unchanged.
+- The data view no longer makes the page scroll sideways in a 360px window (found by the lanes
+  e2e, TCKPFXRCM6): the header's tab group (`tab-switch`, and the paging toggle beside it)
+  scrolls inside itself when it is wider than the pane, and the toolbar's right-hand group (a
+  renderer's toolbar entry such as the board switcher, the live pill, the freshness and the row
+  count) wraps. At desktop widths nothing moves.
 
 ## [0.13.0] - 2026-12-09
 

@@ -31,6 +31,12 @@ import { z } from "zod";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src", "content", "docs", "reference");
+/**
+ * Hand-written MDX appended to a renderer's page (`<renderer>.mdx`, when there is one): what a
+ * table of keys cannot show, such as a mode of the renderer with its screenshots. Its `import`
+ * lines are moved under the page's frontmatter.
+ */
+const GUIDES = join(ROOT, "src", "renderer-guides");
 const DIST = dirname(fileURLToPath(import.meta.resolve("@jsudc/core")));
 if (!existsSync(DIST)) {
   throw new Error(
@@ -844,6 +850,7 @@ core.RENDERER_NAMES.forEach((r, i) => {
     schemas: spec.schemas,
     intro: () =>
       `What the ${r} renderer reads from \`view.yaml\`: ${spec.keys}. The keys every renderer shares are on [view.yaml](/reference/view-yaml/).\n`,
+    guide: join(GUIDES, `${r}.mdx`),
   });
 });
 
@@ -912,7 +919,16 @@ for (const p of PAGES) {
   for (const name of p.schemas) section(page, name);
   drain(page, 2);
   const used = p.files ?? files(...page.done);
-  const text = [frontmatter(p), banner(used), intro, ...page.parts]
+  const guide = p.guide && existsSync(p.guide) ? await readFile(p.guide, "utf8") : "";
+  const isImport = (line) => /^import\s/.test(line);
+  const imports = guide.split("\n").filter(isImport);
+  const body = guide
+    .split("\n")
+    .filter((line) => !isImport(line))
+    .join("\n");
+  const text = [frontmatter(p), ...imports, imports.length ? "" : null, banner(used), intro]
+    .concat(page.parts, body ? ["", body.trim(), ""] : [])
+    .filter((part) => part !== null)
     .join("\n")
     .replace(/\n{3,}/g, "\n\n");
   const file = join(OUT, `${p.slug}.mdx`);
