@@ -346,7 +346,11 @@ describe("KanbanRenderer read-only gating", () => {
     kanban_options: opts,
   });
 
-  function renderBoard(capabilities: { mutate: boolean }, readOnly = false) {
+  function renderBoard(
+    capabilities: { mutate: boolean },
+    readOnly = false,
+    buckets: Record<string, unknown> = {},
+  ) {
     const handlers = {
       describe: () => ({
         ok: {
@@ -374,7 +378,14 @@ describe("KanbanRenderer read-only gating", () => {
     const describe: DescribeResponse = {
       ...d,
       capabilities: { ...d.capabilities, ...capabilities },
-      view: { ...view, kanban_options: { ...opts, permissions: { read_only: readOnly } } },
+      view: {
+        ...view,
+        kanban_options: {
+          ...opts,
+          buckets: { ...opts.buckets, ...buckets },
+          permissions: { read_only: readOnly },
+        },
+      },
     };
     const props: RendererProps = {
       collection: "tickets",
@@ -394,7 +405,7 @@ describe("KanbanRenderer read-only gating", () => {
       resetKey: "",
       onCount: vi.fn(),
     };
-    render(
+    const rendered = render(
       <UdcI18nProvider>
         <UdcProvider client={client} renderers={RENDERERS}>
           <QueryClientProvider client={createUdcQueryClient()}>
@@ -411,7 +422,7 @@ describe("KanbanRenderer read-only gating", () => {
         </UdcProvider>
       </UdcI18nProvider>,
     );
-    return { props, mock };
+    return { props, mock, unmount: rendered.unmount };
   }
 
   function describeOf(): DescribeResponse {
@@ -454,6 +465,41 @@ describe("KanbanRenderer read-only gating", () => {
     expect(screen.queryByTestId(/^kanban-add/)).toBeNull();
     expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
     expect(screen.getByTestId("kanban-card")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  // TCK59FPQC5: `buckets.add_ticket_visibility` on the plain board.
+  it("add_ticket_visibility not set or always: the 0.14.0 rows, no hover marker", async () => {
+    for (const buckets of [{}, { add_ticket_visibility: "always" }]) {
+      const { unmount } = renderBoard({ mutate: true }, false, buckets);
+      await screen.findByText("c1");
+      expect(screen.getByTestId("kanban-column")).not.toHaveClass("udc-add-reveal-host");
+      const top = screen.getByTestId("kanban-add-top").parentElement as HTMLElement;
+      const bottom = screen.getByTestId("kanban-add-bottom").parentElement as HTMLElement;
+      expect(top.className).toBe("udc:px-2 udc:pb-1");
+      expect(bottom.className).toBe("udc:border-t udc:border-border/60 udc:px-2 udc:py-1.5");
+      expect(top).not.toHaveAttribute("data-add-visibility");
+      expect(bottom).not.toHaveAttribute("data-add-visibility");
+      unmount();
+    }
+  });
+
+  it("add_ticket_visibility: hover marks both rows and the column, the buttons stay focusable", async () => {
+    renderBoard({ mutate: true }, false, { add_ticket_visibility: "hover" });
+    await screen.findByText("c1");
+    expect(screen.getByTestId("kanban-column")).toHaveClass("udc-add-reveal-host");
+    for (const where of ["top", "bottom"]) {
+      const add = screen.getByTestId(`kanban-add-${where}`);
+      expect(add.parentElement).toHaveAttribute("data-add-visibility", "hover");
+      expect(add).not.toHaveAttribute("aria-hidden");
+      add.focus();
+      expect(add).toHaveFocus();
+    }
+  });
+
+  it("add_ticket_visibility: hover on a read-only board still draws no row", async () => {
+    renderBoard({ mutate: true }, true, { add_ticket_visibility: "hover" });
+    await screen.findByText("c1");
+    expect(screen.queryByTestId(/^kanban-add/)).toBeNull();
   });
 });
 

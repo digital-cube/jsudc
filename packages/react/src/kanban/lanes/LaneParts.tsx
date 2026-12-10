@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { KanbanOptions, Row, SchemaDoc } from "@jsudc/core";
+import { addTicketVisibility, type KanbanOptions, type Row, type SchemaDoc } from "@jsudc/core";
 import {
   ChevronRight,
   ChevronsDownUp,
@@ -263,6 +263,7 @@ export function LaneCell(props: LaneCellProps) {
   const shown = copies.slice(0, visible);
   const hidden = copies.length - shown.length;
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
+  const addVisibility = addTicketVisibility(opts.buckets, true);
   return (
     <div
       ref={setNodeRef}
@@ -282,6 +283,7 @@ export function LaneCell(props: LaneCellProps) {
         : {})}
       className={cn(
         "udc-kanban-cell",
+        showAdd && addVisibility === "hover" && "udc-add-reveal-host",
         "udc:relative udc:flex udc:min-w-0 udc:flex-col udc:gap-2 udc:border-x udc:border-border/80 udc:bg-muted/45 udc:p-2 udc:dark:bg-muted/30",
         // A hairline above each cell, inset from the bucket's sides: a divider, not a table rule.
         "udc:before:pointer-events-none udc:before:absolute udc:before:inset-x-3 udc:before:top-0 udc:before:h-px udc:before:bg-border udc:before:content-['']",
@@ -339,9 +341,12 @@ export function LaneCell(props: LaneCellProps) {
             <PendingCard key={p.key} title={p.title} />
           ))}
           {showAdd ? (
-            <div className="udc:mt-auto">
-              <QuickAdd where="bottom" onAdd={props.onQuickAdd} />
-            </div>
+            <QuickAdd
+              where="bottom"
+              className="udc:mt-auto"
+              visibility={addVisibility}
+              onAdd={props.onQuickAdd}
+            />
           ) : null}
         </>
       )}

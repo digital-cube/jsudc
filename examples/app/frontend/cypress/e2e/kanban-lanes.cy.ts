@@ -444,3 +444,268 @@ describe("kanban lanes", () => {
     });
   });
 });
+
+/*
+ * "+ Add ticket" in a lanes cell under `buckets.add_ticket_visibility` (TCK59FPQC5): not set, the
+ * lanes board draws a cell's row only while the pointer or the focus is in that cell. CSS
+ * `:hover` follows the browser's own pointer, which Cypress's synthetic events do not move, so
+ * these cases move it through the DevTools protocol (Chrome-family browsers: Electron, Chrome).
+ */
+
+type Cdp = (
+  cmd: string,
+  opts: { command: string; params: Record<string, unknown> },
+) => Promise<unknown>;
+const cdp = (command: string, params: Record<string, unknown>) =>
+  cy.wrap(
+    (Cypress as unknown as { automation: Cdp }).automation("remote:debugger:protocol", {
+      command,
+      params,
+    }),
+    { log: false },
+  );
+
+/**
+ * The real mouse to (`x`, `y`) of the app's viewport (the AUT frame, which the runner may
+ * offset and scale), optionally with the left button held (a real drag).
+ */
+function mouse(type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number) {
+  cy.window({ log: false }).then((win) => {
+    // The app's frame in the runner's page (`frameElement` is null from the spec's side).
+    const frame = (win.frameElement ??
+      window.top?.document.querySelector("iframe.aut-iframe")) as HTMLIFrameElement;
+    expect(frame, "the app's frame").to.exist;
+    const f = frame.getBoundingClientRect();
+    const scale = f.width / frame.clientWidth;
+    const held = type === "mousePressed" || (type === "mouseMoved" && dragging);
+    cdp("Input.dispatchMouseEvent", {
+      type,
+      x: f.left + x * scale,
+      y: f.top + y * scale,
+      button: type === "mouseMoved" && !dragging ? "none" : "left",
+      buttons: held ? 1 : 0,
+      clickCount: type === "mouseMoved" ? 0 : 1,
+      pointerType: "mouse",
+    });
+    if (type === "mousePressed") dragging = true;
+    if (type === "mouseReleased") dragging = false;
+  });
+}
+let dragging = false;
+
+/** The top of the board's visible area: the bottom of its sticky column heads. */
+const visibleTop = () =>
+  cy
+    .get('[data-testid="kanban-lanes-header"]', { log: false })
+    .then(($h) => ($h[0] as HTMLElement).getBoundingClientRect().bottom);
+
+/**
+ * The real mouse into `el`: its middle, or `dy` px below the top of its visible part (the
+ * sticky column heads cover what scrolled under them).
+ */
+const mouseTo = (el: Cypress.Chainable<JQuery<HTMLElement>>, dy?: number) =>
+  visibleTop().then((top) =>
+    el.then(($e) => {
+      const r = $e[0]?.getBoundingClientRect() as DOMRect;
+      const y = dy === undefined ? r.top + r.height / 2 : Math.max(r.top, top) + dy;
+      mouse("mouseMoved", r.left + r.width / 2, y);
+    }),
+  );
+/** Scroll `el` to the middle of the board's scroll box (instantly) and yield it again. */
+const onScreen = (el: () => Cypress.Chainable<JQuery<HTMLElement>>) => {
+  el().then(($e) => {
+    $e[0]?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  });
+  cy.wait(100);
+  return el();
+};
+/** The real mouse off the board, over the page's header. */
+const mouseAway = () => mouse("mouseMoved", 2, 2);
+
+const addRow = (bucketId: string, lane: string) =>
+  cell(bucketId, lane).find('[data-add-visibility="hover"]');
+/** The visible "+ Add ticket" rows (`opacity` not 0, a fade included), as `bucket|lane`. */
+const shownIn = ($r: JQuery<HTMLElement>) =>
+  [...$r]
+    .filter((r) => getComputedStyle(r).opacity !== "0")
+    .map((r) => {
+      const c = r.closest('[data-testid="kanban-cell"]') as HTMLElement;
+      return `${c.dataset.bucketId}|${c.dataset.lane}`;
+    });
+/** Exactly these cells' rows are visible (retried: a row may still be fading). */
+const expectShown = (want: string[]) =>
+  cy.get('[data-testid="kanban-cell"] [data-add-visibility]').should(($r) => {
+    expect(shownIn($r), "the cells whose + Add ticket shows").to.deep.eq(want);
+  });
+const rects = (sel: string) =>
+  cy.get(sel).then(($e) =>
+    [...$e].map((e) => {
+      const r = e.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height].map(Math.round).join(",");
+    }),
+  );
+
+describe("kanban lanes: + Add ticket on hover", () => {
+  beforeEach(() => {
+    cy.reseed();
+    // These cases are about a device that hovers; on `hover: none` every row is shown.
+    cy.window().then((win) => {
+      expect(win.matchMedia("(hover: hover)").matches, "the browser reports hover: hover").to.eq(
+        true,
+      );
+    });
+  });
+  afterEach(() => {
+    if (dragging) mouse("mouseReleased", 2, 2);
+  });
+
+  it("at rest no cell's row shows; the pointer over a cell shows that cell's row only, leaving hides it", () => {
+    seeded().then(({ buckets }) => {
+      const backlog = idOf(buckets, "Backlog");
+      const ready = idOf(buckets, "Ready");
+      openBoard();
+      mouseAway();
+      lanesBy("priority");
+      cy.get('[data-testid="kanban-cell"]').should("have.length", 25);
+      // Every cell has its row (in the document, its space kept), none shown.
+      cy.get('[data-testid="kanban-cell"] [data-add-visibility="hover"]').should("have.length", 25);
+      cy.get('[data-testid="kanban-cell"] [data-testid="kanban-add-bottom"]')
+        .should("have.length", 25)
+        .and("not.have.attr", "aria-hidden");
+      cy.get('[data-testid="kanban-cell"] [data-add-visibility="hover"]').each(($r) => {
+        cy.wrap($r).should("have.css", "opacity", "0").and("not.have.css", "display", "none");
+      });
+      expectShown([]);
+
+      // Over a card of a cell, not only over its row.
+      mouseTo(onScreen(() => cardsIn(backlog, "normal").first()));
+      addRow(backlog, "normal").should("have.css", "opacity", "1");
+      expectShown([`${backlog}|normal`]);
+      // Over the empty space of another cell (its top edge, above its cards and its row).
+      centre(ready, "high");
+      mouseTo(cell(ready, "high"), 4);
+      addRow(ready, "high").should("have.css", "opacity", "1");
+      addRow(backlog, "normal").should("have.css", "opacity", "0");
+      expectShown([`${ready}|high`]);
+      // Off the board: none.
+      mouseAway();
+      addRow(ready, "high").should("have.css", "opacity", "0");
+      expectShown([]);
+    });
+  });
+
+  it("showing a cell's row moves nothing: card and lane rects are the same before and during hover", () => {
+    seeded().then(({ buckets }) => {
+      const backlog = idOf(buckets, "Backlog");
+      openBoard();
+      mouseAway();
+      lanesBy("priority");
+      onScreen(() => cardsIn(backlog, "normal").first());
+      cy.wait(200);
+      rects('[data-testid="kanban-card"], [data-testid="kanban-lane"]').then((before) => {
+        mouseTo(cardsIn(backlog, "normal").first());
+        addRow(backlog, "normal").should("have.css", "opacity", "1");
+        rects('[data-testid="kanban-card"], [data-testid="kanban-lane"]').should("deep.eq", before);
+      });
+    });
+  });
+
+  it("Tab shows each cell's button while it has the focus; the open form keeps its text off hover", () => {
+    seeded().then(({ buckets }) => {
+      const backlog = idOf(buckets, "Backlog");
+      openBoard();
+      mouseAway();
+      lanesBy("priority");
+      // From the low lane's fold button, Tab through the lane: each cell's "+ Add ticket" is a
+      // tab stop, shown while focused, the other cells' rows staying hidden.
+      cy.get(
+        '[data-testid="kanban-lane"][data-lane="low"] [data-testid="kanban-lane-fold"]',
+      ).focus();
+      const seen: string[] = [];
+      const tabThrough = (left: number) => {
+        cy.press(Cypress.Keyboard.Keys.TAB);
+        cy.focused().then(($f) => {
+          const c = $f.closest('[data-testid="kanban-cell"]');
+          if (!c.length || c.attr("data-lane") !== "low") return;
+          if ($f.attr("data-testid") === "kanban-add-bottom") {
+            const at = `${c.attr("data-bucket-id")}|low`;
+            seen.push(at);
+            cy.wrap($f).parent().should("have.css", "opacity", "1");
+            // Only the focused cell's row (Chrome keeps the cell :focus-within, nothing else).
+            expectShown([at]);
+          }
+          if (left > 0) tabThrough(left - 1);
+        });
+      };
+      tabThrough(80);
+      cy.then(() => {
+        expect(seen, "an add row per low cell, in column order").to.deep.eq(
+          buckets.map((b) => `${b.__meta.id}|low`),
+        );
+      });
+
+      // The form: open in a cell, type, leave the cell with the pointer and the focus — it stays.
+      mouseTo(onScreen(() => cardsIn(backlog, "normal").first()));
+      cell(backlog, "normal").find('[data-testid="kanban-add-bottom"]').click();
+      cell(backlog, "normal")
+        .find('[data-testid="kanban-add-input-bottom"]')
+        .should("be.focused")
+        .type("Half typed");
+      cy.focused().blur();
+      mouseAway();
+      cell(backlog, "normal")
+        .find('[data-testid="kanban-add-input-bottom"]')
+        .should("have.value", "Half typed")
+        .parent()
+        .should("have.attr", "data-open", "");
+      addRow(backlog, "normal").should("have.css", "opacity", "1");
+    });
+  });
+
+  it("no row appears in the cells a dragged card crosses", () => {
+    seeded().then(({ buckets }) => {
+      const backlog = idOf(buckets, "Backlog");
+      const ready = idOf(buckets, "Ready");
+      openBoard();
+      mouseAway();
+      lanesBy("priority");
+      // A real drag: press on a card, move past dnd-kit's 5px, then over the cell to the right.
+      let pressY = 0;
+      onScreen(() => cardsIn(backlog, "normal").first()).then(($c) => {
+        const r = $c[0]?.getBoundingClientRect() as DOMRect;
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        pressY = y;
+        mouse("mouseMoved", x, y);
+        mouse("mousePressed", x, y);
+        mouse("mouseMoved", x + 10, y + 10);
+        mouse("mouseMoved", x + 20, y + 20);
+      });
+      cy.get('[data-testid="kanban-lanes"]').should("have.attr", "data-dragging", "card");
+      cell(ready, "normal").then(($t) => {
+        const t = $t[0]?.getBoundingClientRect() as DOMRect;
+        // The same height as the press, kept inside the cell.
+        const y = Math.min(Math.max(pressY, t.top + 12), t.bottom - 12);
+        mouse("mouseMoved", t.left + 20, y);
+        mouse("mouseMoved", t.left + t.width / 2, y);
+      });
+      cy.wait(200);
+      // The pointer is over Ready × normal (and the card is drawn there): no row anywhere.
+      cell(ready, "normal").should("have.attr", "data-drop-target");
+      expectShown([]);
+      // Escape cancels the drag; the marker goes and the hovered cell's row shows again.
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get('[data-testid="kanban-lanes"]').should("not.have.attr", "data-dragging");
+      cell(ready, "normal").then(($t) => {
+        const t = $t[0]?.getBoundingClientRect() as DOMRect;
+        mouse(
+          "mouseReleased",
+          t.left + t.width / 2,
+          Math.min(Math.max(pressY, t.top + 12), t.bottom - 12),
+        );
+      });
+      mouseTo(cell(ready, "normal"), 12);
+      addRow(ready, "normal").should("have.css", "opacity", "1");
+    });
+  });
+});

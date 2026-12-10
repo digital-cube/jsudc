@@ -82,6 +82,7 @@ const CARDS = [
 
 interface Setup {
   lanes?: Record<string, unknown>;
+  buckets?: Record<string, unknown>;
   kanban?: KanbanHostOptions;
   kanbanLanes?: KanbanLanesProp;
 }
@@ -128,6 +129,7 @@ function renderBoard(setup: Setup = {}) {
   const opts = KanbanOptionsSchema.parse({
     ...baseOpts,
     ...(setup.lanes ? { lanes: setup.lanes } : {}),
+    ...(setup.buckets ? { buckets: setup.buckets } : {}),
   });
   const describe: DescribeResponse = { ...d, view: { ...d.view, kanban_options: opts } };
   const propsFor = (kanbanLanes: KanbanLanesProp | undefined): RendererProps => ({
@@ -813,5 +815,122 @@ describe("KanbanRenderer: lanes at phone width (TCK672TUCJ)", () => {
     renderBoard({ lanes: { field: "priority" } });
     await screen.findByText("c2");
     expect(laneKeys()).toEqual(["critical"]);
+  });
+});
+
+/** The container of a cell's "+ Add ticket" row (the button's or the open form's parent). */
+const addRowIn = (scope: HTMLElement) =>
+  (
+    within(scope).queryByTestId("kanban-add-bottom") ??
+    within(scope).getByTestId("kanban-add-input-bottom")
+  ).parentElement as HTMLElement;
+
+describe("KanbanRenderer: add_ticket_visibility (TCK59FPQC5)", () => {
+  it("not set: a lanes cell's row is hover-only, in the document, focusable and not hidden", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    for (const c of screen.getAllByTestId("kanban-cell")) {
+      expect(c).toHaveClass("udc-add-reveal-host");
+      const add = within(c).getByTestId("kanban-add-bottom");
+      expect(add.parentElement).toHaveAttribute("data-add-visibility", "hover");
+      expect(add.parentElement).toHaveClass("udc-add-reveal");
+      expect(add).not.toHaveAttribute("aria-hidden");
+      expect(add.closest("[aria-hidden]")).toBeNull();
+      expect(add.style.display).not.toBe("none");
+      expect(add.style.visibility).not.toBe("hidden");
+    }
+    const add = within(cell("b1", "medium")).getByTestId("kanban-add-bottom");
+    act(() => add.focus());
+    expect(add).toHaveFocus();
+  });
+
+  it("not set: the plain board keeps its rows always (no marker, no host class)", async () => {
+    renderBoard();
+    const columns = await screen.findAllByTestId("kanban-column");
+    for (const col of columns) {
+      expect(col).not.toHaveClass("udc-add-reveal-host");
+      for (const where of ["top", "bottom"]) {
+        const row = within(col).getByTestId(`kanban-add-${where}`).parentElement as HTMLElement;
+        expect(row).not.toHaveAttribute("data-add-visibility");
+        expect(row).not.toHaveClass("udc-add-reveal");
+      }
+    }
+  });
+
+  it("always, set: the lanes cells draw their rows always", async () => {
+    renderBoard({ lanes: { field: "priority" }, buckets: { add_ticket_visibility: "always" } });
+    await screen.findByText("c1");
+    for (const c of screen.getAllByTestId("kanban-cell")) {
+      expect(c).not.toHaveClass("udc-add-reveal-host");
+      expect(addRowIn(c)).not.toHaveAttribute("data-add-visibility");
+    }
+  });
+
+  it("hover, set: the plain board's top and bottom rows follow their column", async () => {
+    renderBoard({ buckets: { add_ticket_visibility: "hover" } });
+    const columns = await screen.findAllByTestId("kanban-column");
+    for (const col of columns) {
+      expect(col).toHaveClass("udc-add-reveal-host");
+      for (const where of ["top", "bottom"]) {
+        const add = within(col).getByTestId(`kanban-add-${where}`);
+        expect(add.parentElement).toHaveAttribute("data-add-visibility", "hover");
+        expect(add).not.toHaveAttribute("aria-hidden");
+      }
+    }
+  });
+
+  it("hover, set: the lanes board too", async () => {
+    renderBoard({ lanes: { field: "priority" }, buckets: { add_ticket_visibility: "hover" } });
+    await screen.findByText("c1");
+    expect(addRowIn(cell("b2", "low"))).toHaveAttribute("data-add-visibility", "hover");
+  });
+
+  it("show_add_ticket_button: false still draws no row under hover", async () => {
+    renderBoard({ lanes: { field: "priority" }, buckets: { show_add_ticket_button: false } });
+    await screen.findByText("c1");
+    expect(screen.queryByTestId("kanban-add-bottom")).toBeNull();
+    expect(screen.getAllByTestId("kanban-cell")[0]).not.toHaveClass("udc-add-reveal-host");
+  });
+
+  it("the open form is unaffected, and stays marked open while it holds text", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    fireEvent.click(within(cell("b1", "medium")).getByTestId("kanban-add-bottom"));
+    const input = within(cell("b1", "medium")).getByTestId("kanban-add-input-bottom");
+    expect(input).toHaveFocus();
+    expect(input.parentElement).toHaveAttribute("data-open");
+    expect(input.parentElement).toHaveAttribute("data-add-visibility", "hover");
+    fireEvent.change(input, { target: { value: "Half typed" } });
+    fireEvent.blur(input);
+    expect(within(cell("b1", "medium")).getByTestId("kanban-add-input-bottom")).toHaveValue(
+      "Half typed",
+    );
+    expect(addRowIn(cell("b1", "medium"))).toHaveAttribute("data-open");
+  });
+
+  it("marks the lanes board's root while a card is dragged", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const root = screen.getByTestId("kanban-lanes");
+    expect(root).not.toHaveAttribute("data-dragging");
+    const a = await start("c1@high", "b1", "high");
+    expect(screen.getByTestId("kanban-lanes")).toHaveAttribute("data-dragging", "card");
+    await act(async () => dnd.props?.onDragCancel?.({ active: a } as never));
+    expect(screen.getByTestId("kanban-lanes")).not.toHaveAttribute("data-dragging");
+  });
+
+  it("marks the plain board's root while a card is dragged", async () => {
+    renderBoard({ buckets: { add_ticket_visibility: "hover" } });
+    await screen.findByText("c1");
+    expect(screen.getByTestId("kanban")).not.toHaveAttribute("data-dragging");
+    const a = {
+      id: "c1",
+      data: { current: { type: "card" } },
+      rect: { current: { initial: null, translated: null } },
+    };
+    await act(async () => dnd.props?.onDragStart?.({ active: a } as never));
+    expect(screen.getByTestId("kanban")).toHaveAttribute("data-dragging", "card");
+    await act(async () => dnd.props?.onDragCancel?.({ active: a } as never));
+    expect(screen.getByTestId("kanban")).not.toHaveAttribute("data-dragging");
   });
 });

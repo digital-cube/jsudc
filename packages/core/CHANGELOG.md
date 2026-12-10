@@ -7,6 +7,20 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host gains, and what stays
+
+- **`kanban_options.buckets.add_ticket_visibility`** (`"always"` | `"hover"`, optional, no
+  default) decides when a column's or a lanes cell's "+ Add ticket" row is visible. A `view.yaml`
+  without it parses as on 0.14.0 (the key stays absent); `@jsudc/react` then draws the lanes
+  board's rows on hover only (see its CHANGELOG) and the plain board's as before. Nothing to
+  migrate.
+
+### Added
+
+- `kanban_options.buckets.add_ticket_visibility` (TCK59FPQC5) and `addTicketVisibility(buckets,
+  lanes)`, the effective value: the key when set, else `"hover"` for a lanes board and `"always"`
+  for the plain one. No schema default, so "not set" stays distinguishable from a choice.
+
 ## [0.14.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays

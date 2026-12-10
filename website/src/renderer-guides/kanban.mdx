@@ -39,6 +39,18 @@ kanban_options:
   `UdcStorage`); **M** on a focused card opens *Move to…* (column, lane, top
   or bottom); below 640px of the board's width one lane is shown at a time,
   under a lane picker.
+- **"+ Add ticket" on hover** (0.15.0). A cell's "+ Add ticket" row shows
+  only while the pointer is over that cell or the keyboard focus is in it;
+  it keeps its space (an opacity fade, so nothing moves), stays in the tab
+  order, and is always shown on touch devices and while its form holds text.
+  `buckets.add_ticket_visibility` decides it: not set, `hover` on the lanes
+  board and `always` on the plain one; set, that value on both.
+
+  ```yaml
+  kanban_options:
+    buckets:
+      add_ticket_visibility: always # every row on screen, as in 0.14.0
+  ```
 - **Not there:** editing lanes on the board, lanes inside lanes, WIP limits.
   React Native ignores `lanes` and draws the plain board.
 
