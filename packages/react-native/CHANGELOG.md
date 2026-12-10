@@ -7,6 +7,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing in the code: `kanban_options.buckets.add_ticket_visibility` (TCK59FPQC5, the web's
+  "+ Add ticket" on hover) parses and is ignored here. A phone has no hover and no lanes, so the
+  column's "+ Add ticket" stays always visible, as before.
+
 ## [0.14.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays

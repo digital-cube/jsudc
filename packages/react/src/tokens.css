@@ -389,9 +389,31 @@
       opacity: 1;
     }
   }
+  /*
+   * The kanban's "+ Add ticket" row under `buckets.add_ticket_visibility: hover` (TCK59FPQC5;
+   * the lanes board's default): where the device hovers, drawn while the pointer is over its
+   * column or cell, while anything there has the focus, and while its form is open; always on
+   * touch. Opacity only: the row keeps its space and its tab stop. While a card (or a column)
+   * is dragged (`data-dragging` on the board's root) no row shows under the pointer.
+   */
+  @media (hover: hover) {
+    .udc-add-reveal {
+      opacity: 0;
+      transition: opacity 100ms;
+    }
+    .udc-add-reveal-host:hover .udc-add-reveal,
+    .udc-add-reveal-host:focus-within .udc-add-reveal,
+    .udc-add-reveal[data-open] {
+      opacity: 1;
+    }
+    :is(.udc-kanban, .udc-kanban-lanes)[data-dragging] .udc-add-reveal:not([data-open]) {
+      opacity: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .udc-lanes-reveal,
-    .udc-lanes-chevron {
+    .udc-lanes-chevron,
+    .udc-add-reveal {
       transition: none;
     }
   }

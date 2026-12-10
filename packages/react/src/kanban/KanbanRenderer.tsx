@@ -607,6 +607,7 @@ function Board({
         className="udc-kanban udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
         data-testid="kanban"
         data-board-id={boardId ?? undefined}
+        data-dragging={active?.type}
       >
         <AllRowsStatus result={cardsQ} />
         {laneChoices.length > 0 ? (

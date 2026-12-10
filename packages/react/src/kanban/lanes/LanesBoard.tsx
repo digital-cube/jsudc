@@ -578,6 +578,7 @@ export function LanesBoard(props: LanesBoardProps) {
         data-board-id={props.boardId}
         data-lane-field={field}
         data-layout="phone"
+        data-dragging={active?.type}
         className="udc-kanban-lanes udc:flex udc:w-full udc:min-w-0 udc:flex-col"
       >
         {phoneLane ? (
@@ -629,6 +630,7 @@ export function LanesBoard(props: LanesBoardProps) {
       data-testid="kanban-lanes"
       data-board-id={props.boardId}
       data-lane-field={field}
+      data-dragging={active?.type}
       role="grid"
       aria-rowcount={lanes.length + 1}
       aria-colcount={buckets.length + 1 + (addSlot ? 1 : 0)}

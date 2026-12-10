@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   ACTIONS,
+  addTicketVisibility,
   FieldDefSchema,
   isRendererName,
   KanbanOptionsSchema,
@@ -58,6 +59,27 @@ describe("KanbanOptions", () => {
   ])("requires %s", (key) => {
     const { [key as keyof typeof minimal]: _, ...rest } = minimal;
     expect(KanbanOptionsSchema.safeParse(rest).success).toBe(false);
+  });
+
+  it("leaves add_ticket_visibility unset by default and takes always | hover", () => {
+    expect(KanbanOptionsSchema.parse(minimal).buckets).not.toHaveProperty("add_ticket_visibility");
+    for (const v of ["always", "hover"] as const) {
+      expect(
+        KanbanOptionsSchema.parse({ ...minimal, buckets: { add_ticket_visibility: v } }).buckets
+          .add_ticket_visibility,
+      ).toBe(v);
+    }
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, buckets: { add_ticket_visibility: "never" } })
+        .success,
+    ).toBe(false);
+  });
+
+  it("resolves the effective add_ticket_visibility per board kind", () => {
+    expect(addTicketVisibility({}, false)).toBe("always");
+    expect(addTicketVisibility({}, true)).toBe("hover");
+    expect(addTicketVisibility({ add_ticket_visibility: "hover" }, false)).toBe("hover");
+    expect(addTicketVisibility({ add_ticket_visibility: "always" }, true)).toBe("always");
   });
 
   it("takes buckets_editable: false, the other board switches defaulting", () => {

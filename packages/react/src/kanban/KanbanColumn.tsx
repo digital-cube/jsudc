@@ -1,6 +1,12 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { KanbanOptions, Row, SchemaDoc } from "@jsudc/core";
+import {
+  type AddTicketVisibility,
+  addTicketVisibility,
+  type KanbanOptions,
+  type Row,
+  type SchemaDoc,
+} from "@jsudc/core";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
@@ -54,34 +60,57 @@ function useTextEntry(commit: (text: string) => void, close: () => void) {
   };
 }
 
-export function QuickAdd({ where, onAdd }: { where: AddWhere; onAdd: (title: string) => void }) {
+/**
+ * The "+ Add ticket" row and its inline form, in their container (`className`). Under
+ * `visibility: "hover"` the container is marked (`data-add-visibility="hover"`,
+ * `udc-add-reveal`) and is drawn only while the pointer or the focus is in its column or cell
+ * (`udc-add-reveal-host`), always on touch; it keeps its space (opacity only) and stays in the
+ * tab order. Under `always` the DOM is the 0.14.0 one.
+ */
+export function QuickAdd({
+  where,
+  onAdd,
+  className,
+  visibility = "always",
+}: {
+  where: AddWhere;
+  onAdd: (title: string) => void;
+  className?: string | undefined;
+  visibility?: AddTicketVisibility | undefined;
+}) {
   const { Input } = useUiKit();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const onKeyDown = useTextEntry(onAdd, () => setOpen(false));
-  if (!open) {
-    return (
-      <button
-        type="button"
-        data-testid={`kanban-add-${where}`}
-        onClick={() => setOpen(true)}
-        className="udc:flex udc:h-8 udc:w-full udc:items-center udc:gap-1.5 udc:rounded-md udc:px-2 udc:text-xs udc:font-medium udc:text-muted-foreground udc:outline-none udc:hover:bg-hover udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring"
-      >
-        <Plus className="udc:size-3.5" />
-        {t("APP", "KANBAN_ADD_TICKET")}
-      </button>
-    );
-  }
+  const hover = visibility === "hover";
   return (
-    <Input
-      autoFocus
-      data-testid={`kanban-add-input-${where}`}
-      placeholder={t("APP", "KANBAN_ADD_PLACEHOLDER")}
-      onKeyDown={onKeyDown}
-      onBlur={(e) => {
-        if (!e.currentTarget.value.trim()) setOpen(false);
-      }}
-    />
+    <div
+      className={cn(className, hover && "udc-add-reveal")}
+      data-add-visibility={hover ? "hover" : undefined}
+      data-open={hover && open ? "" : undefined}
+    >
+      {open ? (
+        <Input
+          autoFocus
+          data-testid={`kanban-add-input-${where}`}
+          placeholder={t("APP", "KANBAN_ADD_PLACEHOLDER")}
+          onKeyDown={onKeyDown}
+          onBlur={(e) => {
+            if (!e.currentTarget.value.trim()) setOpen(false);
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          data-testid={`kanban-add-${where}`}
+          onClick={() => setOpen(true)}
+          className="udc:flex udc:h-8 udc:w-full udc:items-center udc:gap-1.5 udc:rounded-md udc:px-2 udc:text-xs udc:font-medium udc:text-muted-foreground udc:outline-none udc:hover:bg-hover udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring"
+        >
+          <Plus className="udc:size-3.5" />
+          {t("APP", "KANBAN_ADD_TICKET")}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -110,6 +139,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const top = props.pending.filter((p) => p.where === "top");
   const bottom = props.pending.filter((p) => p.where === "bottom");
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
+  const addVisibility = addTicketVisibility(opts.buckets, false);
 
   return (
     <section
@@ -127,6 +157,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
       }}
       className={cn(
         "udc-kanban-column",
+        showAdd && addVisibility === "hover" && "udc-add-reveal-host",
         "udc:flex udc:max-h-full udc:shrink-0 udc:flex-col udc:rounded-xl udc:border udc:border-border/80 udc:bg-muted/45 udc:dark:bg-muted/30",
         isDragging && "udc:opacity-50",
         props.dropRefused && "udc:opacity-45 udc:saturate-50",
@@ -152,9 +183,12 @@ export function KanbanColumn(props: KanbanColumnProps) {
       </header>
 
       {showAdd ? (
-        <div className="udc:px-2 udc:pb-1">
-          <QuickAdd where="top" onAdd={(title) => props.onQuickAdd("top", title)} />
-        </div>
+        <QuickAdd
+          where="top"
+          className="udc:px-2 udc:pb-1"
+          visibility={addVisibility}
+          onAdd={(title) => props.onQuickAdd("top", title)}
+        />
       ) : null}
 
       <SortableContext
@@ -207,9 +241,12 @@ export function KanbanColumn(props: KanbanColumnProps) {
       </SortableContext>
 
       {showAdd ? (
-        <div className="udc:border-t udc:border-border/60 udc:px-2 udc:py-1.5">
-          <QuickAdd where="bottom" onAdd={(title) => props.onQuickAdd("bottom", title)} />
-        </div>
+        <QuickAdd
+          where="bottom"
+          className="udc:border-t udc:border-border/60 udc:px-2 udc:py-1.5"
+          visibility={addVisibility}
+          onAdd={(title) => props.onQuickAdd("bottom", title)}
+        />
       ) : null}
     </section>
   );

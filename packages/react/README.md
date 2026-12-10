@@ -425,9 +425,39 @@ column's head counts its cards once, with the plain column's name, colour and
 menu. The column heads stay on top while the board scrolls down, the lane heads
 at the left while it scrolls sideways; the board is the scroll container, the
 page does not scroll sideways. A card in priority lanes leaves out its priority
-dot (the lane says it). Each cell has a "+ Add" at its foot (with
+dot (the lane says it). Each cell has a "+ Add ticket" at its foot (with
 `buckets.show_add_ticket_button`), whose insert carries the board, the bucket,
 the lane's value and an order after the bucket's last.
+
+**"+ Add ticket" on hover** (0.15.0). A cell's row is drawn only while the
+pointer is anywhere over that cell (its cards and its empty space too) or
+while anything in it has the keyboard focus, so a board of many cells does not
+read as a grid of identical lines. `kanban_options.buckets.add_ticket_visibility`
+decides it: not set, `hover` on the lanes board and `always` on the plain one;
+set, that value on both. Under `hover`:
+
+- the row keeps its space (opacity only, a 100 ms fade, none under
+  `prefers-reduced-motion: reduce`), so cards and lanes do not move;
+- the button stays in the tab order and in the accessibility tree (no
+  `aria-hidden`, `display: none` or `visibility: hidden`); Tab shows it;
+- on a device without hover (`@media (hover: none)`: phones, tablets) every
+  row is always shown;
+- an open "new card" form stays shown while it holds text, the pointer
+  elsewhere;
+- while a card (or a column) is dragged the board's root carries
+  `data-dragging="card"` (`"bucket"`), and no row shows in the cells the
+  pointer crosses.
+
+The row's container carries `data-add-visibility="hover"` (and `data-open`
+while its form is open), the cell or column the `udc-add-reveal-host` class:
+a test can assert the mode without computing styles. With `always` the plain
+board's DOM is the 0.14.0 one.
+
+```yaml
+kanban_options:
+  buckets:
+    add_ticket_visibility: always # every cell's row on screen, as in 0.14.0
+```
 
 **The host's side** is data, in a prop of its own — `kanbanLanes`
 (`KanbanLanesProp`):
@@ -2170,6 +2200,7 @@ change with them, for plain-CSS overrides:
 | `udc-card`           | one card of the card grid                         |
 | `udc-kanban`         | the kanban board                                  |
 | `udc-kanban-column`  | a kanban column                                   |
+| `udc-kanban-cell`    | a cell of the lanes board (bucket × lane)         |
 | `udc-kanban-card`    | a kanban card                                     |
 | `udc-calendar`       | the calendar                                      |
 | `udc-calendar-event` | an event (time grid block, month chip)            |

@@ -487,13 +487,14 @@ options:
   version_column: version
 ```
 
-### Kanban options: `board` and `lanes`
+### Kanban options: `board`, `buckets.add_ticket_visibility` and `lanes`
 
-`KanbanOptionsSchema` parses a view's `kanban_options`. Two of its blocks are
-switches a host flips in YAML (`@jsudc/react`'s README has the board itself):
+`KanbanOptionsSchema` parses a view's `kanban_options`. These are switches a
+host flips in YAML (`@jsudc/react`'s README has the board itself):
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
+| `buckets.add_ticket_visibility` (0.15.0) | `"always"` \| `"hover"` | not set | When a column's (a lanes cell's) "+ Add ticket" row shows: `always`, or `hover` — only while the pointer or the keyboard focus is in that column (cell), always on touch. Not set: `always` on the plain board, `hover` on the lanes board. It never adds a row `show_add_ticket_button: false` or read-only takes away. |
 | `board.extendable_with_buckets` | boolean | `true` | The "+ Add bucket" slot after the last column. |
 | `board.buckets_sortable` | boolean | `true` | Columns reorder by dragging their heads. |
 | `board.buckets_editable` (0.14.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
@@ -502,6 +503,10 @@ switches a host flips in YAML (`@jsudc/react`'s README has the board itself):
 | `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
 | `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |
 | `lanes.hide_empty` | boolean | `false` | A lane with no card is not drawn. |
+
+`add_ticket_visibility` has no schema default on purpose, so a renderer can
+tell "not set" from a choice: `addTicketVisibility(opts.buckets, lanes)`
+answers the effective value for a plain (`false`) or a lanes (`true`) board.
 
 A lane field is an `enum`, a `lookup`, a `relation`, a `lookup_array` or a
 `string_array` (`LANE_FIELD_TYPES`; `laneFieldType(def)` answers for one
@@ -513,6 +518,8 @@ only; React Native parses the block and ignores it.
 kanban_options:
   board:
     buckets_editable: false
+  buckets:
+    add_ticket_visibility: always # keep every cell's "+ Add ticket" on screen
   lanes:
     fields: [priority, assignees] # no `field`: the board opens plain
 ```

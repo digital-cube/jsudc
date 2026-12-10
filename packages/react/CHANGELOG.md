@@ -7,6 +7,34 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host gains, and what stays
+
+- **The lanes board changes its look with no option set** (TCK59FPQC5): a cell's "+ Add ticket"
+  row is drawn only while the pointer is over that cell or the keyboard focus is in it, on a
+  device that hovers (on touch every row is still shown). The rows are still in the DOM, in the
+  tab order and in the accessibility tree; they only fade (opacity), so nothing moves. A host
+  Cypress test that clicks a cell's `kanban-add-bottom` with a real pointer is unaffected; one
+  that asserts it `be.visible` by opacity, or a screenshot test, sees the change. To keep 0.14.0's
+  look: `kanban_options.buckets.add_ticket_visibility: always`.
+- **The plain kanban is unchanged**: same DOM, classes and test ids as 0.14.0 (one attribute more
+  only while something is dragged: `data-dragging` on the board's root), unless the view sets
+  `add_ticket_visibility: hover`, which gives each column's top and bottom rows the same rule per
+  column.
+
+### Added
+
+- `kanban_options.buckets.add_ticket_visibility: always | hover` (TCK59FPQC5). Not set: `hover`
+  on the lanes board, `always` on the plain one; set: that value on both. Under `hover` the row
+  (its container: `data-add-visibility="hover"`, `data-open` while the inline form is open) shows
+  while the pointer or the focus is in its cell or column (`:hover` / `:focus-within` on
+  `udc-add-reveal-host`), and stays while its form is open; a 100 ms opacity fade, none under
+  `prefers-reduced-motion: reduce`; always visible under `@media (hover: none)`. The rule is in
+  both `styles.css` and `styles.scoped.css`. `show_add_ticket_button: false` and read-only still
+  draw no row at all.
+- While a card or a column is dragged the board's root carries `data-dragging="card"` /
+  `"bucket"` (`kanban` on the plain board, `kanban-lanes` on the lanes board); no "+ Add ticket"
+  row shows under the pointer during a drag.
+
 ## [0.14.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays

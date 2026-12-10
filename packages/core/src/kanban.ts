@@ -31,6 +31,14 @@ export const KanbanBucketsSchema = z.looseObject({
   max_visible_tickets: z.number().int().min(1).default(50),
   show_count: z.boolean().default(true),
   show_add_ticket_button: z.boolean().default(true),
+  /**
+   * When a column's (a lanes cell's) "+ Add ticket" row is visible: `always`, or `hover` — only
+   * while the pointer or the keyboard focus is in that column (cell); always on touch. No
+   * default on purpose: not set is `always` on the plain kanban and `hover` in lanes mode
+   * (`addTicketVisibility`). It decides when an existing row shows, never whether there is one
+   * (`show_add_ticket_button`, read-only).
+   */
+  add_ticket_visibility: z.enum(["always", "hover"]).optional(),
   min_width_px: z.number().int().min(160).default(280),
 });
 
@@ -46,6 +54,19 @@ export const KanbanBoardSchema = z.looseObject({
    */
   buckets_editable: z.boolean().default(true),
 });
+
+export type AddTicketVisibility = "always" | "hover";
+
+/**
+ * The effective `buckets.add_ticket_visibility`: the value when set, else `hover` on the lanes
+ * board and `always` on the plain one.
+ */
+export function addTicketVisibility(
+  buckets: { add_ticket_visibility?: AddTicketVisibility | undefined },
+  lanes: boolean,
+): AddTicketVisibility {
+  return buckets.add_ticket_visibility ?? (lanes ? "hover" : "always");
+}
 
 /**
  * Lanes (swimlanes): the board's buckets across, one lane per value of a card field down, each
