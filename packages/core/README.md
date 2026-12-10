@@ -496,8 +496,8 @@ switches a host flips in YAML (`@jsudc/react`'s README has the board itself):
 | --- | --- | --- | --- |
 | `board.extendable_with_buckets` | boolean | `true` | The "+ Add bucket" slot after the last column. |
 | `board.buckets_sortable` | boolean | `true` | Columns reorder by dragging their heads. |
-| `board.buckets_editable` (0.15.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
-| `lanes` (0.15.0) | object | absent | Lanes (swimlanes): the buckets across, one lane per value of a card field down. Absent: the plain kanban, unchanged. |
+| `board.buckets_editable` (0.14.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
+| `lanes` (0.14.0) | object | absent | Lanes (swimlanes): the buckets across, one lane per value of a card field down. Absent: the plain kanban, unchanged. |
 | `lanes.field` | field | absent | The lane field the board opens with; absent: no lanes until a person picks one. |
 | `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
 | `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |

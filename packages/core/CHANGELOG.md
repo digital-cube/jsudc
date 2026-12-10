@@ -7,7 +7,7 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
-Planned as 0.15.0.
+## [0.14.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays
 
@@ -390,7 +390,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0

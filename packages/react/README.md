@@ -494,7 +494,7 @@ an enum's lanes change with the schema, a lookup's with its rows, the host's
 with its list). Lanes are one level deep (no lanes inside lanes), and there
 are no WIP limits, per cell or per column. A board with no lane field (no
 `lanes.field`, "None" in the select, or `kanbanLanes.field: null`) is exactly
-the plain kanban: the same DOM, test ids, requests and writes as before 0.15.0.
+the plain kanban: the same DOM, test ids, requests and writes as before 0.14.0.
 
 **In the example app** the tickets board has `lanes.fields: [priority,
 assignees]` and no `field`: it opens plain, and the "Lanes:" select switches to

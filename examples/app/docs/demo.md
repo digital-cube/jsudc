@@ -99,7 +99,7 @@ view's default; **Table** and **Cards** show the same rows.
    which renumbers that column to 100, 200, …. Then the move is tried once
    more. To see it, set two orders with `mutate` and drop between them. The
    Cypress spec `kanban.cy.ts` does exactly that.
-9. **Lanes** (0.15.0). The select *Lanes:* above the board says *None*: the
+9. **Lanes** (0.14.0). The select *Lanes:* above the board says *None*: the
    board opens plain. Pick *Priority*: the same five columns, now crossed by
    one lane per priority (low, normal, high, urgent) and a *No value* lane
    last; each card sits in its column × priority cell, the column heads keep

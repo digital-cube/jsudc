@@ -7,13 +7,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
-Planned as 0.15.0.
+## [0.14.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays
 
 - **The kanban board gets a host channel and a lanes mode, both opt-in.** A host on 0.13.0 that
   changes nothing gets the same board: the same DOM, test ids, requests and writes (the plain
   kanban's tests run unmodified, ours and the example's `kanban.cy.ts`).
+- **One change every host gets, in a narrow window only** (TCKPFXRCM6): when the data view's pane
+  is narrower than its header, the header's tab group scrolls inside itself and the toolbar's
+  right-hand group wraps onto a second line, so a 360px page no longer scrolls sideways. At
+  desktop widths nothing moves. A host test that measures the toolbar on a phone-sized viewport
+  may see it one line taller (see Fixed, below).
 - **`<UdcDataView kanban={{ beforeMove, canDrop, onCardOpen }}>`** lets the host confirm, rewrite,
   refuse or take over a card move, refuse a column (or a cell) per card, and open its own card
   page — the calendar's `calendar` prop, for the board.
@@ -1447,7 +1452,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0

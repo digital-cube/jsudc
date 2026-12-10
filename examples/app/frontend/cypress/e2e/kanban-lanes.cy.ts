@@ -1,7 +1,7 @@
 import type { Row } from "@jsudc/core";
 
 /*
- * The tickets board's lanes mode (0.15.0), seeded: the first board ("Product roadmap") has
+ * The tickets board's lanes mode (0.14.0), seeded: the first board ("Product roadmap") has
  * 5 buckets and 20 tickets in every priority, some with two assignees, some with none.
  * `kanban_options.lanes.fields: [priority, assignees]` with no `field`: the board opens as
  * the plain kanban (kanban.cy.ts) and the "Lanes:" select switches. The example's host

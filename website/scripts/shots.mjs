@@ -46,7 +46,7 @@ const SHOTS = [
   { name: "cards", path: "/udc/repos?tab=cards" },
   { name: "kanban", path: "/udc/tickets?tab=kanban" },
   {
-    // The kanban page's lanes section (0.15.0): the same board, "Lanes: Priority".
+    // The kanban page's lanes section (0.14.0): the same board, "Lanes: Priority".
     name: "kanban-lanes",
     path: "/udc/tickets?tab=kanban",
     prepare: async (page) => {

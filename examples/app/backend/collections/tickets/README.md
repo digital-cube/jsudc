@@ -9,7 +9,7 @@ is [docs/demo.md](../../../docs/demo.md#the-kanban-tickets).
   link), `assignees` a `lookup_array` into `org` (one chip per person).
 - **Order.** Each column keeps one sparse order (`order`: 100, 200, …); a drop
   between two neighbours one apart reindexes the column first.
-- **Lanes** (0.15.0). `kanban_options.lanes.fields: [priority, assignees]` with
+- **Lanes** (0.14.0). `kanban_options.lanes.fields: [priority, assignees]` with
   no `field`: the board opens as the plain kanban and the *Lanes:* select
   above it switches to one lane per priority (the enum's order, a *No value*
   lane last) or per assignee (a ticket with two assignees is drawn in both

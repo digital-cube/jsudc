@@ -4,7 +4,7 @@ import { Button, Dialog, DialogBody, DialogContent, DialogFooter } from "@jsudc/
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 /**
- * The example of the kanban's host channel (`<UdcDataView kanban={…}>`, 0.15.0): a
+ * The example of the kanban's host channel (`<UdcDataView kanban={…}>`, 0.14.0): a
  * `beforeMove` that asks for a confirmation when a ticket enters the last column of its
  * board (Done), and lets every other move through unchanged. The same on the plain board
  * and on the lanes board; there, `move.fromLane` / `move.toLane` say which lanes it crossed.

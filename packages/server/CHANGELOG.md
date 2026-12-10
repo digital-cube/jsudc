@@ -7,7 +7,9 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
-Planned as 0.15.0. No change in `@jsudc/server`; released with core, react and react-native. A
+## [0.14.0] - 2026-12-10
+
+No change in `@jsudc/server`; released with core, react and react-native. A
 lanes drop is the ordinary `update` (order, bucket field, lane field) with `expected_version`,
 which the server has always accepted: nothing to change on a host's server for lanes.
 
@@ -674,7 +676,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/server-v0.9.0...v0.10.0

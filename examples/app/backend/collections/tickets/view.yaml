@@ -39,7 +39,7 @@ kanban_options:
   board:
     extendable_with_buckets: true
     buckets_sortable: true
-  # Lanes (0.15.0): the "Lanes:" select above the board offers these fields
+  # Lanes (0.14.0): the "Lanes:" select above the board offers these fields
   # and None. No `field`, so the board opens as the plain kanban; Priority
   # draws a lane per enum value, Assignee one per person (a ticket with two
   # assignees in both lanes), each with a "no value" lane last.
