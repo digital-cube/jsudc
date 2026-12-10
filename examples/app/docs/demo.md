@@ -99,6 +99,25 @@ view's default; **Table** and **Cards** show the same rows.
    which renumbers that column to 100, 200, …. Then the move is tried once
    more. To see it, set two orders with `mutate` and drop between them. The
    Cypress spec `kanban.cy.ts` does exactly that.
+9. **Lanes** (0.14.0). The select *Lanes:* above the board says *None*: the
+   board opens plain. Pick *Priority*: the same five columns, now crossed by
+   one lane per priority (low, normal, high, urgent) and a *No value* lane
+   last; each card sits in its column × priority cell, the column heads keep
+   their counts and each lane head counts its cards. Drag a card from
+   *Backlog / normal* to *Ready / high*: one `mutate update {bucket_id,
+   priority, order}`. Pick *Assignees*: one lane per person, and a ticket
+   with two assignees shows in both; dragging it out of one lane replaces
+   only that assignee. The chevron on a lane head, or on a column head,
+   folds it, and a reload keeps the folds. With a card focused, **M** opens
+   *Move to…* (column, lane, top or bottom). In a window narrower than
+   640px one lane is shown at a time, under a lane picker. Switching lanes
+   lists nothing again and keeps the board's scroll. `kanban-lanes.cy.ts`
+   walks all of it.
+10. **The host's say.** Drag any card into *Done*: the example's
+   `beforeMove` (`frontend/src/ticketsKanban.tsx`, the data view's `kanban`
+   prop) asks *Move to Done?* first. *Cancel* puts the card back and sends
+   nothing; *Move* sends the one update. Every other move goes through
+   unchanged.
 
 Everything the board does comes from `kanban_options` in
 `backend/collections/tickets/view.yaml`, typed by `KanbanOptionsSchema` in

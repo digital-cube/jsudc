@@ -29,3 +29,8 @@ its tables: `task_boards`, `task_columns` and `tasks`.
 - **Hidden columns.** `notes` is the card's body on the board and
   `hidden: true` in the table (still in every row, still searched);
   `position` is hidden too.
+- **Lanes.** This board has none; the tickets board shows them (0.14.0,
+  `../tickets/README.md`). They are view configuration only, so adding
+  `lanes: { fields: [priority] }` under `kanban_options` here would give the
+  SQLite board the same "Lanes:" select: a drop between lanes is the same
+  one `mutate` of `column_id`, `position` and, now, `priority`.

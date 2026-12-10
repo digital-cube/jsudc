@@ -65,18 +65,21 @@ export interface KanbanCardBodyProps {
   row: Row;
   opts: KanbanOptions;
   schema: SchemaDoc;
+  /** Leave the priority dot out (the lanes board, in lanes by the priority field). */
+  hidePriority?: boolean | undefined;
 }
 
 /** What a card shows; the sortable wrapper and the drag overlay both draw it. */
-export function KanbanCardBody({ row, opts, schema }: KanbanCardBodyProps) {
+export function KanbanCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProps) {
   const { t, intlLocale } = useI18n();
   const { card, cards } = opts;
   const title = String(row[card.title_field] ?? "");
   const body = card.body_field ? row[card.body_field] : null;
   const priority = card.priority_field ? row[card.priority_field] : null;
-  const tone = card.priority_field
-    ? priorityTone(priority, schema.fields[card.priority_field])
-    : null;
+  const tone =
+    card.priority_field && !hidePriority
+      ? priorityTone(priority, schema.fields[card.priority_field])
+      : null;
   const tags = card.tags_field ? strings(row[card.tags_field]) : [];
   const shownTags = tags.slice(0, cards.tags_max_visible);
   const due = card.due_field ? row[card.due_field] : null;

@@ -30,6 +30,7 @@ import {
   quickAddRow,
   udcKeys,
   useKanbanBoard,
+  useKanbanHost,
   useLookupBatch,
   useUdcAllRows,
   useUdcClient,
@@ -81,6 +82,7 @@ import {
 import { CardDetailSheet, MoveToSheet } from "./sheets.js";
 
 const MAX_BUCKETS = 500;
+const NO_BUCKETS: ReadonlySet<string> = new Set();
 /** Where a column's card list starts before it is measured: the header's height, dp. */
 const HEADER_HEIGHT = 48;
 /** The second turn back to a column whose field opened: after the keyboard's own scroll, ms. */
@@ -122,6 +124,7 @@ function Board({
   filtered,
   onClearFilters,
   onCount,
+  kanban,
   opts,
 }: RendererProps & { opts: KanbanOptions }) {
   const { Skeleton, Menu } = useNativeUiKit();
@@ -136,6 +139,8 @@ function Board({
   const readOnly = isReadOnly(opts, capabilities);
   const board = useKanbanBoard(describe);
   const { boardId } = board;
+  // The host's functions (`kanban` prop): beforeMove, canDrop, onCardOpen.
+  const host = useKanbanHost(kanban);
 
   // --- data (the web's queries) -------------------------------------------------------------
   const bucketsQ = useUdcCollection({
@@ -208,6 +213,20 @@ function Board({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [moveId, setMoveId] = useState<string | null>(null);
+  // The columns the host's `canDrop` refused the card "Move to…" is open for.
+  const [moveRefused, setMoveRefused] = useState<ReadonlySet<string>>(NO_BUCKETS);
+  const bucketIds = buckets.map((b) => b.id);
+  const refusedFor = (id: string) => {
+    const row = rowById.get(id);
+    return row ? host.refused(row, bucketOfCard(ids, id), bucketIds) : NO_BUCKETS;
+  };
+  const openMoveTo = (id: string) => {
+    setMoveRefused(refusedFor(id));
+    setMoveId(id);
+  };
+  const openCard = (row: Row) => {
+    if (!host.openCard(row)) setDetailId(row.__meta.id);
+  };
 
   // --- writes (the web's) -------------------------------------------------------------------
   const cardMutate = useUdcMutate(collection);
@@ -231,26 +250,44 @@ function Board({
   );
 
   const moveCard = async (plan: DropPlan) => {
+    const row = rowById.get(plan.id);
+    const fromBucket = row ? String(row[opts.ticket_bucket_field] ?? "") : plan.bucketId;
     const draw = (order: number) =>
       setPendingMoves((m) => new Map(m).set(plan.id, { bucketId: plan.bucketId, order }));
     draw(plan.order);
-    let reindexed = plan.collision;
+    // A reindex, or a move the host wrote itself: the card lists are stale.
+    let stale = plan.collision;
     try {
-      ({ reindexed } = await persistOrder({
+      const done = await persistOrder({
         client,
         collection,
         orderField: opts.ticket_order_field,
         scope: { [opts.ticket_bucket_field]: plan.bucketId },
         plan,
-        version: rowById.get(plan.id)?.__meta.version,
+        version: row?.__meta.version,
         patch: plan.moved ? { [opts.ticket_bucket_field]: plan.bucketId } : {},
         mutate: (vars) => cardMutate.mutateAsync(vars),
         onOrder: draw,
-      }));
+        ...(row
+          ? {
+              confirm: (order: number, patch: Record<string, unknown>) =>
+                host.beforeMove({
+                  row,
+                  fromBucket,
+                  toBucket: plan.bucketId,
+                  fromLane: null,
+                  toLane: null,
+                  order,
+                  patch,
+                }),
+            }
+          : {}),
+      });
+      stale = done.reindexed || done.skipped === "handled";
     } catch (err) {
       fail(err, t("APP", "KANBAN_MOVE_FAILED"));
     } finally {
-      if (reindexed) await qc.invalidateQueries({ queryKey: udcKeys.lists(collection) });
+      if (stale) await qc.invalidateQueries({ queryKey: udcKeys.lists(collection) });
       setPendingMoves((m) => {
         const next = new Map(m);
         next.delete(plan.id);
@@ -359,6 +396,7 @@ function Board({
   /** "Move to…": the same plan a drop makes. */
   const moveTo = (row: Row, toBucket: string, position: MovePosition) => {
     const id = row.__meta.id;
+    if (moveRefused.has(toBucket)) return;
     const plan = planCardMove({
       id,
       ids,
@@ -394,6 +432,13 @@ function Board({
   const dragRef = useRef<Drag | null>(null);
   const [over, setOver] = useState<Over | null>(null);
   const overRef = useRef<Over | null>(null);
+  // The columns the host's `canDrop` refused the lifted card: asked once, when it is lifted.
+  const [dropRefused, setDropRefused] = useState<ReadonlySet<string>>(NO_BUCKETS);
+  const dropRefusedRef = useRef<ReadonlySet<string>>(NO_BUCKETS);
+  const refuseDrops = (next: ReadonlySet<string>) => {
+    dropRefusedRef.current = next;
+    setDropRefused(next);
+  };
   /** The board took the touch from the pressed card (a drag, not a long-press and let go). */
   const granted = useRef(false);
   const origin = useRef({ x: 0, y: 0 });
@@ -424,6 +469,7 @@ function Board({
     const bucket = buckets[column];
     if (!bucket) return setOverIf(null);
     if (d.kind === "bucket") return setOverIf({ kind: "bucket", column });
+    if (dropRefusedRef.current.has(bucket.id)) return setOverIf(null);
     const top = BOARD_PAD + (cardsTop.current.get(bucket.id) ?? HEADER_HEIGHT);
     const inContent = y - top + (colScroll.current.get(bucket.id) ?? 0);
     setOverIf({
@@ -517,6 +563,7 @@ function Board({
     granted.current = false;
     setDrag(null);
     setOver(null);
+    if (dropRefusedRef.current.size > 0) refuseDrops(NO_BUCKETS);
   };
 
   const drop = () => {
@@ -525,6 +572,7 @@ function Board({
     endDrag();
     if (!d || !o) return;
     if (d.kind === "card" && o.kind === "card") {
+      if (dropRefused.has(o.bucket)) return;
       const plan = planCardMove({ id: d.id, ids, toBucket: o.bucket, slot: o.slot, orders });
       if (plan) void moveCard(plan);
     } else if (d.kind === "bucket" && o.kind === "bucket") {
@@ -664,6 +712,7 @@ function Board({
                       pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
                       liftedId={liftedId}
                       lifted={drag?.kind === "bucket" && drag.id === bucket.id}
+                      dropRefused={drag?.kind === "card" && dropRefused.has(bucket.id)}
                       slotY={o ? slotY(o.slot, framesOf(bucket.id, liftedId)) : null}
                       dragging={drag !== null}
                       onScrollY={(y) => colScroll.current.set(bucket.id, y)}
@@ -673,12 +722,14 @@ function Board({
                         m.set(id, frame);
                         frames.current.set(bucket.id, m);
                       }}
-                      onOpen={(row) => setDetailId(row.__meta.id)}
+                      onOpen={openCard}
                       onCardMenu={(row) => setMenuId(row.__meta.id)}
-                      onMoveTo={(row) => setMoveId(row.__meta.id)}
+                      onMoveTo={(row) => openMoveTo(row.__meta.id)}
                       onLiftCard={(row, e) => {
                         const from = bucketOfCard(ids, row.__meta.id);
-                        if (from) lift({ kind: "card", id: row.__meta.id, bucket: from }, e);
+                        if (!from) return;
+                        refuseDrops(refusedFor(row.__meta.id));
+                        lift({ kind: "card", id: row.__meta.id, bucket: from }, e);
                       }}
                       onLiftColumn={(e) => lift({ kind: "bucket", id: bucket.id }, e)}
                       onPressOut={pressOut}
@@ -754,7 +805,10 @@ function Board({
               key: "details",
               label: kt("DETAILS"),
               icon: InfoIcon,
-              onPress: () => menuId && setDetailId(menuId),
+              onPress: () => {
+                const row = menuId ? rowById.get(menuId) : undefined;
+                if (row) openCard(row);
+              },
             },
             ...(readOnly
               ? []
@@ -763,7 +817,7 @@ function Board({
                     key: "move",
                     label: kt("MOVE_TO"),
                     icon: MoveIcon,
-                    onPress: () => menuId && setMoveId(menuId),
+                    onPress: () => menuId && openMoveTo(menuId),
                   },
                 ]),
           ]}
@@ -771,6 +825,7 @@ function Board({
         <MoveToSheet
           row={moveId ? rowById.get(moveId) : undefined}
           buckets={buckets}
+          refused={moveRefused}
           ids={ids}
           rowById={rowById}
           opts={opts}

@@ -63,6 +63,8 @@ export function bucketsOf(rows: readonly Row[], opts: KanbanOptions): Bucket[] {
 export interface PendingMove {
   bucketId: string;
   order: number;
+  /** More fields drawn as dropped (the lanes board: the lane field). */
+  patch?: Record<string, unknown>;
 }
 
 /**
@@ -84,6 +86,7 @@ export function groupCards(
           ...card,
           [opts.ticket_bucket_field]: move.bucketId,
           [opts.ticket_order_field]: move.order,
+          ...move.patch,
         }
       : card;
     const bucket = String(shown[opts.ticket_bucket_field] ?? "");

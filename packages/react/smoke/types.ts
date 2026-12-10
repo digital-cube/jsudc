@@ -11,6 +11,8 @@ import {
   createMemoryUrlStateAdapter,
   createRendererRegistry,
   type FolderNav,
+  type KanbanHostOptions,
+  type KanbanLanesProp,
   type PagingMode,
   prefixUrlStateAdapter,
   type RendererCount,
@@ -130,6 +132,8 @@ export const rendererContract: Equal<
     selection?: RowSelection | undefined;
     rowActions?: RowActions | undefined;
     calendar?: CalendarHostOptions | undefined;
+    kanban?: KanbanHostOptions | undefined;
+    kanbanLanes?: KanbanLanesProp | undefined;
     virtualize?: TableVirtualizeProp | undefined;
   }
 > = true;

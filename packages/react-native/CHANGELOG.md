@@ -7,6 +7,32 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
+### Read first: what a host gains, and what stays
+
+- **The kanban's host channel works on the phone too**: the same `kanban` prop as the web
+  (`beforeMove`, `canDrop`, `onCardOpen`), asked for a drag and for "Move to…". Without it the
+  board is the 0.13.0 board.
+- **Lanes are web only.** A `view.yaml` with `kanban_options.lanes` parses and the phone draws the
+  plain board from it, so one view serves both; `fromLane` / `toLane` are always `null` here.
+
+### Added
+
+- The kanban's host channel (TCKCRNTQPD), as on the web: `UdcDataView kanban`
+  (`KanbanHostOptions` from `@jsudc/react/headless`). `beforeMove` is asked once before a dropped
+  or "Move to…" card is written (a patch, `false`, `"handled"`; the card stays where it was dropped
+  while pending; a rejection is the failed-move toast). `canDrop` is asked when a card is lifted
+  and when "Move to…" opens: a refused column is dimmed and takes no drop, and "Move to…" does not
+  offer it. `onCardOpen` replaces the read-only detail sheet, on a tap and on "Details".
+- `kanban_options.board.buckets_editable: false`: no Rename and no Delete in the column menu, and
+  no column menu when Move left / right are off too (`buckets_sortable: false`).
+
+### Not supported
+
+- The kanban ignores `kanban_options.lanes` and the data view's `kanbanLanes` (TCK3FD7NKT): the
+  lanes mode (swimlanes) is the web's; the phone draws the plain board.
+
 ## [0.13.0] - 2026-12-09
 
 ### Read first: two changes in behaviour
@@ -575,6 +601,7 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/releases/tag/v0.12.0

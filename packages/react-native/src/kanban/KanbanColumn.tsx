@@ -58,6 +58,8 @@ export interface KanbanColumnProps {
   liftedId: string | null;
   /** The column is lifted (drawn faded). */
   lifted: boolean;
+  /** The host's `canDrop` refused the dragged card here: no drop target, drawn dimmed. */
+  dropRefused?: boolean;
   /** Where the drop slot is drawn in this column's content, while a card is over it. */
   slotY: number | null;
   /** A drag is on: the column does not scroll under the finger. */
@@ -96,6 +98,8 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const sortable = opts.board.buckets_sortable && !readOnly;
+  // Rename and delete (`board.buckets_editable`); Move left / right is `buckets_sortable`.
+  const editable = opts.board.buckets_editable !== false && !readOnly;
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
   const shown = ids.slice(0, visible);
   const hidden = ids.length - shown.length;
@@ -116,7 +120,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
     if (title) props.onQuickAdd(title);
   };
 
-  const items: MenuItem[] = [
+  const rename: MenuItem[] = [
     {
       key: "rename",
       label: t("APP", "KANBAN_RENAME"),
@@ -126,6 +130,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
         editing();
       },
     },
+  ];
+  const items: MenuItem[] = [
+    ...(editable ? rename : []),
     ...(sortable
       ? [
           {
@@ -144,14 +151,18 @@ export function KanbanColumn(props: KanbanColumnProps) {
           },
         ]
       : []),
-    {
-      key: "delete",
-      label: ids.length > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE"),
-      icon: Trash2Icon,
-      destructive: true,
-      disabled: ids.length > 0,
-      onPress: props.onDelete,
-    },
+    ...(editable
+      ? [
+          {
+            key: "delete",
+            label: ids.length > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE"),
+            icon: Trash2Icon,
+            destructive: true,
+            disabled: ids.length > 0,
+            onPress: props.onDelete,
+          },
+        ]
+      : []),
   ];
 
   const header = (
@@ -184,7 +195,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
         </Text>
       ) : null}
       <View style={styles.flex} />
-      {readOnly ? null : (
+      {readOnly || items.length === 0 ? null : (
         <IconButton
           testID="kanban-column-menu"
           icon={EllipsisIcon}
@@ -208,6 +219,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
           borderRadius: theme.radius * 1.75,
         },
         props.lifted ? styles.faded : null,
+        props.dropRefused ? styles.refused : null,
       ]}
     >
       {sortable ? (
@@ -405,6 +417,7 @@ export function AddBucketSlot({
 const styles = StyleSheet.create({
   column: { borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   faded: { opacity: 0.4 },
+  refused: { opacity: 0.45 },
   header: {
     flexDirection: "row",
     alignItems: "center",

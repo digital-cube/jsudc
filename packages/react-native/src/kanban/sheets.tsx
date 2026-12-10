@@ -20,6 +20,8 @@ export interface MoveToSheetProps {
   /** The card to move; `undefined` closes the sheet. */
   row: Row | undefined;
   buckets: readonly Bucket[];
+  /** Columns the host's `canDrop` refused this card: not offered. */
+  refused?: ReadonlySet<string> | undefined;
   ids: ColumnIds;
   rowById: ReadonlyMap<string, Row>;
   opts: KanbanOptions;
@@ -33,7 +35,8 @@ export interface MoveToSheetProps {
  */
 export function MoveToSheet({
   row,
-  buckets,
+  buckets: all,
+  refused,
   ids,
   rowById,
   opts,
@@ -44,6 +47,7 @@ export function MoveToSheet({
   const theme = useUdcTheme();
   const c = theme.colors;
   const kt = useKitT();
+  const buckets = refused && refused.size > 0 ? all.filter((b) => !refused.has(b.id)) : all;
   const id = row?.__meta.id ?? null;
   const own = id ? bucketOfCard(ids, id) : null;
   const [bucket, setBucket] = useState<string | null>(own);

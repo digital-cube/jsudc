@@ -372,6 +372,29 @@
     background-size: 200% 100%;
     animation: --theme(--animate-shimmer);
   }
+  /*
+   * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,
+   * shown on their host's hover or focus (and while folded, or while their menu is open);
+   * always shown on touch.
+   */
+  @media (hover: hover) {
+    .udc-lanes-reveal {
+      opacity: 0;
+      transition: opacity 150ms;
+    }
+    .udc-lanes-reveal-host:hover .udc-lanes-reveal,
+    .udc-lanes-reveal-host:focus-within .udc-lanes-reveal,
+    .udc-lanes-reveal[data-state="open"],
+    .udc-lanes-reveal[data-folded] {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .udc-lanes-reveal,
+    .udc-lanes-chevron {
+      transition: none;
+    }
+  }
 }
 
 @keyframes overlay-in {

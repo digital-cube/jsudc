@@ -1,0 +1,382 @@
+// The kanban's host channel on the board (TCKCRNTQPD): `beforeMove`, `canDrop`, `onCardOpen` and
+// `board.buckets_editable`. jsdom has no layout, so a drag is driven through the handlers the
+// renderer hands dnd-kit's `DndContext` (captured below; the real context still runs).
+
+import type { CollisionDetection, DndContextProps } from "@dnd-kit/core";
+import {
+  type DescribeResponse,
+  KanbanOptionsSchema,
+  type Row,
+  SchemaDocSchema,
+  ViewConfigSchema,
+} from "@jsudc/core";
+import { UdcClient } from "@jsudc/core/client";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { RENDERERS } from "../src/all";
+import { Toaster } from "../src/components/ui/toast";
+import { TooltipProvider } from "../src/components/ui/tooltip";
+import { UdcI18nProvider } from "../src/i18n/i18n";
+import type { KanbanHostOptions, KanbanMove, KanbanMoveAnswer } from "../src/kanban/host";
+import { KanbanRenderer } from "../src/kanban/KanbanRenderer";
+import { UdcReactRouterUrlState } from "../src/react-router";
+import type { RendererProps } from "../src/renderers/types";
+import type { UdcCollectionResult } from "../src/udc/hooks";
+import { createUdcQueryClient, UdcProvider } from "../src/udc/provider";
+import { listOf, mockUdcFetch, row } from "./fetchMock";
+
+const dnd = vi.hoisted(() => ({ props: null as DndContextProps | null }));
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@dnd-kit/core")>();
+  const { createElement } = await import("react");
+  return {
+    ...real,
+    DndContext: (p: DndContextProps) => {
+      dnd.props = p;
+      return createElement(real.DndContext, p);
+    },
+  };
+});
+
+const opts = KanbanOptionsSchema.parse({
+  bucket_collection: "buckets",
+  bucket_filter_field: "board_id",
+  ticket_board_field: "board_id",
+  ticket_bucket_field: "bucket_id",
+  card: { title_field: "title" },
+});
+
+const schema = SchemaDocSchema.parse({
+  version: "v1",
+  fields: {
+    board_id: { type: "relation", ref: "boards", label_field: "name" },
+    bucket_id: { type: "relation", ref: "buckets" },
+    order: { type: "integer" },
+    title: { type: "string" },
+  },
+});
+
+const card = (id: string, bucket: string, order: number): Row =>
+  row(id, 1, { bucket_id: bucket, order, title: id, board_id: "B" });
+
+function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>) {
+  const mock = mockUdcFetch({
+    describe: () => ({
+      ok: {
+        collection: "boards",
+        capabilities: describeOf().capabilities,
+        schema: SchemaDocSchema.parse({
+          version: "v1",
+          fields: { name: { type: "string" }, order: { type: "integer" } },
+        }),
+        view: ViewConfigSchema.parse({}),
+        filterable: { fields: [] },
+        source_kind: "postgres_jsonb",
+      },
+    }),
+    list: (body) => {
+      if (body.collection === "boards") return { ok: listOf([row("B", 1, { name: "Board" })]) };
+      if (body.collection === "buckets")
+        return {
+          ok: listOf([
+            row("b1", 1, { name: "Todo", order: 100, board_id: "B" }),
+            row("b2", 1, { name: "Doing", order: 200, board_id: "B" }),
+          ]),
+        };
+      return { ok: listOf([card("c1", "b1", 100), card("c2", "b1", 200)]) };
+    },
+    mutate: (body) => ({ ok: { row: card("c1", "b1", 100), ...(body as object) } }),
+  });
+  const client = new UdcClient({ httpUrl: "http://api", fetch: mock.fetch });
+  const d = describeOf();
+  const describe: DescribeResponse = {
+    ...d,
+    view: {
+      ...d.view,
+      kanban_options: { ...opts, board: { ...opts.board, ...board } },
+    },
+  };
+  const props: RendererProps = {
+    collection: "tickets",
+    describe,
+    data: {} as UdcCollectionResult,
+    filter: undefined,
+    baseFilter: undefined,
+    search: "",
+    sort: [],
+    onSort: () => {},
+    mode: "infinite",
+    page: 1,
+    limit: 50,
+    onPage: () => {},
+    filtered: false,
+    onClearFilters: () => {},
+    resetKey: "",
+    onCount: vi.fn(),
+    ...(kanban ? { kanban } : {}),
+  };
+  render(
+    <UdcI18nProvider>
+      <UdcProvider client={client} renderers={RENDERERS}>
+        <QueryClientProvider client={createUdcQueryClient()}>
+          <TooltipProvider>
+            <Toaster>
+              <MemoryRouter>
+                <UdcReactRouterUrlState>
+                  <KanbanRenderer {...props} />
+                </UdcReactRouterUrlState>
+              </MemoryRouter>
+            </Toaster>
+          </TooltipProvider>
+        </QueryClientProvider>
+      </UdcProvider>
+    </UdcI18nProvider>,
+  );
+  const mutations = () => mock.calls.filter((c) => c.action === "mutate");
+  const cardLists = () =>
+    mock.calls.filter((c) => c.action === "list" && c.body.collection === "tickets");
+  return { mock, mutations, cardLists };
+}
+
+function describeOf(): DescribeResponse {
+  return {
+    collection: "tickets",
+    capabilities: {
+      mutate: true,
+      subscribe: false,
+      total_count: true,
+      schema_edit: false,
+      config_edit: false,
+      reindex: true,
+      tree_reparent: false,
+      source_yaml: false,
+      supported_filter_ops: [],
+    },
+    schema,
+    view: ViewConfigSchema.parse({
+      available_renderers: ["kanban"],
+      default_renderer: "kanban",
+      kanban_options: opts,
+    }),
+    filterable: { fields: [] },
+    source_kind: "postgres_jsonb",
+  };
+}
+
+const active = (id: string, bucketId: string) => ({
+  id,
+  data: { current: { type: "card", bucketId } },
+  rect: { current: { initial: null, translated: null } },
+});
+const over = (id: string) => ({
+  id,
+  rect: { top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0 },
+  data: { current: {} },
+  disabled: false,
+});
+
+/** Drag `id` (in `from`) over `to` (a card id or `bucket:<id>`) and drop it there. */
+async function drag(id: string, from: string, to: string) {
+  const a = active(id, from);
+  await act(async () => dnd.props?.onDragStart?.({ active: a } as never));
+  await act(async () => dnd.props?.onDragOver?.({ active: a, over: over(to) } as never));
+  await act(async () => dnd.props?.onDragEnd?.({ active: a, over: over(to) } as never));
+}
+
+const column = (bucket: string) =>
+  screen
+    .getAllByTestId("kanban-column")
+    .find((c) => c.getAttribute("data-bucket-id") === bucket) as HTMLElement;
+const cardsIn = (bucket: string) =>
+  within(column(bucket))
+    .queryAllByTestId("kanban-card")
+    .map((c) => c.getAttribute("data-card-id"));
+
+describe("KanbanRenderer: beforeMove", () => {
+  it("is asked once per drop with both buckets and the patch; no host sends the kanban's patch", async () => {
+    const beforeMove = vi.fn(
+      (_m: KanbanMove): KanbanMoveAnswer => ({ bucket_id: "b2", order: 1100 }),
+    );
+    const { mutations } = renderBoard({ beforeMove });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    const move = beforeMove.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(move[0]).toMatchObject({
+      fromBucket: "b1",
+      toBucket: "b2",
+      fromLane: null,
+      toLane: null,
+    });
+    const {
+      order,
+      patch,
+      row: moved,
+    } = move[0] as {
+      order: number;
+      patch: Record<string, unknown>;
+      row: Row;
+    };
+    expect(moved.__meta.id).toBe("c1");
+    expect(patch).toEqual({ bucket_id: "b2", order });
+    expect(mutations()[0]?.body).toMatchObject({
+      op: "update",
+      id: "c1",
+      row: { bucket_id: "b2", order: 1100 },
+      expected_version: 1,
+    });
+  });
+
+  it("a returned patch is what is sent, in one update", async () => {
+    const { mutations } = renderBoard({ beforeMove: () => ({ stage: "won" }) });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(mutations()[0]?.body).toMatchObject({ op: "update", id: "c1", row: { stage: "won" } });
+    expect(mutations()[0]?.body.row).toEqual({ stage: "won" });
+  });
+
+  it("a reorder inside a column is asked too, from and to the same bucket", async () => {
+    const beforeMove = vi.fn((_m: KanbanMove): KanbanMoveAnswer => false);
+    const { mutations } = renderBoard({ beforeMove });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "c2");
+    await waitFor(() => expect(beforeMove).toHaveBeenCalledTimes(1));
+    expect(beforeMove.mock.calls[0]?.[0]).toMatchObject({ fromBucket: "b1", toBucket: "b1" });
+    const { patch, order } = (
+      beforeMove.mock.calls[0] as unknown as [{ patch: unknown; order: number }]
+    )[0];
+    expect(patch).toEqual({ order });
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it("false sends nothing and the card is back where it was", async () => {
+    const { mutations } = renderBoard({ beforeMove: () => false });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+    expect(cardsIn("b2")).toEqual([]);
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it('"handled" sends nothing and lists the cards again', async () => {
+    const { mutations, cardLists } = renderBoard({ beforeMove: async () => "handled" as const });
+    await screen.findByText("c1");
+    const before = cardLists().length;
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardLists().length).toBeGreaterThan(before));
+    expect(mutations()).toHaveLength(0);
+  });
+
+  it("while the answer is pending the card stays where it was dropped", async () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = () => new Promise<KanbanMoveAnswer>((r) => (answer = r));
+    const { mutations } = renderBoard({ beforeMove });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardsIn("b2")).toEqual(["c1"]));
+    expect(cardsIn("b1")).toEqual(["c2"]);
+    expect(mutations()).toHaveLength(0);
+    await act(async () => answer(false));
+    await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+  });
+
+  it("a rejection is shown as a failed move, nothing is sent", async () => {
+    const { mutations } = renderBoard({ beforeMove: () => Promise.reject(new Error("nope")) });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    expect(await screen.findByText(/nope/)).toBeInTheDocument();
+    expect(mutations()).toHaveLength(0);
+    await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+  });
+});
+
+describe("KanbanRenderer: canDrop", () => {
+  it("a refused column is dimmed, no target, and a drop there sends nothing", async () => {
+    const canDrop = vi.fn((_r: Row, t: { bucket: string }) => t.bucket !== "b2");
+    const beforeMove = vi.fn(() => ({}));
+    const { mutations } = renderBoard({ canDrop, beforeMove });
+    await screen.findByText("c1");
+    expect(column("b2")).not.toHaveAttribute("data-drop-refused");
+    await act(async () => dnd.props?.onDragStart?.({ active: active("c1", "b1") } as never));
+    expect(canDrop).toHaveBeenCalledTimes(1);
+    expect(canDrop).toHaveBeenCalledWith(expect.objectContaining({ title: "c1" }), {
+      bucket: "b2",
+      lane: null,
+    });
+    expect(column("b2")).toHaveAttribute("data-drop-refused", "true");
+    expect(column("b1")).not.toHaveAttribute("data-drop-refused");
+
+    // Not in the collision detection: only the own column's targets are left.
+    const detect = dnd.props?.collisionDetection as CollisionDetection;
+    const target = (id: string, containerId?: string) => ({
+      id,
+      key: id,
+      data: { current: containerId ? { sortable: { containerId } } : { type: "bucket" } },
+      disabled: false,
+      node: { current: null },
+      rect: { current: { top: 0, left: 0, width: 10, height: 10, right: 10, bottom: 10 } },
+    });
+    const hits = detect({
+      active: { id: "c1", data: { current: { type: "card" } }, rect: { current: {} } },
+      collisionRect: { top: 0, left: 0, width: 10, height: 10, right: 10, bottom: 10 },
+      droppableRects: new Map(),
+      droppableContainers: [target("bucket:b2"), target("x", "cards:b2")],
+      pointerCoordinates: null,
+    } as never);
+    expect(hits).toEqual([]);
+
+    // No placeholder shift, and the drop is refused.
+    await act(async () =>
+      dnd.props?.onDragOver?.({ active: active("c1", "b1"), over: over("bucket:b2") } as never),
+    );
+    expect(cardsIn("b2")).toEqual([]);
+    await act(async () =>
+      dnd.props?.onDragEnd?.({ active: active("c1", "b1"), over: over("bucket:b2") } as never),
+    );
+    expect(beforeMove).not.toHaveBeenCalled();
+    expect(mutations()).toHaveLength(0);
+    expect(column("b2")).not.toHaveAttribute("data-drop-refused");
+  });
+});
+
+describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
+  it("onCardOpen is called on click and Enter, and no dialog opens", async () => {
+    const onCardOpen = vi.fn();
+    renderBoard({ onCardOpen });
+    const c1 = (await screen.findByText("c1")).closest("[data-testid=kanban-card]") as HTMLElement;
+    fireEvent.click(c1);
+    fireEvent.keyDown(c1, { key: "Enter" });
+    expect(onCardOpen).toHaveBeenCalledTimes(2);
+    expect(onCardOpen.mock.calls[0]?.[0]).toMatchObject({ __meta: { id: "c1" } });
+    expect(screen.queryByTestId("kanban-detail")).toBeNull();
+  });
+
+  it("without onCardOpen the card opens the kanban's own detail", async () => {
+    renderBoard();
+    fireEvent.click(await screen.findByText("c1"));
+    expect(await screen.findByTestId("kanban-detail")).toBeInTheDocument();
+  });
+
+  it("buckets_editable: false hides rename (menu and double click) and delete", async () => {
+    renderBoard(undefined, { buckets_editable: false });
+    await screen.findByText("c1");
+    expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
+    fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
+    expect(screen.queryByTestId("kanban-rename-input")).toBeNull();
+    // Adding columns and quick-add stay their own switches.
+    expect(screen.getByTestId("kanban-add-bucket")).toBeInTheDocument();
+    expect(screen.getAllByTestId("kanban-add-top")).toHaveLength(2);
+  });
+
+  it("by default the column menu offers rename and delete", async () => {
+    renderBoard();
+    await screen.findByText("c1");
+    expect(screen.getAllByTestId("kanban-column-menu")).toHaveLength(2);
+    fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
+    expect(await screen.findByTestId("kanban-rename-input")).toBeInTheDocument();
+  });
+});

@@ -298,6 +298,223 @@ opens at `scroll_to_hour`, else at the first `business_hours` hour.
 `normalizeWindows`, `outsideWindows` and `shadedMinutes` (headless) are the
 arithmetic, for a renderer of your own.
 
+### The kanban's host: `beforeMove`, `canDrop`, `onCardOpen`
+
+`kanban_options` says everything declarative about a board; the code a host
+needs around a card move goes in the data view's `kanban` prop
+(`KanbanHostOptions`, from `@jsudc/react` and `@jsudc/react/headless`; the
+same prop on React Native's `UdcDataView`):
+
+```tsx
+<UdcDataView
+  collection="deals"
+  kanban={{
+    beforeMove: async ({ row, fromBucket, toBucket, order, patch }) => {
+      if (toBucket !== WON) return patch; // as the kanban would send it
+      const reason = await askWhyWon(row); // the host's own dialog
+      if (!reason) return false; // cancelled: the card goes back
+      if (reason.viaAction) {
+        await runHostAction("close-won", row, reason);
+        return "handled"; // written by the host: the cards are listed again
+      }
+      return { ...patch, won_reason: reason.text }; // sent in place of the kanban's
+    },
+    canDrop: (row, { bucket }) => bucket !== LOST || row.amount === 0,
+    onCardOpen: (row) => navigate(`/deals/${row.__meta.id}`),
+  }}
+/>
+```
+
+- `beforeMove({ row, fromBucket, toBucket, fromLane, toLane, order, patch })`
+  is asked **once per card drop**, a reorder inside a column included, before
+  anything is written. `order` and `patch` are what the kanban would send:
+  the order, and the bucket field when the column changed. When the
+  neighbours left no room the column is renumbered first (`reindex`) and the
+  host is asked with the final order. `fromLane` / `toLane` are `null` on
+  the plain board; on the lanes board (below) they are the lanes the card
+  left and entered, and `patch` carries the lane field too. Quick-add, a
+  column's reorder, rename and delete are not asked about.
+- It answers (or resolves to) a **patch**, sent in place of the kanban's
+  with the row's id and `expected_version`, in one `update`; **`false`**,
+  nothing is sent and the card goes back; or **`"handled"`**, nothing is
+  sent and the cards are listed again. While it is pending the card stays
+  where it was dropped. A rejection, or any other answer, is shown as a
+  failed move.
+- `canDrop(row, { bucket, lane })` is asked when a drag starts, once for
+  each other column: one it refuses is no drop target (no placeholder, no
+  drop) and is drawn dimmed, with `data-drop-refused` on its
+  `kanban-column`. The card's own column always takes it back (a reorder).
+- `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
+  own read-only card dialog does not open.
+- The prop is read anew on each call, so an inline object needs no
+  `useMemo`. Without it the board behaves, draws and writes as before.
+
+**Fixed column names.** `kanban_options.board.buckets_editable: false` turns
+off renaming (the double click on a name and the menu item) and deleting a
+column while cards still move; with nothing left in the column menu, the
+menu button is not drawn. Adding a column (`extendable_with_buckets`) and
+reordering them (`buckets_sortable`) stay their own switches.
+
+```yaml
+kanban_options:
+  board:
+    buckets_editable: false # the pipeline's stages are the host's
+```
+
+### Kanban lanes (swimlanes)
+
+A board can also split its cards **down** by a field: the buckets stay across,
+one lane per value runs down (lanes by priority, by type, by assignee), and a
+card sits in the cell where its bucket and its lane cross. It is off unless a
+lane field is named; with none, the board is the plain kanban, unchanged.
+
+```yaml
+kanban_options:
+  lanes:
+    field: priority                       # the lane field the board opens with; absent: no lanes
+    fields: [priority, type, assignees]   # what a "Lanes:" select offers (plus "None")
+    empty_label: "No priority"            # the no-value lane's label (else "No value")
+    hide_empty: false                     # true: a lane with no card is not drawn
+```
+
+A lane field is an `enum`, a `lookup` / `relation`, a `lookup_array` or a
+`string_array`; any other field (or one the schema lacks) is shown as a
+configuration error in place of the board (`kanban-lanes-invalid`).
+
+**Which lanes.** The host's list (below) when it gives one, exactly in its
+order; else an enum's values in the enum's order (labelled with the value, as
+the filter chips show it; toned like the priority dot when the field is
+`card.priority_field`); else one lane per value the board's cards hold, by
+label (a lookup's label from the board's lookup batch, its `color_field` as
+the lane's colour; a `relation`'s key). A lane for cards **without a value**
+(`null`, `""`, `[]`, or a value the lanes do not know) is always last
+(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`.
+
+**Order.** Each bucket keeps its one order (`ticket_order_field`): a cell shows
+its bucket's cards of that lane, in bucket order, and a drop between two cards
+of a cell takes an order between theirs (cards of other lanes may sit between
+them). At the start or end of a cell the bucket's next card on the other side
+is the other bound; in an empty cell the card goes after the bucket's last. A
+reindex, when the neighbours leave no room, renumbers the bucket.
+`buckets.max_visible_tickets` counts per cell.
+
+**A drop** writes ONE `update`: the order, the bucket field when the bucket
+changed, and the lane field when the lane did (an enum's value, a lookup's key,
+`null` for the no-value lane). It goes through `beforeMove` with
+`fromLane` / `toLane` set to the lane values (`null` for the no-value lane),
+and `patch` holding the whole new value. `canDrop(row, { bucket, lane })` is
+asked at drag start for every cell but the card's own; a refused cell takes no
+drop and carries `data-drop-refused`.
+
+**A card with several lane values** (a `lookup_array` / `string_array`, e.g.
+two assignees) is drawn once in each of those lanes, same bucket and order. A
+drop **replaces the value of the lane it was dragged from with the lane it
+enters**:
+
+| The card | Dragged      | Writes   |
+| -------- | ------------ | -------- |
+| `[A, B]` | A → C        | `[C, B]` |
+| `[A, B]` | A → B        | `[B]`    |
+| `[A, B]` | A → no value | `[B]`    |
+| `[A]`    | A → no value | `[]`     |
+| `[]`     | no value → C | `[C]`    |
+
+**Counts and headers.** A lane's head shows its label (and colour) and its
+count of cards drawn in it (a card with two lane values counts in both); a
+column's head counts its cards once, with the plain column's name, colour and
+menu. The column heads stay on top while the board scrolls down, the lane heads
+at the left while it scrolls sideways; the board is the scroll container, the
+page does not scroll sideways. A card in priority lanes leaves out its priority
+dot (the lane says it). Each cell has a "+ Add" at its foot (with
+`buckets.show_add_ticket_button`), whose insert carries the board, the bucket,
+the lane's value and an order after the bucket's last.
+
+**The host's side** is data, in a prop of its own — `kanbanLanes`
+(`KanbanLanesProp`):
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanbanLanes={{
+    field: laneField,                 // controlled: a field, or null for no lanes
+    onFieldChange: setLaneField,
+    lanes: [                           // exactly these, in this order
+      { value: "critical", label: "Critical", color: "danger" },
+      { value: "high", label: "High", color: "warning" },
+      { value: "blocked", label: "Blocked", droppable: false },
+    ],
+    emptyLabel: "No priority",
+    hideEmpty: false,
+    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds
+    onFoldedChange: setFolded,
+  }}
+/>
+```
+
+Without `field` the board keeps the choice itself, starting at `lanes.field`,
+and draws the "Lanes:" select (`kanban-lanes-select`) when `lanes.fields` has
+entries; `onFieldChange` still hears it. A lane with `droppable: false` refuses
+every card coming from another lane, while its own cards still change bucket
+inside it. Switching the lane field (to none and back included) neither lists
+anything again nor remounts the board: the same scroll container
+(`kanban-scroll`) keeps its scroll offsets.
+
+**Folding.** A lane folds to its head (one line: chevron, label, total; each
+cell shows only its count, "–" for none), a column to a narrow 8.5rem track
+whose cells show a count pill; folded cells take no drop. The corner cell folds
+or unfolds every lane. Without `folded` the board keeps the folds per board and
+per lane field through `UdcStorage`, under
+`udc:kanban:lanes:<collection>:<boardId>` (`{ columns: [bucketId…], lanes:
+{ <laneField>: [laneValue…] } }`, the no-value lane as `""`; an id the board no
+longer has is ignored). With `folded` it draws exactly that, stores nothing,
+and reports each change to `onFoldedChange({ lanes, columns })`.
+
+**Without a pointer.** A lanes card has a "…" menu with **Move to…**, also on
+`M` while the card has focus: a dialog with a column, a lane and the top or the
+bottom of that cell, offering only the cells a drag may reach (`canDrop`,
+`droppable: false`). Confirming it is a drop — one `beforeMove`, one `update`,
+the multi-value rule replacing the lane it was opened from — and the focus
+returns to the card in its new cell (unfolded if it was folded). Space + arrows
+drag as before.
+
+**Structure.** The board is an ARIA grid: `role="grid"` (`aria-rowcount`,
+`aria-colcount`), the header row and each lane `row`, column heads
+`columnheader`, lane heads `rowheader`, cells `gridcell` labelled by their
+column and lane; cards stay buttons.
+
+**Phone width.** Below a container width of 640px (the board's own box, not
+the viewport: it may sit in a side panel) one lane at a time: a lane picker
+(`kanban-lane-picker`, each lane with its count) above that lane's columns,
+which scroll sideways as the plain board's do. The picked lane is kept with the
+folds; a lane change on a phone goes through Move to….
+
+**What lanes do not do.** Lanes are drawn from the field's values; there is no
+editing of lanes on the board (no add, rename, reorder or delete of a lane:
+an enum's lanes change with the schema, a lookup's with its rows, the host's
+with its list). Lanes are one level deep (no lanes inside lanes), and there
+are no WIP limits, per cell or per column. A board with no lane field (no
+`lanes.field`, "None" in the select, or `kanbanLanes.field: null`) is exactly
+the plain kanban: the same DOM, test ids, requests and writes as before 0.14.0.
+
+**In the example app** the tickets board has `lanes.fields: [priority,
+assignees]` and no `field`: it opens plain, and the "Lanes:" select switches to
+priority or assignee lanes. Its host hands the board a `beforeMove` that asks
+for a confirmation when a ticket enters the board's last column
+(`examples/app/frontend/src/ticketsKanban.tsx`); the Cypress spec
+`kanban-lanes.cy.ts` walks every case above.
+
+Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
+`data-layout="phone"` at phone width), `kanban-lane` (`data-lane`,
+`data-folded`), `kanban-lane-header`, `kanban-lane-count`, `kanban-cell`
+(`data-bucket-id`, `data-lane`, `data-folded`), `kanban-cell-count`,
+`kanban-lanes-select`, `kanban-lane-fold`, `kanban-column-fold`,
+`kanban-fold-all`, `kanban-card-menu`, `kanban-move-to`,
+`kanban-move-to-bucket`, `kanban-move-to-lane`, `kanban-move-to-position`,
+`kanban-move-to-confirm`, `kanban-lane-picker`; cards keep `kanban-card`
+(`data-card-id` is the row id, `data-lane` the lane), column heads
+`kanban-column-header` (`data-folded`) / `kanban-column-count`. React Native
+ignores lanes.
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -332,6 +549,8 @@ when this table drifts).
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
 | `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
+| `kanban`                             | `KanbanHostOptions` (optional)             | the host's kanban functions ([The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen)); passed only when the host set `UdcDataView kanban` |
+| `kanbanLanes`                        | `KanbanLanesProp` (optional)               | the web kanban's lanes as the host sets them ([Kanban lanes](#kanban-lanes-swimlanes)); passed only when the host set `UdcDataView kanbanLanes` |
 | `virtualize`                         | `TableVirtualizeProp` (optional)           | the table's long-list windowing ([Long lists](#long-lists)); passed only when the host set `UdcDataView virtualize`               |
 
 The three activation props are absent unless the host turned activation on;
@@ -677,6 +896,8 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
+| `kanban`                     | `{ beforeMove, canDrop, onCardOpen }`: asked before a card move is written, which columns a dragged card may land in, and the host's own card screen; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

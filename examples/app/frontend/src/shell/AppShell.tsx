@@ -71,8 +71,8 @@ function TopBar() {
   const { theme, toggle } = useTheme();
   const themeLabel = t("APP", theme === "dark" ? "THEME_LIGHT" : "THEME_DARK");
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
-      <div className="flex items-center gap-2.5">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4">
+      <div className="flex shrink-0 items-center gap-2.5">
         <div className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
           <Database className="size-4" />
         </div>
@@ -83,7 +83,8 @@ function TopBar() {
           <div className="text-[11px] text-muted-foreground">{t("APP", "TAGLINE")}</div>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      {/* On a phone the switches scroll inside the bar: the page never scrolls sideways. */}
+      <div className="udc-scroll-thin flex min-w-0 items-center gap-2 overflow-x-auto">
         <UserSwitch />
         <BrandSwitch />
         <TimezonePicker />

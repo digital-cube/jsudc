@@ -7,6 +7,130 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
+### Read first: what a host gains, and what stays
+
+- **The kanban board gets a host channel and a lanes mode, both opt-in.** A host on 0.13.0 that
+  changes nothing gets the same board: the same DOM, test ids, requests and writes (the plain
+  kanban's tests run unmodified, ours and the example's `kanban.cy.ts`).
+- **One change every host gets, in a narrow window only** (TCKPFXRCM6): when the data view's pane
+  is narrower than its header, the header's tab group scrolls inside itself and the toolbar's
+  right-hand group wraps onto a second line, so a 360px page no longer scrolls sideways. At
+  desktop widths nothing moves. A host test that measures the toolbar on a phone-sized viewport
+  may see it one line taller (see Fixed, below).
+- **`<UdcDataView kanban={{ beforeMove, canDrop, onCardOpen }}>`** lets the host confirm, rewrite,
+  refuse or take over a card move, refuse a column (or a cell) per card, and open its own card
+  page — the calendar's `calendar` prop, for the board.
+- **`kanban_options.lanes`** (YAML) and **`kanbanLanes`** (a data prop) split the board by a field:
+  buckets across, one lane per value down (an enum, a lookup, or an array field where a card with
+  two values shows in both lanes). A drop is ONE `update` of the order, the bucket and the lane
+  field, through the same `beforeMove` (now with `fromLane` / `toLane`). Lanes and columns fold
+  (kept per board), "Move to…" (`M`) moves a card without a pointer, and below 640px of the
+  board's width one lane is shown at a time under a lane picker.
+- **Not there:** editing lanes on the board, lanes inside lanes, WIP limits. React Native ignores
+  lanes.
+- **To try it:** add `lanes: { fields: [<an enum or lookup field>] }` under `kanban_options`; the
+  board opens plain and a "Lanes:" select appears. The example app's tickets board does exactly
+  that, with a `beforeMove` asking before a ticket enters Done (`examples/app/frontend/src/
+  ticketsKanban.tsx`) and the Cypress spec `kanban-lanes.cy.ts`.
+
+### Added
+
+- The kanban's host channel (TCKCRNTQPD): `UdcDataView kanban` takes `KanbanHostOptions`, functions
+  only, read anew on each call (`useKanbanHost`), as the calendar's `calendar` prop. Types from the
+  root, the types and helpers from `@jsudc/react/headless` (`kanban/host.ts`).
+  - `beforeMove({ row, fromBucket, toBucket, fromLane, toLane, order, patch })` is asked once per
+    card drop (a reorder inside a column included) before anything is written, with the order and
+    patch the kanban would send (after a reindex, the final ones). A patch is sent in its place in
+    one `update` with the row's id and version; `false` sends nothing and the card goes back;
+    `"handled"` sends nothing and lists the cards again. While pending the card stays where it was
+    dropped; a rejection or any other answer is the failed-move toast. `askBeforeMove` is the pure
+    part. Quick-add, column reorder, rename and delete are not asked about.
+  - `canDrop(row, { bucket, lane })` is asked at drag start for every other column; a refused one
+    is no drop target (left out of the collision detection, no placeholder shift) and is drawn
+    dimmed with `data-drop-refused` on `kanban-column` (`refusedBuckets`).
+  - `onCardOpen(row)` replaces `CardDetailDialog`: a click and Enter call it.
+  - `lane` / `fromLane` / `toLane` are `null` on the plain board; the lanes board (below) sets
+    them.
+- `persistOrder` takes an optional `confirm(order, row)`, asked once after any reindex with the
+  final update row; it answers `{ send }` or `{ skip: "cancel" | "handled" }`, reported back as
+  `skipped`.
+- `kanban_options.board.buckets_editable: false` hides rename (double click and menu item) and
+  delete; the column menu is not drawn when it would be empty.
+
+- The kanban's lanes mode (swimlanes, TCK3FD7NKT): with `kanban_options.lanes.field` (or the host's
+  `kanbanLanes.field`) the board draws the buckets across and one lane per value of that field down,
+  each card in its bucket × lane cell — one CSS grid with subgrid rows, column heads sticky on top,
+  lane heads sticky at the left, the board's own scroll container. Its own component tree
+  (`kanban/lanes/`), sharing the card list, the lookup batch, `persistOrder`, the card body and the
+  host channel.
+  - Lanes: the host's list, else an enum's values in order (the priority's tones when it is
+    `card.priority_field`), else the values the cards hold, by label (lookup batch); a no-value lane
+    last; `hide_empty` drops lanes without a card.
+  - A drop writes ONE `update` (order, the bucket when it changed, the lane field when it changed)
+    through `beforeMove`, now with real `fromLane` / `toLane`; `canDrop(row, { bucket, lane })` is
+    asked per cell; a host lane with `droppable: false` refuses cards from other lanes. The order
+    is the bucket's: a drop in a cell lands between its cell neighbours (`planCellDrop`).
+  - A card with several lane values (`lookup_array` / `string_array`) is drawn in each lane; a drop
+    replaces the value of the lane it was dragged from (`laneValueAfter`, see the README).
+  - Lane heads count the cards drawn in them, column heads each card once; a "+ Add" per cell
+    inserts with the lane's value; `max_visible_tickets` counts per cell.
+  - `UdcDataView kanbanLanes` (`KanbanLanesProp`, data: `field`, `onFieldChange`, `lanes`,
+    `emptyLabel`, `hideEmpty`); without `field` a "Lanes:" select offers `lanes.fields`. A switch
+    of the lane field (to none and back) keeps the queries and the scroll container.
+  - The model is in `@jsudc/react/headless` (`lanesOf`, `groupCells`, `planCellDrop`,
+    `laneValueAfter`, `laneQuickAddRow`, `refusedCells`). `useKanbanHost` gains `canDrop`;
+    `PendingMove` an optional `patch`; `KanbanCardBody` an optional `hidePriority`; the column
+    header's content is `BucketHeadParts` (the plain column draws the same DOM).
+
+- The lanes board's second half (TCK672TUCJ): folding, "Move to…", grid roles, a phone layout.
+  The plain kanban (no lane field) gets none of it — no fold button, no new DOM or test id.
+  - Folding: a lane folds to one line (chevron, label, total) whose cells show only their count
+    (`kanban-cell-count`, "–" for none); a column folds to an 8.5rem track whose cells show a count
+    pill; folded cells are no drop target. "Fold / unfold every lane" in the corner cell. Buttons
+    `kanban-lane-fold`, `kanban-column-fold`, `kanban-fold-all` with `aria-expanded` and
+    "Collapse / Expand <name>" labels (APP `KANBAN_FOLD`, `KANBAN_UNFOLD`, `KANBAN_FOLD_ALL`,
+    `KANBAN_UNFOLD_ALL`); `data-folded` on `kanban-lane`, `kanban-column-header` and `kanban-cell`.
+    The column and corner buttons show on hover / focus where the device hovers, always on touch.
+  - The folds are kept per board and per lane field through `UdcStorage` under
+    `udc:kanban:lanes:<collection>:<boardId>` (`{ columns, lanes: { <field>: [...] }, phoneLane }`,
+    the no-value lane as `""`; ids the board no longer has are ignored), or controlled by the host:
+    `kanbanLanes.folded` (`KanbanFolded`: `{ lanes?, columns? }`) + `onFoldedChange(next)`; with
+    `folded` given nothing is stored. Store and hook in `@jsudc/react/headless` (`lanes/fold.ts`).
+  - "Move to…" on a lanes card (its new "…" menu, `kanban-card-menu` / `kanban-move-to`, or `M`
+    while it has focus): a dialog with a column, a lane and top / bottom of the cell
+    (`kanban-move-to-bucket`, `kanban-move-to-lane`, `kanban-move-to-position`,
+    `kanban-move-to-confirm`), offering only the cells a drag may reach (`canDrop`, lanes with
+    `droppable: false`). Confirming is a drop: one `beforeMove`, one `update`, the multi-value rule
+    replacing the lane it was opened from. The target lane / column unfolds and the focus returns
+    to the card in its new cell. Space + arrows stay as they are.
+  - The lanes board is an ARIA grid: `role="grid"` with `aria-rowcount` / `aria-colcount`, the
+    header row and each lane `role="row"`, column heads `columnheader`, lane heads `rowheader`,
+    cells `gridcell` labelled by their column's and lane's names; cards stay buttons.
+  - Below a container width of 640px (a `ResizeObserver` on the board's scroll box, not the
+    viewport) one lane at a time: a lane picker (`kanban-lane-picker`, each lane with its count)
+    above that lane's columns, which scroll sideways; no lane heads, no folding. The picked lane is
+    kept with the folds. The page does not scroll sideways at 360px.
+  - `BucketHeadParts` takes optional `nameId`, `folded` (no menu) and `children`.
+
+Without the `kanban` / `kanbanLanes` props, `buckets_editable` and `lanes`, the board's DOM, test
+ids and requests are as in 0.13.0.
+
+### Fixed
+
+- The lanes board crashed with "Maximum update depth exceeded" when a card was dragged near a
+  lane's lower edge while the board was scrolled down (found by the lanes e2e, TCKPFXRCM6): the
+  hovered cell grew its lane, the browser's scroll anchoring shifted the board so the pointer
+  was over the next lane, the card moved there, the lane shrank back, and so on. The lanes
+  board's scroll box (`kanban-scroll`) now has `overflow-anchor: none`; the plain board is
+  unchanged.
+- The data view no longer makes the page scroll sideways in a 360px window (found by the lanes
+  e2e, TCKPFXRCM6): the header's tab group (`tab-switch`, and the paging toggle beside it)
+  scrolls inside itself when it is wider than the pane, and the toolbar's right-hand group (a
+  renderer's toolbar entry such as the board switcher, the live pill, the freshness and the row
+  count) wraps. At desktop widths nothing moves.
+
 ## [0.13.0] - 2026-12-09
 
 ### Read first: two changes in behaviour
@@ -1328,7 +1452,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/react-v0.8.1...v0.10.0

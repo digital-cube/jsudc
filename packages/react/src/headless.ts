@@ -26,6 +26,11 @@ export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
 export * from "./data-view/urlState.js";
 export * from "./data-view/useDataViewState.js";
+// The kanban's host channel: `KanbanHostOptions` (the data view's `kanban` prop), `beforeMove`.
+export * from "./kanban/host.js";
+// The lanes board's model (lanes, cells, the drop in a cell, the multi-value rule).
+export * from "./kanban/lanes/fold.js";
+export * from "./kanban/lanes/model.js";
 export * from "./kanban/model.js";
 export * from "./kanban/persist.js";
 export * from "./kanban/useKanbanBoard.js";

@@ -122,6 +122,16 @@ export {
   useIconRegistry,
 } from "./icons/registry.js";
 export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
+// The kanban's host channel, `UdcDataView kanban` (also in `@jsudc/react/headless`).
+export type {
+  KanbanDropTarget,
+  KanbanFolded,
+  KanbanHostOptions,
+  KanbanLaneSpec,
+  KanbanLanesProp,
+  KanbanMove,
+  KanbanMoveAnswer,
+} from "./kanban/host.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
 // Where preferences are kept: `localStorage` unless a host replaces it.
 export { getUdcStorage, setUdcStorage, type UdcStorage } from "./lib/storage.js";

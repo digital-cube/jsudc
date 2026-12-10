@@ -7,6 +7,25 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
+### Read first: what a host gains, and what stays
+
+- **Kanban lanes (swimlanes) are one optional `view.yaml` block.** `kanban_options.lanes` makes
+  the web board split its cards by a field as well as by column; `board.buckets_editable: false`
+  keeps a board's columns fixed. Both are opt-in: a `view.yaml` without them parses to the same
+  options as on 0.13.0, and a board without them is exactly the 0.13.0 board. Nothing to migrate.
+
+### Added
+
+- `kanban_options.board.buckets_editable` (TCKCRNTQPD), a boolean, default `true` (as before).
+  `false` turns off renaming and deleting a column; adding one (`extendable_with_buckets`) and
+  reordering them (`buckets_sortable`) stay their own switches.
+- `kanban_options.lanes` (TCK3FD7NKT), optional: `field` (the lane field the board opens with),
+  `fields` (what a person may choose from), `empty_label`, `hide_empty` (default `false`). Absent,
+  there are no lanes. `laneFieldType(def)` / `LANE_FIELD_TYPES` say which fields may hold lanes
+  (`enum`, `lookup`, `relation`, `lookup_array`, `string_array`).
+
 ## [0.13.0] - 2026-12-09
 
 ### Added
@@ -371,7 +390,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/digital-cube/jsudc/compare/v0.10.0...v0.12.0
 [0.10.0]: https://github.com/digital-cube/jsudc/compare/core-v0.8.1...v0.10.0

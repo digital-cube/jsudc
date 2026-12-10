@@ -25,6 +25,7 @@ import { EXAMPLE_RENDERERS } from "./renderers";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
+import { useTicketsKanban } from "./ticketsKanban";
 
 /** `/`: the first collection the server lists. */
 function FirstCollection() {
@@ -51,8 +52,17 @@ const collectionPath = (collection: string) => `/udc/${collection}`;
 
 function CollectionRoute() {
   const { collection = "" } = useParams();
+  // The tickets board's host channel: a confirmation before a ticket enters Done.
+  const tickets = useTicketsKanban();
   // Keyed: switching collections starts from a fresh view, not the old one's edit state.
-  return <UdcDataView key={collection} collection={collection} />;
+  return collection === "tickets" ? (
+    <>
+      <UdcDataView key={collection} collection={collection} kanban={tickets.kanban} />
+      {tickets.dialog}
+    </>
+  ) : (
+    <UdcDataView key={collection} collection={collection} />
+  );
 }
 
 /**
