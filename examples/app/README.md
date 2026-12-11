@@ -134,8 +134,14 @@ has what to click):
   Vesna, with no work order, still has her row), shades 11 November, refuses
   a drop on a weekend, keeps done orders in place, marks late ones, and can
   write a move itself (`beforeChange` answering `"handled"`, the *Writes:
-  host* switch). `/udc/work_orders` is the same collection with rows from the
-  field. `frontend/cypress/e2e/planner.cy.ts` drags with a real pointer.
+  host* switch). A *Weeks / Day* control switches to the Day preset (one day,
+  each technician's orders as cards; `?preset=day&date=…`), and the
+  *Unassigned* column beside the grid holds the orders with nobody and the
+  four open ones with no day yet: drag a card onto a technician's day, or a
+  bar back onto the column. `M` (or a bar's ⋯ menu) is "Move to…"; the arrows
+  move through the grid. `/udc/work_orders` is the same collection with rows
+  from the field. `frontend/cypress/e2e/planner.cy.ts` drags with a real
+  pointer and walks the keyboard-only path.
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

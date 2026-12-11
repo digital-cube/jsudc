@@ -153,6 +153,13 @@ export interface UiDialogContentProps extends Base {
   /** `preventDefault()` keeps the dialog open (a save in flight). */
   onEscapeKeyDown?: (e: PreventableEvent) => void;
   onInteractOutside?: (e: PreventableEvent) => void;
+  /**
+   * The dialog closed and is about to give the focus back to what had it
+   * (J8c, optional): `preventDefault()` to put it elsewhere (the planner's
+   * "Move to…" gives it to the moved bar). A kit that does not call it leaves
+   * the caller to move the focus a moment later.
+   */
+  onCloseAutoFocus?: (e: PreventableEvent) => void;
   children?: ReactNode;
 }
 

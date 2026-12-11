@@ -807,6 +807,55 @@ planner_options:
   the lanes' rule) and the day fields that moved. The bar stays where it was
   dropped while the write is pending.
 - **Counts.** `onCount` and the toolbar report items, not drawn bars or rows.
+- **The Day preset** (0.16.0). `default_preset: day`, or `presets: [weeks, day]`
+  for a Weeks / Day control above the grid. One day column; each row holds that
+  day's items (every item covering it: the same overlap listing on one day) as
+  **cards side by side**, wrapping onto more lines (the row grows). Rows, groups,
+  folds, row heads, search and counts are the Week's. A card has the bar's tone
+  and title; `renderCard(row, ctx)` draws its content (else `renderBar`, else
+  the title). Previous / next day and *Today* step it. The preset and the day
+  are `?preset=&date=` through the data view's URL state, as the calendar's (a
+  link to `?preset=day&date=2027-03-11` opens either on that day; it survives a
+  reload when the view keeps its state in the URL). **A day of the Week's head
+  opens the Day on that day** when `day` is among `presets` and the host gives
+  no `onDayOpen`; with `onDayOpen` the host's handler runs instead.
+- **The unplaced column** (0.16.0). `unplaced.enabled` puts a column beside
+  the grid, outside the strip's sideways scroll: the window's items with no
+  value in `row_field` (they leave the grid's no-value row) and, with
+  `unplaced.undated`, the items with no day at all — read with their own query
+  (`plannerUndatedFilter`: the view's filter, `start_field` empty,
+  `unplaced.undated_filter`). It folds to a strip with its count (kept through
+  `UdcStorage` per collection, or `unplacedFolded` / `onUnplacedFoldedChange`).
+  It is a source and a target of the drag: a card dragged onto a person's day
+  assigns and plans it (an undated one gets that day; in the Day preset, the
+  Day's); a bar or card dropped on the column takes every value off — the row
+  field emptied (`[]` for an array field), the days kept — with `canDrop`
+  asked `{ rowValue: null, unplaced: true }` and `beforeChange` `toRow: null`.
+  A `"handled"` answer lists the grid and the column again.
+- **A host's own list** that is not a collection view joins the same drag:
+  `usePlannerDraggable({ collection, row })` makes an element a source (spread
+  its `props`; a press and a move start the planner's drag of that row) and
+  `usePlannerDropTarget({ collection })` a target that takes every value off,
+  as the column (`over`, `allowed`, `refused`, `dragging` to draw it). Both go
+  through `canDrag` / `canDrop` / `beforeChange`; nothing happens while no
+  planner of that collection is mounted. `usePlannerDrag()` reads the drag in
+  progress.
+- **Without a pointer** (0.16.0). **"Move to…"** — `M` on a focused bar or card,
+  or the item's menu (its ⋯ button: on hover, on focus, always on touch;
+  Shift+F10 opens it from the keyboard) — chooses a row (or the unplaced column)
+  and the days (*From* / *Until*; a new *From* keeps the length). It goes the
+  drop's way: `canDrag` decides whether it is offered, `canDrop` refuses a place
+  (it cannot be confirmed), then `beforeChange` with `via: "move-to"` (a drag:
+  `via: "drag"`).
+- **The keyboard.** The grid has ONE tab stop (a roving focus): the arrows move
+  between day cells and bars (a bar is passed over whole sideways; up and down
+  go through a row's lines first), from a row's first day Left reaches its row
+  head, Home / End go to the first / last day (with Ctrl: the first / last line),
+  PageUp / PageDown a week back / on (in the Day: the day before / after), and
+  the strip scrolls to keep the focus in view (the frame's controller). Enter on
+  a bar is a click (`onRowActivate`), on a day of the head `onDayOpen`, on a
+  group's head its fold. The focus follows an item "Move to…" moved. In the
+  unplaced column Up / Down move between its cards.
 
 ```tsx
 <UdcDataView
@@ -817,22 +866,32 @@ planner_options:
     folded, onFoldedChange, // else kept through UdcStorage per collection
     canDrag: (row) => isMovable(row),
     canDrop: (row, { rowValue, day }) => true,
-    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay }) => "handled",
+    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
+    renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement: "day" | "unplaced"
+    unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
   }}
 />
 ```
 
-The grid is the frame's ARIA grid: a row head names the person, a day column
-head the full date. Test ids: `planner`, `planner-frame`, `planner-row`
-(`data-row`), `planner-bar` (`data-id`, `data-row`, `data-first`, `data-last`),
-`planner-day` (`data-day`, `data-today`), `planner-group-toggle`,
-`planner-fold-all`, `planner-today`. Tokens: `--udc-planner-line-height`,
-`--udc-planner-shade`, `--udc-planner-today`. Not in this version: the Day
-preset, a column of unplaced items and moving a bar from the keyboard (J8c).
+The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
+`gridcell`): a row head names the person, a day column head the full date, the
+focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
+`planner-frame`, `planner-row` (`data-row`), `planner-bar` (`data-id`,
+`data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`),
+`planner-day` (`data-day`, `data-today`), `planner-day-cell`, `planner-cell`,
+`planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
+`planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
+/ `-today` / `-label`, `planner-unplaced` (`data-folded`), `planner-unplaced-toggle`,
+`planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
+`planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
+`-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
+`--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
+`--udc-planner-unplaced-width` (16rem). Not in the planner: hours inside a day,
+links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract
 
@@ -1089,8 +1148,11 @@ URL state.
   `plannerWindowFilter` (the window ↔ filter), `monthRuns` / `weekRuns` /
   `isoWeek` (the head's runs of days), `plannerRowsOf` / `placeItems` /
   `plannerPanels` (rows from a field or the host, groups), `packBars` (bars on
-  lines), `plannerPatch` / `draggedDays` (what a drop writes), and its host
-  channel (`PlannerHostOptions`, `askPlannerChange`);
+  lines), `plannerPatch` / `draggedDays` / `plannerPlacePatch` (what a drop, a
+  drop on the unplaced column or "Move to…" writes), `plannerDayWindow` /
+  `dayCards` (the Day preset), `plannerUndatedFilter` / `looseItemOf` (the
+  column's undated list), `plannerNavMove` / `plannerCursorAt` (the grid's
+  keys), and its host channel (`PlannerHostOptions`, `askPlannerChange`);
 - the registry functions (`createRendererRegistry`, `resolveTab`) and the URL
   state adapters (`windowLocationAdapter`, `prefixUrlStateAdapter`,
   `createMemoryUrlStateAdapter`), so its hooks behave exactly as inside

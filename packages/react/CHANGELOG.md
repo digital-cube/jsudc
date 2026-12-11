@@ -9,6 +9,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **The planner's Day preset, unplaced column and keyboard** (J8c, TCKXFHXM9R): a view whose
+  `planner_options` sets none of `presets`, `default_preset: day` or `unplaced` draws J8b's
+  Week planner as before, with two differences a host may see. (1) The grid has one tab stop
+  (a roving focus the arrows move) instead of a tab stop per bar, and the frame itself
+  (`role="grid"`) is no longer one (`tabIndex=-1`). (2) `PlannerChange` has a new field `via`
+  (`"drag"` | `"move-to"`): a test that builds a `PlannerChange` literal needs it. A one-day
+  item without an end whose START is dragged earlier now gets its end written (it collapsed to
+  its new first day before). The day of `PlannerChange` is `""` for an item that still has no
+  day. Nothing to migrate.
+
 - **The planner renderer** (J8b, TCK23T73UN): a new renderer, `planner`, in
   `@jsudc/react/planner` next to the scroll frame. A host that does not register it, and a view
   that does not list it, see nothing new. `RENDERERS` of `@jsudc/react/all` now holds eight, so a
@@ -82,6 +92,34 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **The planner's Day preset** (J8c, TCKXFHXM9R): `default_preset: day` / `presets: [weeks, day]`
+  (a Weeks / Day control). One day; each row's items as cards side by side, wrapping; rows,
+  groups, folds, search and counts as the Week's. Previous / next / today; the preset and the
+  day in `?preset=&date=` through the data view's URL state (`usePlannerUrl`), as the calendar's.
+  A day of the Week's head opens the Day on it when the host has no `onDayOpen`.
+  `planner.renderCard(row, ctx)` (`PlannerCardContext`), else `renderBar`, else the title.
+- **The unplaced column** (J8c): `unplaced.enabled` — the window's items with no row value and
+  (`undated`) the items with no day, read with their own query (`undated_filter`); folds to a
+  strip with its count (`UdcStorage`, or `planner.unplacedFolded` / `onUnplacedFoldedChange`);
+  a source and a target of the drag (a drop on it: `canDrop` `{ rowValue: null, unplaced: true }`,
+  `beforeChange` `toRow: null`, the row field emptied). `"handled"` lists both again.
+- `usePlannerDraggable`, `usePlannerDropTarget` and `usePlannerDrag` in `@jsudc/react/planner`
+  (J8c): a host's own elements as a source and a target of the planner's drag.
+- **"Move to…"** (J8c): `M` on a focused bar or card, or the item's ⋯ menu (Shift+F10 from the
+  keyboard; shown on touch): a row or the unplaced column and the days, through `canDrag`,
+  `canDrop` and `beforeChange` (`via: "move-to"`).
+- **The planner grid's keyboard** (J8c): one tab stop; arrows between day cells and bars, Home /
+  End, Ctrl+Home / Ctrl+End, PageUp / PageDown (a week; the Day: a day), the strip scrolled to
+  keep the focus in view; a focused empty day cell is a `gridcell` named "person, date"; row
+  heads take the focus. `ScrollFrameRow` takes `headProps` (its `rowheader`'s attributes).
+- The ui kit's `DialogContent` takes an optional `onCloseAutoFocus` (J8c), as
+  `DropdownMenuContent` does: "Move to…" gives the focus to the moved bar there. A host kit that
+  does not pass it on still works; the planner then moves the focus a moment after the close.
+- In `@jsudc/react/headless` (J8c): `plannerDayWindow`, `dayCards`, `plannerUndatedFilter`,
+  `looseItemOf`, `plannerPlacePatch`, `dayFieldValue`, `plannerNavMove`, `plannerCursorAt` and
+  their types. Strings in en / sr / de / it; the column, cards and menu on the `--udc-planner-*`
+  and theme tokens, light and dark.
+
 - **The planner renderer** (J8b, TCK23T73UN): `plannerRenderer` / `PlannerRenderer` in
   `@jsudc/react/planner`, read from the view's `planner_options` — a row per value of
   `row_field` (or exactly the host's rows, the empty ones too), the host's groups as panels that
@@ -102,6 +140,9 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `monthRuns`, `weekRuns`, `isoWeek`, `plannerWeekStart`, `plannerRowsOf`, `placeItems`,
   `plannerPanels`, `packBars`, `plannerPatch`, `draggedDays`, `dayOfValue`, `shiftDayValue` —
   and the host channel (`askPlannerChange`, `PlannerChange`, `PlannerChangeAnswer`).
+- The scroll frame writes `--udc-frame-visible-width` a frame after a resize, and only when it
+  changed (J8c): content sized by it (the planner's Day column) no longer raises "ResizeObserver
+  loop completed with undelivered notifications" when the window is resized.
 - The scroll frame no longer spins when its column width measures 0 (a hidden container, jsdom)
   with an `initialColumn` pending: the length probe it appends and removes started its own
   mutation observer again, forever (J8a, not released).

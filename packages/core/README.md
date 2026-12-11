@@ -624,7 +624,8 @@ registry checks the fields against the schema at startup.
 | `row_field` | field | required | The rows: an `enum`, `lookup`, `lookup_array`, `relation` or `string_array`. An item with two values is in two rows. |
 | `title_field` | field | absent | A bar's title (else the item's id). |
 | `color_field` | field | absent | A bar's tone: a lookup's `color_field`, else the view column's badge `map`, else the accent. |
-| `default_preset` | `"weeks"` | `"weeks"` | The only preset of this version; a Day preset is planned. |
+| `default_preset` | `"weeks"` or `"day"` | `"weeks"` | The preset the planner opens with: the Week strip, or one day with each row's items as cards side by side (0.16.0). |
+| `presets` | list of presets | `[default_preset]` | The presets a person may switch between; two draw a control above the grid. Must hold `default_preset`. `plannerPresets(opts)` resolves the default. |
 | `weeks` | 1–104 | 16 | Weeks the strip opens with. |
 | `weeks_before` | 0–103 | 5 | Of those, the weeks before today's week (less than `weeks`). |
 | `today_offset_days` | 0–60 | 2 | Today's column, counted from the left edge when the strip opens. |
@@ -633,6 +634,10 @@ registry checks the fields against the schema at startup.
 | `empty_label` | string | absent | The name of the row of items with no value (else "Unassigned", translated). |
 | `label_days` | 0–30 | 3 | Days kept free after a bar on its line, for its title. |
 | `load_weeks` | 0–52 | 4 | Weeks added when the strip is scrolled to an end; `0` keeps the window fixed. |
+| `unplaced.enabled` | boolean | `false` | A column of unplaced items beside the grid: the window's items with no value in `row_field` (they leave the grid's no-value row). A source and a target of the drag (0.16.0). |
+| `unplaced.label` | string | absent | The column's title (else `empty_label`, else "Unassigned"). |
+| `unplaced.undated` | boolean | `false` | A second list in the column: the items with no value in `start_field`, read with their own query. |
+| `unplaced.undated_filter` | filter | absent | A filter for that list only (open orders, say); its fields must exist (`plannerOptionsProblems`). |
 
 ```yaml
 # collections/work_orders/view.yaml (the example app)
@@ -644,6 +649,11 @@ planner_options:
   title_field: customer_name
   color_field: status
   empty_label: Unassigned
+  presets: [weeks, day]           # 0.16.0: a Weeks / Day control
+  unplaced:                       # 0.16.0: the column of unplaced items
+    enabled: true
+    undated: true
+    undated_filter: {field: status, op: neq, value: done}
 ```
 
 ## Lookups and drill-down

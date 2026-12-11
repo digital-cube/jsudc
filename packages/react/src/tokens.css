@@ -808,6 +808,222 @@
     font-weight: 400;
     color: var(--muted-foreground);
   }
+  /* J8c: the presets' toolbar, the Day preset's cards, an item's menu, the cursor cell, the
+   * unplaced column. Colours from the tokens only, so light and dark follow them. */
+  .udc-planner-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .udc-planner-toolbar-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-day-whole {
+    justify-content: flex-start;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .udc-planner-day-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+    min-height: var(--udc-frame-row-height, 2.25rem);
+  }
+  .udc-planner-day-cards:focus-visible,
+  .udc-planner-cell-cursor:focus-visible,
+  .udc-scroll-frame-row-head:focus-visible,
+  .udc-planner-day:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-cell-cursor {
+    position: relative;
+    pointer-events: none;
+    border-radius: calc(var(--radius) * 0.5);
+  }
+  .udc-planner-cell-cursor:focus {
+    background: color-mix(in oklch, var(--ring) 12%, transparent);
+  }
+  .udc-planner-card-wrap {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .udc-planner-card {
+    height: auto;
+    min-height: 1.75rem;
+    max-width: 18rem;
+    padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+    white-space: normal;
+  }
+  .udc-planner-card .udc-planner-bar-content {
+    overflow: hidden;
+  }
+  .udc-planner-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-card[data-undated] {
+    border-left-style: dashed;
+  }
+  [data-testid="planner-card-preview"].udc-planner-card {
+    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline-offset: 1px;
+    opacity: 0.85;
+  }
+  .udc-planner-item-menu {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: calc(var(--radius) * 0.5);
+    background: color-mix(in oklch, var(--surface, var(--background)) 85%, transparent);
+    color: var(--muted-foreground);
+    pointer-events: auto;
+  }
+  .udc-planner-item-menu:hover {
+    color: var(--foreground);
+    background: var(--muted);
+  }
+  .udc-planner-item-menu svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .udc-planner-card-menu {
+    right: 0.25rem;
+  }
+  .udc-planner-bar-cell:hover .udc-lanes-reveal,
+  .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
+    opacity: 1;
+  }
+  .udc-planner-unplaced {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--udc-planner-unplaced-width, 16rem);
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--udc-frame-panel-bg, var(--surface, var(--background)));
+    overflow: hidden;
+  }
+  .udc-planner-unplaced[data-folded] {
+    width: 2.5rem;
+  }
+  .udc-planner-unplaced[data-dragging] {
+    border-style: dashed;
+  }
+  .udc-planner-unplaced[data-drop-over] {
+    border-color: var(--ring);
+    background: color-mix(in oklch, var(--ring) 8%, var(--surface, var(--background)));
+  }
+  .udc-planner-unplaced[data-drop-refused] {
+    background: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
+  }
+  .udc-planner-unplaced-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.5rem;
+    padding: 0 0.625rem;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: left;
+  }
+  .udc-planner-unplaced-toggle:hover {
+    background: var(--muted);
+  }
+  .udc-planner-unplaced-toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 0.625rem 0;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    writing-mode: vertical-rl;
+  }
+  .udc-planner-unplaced-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    flex: none;
+  }
+  .udc-planner-unplaced-count {
+    flex: none;
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: calc(var(--radius) * 2);
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.125rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-unplaced-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+  }
+  .udc-planner-unplaced-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .udc-planner-unplaced-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .udc-planner-unplaced-cards .udc-planner-card {
+    width: 100%;
+    max-width: none;
+  }
+  .udc-planner-unplaced-empty,
+  .udc-planner-unplaced-hint {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+  }
   /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,
    * shown on their host's hover or focus (and while folded, or while their menu is open);

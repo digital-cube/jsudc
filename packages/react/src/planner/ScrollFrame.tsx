@@ -468,6 +468,8 @@ export interface ScrollFrameRowProps extends Omit<HTMLAttributes<HTMLDivElement>
   children?: ReactNode;
   /** Props for the body (the columns' grid): a click handler, a test id. */
   bodyProps?: HTMLAttributes<HTMLDivElement> | undefined;
+  /** Props for the head cell (`role="rowheader"`): a `tabIndex` for a roving focus, a label. */
+  headProps?: (HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown>) | undefined;
 }
 
 /** A row: its head at the left, its body over the columns (as many lines as its cells use). */
@@ -475,6 +477,7 @@ export function ScrollFrameRow({
   head,
   children,
   bodyProps,
+  headProps,
   className,
   style,
   ...rest
@@ -493,10 +496,11 @@ export function ScrollFrameRow({
       {/* biome-ignore lint/a11y/useFocusableInteractive: J8c moves the focus */}
       {/* biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's */}
       <div
+        {...headProps}
         role="rowheader"
         aria-colindex={1}
         data-testid="scroll-frame-row-head"
-        className="udc-scroll-frame-row-head"
+        className={cn("udc-scroll-frame-row-head", headProps?.className)}
         style={{
           position: "sticky",
           left: 0,
@@ -504,6 +508,7 @@ export function ScrollFrameRow({
           flex: "none",
           width: ROW_HEAD,
           minWidth: 0,
+          ...headProps?.style,
         }}
       >
         {head}

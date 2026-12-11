@@ -41,6 +41,51 @@ planner_options:
   rule: `[A, B]` from A to C is `[C, B]`). The strip scrolls when the pointer nears its edges.
   `Escape` cancels.
 
+## The Day preset
+
+`default_preset: day` opens on one day; `presets: [weeks, day]` lets a person switch (a control
+above the grid). Each row holds that day's items — every item covering it — as **cards side by
+side**, wrapping onto more lines. Rows, groups, folds, search and counts are the Week's.
+Previous / next / *Today* step the day. The preset and the day are kept the way the calendar keeps
+its own, `?preset=&date=` through the data view's URL state, so a reload or a link opens on them.
+With `day` among `presets` and no `onDayOpen` from the host, a click on a day of the Week's head
+opens the Day on it.
+
+```yaml
+planner_options:
+  default_preset: weeks
+  presets: [weeks, day]
+```
+
+## The unplaced column
+
+```yaml
+planner_options:
+  unplaced:
+    enabled: true            # default false
+    label: Nedodeljeno       # else empty_label
+    undated: true            # a second list: the items with no start day
+    undated_filter: {field: status, op: neq, value: done}
+```
+
+Beside the grid, outside its sideways scroll: the window's items with nobody (they leave the
+grid's no-value row) and, with `undated`, those with no day at all, read with their own query.
+It folds to a strip with its count (kept per collection). It is both a **source** and a
+**target** of the drag: a card dropped on a person's day assigns and plans it; a bar dropped on
+the column takes everybody off (the row field emptied, the days kept), asking `canDrop` with
+`{ rowValue: null, unplaced: true }` and `beforeChange` with `toRow: null`. A host whose own list
+is not a collection view joins the same drag with `usePlannerDraggable` (a source) and
+`usePlannerDropTarget` (a target), from `@jsudc/react/planner`.
+
+## Without a pointer
+
+**"Move to…"** — `M` on a focused bar or card, or the item's ⋯ menu — chooses a row (or the
+unplaced column) and the days. It goes the drop's way: `canDrag`, `canDrop` (a refused place
+cannot be confirmed), then `beforeChange` with `via: "move-to"`. The grid is an ARIA grid with
+**one tab stop**: the arrows move between day cells and bars, Home / End to the first / last
+day, PageUp / PageDown a week (in the Day, a day), and the strip scrolls to keep the focus in
+view. Enter activates a bar.
+
 ## The host's planner
 
 A person's team is not a field of the work order, and "who is free" needs the people who have
@@ -57,19 +102,21 @@ hold.
 | `onDayOpen(day)` | a click on a day of the head |
 | `nonWorkingDay(day)` | shaded like a weekend |
 | `renderBar(row, ctx)`, `renderRowHead(row, { count })` | the host draws a bar's content, a row's head |
+| `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
+| `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 
 
-`beforeChange` answers as the calendar's does; `change` holds the row, the kind (`move`,
-`resize-start`, `resize-end`), the patch the planner would send, the row it left and the row and
+`beforeChange` answers as the calendar's does; `change` holds the row, the kind (`move` or
+`resize`), how it was asked for (`via`: `drag` or `move-to`), the patch the planner would send, the row it left and the row and
 days it reached. Days reach the host as `YYYY-MM-DD`. The README has the code.
 
 The pure pieces — the window and its filter, the runs of days by month and ISO week, rows from a
 field or the host, the packing of bars onto lines, the patch a drop writes — are exported from
 `@jsudc/react/headless` for a host that draws its own planner.
 
-- **Not there yet:** the Day preset, a column of unplaced items and "Move to…" from the
-  keyboard (J8c); hours inside a day; links between bars. React Native has no planner: a view
-  that lists `planner` falls back there as any unknown renderer does.
+- **Not in the planner:** hours inside a day; links between bars; adding or renaming rows.
+  React Native has no planner: a view that lists `planner` falls back there as any unknown
+  renderer does.
 
 The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#planner)
 has the whole contract; the example app's `/planner` page and its Cypress spec `planner.cy.ts`

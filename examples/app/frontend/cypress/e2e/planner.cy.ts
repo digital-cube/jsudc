@@ -1,5 +1,5 @@
 /*
- * The planner renderer (J8b) on `/planner`: the `work_orders` collection (generated around the
+ * The planner renderer (J8b, J8c) on `/planner`: the `work_orders` collection (generated around the
  * seed day, 2026-10-27, a Tuesday) with the host's roster (`rows`, Vesna without a work order)
  * and teams (`groups`), and on `/udc/work_orders` with rows from the field. The drags use the
  * browser's REAL pointer through the DevTools protocol (Cypress's `trigger` moves nothing and
@@ -50,11 +50,11 @@ function mouse(type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number,
 function drag(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  opts: { release?: boolean } = {},
+  opts: { release?: boolean; steps?: number } = {},
 ) {
   mouse("mouseMoved", from.x, from.y);
   mouse("mousePressed", from.x, from.y);
-  const steps = 8;
+  const steps = opts.steps ?? 8;
   for (let i = 1; i <= steps; i++) {
     mouse(
       "mouseMoved",
@@ -66,6 +66,15 @@ function drag(
 }
 
 const SEED_NOW = Date.UTC(2026, 9, 27, 10);
+
+/** A screenshot for the ticket at the size the headless window captures, then back. */
+function shot(name: string) {
+  const { viewportWidth, viewportHeight } = Cypress.config();
+  cy.viewport(1280, 720);
+  cy.wait(300);
+  cy.screenshot(name, { capture: "viewport" });
+  cy.viewport(viewportWidth, viewportHeight);
+}
 const NO_SCROLL = { scrollBehavior: false } as const;
 const frame = () => cy.get('[data-testid="planner-frame"]');
 const scrollLeft = (): Cypress.Chainable<number> => frame().invoke("prop", "scrollLeft");
@@ -153,7 +162,11 @@ describe("the planner renderer (J8b) on /planner", () => {
     cy.reseed();
     localStorage.removeItem("udc:planner:folds:work_orders");
     cy.clock(SEED_NOW, ["Date"]);
-    cy.visit("/planner");
+    // J8c's unplaced column folded to its strip: the grid as wide as J8b's (the drags below
+    // need a week of room in view). The J8c block below draws it open.
+    cy.visit("/planner", {
+      onBeforeLoad: (w) => w.localStorage.setItem("udc:planner:unplaced-folded:work_orders", "1"),
+    });
     cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
   });
 
@@ -178,9 +191,11 @@ describe("the planner renderer (J8b) on /planner", () => {
         "Stefan Jovanović",
         "Vesna Jović",
       ]);
-      // The orders with nobody yet: the no-value row, last.
-      expect(rows[9]).to.eq("");
+      // The orders with nobody yet are in the unplaced column (J8c), not a row of the grid.
+      expect(rows).to.have.length(9);
     });
+    // (Folded to its strip here: its count, 4 with nobody and 4 open with no day.)
+    cy.get('[data-testid="planner-unplaced-count"]').should("have.text", "8");
     cy.get(`${rowSel("Vesna Jović")} [data-testid="planner-bar"]`).should("not.exist");
     cy.get('[data-testid="planner-day"][data-today]').should("have.attr", "data-day", "2026-10-27");
     // The strip opens 5 weeks before today's week (2026-09-21), today two days in.
@@ -349,15 +364,14 @@ describe("the planner renderer on /udc/work_orders: rows from the field", () => 
     cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
   });
 
-  it("a row per technician the work orders hold, by name, the unassigned last; no team", () => {
+  it("a row per technician the work orders hold, by name, the unassigned in the column; no team", () => {
     cy.get('[data-testid="planner-group-toggle"]').should("not.exist");
     cy.get('[data-testid="planner-row"]').then(($r) => {
       const rows = [...$r].map((r) => r.getAttribute("data-row"));
       expect(rows).to.not.include("Vesna Jović");
-      expect(rows.at(-1)).to.eq("");
-      expect(rows.slice(0, -1)).to.deep.eq(
-        [...rows.slice(0, -1)].sort((a, b) => (a as string).localeCompare(b as string)),
-      );
+      // J8c: the orders with nobody are in the unplaced column.
+      expect(rows).to.not.include("");
+      expect(rows).to.deep.eq([...rows].sort((a, b) => (a as string).localeCompare(b as string)));
     });
     // An order of two technicians is drawn in both rows.
     cy.document().then((doc) => {
@@ -365,6 +379,250 @@ describe("the planner renderer on /udc/work_orders: rows from the field", () => 
         (b) => b.dataset.id,
       );
       expect(new Set(ids).size).to.be.lessThan(ids.length);
+    });
+  });
+});
+
+// --- J8c: the Day preset, the unplaced column, the keyboard ------------------------------------
+
+const K = Cypress.Keyboard.Keys;
+const UNPLACED = '[data-testid="planner-unplaced"]';
+const focused = () => cy.focused();
+
+/** The centre of an element, in the app's viewport px. */
+function centreOf(el: Element) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** `el` lies inside the frame's visible box (under its sticky head, right of the row heads). */
+function inView(doc: Document, el: Element) {
+  const f = (
+    doc.querySelector('[data-testid="planner-frame"]') as HTMLElement
+  ).getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return (
+    r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1 && r.bottom <= f.bottom + 1
+  );
+}
+
+/** The AUT frame's accessibility tree, as the browser builds it (DevTools protocol). */
+function axTree(): Cypress.Chainable<{ role: string; name: string }[]> {
+  type Frame = { frame: { id: string; url: string }; childFrames?: Frame[] };
+  const find = (f: Frame): string | null => {
+    if (/\/planner/.test(f.frame.url)) return f.frame.id;
+    for (const c of f.childFrames ?? []) {
+      const hit = find(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return cdp("Page.getFrameTree", {}).then((res) => {
+    const id = find((res as { frameTree: Frame }).frameTree);
+    return cdp("Accessibility.getFullAXTree", id ? { frameId: id } : {}).then((tree) =>
+      (
+        tree as {
+          nodes: { role?: { value?: string }; name?: { value?: string }; ignored?: boolean }[];
+        }
+      ).nodes
+        .filter((n) => !n.ignored)
+        .map((n) => ({ role: String(n.role?.value ?? ""), name: String(n.name?.value ?? "") })),
+    );
+  });
+}
+
+describe("the planner (J8c) on /planner: the Day, the unplaced column, the keyboard", () => {
+  beforeEach(() => {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+    localStorage.removeItem("udc:planner:unplaced-folded:work_orders");
+    cy.clock(SEED_NOW, ["Date"]);
+    cy.visit("/planner", {
+      onBeforeLoad: (w) => w.localStorage.removeItem("udc:planner:unplaced-folded:work_orders"),
+    });
+    cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
+  });
+
+  it("the Day preset: one day, cards side by side, its day in the URL across a reload", () => {
+    cy.get('[data-testid="planner-preset-day"]').click();
+    cy.get('[data-testid="planner"]')
+      .should("have.attr", "data-preset", "day")
+      .and("have.attr", "data-from", "2026-10-27");
+    cy.get('[data-testid="planner-card"]').should("have.length.greaterThan", 3);
+    cy.get('[data-testid="planner-bar"]').should("not.exist");
+    // The host's rows and teams are the Week's.
+    cy.get('[data-testid="planner-row"]').should("have.length", 9);
+    cy.get('[data-testid="planner-day-next"]').click();
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-10-28");
+    cy.location("search").should("contain", "preset=day").and("contain", "date=2026-10-28");
+    cy.reload();
+    cy.get('[data-testid="planner"]')
+      .should("have.attr", "data-preset", "day")
+      .and("have.attr", "data-from", "2026-10-28");
+    cy.get('[data-testid="planner-card"]').should("have.length.greaterThan", 0);
+    // The one day fits the frame: nothing to scroll sideways; the column is beside it.
+    frame().should(($f) => {
+      const el = $f[0] as HTMLElement;
+      expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
+    });
+    cy.get(UNPLACED).should("be.visible");
+    // A row's cards are side by side: two cards of one row share a line (the same top).
+    cy.document().then((doc) => {
+      const rows = [...doc.querySelectorAll('[data-testid="planner-row"]')];
+      const full = rows.find((r) => r.querySelectorAll('[data-testid="planner-card"]').length > 1);
+      if (!full) return;
+      const [a, b] = [...full.querySelectorAll('[data-testid="planner-card"]')];
+      expect(
+        Math.abs(
+          (a as Element).getBoundingClientRect().top - (b as Element).getBoundingClientRect().top,
+        ),
+      ).to.be.lessThan(2);
+    });
+    cy.get('[data-testid="planner-day-today"]').click();
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-10-27");
+    cy.get('[data-testid="planner-card"]').should("have.length.greaterThan", 3);
+    shot("j8c-day-preset-light");
+    cy.get('[data-testid="planner-preset-weeks"]').click();
+    cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
+  });
+
+  it("a card of the unplaced column dragged onto a person's day, and back, with the real pointer", () => {
+    cy.get(`${UNPLACED} [data-testid="planner-unplaced-count"]`).should("have.text", "8");
+    cy.get('[data-testid="theme-toggle"]').click();
+    cy.get('[data-testid="theme-toggle"]').should("have.attr", "data-theme", "dark");
+    shot("j8c-week-unplaced-dark");
+    cy.get('[data-testid="theme-toggle"]').click();
+    showRow("Vesna Jović");
+    cy.get('[data-testid="planner-unplaced-undated"] [data-testid="planner-card"]')
+      .first()
+      .then(($c) => {
+        const id = ($c[0] as HTMLElement).dataset.id as string;
+        const from = centreOf($c[0] as Element);
+        cy.get('[data-testid="planner-day"][data-day="2026-10-28"]').then(($d) => {
+          const x = centreOf($d[0] as Element).x;
+          // In one move: a path from the column crosses the strip's right edge, whose
+          // auto-scroll would move the strip under the pointer (as it should).
+          rowY("Vesna Jović").then((y) => drag(from, { x, y }, { steps: 1 }));
+        });
+        cy.get('[data-testid="planner-last-change"]').should(
+          "contain.text",
+          "move: — → Vesna Jović, 2026-10-28..2026-10-28",
+        );
+        const bar = `${rowSel("Vesna Jović")} [data-testid="planner-bar"][data-id="${id}"]`;
+        cy.get(bar).should("have.attr", "data-first", "2026-10-28");
+        cy.get(`${UNPLACED} [data-id="${id}"]`).should("not.exist");
+        // And back: the bar onto the column takes Vesna off; the order keeps its day.
+        cy.get(bar).then(($b) => {
+          const r = ($b[0] as HTMLElement).getBoundingClientRect();
+          const start = { x: r.left + Math.min(r.width / 2, 20), y: r.top + r.height / 2 };
+          cy.get(UNPLACED).then(($u) => drag(start, centreOf($u[0] as Element)));
+        });
+        cy.get('[data-testid="planner-last-change"]').should(
+          "contain.text",
+          "move: Vesna Jović → —, 2026-10-28..2026-10-28",
+        );
+        cy.get(bar).should("not.exist");
+        cy.get(
+          `[data-testid="planner-unplaced-dated"] [data-testid="planner-card"][data-id="${id}"]`,
+        ).should("exist");
+      });
+  });
+
+  it("folds the column to a strip with its count; kept across a reload; the strip does not move", () => {
+    scrollLeft().then((before) => {
+      cy.get('[data-testid="planner-unplaced-toggle"]').click(NO_SCROLL);
+      cy.get(UNPLACED).should("have.attr", "data-folded");
+      cy.get(`${UNPLACED} [data-testid="planner-unplaced-count"]`).should("have.text", "8");
+      cy.get('[data-testid="planner-unplaced-body"]').should("not.exist");
+      scrollLeft().should("be.closeTo", before, 1);
+    });
+    cy.reload();
+    cy.get(UNPLACED).should("have.attr", "data-folded");
+    cy.get('[data-testid="planner-unplaced-toggle"]').click(NO_SCROLL);
+    cy.get(UNPLACED).should("not.have.attr", "data-folded");
+  });
+
+  it("the keyboard alone: arrows to a bar, M, Move to…, Space on the buttons; focus kept in view", () => {
+    // Into the grid: its one tab stop, after the corner's buttons.
+    cy.get('[data-testid="planner-today"]').focus();
+    cy.press(K.TAB);
+    focused().should("have.attr", "data-nav-line", "row:Aleksa Marković");
+    // Right until a bar of Aleksa's has the focus.
+    const toBar = (n: number): void => {
+      focused().then(($f) => {
+        if (($f[0] as HTMLElement).dataset.testid === "planner-bar" || n === 0) return;
+        cy.press(K.RIGHT);
+        toBar(n - 1);
+      });
+    };
+    toBar(20);
+    focused().should("have.attr", "data-testid", "planner-bar");
+    focused().then(($b) => {
+      const id = ($b[0] as HTMLElement).dataset.id as string;
+      const first = ($b[0] as HTMLElement).dataset.first as string;
+      cy.press("m");
+      cy.get('[data-testid="planner-move-to-dialog"]').should("be.visible");
+      cy.get('[data-testid="planner-move-to-row"]').select("Vesna Jović");
+      cy.get('[data-testid="planner-move-to-confirm"]').focus();
+      cy.press(K.SPACE);
+      cy.get('[data-testid="planner-move-to-dialog"]').should("not.exist");
+      cy.get('[data-testid="planner-last-change"]').should(
+        "contain.text",
+        `move: Aleksa Marković → Vesna Jović, ${first}`,
+      );
+      cy.get(`${rowSel("Vesna Jović")} [data-testid="planner-bar"][data-id="${id}"]`).should(
+        "exist",
+      );
+      // The focus followed it.
+      focused().should("have.attr", "data-id", id).and("have.attr", "data-row", "Vesna Jović");
+    });
+    // End / Home along the strip: the strip scrolls so the focus stays in view.
+    scrollLeft().then((before) => {
+      cy.press(K.END);
+      scrollLeft().should("be.greaterThan", before + 200);
+      cy.document().then((doc) =>
+        focused().should(($f) => expect(inView(doc, $f[0] as Element)).to.eq(true)),
+      );
+    });
+    // Home: the window's first day. Reaching the strip's left end loads `load_weeks` more at the
+    // left, and the focus keeps its day: its column is then the days added.
+    cy.get('[data-testid="planner"]')
+      .invoke("attr", "data-from")
+      .then((from0) => {
+        cy.press(K.HOME);
+        cy.document().then((doc) =>
+          focused().should(($f) => expect(inView(doc, $f[0] as Element)).to.eq(true)),
+        );
+        cy.get('[data-testid="planner"]').should(($p) =>
+          expect($p.attr("data-from")).not.to.eq(from0),
+        );
+        cy.get('[data-testid="planner"]')
+          .invoke("attr", "data-from")
+          .then((from1) => {
+            const added = Math.round(
+              (Date.parse(`${from0}T00:00:00Z`) - Date.parse(`${from1}T00:00:00Z`)) / 86_400_000,
+            );
+            focused().should("have.attr", "data-nav-col", String(added));
+            // PageDown: a week on.
+            cy.press(K.PAGEDOWN);
+            focused().should("have.attr", "data-nav-col", String(added + 7));
+          });
+      });
+  });
+
+  it("the grid's roles and names in the browser's accessibility tree", () => {
+    axTree().then((nodes) => {
+      const of = (role: string) => nodes.filter((n) => n.role === role);
+      expect(of("grid").map((n) => n.name)).to.deep.eq(["Planner"]);
+      expect(of("row").length).to.be.greaterThan(10);
+      expect(of("rowheader").map((n) => n.name)).to.include("Vesna Jović");
+      expect(of("columnheader").length).to.be.greaterThan(100);
+      expect(of("columnheader").map((n) => n.name)).to.include("Tuesday, October 27, 2026");
+      expect(of("gridcell").length).to.be.greaterThan(20);
+      expect(of("button").some((n) => / from .* to .*/.test(n.name) || /, on /.test(n.name))).to.eq(
+        true,
+      );
+      expect(of("region").map((n) => n.name)).to.include("Unassigned");
     });
   });
 });

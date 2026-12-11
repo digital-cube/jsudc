@@ -73,3 +73,34 @@ export function usePlannerFolds(args: {
     [folded, change],
   );
 }
+
+export const plannerUnplacedStorageKey = (collection: string) =>
+  `udc:planner:unplaced-folded:${collection}`;
+
+/**
+ * The unplaced column folded to a strip (J8c): the host's (`unplacedFolded`; nothing is stored
+ * then) or its own, kept through `UdcStorage` per collection.
+ */
+export function usePlannerUnplacedFold(args: {
+  collection: string;
+  folded?: boolean | undefined;
+  onFoldedChange?: ((folded: boolean) => void) | undefined;
+}) {
+  const { collection, folded: hostFolded, onFoldedChange } = args;
+  const load = (c: string) => storage.get(plannerUnplacedStorageKey(c)) === "1";
+  const [own, setOwn] = useState(() => ({ collection, folded: load(collection) }));
+  const ownFolded = own.collection === collection ? own.folded : load(collection);
+  if (own.collection !== collection) setOwn({ collection, folded: ownFolded });
+  const folded = hostFolded ?? ownFolded;
+  const set = useCallback(
+    (next: boolean) => {
+      if (hostFolded === undefined) {
+        setOwn({ collection, folded: next });
+        storage.set(plannerUnplacedStorageKey(collection), next ? "1" : "0");
+      }
+      onFoldedChange?.(next);
+    },
+    [hostFolded, collection, onFoldedChange],
+  );
+  return { folded, set };
+}

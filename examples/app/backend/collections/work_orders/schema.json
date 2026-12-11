@@ -4,7 +4,7 @@
   "fields": {
     "title": { "type": "string", "length": 200, "required": true, "index": true },
     "customer_name": { "type": "string", "length": 160, "required": true, "index": true },
-    "scheduled_for": { "type": "date", "required": true, "index": true },
+    "scheduled_for": { "type": "date", "index": true },
     "scheduled_to": { "type": "date", "index": true },
     "technicians": { "type": "string_array" },
     "status": {

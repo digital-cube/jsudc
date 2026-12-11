@@ -1,17 +1,21 @@
-// The planner's drawing (J8b): the head's three lines, a row of the strip with its packed bars,
-// a bar, a group's head. The data, the writes and the drag are `PlannerRenderer`'s.
+// The planner's drawing (J8b, J8c): the head's three lines (the Day's one), a row of the strip
+// with its packed bars (the Day's with its cards side by side), a bar, a card, an item's menu,
+// a group's head. The data, the writes, the drag and the keyboard are `PlannerRenderer`'s; the
+// parts carry the roving focus's tab stop and its `data-nav-*` marks.
 import type { ColumnColor, Row } from "@jsudc/core";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal, MoveRight } from "lucide-react";
 import { type CSSProperties, memo, type PointerEvent, type ReactNode, useMemo } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { type CivilDay, dayKey, formatDay } from "../time/zoned.js";
-import type { PlannerBarContext, PlannerHostOptions } from "./host.js";
+import { useUiKit } from "../ui-kit/context.js";
+import type { PlannerBarContext, PlannerCardContext, PlannerHostOptions } from "./host.js";
 import {
   type MonthRun,
   type PackedBar,
   type PlannerDragKind,
   type PlannerItem,
+  type PlannerLooseItem,
   type PlannerRow,
   packBars,
   type WeekRun,
@@ -39,16 +43,26 @@ export interface PlannerDayInfo {
 
 // --- head -----------------------------------------------------------------------------------
 
+/** The keyboard's marks on a focusable part: its line, its column, its bar. */
+export const navAttrs = (line: string, column: number, bar?: string) => ({
+  "data-nav-line": line,
+  "data-nav-col": column,
+  ...(bar !== undefined ? { "data-nav-bar": bar } : {}),
+});
+
 export function PlannerHead({
   months,
   weeks,
   days,
   onDayOpen,
+  tabColumn,
 }: {
   months: readonly MonthRun[];
   weeks: readonly WeekRun[];
   days: readonly PlannerDayInfo[];
   onDayOpen?: ((day: string) => void) | undefined;
+  /** The day that is the grid's tab stop (the roving focus is on the head), else none. */
+  tabColumn?: number | null | undefined;
 }) {
   const { t, intlLocale } = useI18n();
   return (
@@ -93,6 +107,7 @@ export function PlannerHead({
               <span className="udc-planner-daynum">{d.day.d}</span>
             </>
           );
+          const tab = tabColumn === i ? 0 : -1;
           return (
             <ScrollFrameHeadCell
               key={d.key}
@@ -105,6 +120,7 @@ export function PlannerHead({
               aria-label={label}
               aria-current={d.today ? "date" : undefined}
               className="udc-planner-day"
+              {...(onDayOpen ? {} : { ...navAttrs("head", i), tabIndex: tab })}
             >
               {onDayOpen ? (
                 <button
@@ -112,6 +128,8 @@ export function PlannerHead({
                   className="udc-planner-day-button"
                   data-testid="planner-day-open"
                   aria-label={label}
+                  tabIndex={tab}
+                  {...navAttrs("head", i)}
                   onClick={() => onDayOpen(d.key)}
                 >
                   {inner}
@@ -218,15 +236,27 @@ export interface PlannerRowViewProps {
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   /** The row is a drop target that refuses the dragged bar. */
   refused?: boolean;
+  /** The row's line for the keyboard (`row:<key>`). */
+  navLine: string;
+  /** The roving focus's tab stop when it is in this row: a column (`-1` the head) and a bar. */
+  cursor?: { column: number; bar: string | null } | null | undefined;
+  /** The name of the day cell the focus is on (`Ana, Tuesday 12 …`). */
+  cellLabel?: ((column: number) => string) | undefined;
+  /** The item whose menu is open (its id), and the menu's wish to open or close. */
+  menuId?: string | null | undefined;
+  onMenuChange?: ((item: PlannerItem, row: PlannerRow, open: boolean) => void) | undefined;
+  /** "Move to…" (the item's menu, `M`); none on a read-only planner. */
+  onMoveTo?: ((item: PlannerItem, row: PlannerRow) => void) | undefined;
 }
 
-/** One row of the strip: its head, its bars packed on lines; its height follows the lines. */
-export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowViewProps) {
-  const { row, items, window: win, labelDays } = props;
-  const packed = useMemo(() => packBars(items, win, labelDays), [items, win, labelDays]);
-  const count = useMemo(() => items.filter((i) => !i.preview).length, [items]);
-  const head = props.renderRowHead ? (
-    props.renderRowHead(row, { count })
+/** A row's head: the host's (`renderRowHead`), else its label and its count. */
+function rowHeadOf(
+  row: PlannerRow,
+  count: number,
+  renderRowHead: PlannerHostOptions["renderRowHead"],
+): ReactNode {
+  return renderRowHead ? (
+    renderRowHead(row, { count })
   ) : (
     <span className="udc-planner-row-head">
       <span className="udc-planner-row-label" title={row.label}>
@@ -237,6 +267,22 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       </span>
     </span>
   );
+}
+
+/** The row head's part of the roving focus. */
+const rowHeadProps = (navLine: string, tab: boolean, label: string) => ({
+  ...navAttrs(navLine, -1),
+  tabIndex: tab ? 0 : -1,
+  "aria-label": label,
+});
+
+/** One row of the strip: its head, its bars packed on lines; its height follows the lines. */
+export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowViewProps) {
+  const { row, items, window: win, labelDays } = props;
+  const packed = useMemo(() => packBars(items, win, labelDays), [items, win, labelDays]);
+  const count = useMemo(() => items.filter((i) => !i.preview).length, [items]);
+  const head = rowHeadOf(row, count, props.renderRowHead);
+  const cursor = props.cursor;
   return (
     <ScrollFrameRow
       data-testid="planner-row"
@@ -245,12 +291,27 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       data-lines={packed.lines}
       data-refused={props.refused || undefined}
       head={head}
+      headProps={rowHeadProps(props.navLine, cursor?.column === -1, row.label)}
       bodyProps={{
         style: { minHeight: `calc(${packed.lines} * ${LINE})` },
         className: "udc-planner-row-body",
       }}
     >
       {props.backdrop}
+      {cursor && cursor.bar === null && cursor.column >= 0 ? (
+        // The day cell the focus is on, when no bar is there: one cell, not one per day.
+        // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's cell, not a table's
+        <div
+          role="gridcell"
+          aria-colindex={cursor.column + 2}
+          tabIndex={0}
+          data-testid="planner-cell"
+          {...navAttrs(props.navLine, cursor.column)}
+          aria-label={props.cellLabel?.(cursor.column)}
+          className="udc-planner-cell-cursor"
+          style={{ gridColumn: `${cursor.column + 1} / span 1`, gridRow: "1 / -1" }}
+        />
+      ) : null}
       {packed.bars.map((bar) => (
         <PlannerBarCell
           key={`${bar.item.id}${(bar.item as DrawnItem).preview ? ":preview" : ""}`}
@@ -276,6 +337,11 @@ function PlannerBarCell({
   onBarPointerDown,
   onBarClick,
   renderBar,
+  navLine,
+  cursor,
+  menuId,
+  onMenuChange,
+  onMoveTo,
 }: PlannerRowViewProps & { bar: PackedBar<DrawnItem> }) {
   const { item } = bar;
   const title = titleOf(item.row);
@@ -319,7 +385,9 @@ function PlannerBarCell({
         data-clipped-end={bar.clippedEnd || undefined}
         data-draggable={draggable || undefined}
         aria-label={ariaLabelOf(item, title, look)}
-        tabIndex={item.preview ? -1 : 0}
+        aria-keyshortcuts={onMoveTo && draggable ? "M" : undefined}
+        tabIndex={!item.preview && cursor?.bar === item.id ? 0 : -1}
+        {...(item.preview ? {} : navAttrs(navLine, bar.column, item.id))}
         className={cn("udc-planner-bar", look.color !== undefined && "udc-lookup-chip")}
         style={{ ...style, pointerEvents: item.preview ? "none" : "auto" }}
         onPointerDown={draggable ? (e) => onBarPointerDown(e, item, row, "move") : undefined}
@@ -355,9 +423,252 @@ function PlannerBarCell({
           />
         ) : null}
       </button>
+      {onMoveTo && draggable && onMenuChange ? (
+        <PlannerItemMenu
+          name={title}
+          open={menuId === item.id}
+          onOpenChange={(open) => onMenuChange(item, row, open)}
+          onMoveTo={() => onMoveTo(item, row)}
+          className="udc-planner-bar-menu"
+          style={{ left: `calc(${bar.span} * ${COL} - 1.5rem)` }}
+        />
+      ) : null}
     </ScrollFrameCell>
   );
 }
+
+// --- an item's menu (J8c) -------------------------------------------------------------------
+
+/**
+ * An item's menu: "Move to…". Its trigger shows on hover, on focus and on touch (the lanes
+ * board's reveal); from the keyboard `M` opens the dialog and Shift+F10 the menu.
+ */
+export function PlannerItemMenu({
+  name,
+  open,
+  onOpenChange,
+  onMoveTo,
+  className,
+  style,
+}: {
+  name: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onMoveTo: () => void;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } = useUiKit();
+  const { t } = useI18n();
+  return (
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          tabIndex={-1}
+          data-testid="planner-item-menu"
+          aria-label={t("APP", "PLANNER_ITEM_MENU", { name })}
+          className={cn("udc-planner-item-menu udc-lanes-reveal", className)}
+          style={style}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <MoreHorizontal aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem data-testid="planner-move-to" onSelect={onMoveTo}>
+          <MoveRight />
+          {t("APP", "PLANNER_MOVE_TO")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// --- the Day preset (J8c) -------------------------------------------------------------------
+
+/** The Day preset's head: its one day. */
+export function PlannerDayHead({ day, tab }: { day: PlannerDayInfo; tab: boolean }) {
+  const { intlLocale } = useI18n();
+  const label = formatDay(day.day, intlLocale, { dateStyle: "full" });
+  return (
+    <ScrollFrameHeadLine data-testid="planner-days" className="udc-planner-head-day">
+      <ScrollFrameHeadCell
+        column={0}
+        stickyLabel={false}
+        data-testid="planner-day"
+        data-day={day.key}
+        data-today={day.today || undefined}
+        data-weekend={day.weekend || undefined}
+        data-off={day.off || undefined}
+        aria-current={day.today ? "date" : undefined}
+        tabIndex={tab ? 0 : -1}
+        {...navAttrs("head", 0)}
+        className="udc-planner-day udc-planner-day-whole"
+      >
+        {label}
+      </ScrollFrameHeadCell>
+    </ScrollFrameHeadLine>
+  );
+}
+
+/** A card as it is drawn: dragged (`preview`: where it would land), waiting on its write. */
+export interface DrawnCard extends PlannerLooseItem {
+  preview?: boolean;
+  pending?: boolean;
+}
+
+export interface PlannerCardProps {
+  item: DrawnCard;
+  placement: PlannerCardContext["placement"];
+  plannerRow: PlannerRow | null;
+  title: string;
+  look: BarLook;
+  ariaLabel: string;
+  draggable: boolean;
+  /** This item is being dragged (the card stays, faded). */
+  dragSource: boolean;
+  active: boolean;
+  /** The roving focus's tab stop. */
+  tab: boolean;
+  /** The keyboard's marks (`navAttrs`), when the card is part of the grid's roving focus. */
+  nav?: Record<string, unknown> | undefined;
+  onPointerDown?: ((e: PointerEvent<HTMLElement>) => void) | undefined;
+  onClick: () => void;
+  renderCard?: PlannerHostOptions["renderCard"];
+  renderBar?: PlannerHostOptions["renderBar"];
+  menuOpen: boolean;
+  onMenuChange?: ((open: boolean) => void) | undefined;
+  onMoveTo?: (() => void) | undefined;
+}
+
+/**
+ * A card: the Day preset's item in a row, the unplaced column's item. The bar's look (the tone
+ * of `color_field`); the host's content through `renderCard`, else `renderBar`, else the title.
+ */
+export function PlannerCard(props: PlannerCardProps) {
+  const { item, title, look } = props;
+  const first = item.first ? dayKey(item.first) : null;
+  const last = item.last ? dayKey(item.last) : null;
+  const ctx: PlannerCardContext = {
+    placement: props.placement,
+    plannerRow: props.plannerRow,
+    first,
+    last,
+    title,
+    dragging: item.preview === true || props.dragSource,
+    pending: item.pending === true,
+  };
+  const content = props.renderCard
+    ? props.renderCard(item.row, ctx)
+    : props.renderBar
+      ? props.renderBar(item.row, {
+          plannerRow: props.plannerRow ?? { key: "", value: null, raw: null, label: "" },
+          first: first ?? "",
+          last: last ?? "",
+          title,
+          dragging: ctx.dragging,
+          pending: ctx.pending,
+          clippedStart: false,
+          clippedEnd: false,
+        })
+      : null;
+  return (
+    <div className="udc-planner-card-wrap udc-lanes-reveal-host">
+      <button
+        type="button"
+        data-testid={item.preview ? "planner-card-preview" : "planner-card"}
+        data-id={item.id}
+        data-row={props.plannerRow?.key}
+        data-first={first ?? undefined}
+        data-last={last ?? undefined}
+        data-undated={first === null || undefined}
+        data-tone={look.tone ?? undefined}
+        data-color={look.color}
+        data-active={props.active || undefined}
+        data-drag-source={props.dragSource || undefined}
+        data-pending={item.pending || undefined}
+        data-draggable={props.draggable || undefined}
+        aria-label={props.ariaLabel}
+        aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
+        tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
+        {...props.nav}
+        className={cn(
+          "udc-planner-bar udc-planner-card",
+          look.color !== undefined && "udc-lookup-chip",
+        )}
+        style={{ pointerEvents: item.preview ? "none" : "auto" }}
+        onPointerDown={props.draggable ? props.onPointerDown : undefined}
+        onClick={props.onClick}
+        onKeyDown={(e) => {
+          if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.key === "m" || e.key === "M") {
+            e.preventDefault();
+            props.onMoveTo();
+          } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+            e.preventDefault();
+            props.onMenuChange?.(true);
+          }
+        }}
+      >
+        <span className="udc-planner-bar-content">
+          {content ?? <span className="udc-planner-card-title">{title}</span>}
+        </span>
+      </button>
+      {props.onMoveTo && props.onMenuChange && !item.preview ? (
+        <PlannerItemMenu
+          name={title}
+          open={props.menuOpen}
+          onOpenChange={props.onMenuChange}
+          onMoveTo={props.onMoveTo}
+          className="udc-planner-card-menu"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export interface PlannerDayRowViewProps {
+  row: PlannerRow;
+  /** The row's cards in the order drawn (`dayCards`), the dragged one's preview last. */
+  cards: readonly DrawnCard[];
+  navLine: string;
+  cursor?: { column: number; bar: string | null } | null | undefined;
+  /** The name of the row's day cell. */
+  cellLabel: string;
+  renderRowHead?: PlannerHostOptions["renderRowHead"];
+  refused?: boolean;
+  /** Draws one card (the renderer's, with its drag, menu and look). */
+  card: (item: DrawnCard, index: number, tab: boolean) => ReactNode;
+}
+
+/** A row of the Day preset: its head, its cards side by side, wrapping (the row grows). */
+export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerDayRowViewProps) {
+  const { row, cards, cursor, navLine } = props;
+  const count = cards.filter((c) => !c.preview).length;
+  return (
+    <ScrollFrameRow
+      data-testid="planner-row"
+      data-planner-row={row.key}
+      data-row={row.key}
+      data-refused={props.refused || undefined}
+      head={rowHeadOf(row, count, props.renderRowHead)}
+      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label)}
+      bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
+    >
+      <ScrollFrameCell
+        column={0}
+        data-testid="planner-day-cell"
+        aria-label={props.cellLabel}
+        tabIndex={cursor && cursor.column >= 0 && cursor.bar === null ? 0 : -1}
+        {...navAttrs(navLine, 0)}
+        className="udc-planner-day-cards"
+      >
+        {cards.map((c, i) => props.card(c, i, cursor?.bar === c.id))}
+      </ScrollFrameCell>
+    </ScrollFrameRow>
+  );
+});
 
 // --- groups ---------------------------------------------------------------------------------
 
@@ -367,12 +678,15 @@ export function PlannerGroupHead({
   folded,
   onToggle,
   groupKey,
+  tab = false,
 }: {
   label: string;
   rows: number;
   folded: boolean;
   onToggle: () => void;
   groupKey: string;
+  /** The roving focus's tab stop is on this head. */
+  tab?: boolean;
 }) {
   const { t } = useI18n();
   const Chevron = folded ? ChevronRight : ChevronDown;
@@ -381,6 +695,8 @@ export function PlannerGroupHead({
       type="button"
       data-testid="planner-group-toggle"
       data-group={groupKey}
+      tabIndex={tab ? 0 : -1}
+      {...navAttrs(`group:${groupKey}`, 0)}
       aria-expanded={!folded}
       aria-label={t("APP", folded ? "PLANNER_UNFOLD" : "PLANNER_FOLD", { name: label })}
       className="udc-planner-group-head"

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  isPlannerPreset,
   PlannerOptionsSchema,
   plannerOptionsProblems,
+  plannerPresets,
   type SchemaDoc,
   ViewConfigSchema,
 } from "../src/index.js";
@@ -43,6 +45,7 @@ describe("PlannerOptions", () => {
       day_width: "3.5rem",
       label_days: 3,
       load_weeks: 4,
+      unplaced: { enabled: false, undated: false },
     });
   });
 
@@ -65,6 +68,52 @@ describe("PlannerOptions", () => {
     expect(o.end_field).toBe("scheduled_to");
     expect(o.empty_label).toBe("Unassigned");
     expect((o as Record<string, unknown>).vivex_only).toBe(true);
+  });
+
+  it("J8c: the day preset, the presets a person may switch between, the unplaced column", () => {
+    const base = { start_field: "scheduled_for", row_field: "assignee_ids" };
+    const day = PlannerOptionsSchema.parse({
+      ...base,
+      default_preset: "day",
+      presets: ["weeks", "day"],
+      unplaced: {
+        enabled: true,
+        label: "Nedodeljeno",
+        undated: true,
+        undated_filter: { field: "status", op: "neq", value: "done" },
+      },
+    });
+    expect(day.default_preset).toBe("day");
+    expect(plannerPresets(day)).toEqual(["weeks", "day"]);
+    expect(day.unplaced).toEqual({
+      enabled: true,
+      label: "Nedodeljeno",
+      undated: true,
+      undated_filter: { field: "status", op: "neq", value: "done" },
+    });
+    // Without `presets`: the default alone (no control is drawn), as J8b.
+    expect(plannerPresets(PlannerOptionsSchema.parse(base))).toEqual(["weeks"]);
+    expect(plannerPresets(PlannerOptionsSchema.parse({ ...base, default_preset: "day" }))).toEqual([
+      "day",
+    ]);
+    // `unplaced: {enabled: true}` alone: no undated list.
+    expect(PlannerOptionsSchema.parse({ ...base, unplaced: { enabled: true } }).unplaced).toEqual({
+      enabled: true,
+      undated: false,
+    });
+    expect(isPlannerPreset("day")).toBe(true);
+    expect(isPlannerPreset("week")).toBe(false);
+  });
+
+  it("refuses a default_preset outside presets, an empty list, an unknown preset, a bad filter", () => {
+    const base = { start_field: "a", row_field: "b" };
+    const no = (o: Record<string, unknown>) =>
+      expect(PlannerOptionsSchema.safeParse({ ...base, ...o }).success).toBe(false);
+    no({ default_preset: "day", presets: ["weeks"] });
+    no({ presets: [] });
+    no({ presets: ["weeks", "month"] });
+    no({ unplaced: { enabled: "yes" } });
+    no({ unplaced: { undated_filter: { field: "status", op: "near" } } });
   });
 
   it("week_starts_on takes a number or the calendar's names", () => {
@@ -144,6 +193,34 @@ describe("plannerOptionsProblems", () => {
     ).toEqual([
       "title_field: name is not a field of the schema",
       "color_field: tone is not a field of the schema",
+    ]);
+  });
+
+  it("the undated list's filter names fields of the schema", () => {
+    const unplaced = (undated_filter: unknown) => ({
+      unplaced: { enabled: true, undated: true, undated_filter },
+    });
+    expect(
+      plannerOptionsProblems(
+        parse(unplaced({ field: "status", op: "neq", value: "done" })),
+        schema,
+      ),
+    ).toEqual([]);
+    expect(
+      plannerOptionsProblems(
+        parse(
+          unplaced({
+            and: [
+              { field: "state", op: "eq", value: "open" },
+              { not: { field: "gone", op: "is_null" } },
+            ],
+          }),
+        ),
+        schema,
+      ),
+    ).toEqual([
+      "unplaced.undated_filter: state is not a field of the schema",
+      "unplaced.undated_filter: gone is not a field of the schema",
     ]);
   });
 });

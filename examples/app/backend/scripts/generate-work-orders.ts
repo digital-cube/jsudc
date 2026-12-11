@@ -3,7 +3,8 @@
  * with a run of one- to four-day jobs from 5 weeks before to 11 weeks after `today` (the
  * planner's 16 weeks), never on a weekend start. About one job in eight has two technicians
  * (drawn in both rows), a few overlap on one technician ("double booked": two lines in that
- * row), a few have nobody yet (the "Unassigned" row). Vesna Jović, on the roster of the
+ * row), a few have nobody yet (the "Unassigned" column), five have no day yet (four open).
+ * Vesna Jović, on the roster of the
  * /planner page, has none: her row is the free one. There is no committed seed.json:
  * `npm run seed` calls this with the day it runs (`SEED_TODAY=YYYY-MM-DD` pins it; the e2e
  * seed uses 2026-10-27). Deterministic for one `today` and seed.
@@ -66,7 +67,7 @@ export interface WorkOrderRow extends Record<string, unknown> {
   __meta: { id: string };
   title: string;
   customer_name: string;
-  scheduled_for: string;
+  scheduled_for: string | null;
   scheduled_to: string | null;
   technicians: string[];
   status: (typeof WORK_ORDER_STATUSES)[number];
@@ -123,6 +124,28 @@ export function generateWorkOrders(opts: { today: string; seed?: number }): Work
   });
   // A few with nobody yet, around today.
   for (let k = 0; k < 4; k++) push(today + (k * 3 + 1) * DAY, 1 + (k % 2), []);
+  // J8c: orders with no day yet (the unplaced column's "No date" list): four open, one done
+  // (left out by the view's `unplaced.undated_filter`). Last, so every row above keeps its id.
+  const undated: [string, string, WorkOrderRow["status"]][] = [
+    ["Boiler service", "Hotel Sava", "planned"],
+    ["Gas leak check", "Market Plus", "planned"],
+    ["AC maintenance", "Teretana Forma", "late"],
+    ["Radiator flush", "Vrtić Lane", "planned"],
+    ["Thermostat replacement", "Apoteka Biljana", "done"],
+  ];
+  for (const [title, customer, status] of undated) {
+    n += 1;
+    rows.push({
+      __meta: { id: idOf(n) },
+      title,
+      customer_name: customer,
+      scheduled_for: null,
+      scheduled_to: null,
+      technicians: [],
+      status,
+      notes: null,
+    });
+  }
   return rows;
 }
 

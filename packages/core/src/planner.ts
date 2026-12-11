@@ -1,16 +1,38 @@
 import { z } from "zod";
+import { type FilterNode, FilterNodeSchema } from "./filter.js";
 import { laneFieldType } from "./kanban.js";
 import type { SchemaDoc } from "./schema.js";
 
 const Field = z.string().min(1);
 
 /**
- * The planner's views of time (J8b). `weeks`: the Week planner, whole days across, a head of
- * months, weeks and days. (J8c adds `day`.)
+ * The planner's views of time. `weeks` (J8b): the Week planner, whole days across, a head of
+ * months, weeks and days, a bar per item. `day` (J8c): one day, each row's items as cards side
+ * by side.
  */
-export const PLANNER_PRESETS = ["weeks"] as const;
+export const PLANNER_PRESETS = ["weeks", "day"] as const;
 export const PlannerPresetSchema = z.enum(PLANNER_PRESETS);
 export type PlannerPreset = z.infer<typeof PlannerPresetSchema>;
+
+/** A string that names a planner preset. */
+export const isPlannerPreset = (v: unknown): v is PlannerPreset =>
+  typeof v === "string" && (PLANNER_PRESETS as readonly string[]).includes(v);
+
+/**
+ * The column of unplaced items beside the planner's grid (J8c): the items of the window with no
+ * value in `row_field` and, with `undated`, the items with no day at all. Both a source and a
+ * target of the drag. Off by default: the no-value items are then a row of the grid (J8b).
+ */
+export const PlannerUnplacedSchema = z.looseObject({
+  enabled: z.boolean().default(false),
+  /** The column's title; else `empty_label`, else the i18n default ("Unassigned"). */
+  label: z.string().optional(),
+  /** A second list: the items with no value in `start_field`, read with their own query. */
+  undated: z.boolean().default(false),
+  /** A filter for that list only (open orders, say), with the data view's filter and search. */
+  undated_filter: FilterNodeSchema.optional(),
+});
+export type PlannerUnplaced = z.output<typeof PlannerUnplacedSchema>;
 
 /** The field types a planner's `row_field` may have: the kanban lanes' (`LANE_FIELD_TYPES`). */
 export { LANE_FIELD_TYPES as PLANNER_ROW_FIELD_TYPES } from "./kanban.js";
@@ -57,7 +79,13 @@ export const PlannerOptionsSchema = z
      * `render_options.map` for this field (as its badge), else the accent.
      */
     color_field: Field.optional(),
+    /** The preset the planner opens with (and falls back to): `weeks` or `day`. */
     default_preset: PlannerPresetSchema.default("weeks"),
+    /**
+     * The presets a person may switch between (a control above the grid when there are two).
+     * Absent: `default_preset` alone, and no control.
+     */
+    presets: z.array(PlannerPresetSchema).min(1).optional(),
     /** How many weeks the strip opens with. */
     weeks: z.number().int().min(1).max(104).default(16),
     /** Of them, how many before the week of today. */
@@ -79,6 +107,8 @@ export const PlannerOptionsSchema = z
      * position does not jump). `0`: a fixed window of `weeks`.
      */
     load_weeks: z.number().int().min(0).max(52).default(4),
+    /** The column of unplaced items (J8c). Default: off. */
+    unplaced: PlannerUnplacedSchema.default({ enabled: false, undated: false }),
   })
   .superRefine((o, ctx) => {
     if (o.weeks_before >= o.weeks) {
@@ -88,15 +118,40 @@ export const PlannerOptionsSchema = z
         message: `weeks_before (${o.weeks_before}) must be under weeks (${o.weeks}): today's week is in the window`,
       });
     }
+    if (o.presets && !o.presets.includes(o.default_preset)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["default_preset"],
+        message: `default_preset (${o.default_preset}) must be one of presets (${o.presets.join(", ")})`,
+      });
+    }
   });
 
 export type PlannerOptionsInput = z.input<typeof PlannerOptionsSchema>;
 export type PlannerOptions = z.output<typeof PlannerOptionsSchema>;
 
+/** The presets a person may switch between: `presets`, else `default_preset` alone. */
+export function plannerPresets(
+  opts: Pick<PlannerOptions, "presets" | "default_preset">,
+): PlannerPreset[] {
+  const list = opts.presets ?? [opts.default_preset];
+  return [...new Set(list)];
+}
+
+/** The fields a filter names (every condition, at any depth). */
+function filterFields(node: FilterNode, out: string[] = []): string[] {
+  if ("and" in node) for (const n of node.and) filterFields(n, out);
+  else if ("or" in node) for (const n of node.or) filterFields(n, out);
+  else if ("not" in node) filterFields(node.not, out);
+  else out.push(node.field);
+  return out;
+}
+
 /**
  * What a schema says against a planner block: `start_field` and `end_field` must be `date` or
  * `datetime` fields, `row_field` a field the planner can draw rows by (`enum`, `lookup`,
- * `lookup_array`, `relation`, `string_array`), and `title_field` / `color_field` must exist.
+ * `lookup_array`, `relation`, `string_array`), and `title_field` / `color_field` and the fields
+ * of `unplaced.undated_filter` must exist.
  * Empty when the block fits. The registry refuses a collection otherwise.
  */
 export function plannerOptionsProblems(opts: PlannerOptions, schema: SchemaDoc): string[] {
@@ -126,6 +181,14 @@ export function plannerOptionsProblems(opts: PlannerOptions, schema: SchemaDoc):
   for (const key of ["title_field", "color_field"] as const) {
     const field = opts[key];
     if (field && !live(field)) problems.push(`${key}: ${field} is not a field of the schema`);
+  }
+  const undated = opts.unplaced?.undated_filter;
+  if (undated) {
+    for (const field of new Set(filterFields(undated))) {
+      if (!live(field)) {
+        problems.push(`unplaced.undated_filter: ${field} is not a field of the schema`);
+      }
+    }
   }
   return problems;
 }

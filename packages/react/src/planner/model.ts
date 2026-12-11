@@ -530,44 +530,317 @@ export interface PlannerPatchArgs {
  * an array field replaces the value of the row the bar was dragged FROM, the lanes' rule:
  * `[A, B]` A → C is `[C, B]`), and the day fields that moved — a `date` as `YYYY-MM-DD`, a
  * `datetime` keeping its wall time. An item without an end value gets one when its length
- * changes. `{}` when nothing changed.
+ * changes (a resize of its start too: J8c). `{}` when nothing changed. `plannerPlacePatch` with
+ * the dragged days.
  */
 export function plannerPatch(args: PlannerPatchArgs): Record<string, unknown> {
-  const { item, opts, kinds, kind, shift, timeZone } = args;
-  const patch: Record<string, unknown> = {};
-  const value = laneValueAfter(args.rowKind, item.row[opts.row_field], args.from, args.to);
-  if (value !== undefined) patch[opts.row_field] = value;
-  if (shift === 0) return patch;
-  const next = draggedDays(item, kind, shift);
-  const startShift = daysBetween(item.first, next.first);
-  const endShift = daysBetween(item.last, next.last);
-  if (startShift !== 0) {
-    const v = shiftDayValue(item.row[opts.start_field], kinds.start, startShift, timeZone);
-    if (v !== null) patch[opts.start_field] = v;
-  }
-  if (opts.end_field && endShift !== 0) {
-    const raw = item.row[opts.end_field];
-    const has = dayOfValue(raw, kinds.end, timeZone) !== null;
-    // A one-day item without an end, made longer (or moved with its start): its end is written.
-    const v = has
-      ? shiftDayValue(
-          raw,
-          kinds.end,
-          daysBetween(dayOfValue(raw, kinds.end, timeZone) as CivilDay, next.last),
-          timeZone,
-        )
-      : kind === "move"
-        ? null
-        : kinds.end === "date"
-          ? dayKey(next.last)
-          : isoInZone(startOfDay(next.last, timeZone), timeZone);
-    if (v !== null) patch[opts.end_field] = v;
-  }
-  return patch;
+  const next = draggedDays(args.item, args.kind, args.shift);
+  return plannerPlacePatch({
+    item: { id: "", ...args.item },
+    opts: args.opts,
+    kinds: args.kinds,
+    rowKind: args.rowKind,
+    from: args.from,
+    to: args.to,
+    first: next.first,
+    last: next.last,
+    timeZone: args.timeZone,
+  });
 }
 
 /** The drag's day under a pointer at `x` px into the strip (after the row heads). */
 export function columnAt(x: number, columnWidthPx: number, columns: number): number {
   if (columnWidthPx <= 0) return 0;
   return Math.max(0, Math.min(columns - 1, Math.floor(x / columnWidthPx)));
+}
+
+// --- the Day preset (J8c) -------------------------------------------------------------------
+
+/** The Day preset's window: that one day (the listing asks for every item covering it). */
+export function plannerDayWindow(day: CivilDay, today: CivilDay): PlannerWindow {
+  return { first: day, days: 1, todayIndex: daysBetween(day, today) };
+}
+
+/**
+ * A row's cards in the Day preset, in the order they are drawn side by side: the items
+ * covering `day`, by first day (the longest running first), then by title, then by id.
+ */
+export function dayCards<I extends Pick<PlannerItem, "id" | "first" | "last">>(
+  items: readonly I[],
+  day: CivilDay,
+  titleOf: (item: I) => string = () => "",
+): I[] {
+  return items
+    .filter((i) => daysBetween(i.first, day) >= 0 && daysBetween(day, i.last) >= 0)
+    .sort(
+      (a, b) =>
+        daysBetween(b.first, a.first) ||
+        titleOf(a).localeCompare(titleOf(b)) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+// --- the unplaced column (J8c) --------------------------------------------------------------
+
+/**
+ * The filter of the column's second list: the data view's filter, no value in `start_field`,
+ * and the view's `unplaced.undated_filter`.
+ */
+export function plannerUndatedFilter(
+  base: FilterNode | undefined,
+  opts: Pick<PlannerOptions, "start_field" | "unplaced">,
+): FilterNode {
+  const parts: FilterNode[] = [];
+  if (base) parts.push(base);
+  parts.push({ field: opts.start_field, op: "is_null" });
+  if (opts.unplaced?.undated_filter) parts.push(opts.unplaced.undated_filter);
+  return parts.length === 1 ? (parts[0] as FilterNode) : { and: parts };
+}
+
+/** An item that may have no day yet (the column's undated list): `first` / `last` `null`. */
+export interface PlannerLooseItem {
+  id: string;
+  row: Row;
+  first: CivilDay | null;
+  last: CivilDay | null;
+}
+
+/** A row as a loose item: its days when it has a start, else none. */
+export function looseItemOf(
+  row: Row,
+  opts: Pick<PlannerOptions, "start_field" | "end_field">,
+  kinds: PlannerDayKinds,
+  timeZone: string,
+): PlannerLooseItem {
+  const [item] = toPlannerItems([row], opts, kinds, timeZone);
+  return item ?? { id: row.__meta.id, row, first: null, last: null };
+}
+
+const isArrayRowKind = (kind: LaneFieldType) => kind === "lookup_array" || kind === "string_array";
+const blankValue = (v: unknown) =>
+  v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+
+/** A day as a day field writes it: a `date` `YYYY-MM-DD`, a `datetime` its midnight in the zone. */
+export function dayFieldValue(day: CivilDay, kind: DayFieldKind, timeZone: string): string {
+  return kind === "date" ? dayKey(day) : isoInZone(startOfDay(day, timeZone), timeZone);
+}
+
+export interface PlannerPlaceArgs {
+  item: PlannerLooseItem;
+  opts: Pick<PlannerOptions, "start_field" | "end_field" | "row_field">;
+  kinds: PlannerDayKinds;
+  rowKind: LaneFieldType;
+  /** The row the item is taken from (the no-value row for an unplaced one). */
+  from: Pick<PlannerRow, "key" | "raw">;
+  /** The row it goes to; `null`: the unplaced column (every value off). */
+  to: Pick<PlannerRow, "key" | "raw"> | null;
+  /** Its first and last day there (`null`: unchanged, for an item that keeps having none). */
+  first: CivilDay | null;
+  last: CivilDay | null;
+  timeZone: string;
+}
+
+/**
+ * What a placement writes, wherever it comes from — a card of the unplaced column dropped on
+ * the grid, a drop on the column, "Move to…": the row field (to another row: the lanes' rule
+ * as `plannerPatch`; to the column: emptied, `[]` for an array field, else `null`), and the day
+ * fields whose day changed (an undated item gets its start, and its end when it is longer than
+ * a day or already had one; a `datetime` keeps its wall time). `{}` when nothing changes.
+ */
+export function plannerPlacePatch(args: PlannerPlaceArgs): Record<string, unknown> {
+  const { item, opts, kinds, timeZone } = args;
+  const patch: Record<string, unknown> = {};
+  const current = item.row[opts.row_field];
+  if (args.to === null) {
+    if (!blankValue(current)) patch[opts.row_field] = isArrayRowKind(args.rowKind) ? [] : null;
+  } else {
+    const value = laneValueAfter(args.rowKind, current, args.from, args.to);
+    if (value !== undefined) patch[opts.row_field] = value;
+  }
+  const first = args.first;
+  if (!first) return patch;
+  const last = args.last && daysBetween(first, args.last) >= 0 ? args.last : first;
+  const long = daysBetween(first, last) > 0;
+  if (!item.first || !item.last) {
+    patch[opts.start_field] = dayFieldValue(first, kinds.start, timeZone);
+    if (opts.end_field && (long || !blankValue(item.row[opts.end_field]))) {
+      patch[opts.end_field] = dayFieldValue(last, kinds.end, timeZone);
+    }
+    return patch;
+  }
+  const startShift = daysBetween(item.first, first);
+  if (startShift !== 0) {
+    const v = shiftDayValue(item.row[opts.start_field], kinds.start, startShift, timeZone);
+    if (v !== null) patch[opts.start_field] = v;
+  }
+  if (opts.end_field) {
+    const raw = item.row[opts.end_field];
+    const had = dayOfValue(raw, kinds.end, timeZone);
+    if (had) {
+      const shift = daysBetween(had, last);
+      if (shift !== 0) {
+        const v = shiftDayValue(raw, kinds.end, shift, timeZone);
+        if (v !== null) patch[opts.end_field] = v;
+      }
+    } else if (long) {
+      patch[opts.end_field] = dayFieldValue(last, kinds.end, timeZone);
+    }
+  }
+  return patch;
+}
+
+// --- the keyboard (J8c) ---------------------------------------------------------------------
+
+/**
+ * A line of the grid the keyboard moves along, top to bottom: the head's days, a group's head,
+ * a planner row. Its `key`: `head`, `group:<key>`, `row:<key>`.
+ */
+export type PlannerNavLine =
+  | { kind: "head"; key: "head" }
+  | { kind: "group"; key: string; group: string }
+  | { kind: "row"; key: string; row: string };
+
+/** A bar (Week) or a card (Day) as the keyboard sees it: where it is in its row. */
+export interface PlannerNavBar {
+  id: string;
+  column: number;
+  span: number;
+  line: number;
+}
+
+/**
+ * Where the focus is: a line, a column (`-1`: the row's head), and the bar there (`null`: the
+ * day cell itself).
+ */
+export interface PlannerCursor {
+  line: string;
+  column: number;
+  bar: string | null;
+}
+
+export interface PlannerNavLayout {
+  lines: readonly PlannerNavLine[];
+  /** How many columns a line has (Week: the window's days; Day: a row's cards, at least 1). */
+  columnsOf: (line: PlannerNavLine) => number;
+  /** The bars of a row line. */
+  barsOf: (line: PlannerNavLine) => readonly PlannerNavBar[];
+}
+
+/** What a key did: a new cursor, or (Day's PageUp / PageDown) a step of the day. */
+export type PlannerNavResult = { cursor: PlannerCursor } | { stepDay: 1 | -1 } | null;
+
+/** The bar at `column` of a row line, on `preferLine` when one is there, else the lowest. */
+function barAt(
+  layout: PlannerNavLayout,
+  line: PlannerNavLine,
+  column: number,
+  preferLine: number | null,
+  pick: "lowest" | "highest" = "lowest",
+): PlannerNavBar | null {
+  if (line.kind !== "row" || column < 0) return null;
+  const over = layout
+    .barsOf(line)
+    .filter((b) => b.column <= column && column < b.column + b.span)
+    .sort((a, b) => a.line - b.line);
+  if (over.length === 0) return null;
+  if (preferLine !== null) {
+    const same = over.find((b) => b.line === preferLine);
+    if (same) return same;
+  }
+  return (pick === "lowest" ? over[0] : over[over.length - 1]) ?? null;
+}
+
+/** The cursor at `column` of `line`: clamped, onto a bar there when there is one. */
+export function plannerCursorAt(
+  layout: PlannerNavLayout,
+  line: PlannerNavLine,
+  column: number,
+  preferLine: number | null = null,
+  pick: "lowest" | "highest" = "lowest",
+): PlannerCursor {
+  if (line.kind === "group") return { line: line.key, column, bar: null };
+  const max = Math.max(1, layout.columnsOf(line)) - 1;
+  const min = line.kind === "head" ? 0 : -1;
+  const c = Math.max(min, Math.min(max, column));
+  const bar = barAt(layout, line, c, preferLine, pick);
+  return { line: line.key, column: c, bar: bar?.id ?? null };
+}
+
+/**
+ * The grid's keys, the lanes board's and the ARIA grid's conventions: the arrows move between
+ * cells and bars (a bar is passed over whole sideways; up and down go through its row's lines
+ * first), Home / End to the first / last day (with Ctrl: the first / last line), PageUp /
+ * PageDown a week back / on (Day: the day before / after). `null`: not a key of the grid.
+ */
+export function plannerNavMove(
+  layout: PlannerNavLayout,
+  cursor: PlannerCursor,
+  key: string,
+  opts: { ctrl?: boolean; day?: boolean } = {},
+): PlannerNavResult {
+  const index = layout.lines.findIndex((l) => l.key === cursor.line);
+  const line = layout.lines[index];
+  if (!line) return null;
+  const bars = layout.barsOf(line);
+  const bar = cursor.bar ? (bars.find((b) => b.id === cursor.bar) ?? null) : null;
+  const at = (
+    l: PlannerNavLine,
+    column: number,
+    prefer: number | null = null,
+    pick?: "lowest" | "highest",
+  ) => ({
+    cursor: plannerCursorAt(layout, l, column, prefer, pick),
+  });
+  const columns = Math.max(1, layout.columnsOf(line));
+  switch (key) {
+    case "ArrowRight": {
+      if (line.kind === "group") return null;
+      const next = bar ? bar.column + bar.span : cursor.column + 1;
+      if (next > columns - 1) return { cursor };
+      return at(line, next, bar?.line ?? null);
+    }
+    case "ArrowLeft": {
+      if (line.kind === "group") return null;
+      const next = bar ? bar.column - 1 : cursor.column - 1;
+      if (next < (line.kind === "head" ? 0 : -1)) return { cursor };
+      return at(line, next, bar?.line ?? null);
+    }
+    case "ArrowDown":
+    case "ArrowUp": {
+      const down = key === "ArrowDown";
+      // Through the row's own lines first.
+      if (bar) {
+        const others = bars
+          .filter((b) => b.column <= cursor.column && cursor.column < b.column + b.span)
+          .filter((b) => (down ? b.line > bar.line : b.line < bar.line))
+          .sort((a, b) => (down ? a.line - b.line : b.line - a.line));
+        const to = others[0];
+        if (to) return { cursor: { ...cursor, bar: to.id } };
+      }
+      const next = layout.lines[index + (down ? 1 : -1)];
+      if (!next) return { cursor };
+      return at(next, cursor.column, null, down ? "lowest" : "highest");
+    }
+    case "Home":
+      if (opts.ctrl) {
+        const first = layout.lines[0];
+        return first ? at(first, 0) : null;
+      }
+      return line.kind === "group" ? null : at(line, 0);
+    case "End":
+      if (opts.ctrl) {
+        const last = layout.lines[layout.lines.length - 1];
+        return last ? at(last, layout.columnsOf(last) - 1) : null;
+      }
+      return line.kind === "group" ? null : at(line, columns - 1);
+    case "PageUp":
+    case "PageDown": {
+      const dir = key === "PageDown" ? 1 : -1;
+      if (opts.day) return { stepDay: dir };
+      if (line.kind === "group") return null;
+      return at(line, Math.max(0, Math.max(0, cursor.column) + 7 * dir), bar?.line ?? null);
+    }
+    default:
+      return null;
+  }
 }

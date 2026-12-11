@@ -4,7 +4,8 @@
 # technician (`technicians`, a string array: an order with two technicians is
 # drawn in both rows), the days across, a bar per order from `scheduled_for`
 # to `scheduled_to`. Drag a bar to another technician or day. The /planner
-# page draws the same collection with the host's roster and teams.
+# page draws the same collection with the host's roster and teams. J8c: a
+# Day preset, and the column of orders with nobody or no day.
 default_renderer: planner
 available_renderers: [planner, table]
 pagination: infinite
@@ -18,12 +19,20 @@ planner_options:
   # The tone of the status badge below.
   color_field: status
   default_preset: weeks
+  # J8c: the Day preset beside the Week (a toolbar control), kept in ?preset=&date=.
+  presets: [weeks, day]
   weeks: 16
   weeks_before: 5
   today_offset_days: 2
   week_starts_on: 1
   day_width: 3.5rem
   empty_label: Unassigned
+  # J8c: the orders with nobody (and, `undated`, those with no day: open ones only) in a
+  # column beside the grid, a source and a target of the drag.
+  unplaced:
+    enabled: true
+    undated: true
+    undated_filter: {field: status, op: neq, value: done}
 
 columns:
   - {field: scheduled_for, pin: left, width: 130}

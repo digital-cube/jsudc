@@ -194,14 +194,31 @@ export class ScrollFrameController {
     on("click", this.onClick, { capture: true });
     // The visible width (without a vertical scrollbar) for layers that stay in view sideways:
     // set now, before the first paint, and on every resize; never on scroll.
-    const visible = () => el.style.setProperty(VISIBLE_WIDTH_VAR, `${el.clientWidth}px`);
+    const visible = () => {
+      const px = `${el.clientWidth}px`;
+      if (el.style.getPropertyValue(VISIBLE_WIDTH_VAR) !== px) {
+        el.style.setProperty(VISIBLE_WIDTH_VAR, px);
+      }
+    };
     visible();
-    this.cleanup.push(() => el.style.removeProperty(VISIBLE_WIDTH_VAR));
+    // On a resize, a frame later: content sized by the variable (the planner's Day column) is
+    // observed too, and a write inside the observer's callback would resize it in the same
+    // frame ("ResizeObserver loop completed with undelivered notifications").
+    let visibleFrame: number | null = null;
+    this.cleanup.push(() => {
+      if (visibleFrame !== null) caf(visibleFrame);
+      el.style.removeProperty(VISIBLE_WIDTH_VAR);
+    });
     // Content that arrives (or widens) later: a pending `initialColumn` is applied then.
     if (typeof ResizeObserver === "function") {
       const ro = new ResizeObserver(() => {
         this.colPx = null;
-        visible();
+        if (visibleFrame === null) {
+          visibleFrame = raf(() => {
+            visibleFrame = null;
+            visible();
+          });
+        }
         this.applyPending();
       });
       ro.observe(el);

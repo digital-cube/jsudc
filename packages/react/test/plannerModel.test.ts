@@ -419,6 +419,7 @@ describe("beforeChange", () => {
     toRow: "b",
     day: "2027-03-01",
     lastDay: "2027-03-01",
+    via: "drag",
   };
 
   it("without one, the planner's patch is sent", async () => {

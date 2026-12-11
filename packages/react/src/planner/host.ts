@@ -23,6 +23,11 @@ export interface PlannerChange {
   day: PlannerDay;
   /** Its last day after the change. */
   lastDay: PlannerDay;
+  /**
+   * How it was asked for: a drag (`drag`) or "Move to…" (`move-to`). Both go through
+   * `canDrag`, `canDrop` and this same `beforeChange`.
+   */
+  via: "drag" | "move-to";
 }
 
 /**
@@ -35,8 +40,10 @@ export type PlannerChangeAnswer = Record<string, unknown> | false | "handled";
 
 /** Where a dragged bar would land, as `canDrop` is asked about it. */
 export interface PlannerDropTarget {
-  /** The row's value; `null` for the no-value row. */
+  /** The row's value; `null` for the no-value row and for the unplaced column. */
   rowValue: string | null;
+  /** The unplaced column (or a host's own drop target of the planner's drag). */
+  unplaced?: boolean;
   /** The bar's first day there (`YYYY-MM-DD`). */
   day: PlannerDay;
 }
@@ -55,6 +62,22 @@ export interface PlannerBarContext {
   /** It begins before the strip's first day / ends after its last. */
   clippedStart: boolean;
   clippedEnd: boolean;
+}
+
+/**
+ * What `renderCard` gets besides the row: a card of the Day preset (in a planner row) or of the
+ * unplaced column (`plannerRow` `null`; `first` / `last` `null` for an item with no day yet).
+ */
+export interface PlannerCardContext {
+  /** Where the card is drawn: a row of the Day preset, or the unplaced column. */
+  placement: "day" | "unplaced";
+  plannerRow: PlannerRow | null;
+  first: PlannerDay | null;
+  last: PlannerDay | null;
+  /** The title the default card shows (`title_field`, else the id). */
+  title: string;
+  dragging: boolean;
+  pending: boolean;
 }
 
 /** What `renderRowHead` gets besides the row. */
@@ -94,7 +117,10 @@ export interface PlannerHostOptions {
   beforeChange?:
     | ((change: PlannerChange) => Promise<PlannerChangeAnswer> | PlannerChangeAnswer)
     | undefined;
-  /** A click on a day of the head. */
+  /**
+   * A click (or Enter) on a day of the Week's head. Without it, and with `day` among the
+   * view's `presets`, a day of the head opens the Day preset on that day.
+   */
   onDayOpen?: ((day: PlannerDay) => void) | undefined;
   /** Shade this day as not worked (weekends are shaded anyway). Called while drawing: keep it cheap. */
   nonWorkingDay?: ((day: PlannerDay) => boolean) | undefined;
@@ -102,6 +128,16 @@ export interface PlannerHostOptions {
   renderBar?: ((row: Row, ctx: PlannerBarContext) => ReactNode) | undefined;
   /** A row head's content; default its label and its count. */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
+  /**
+   * A card's content (the Day preset, the unplaced column); the card's box stays jsudc's.
+   * Without it a card draws `renderBar` when there is one (with the card's days; `""` for an
+   * item with no day), else its title.
+   */
+  renderCard?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /** The unplaced column folded, controlled; else kept through `UdcStorage` per collection. */
+  unplacedFolded?: boolean | undefined;
+  /** Hears every fold and unfold of the unplaced column, controlled or not. */
+  onUnplacedFoldedChange?: ((folded: boolean) => void) | undefined;
 }
 
 /** What the planner does after asking: send a patch, or send nothing (`cancel`, `handled`). */

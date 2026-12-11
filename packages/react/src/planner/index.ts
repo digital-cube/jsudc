@@ -5,10 +5,21 @@ import { CalendarRange } from "lucide-react";
 import type { RendererDefinition } from "../renderers/types.js";
 import { PlannerRenderer } from "./PlannerRenderer.js";
 
+// J8c: a host's own elements as a source and a target of the planner's drag.
+export {
+  type PlannerDraggableArgs,
+  type PlannerDragOver,
+  type PlannerDragSnapshot,
+  type PlannerDropTargetArgs,
+  usePlannerDrag,
+  usePlannerDraggable,
+  usePlannerDropTarget,
+} from "./dnd.js";
 // The host channel and the pure model, also in `@jsudc/react/headless`.
 export * from "./host.js";
 export * from "./model.js";
 export { PlannerRenderer } from "./PlannerRenderer.js";
+export { PLANNER_DATE_PARAM, PLANNER_PRESET_PARAM, usePlannerUrl } from "./usePlannerUrl.js";
 
 /** `createRendererRegistry(plannerRenderer, …)`: the `planner` tab (J8b). */
 export const plannerRenderer: RendererDefinition = {

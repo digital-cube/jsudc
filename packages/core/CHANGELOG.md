@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **`planner_options.presets`**, **`default_preset: day`** and **`planner_options.unplaced`**
+  (J8c, TCKXFHXM9R) add the planner's Day preset and its column of unplaced items. `unplaced`
+  defaults to `{ enabled: false, undated: false }`, so a parsed `planner_options` now always
+  carries it (a test that `toEqual`s a parsed block sees the key); `presets` stays absent unless
+  set. A block that sets none draws J8b's Week planner. Nothing to migrate.
 - **`planner`** is a renderer name and **`view.planner_options`** its block (J8b, TCK23T73UN).
   `RENDERER_NAMES` has one more entry; a view that lists `planner` in `available_renderers` must
   carry `planner_options` (a parse error otherwise). A view that does not list it parses as on
@@ -33,6 +38,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   keys). A board that sets none looks as on 0.15.0. Nothing to migrate.
 
 ### Added
+
+- `planner_options` J8c (TCKXFHXM9R): `PLANNER_PRESETS` is `["weeks", "day"]`;
+  `default_preset: day`; `presets` (the presets a person may switch between; must hold
+  `default_preset`; `plannerPresets(opts)` resolves its default, `[default_preset]`);
+  `unplaced: { enabled (false), label, undated (false), undated_filter }`
+  (`PlannerUnplacedSchema`, `PlannerUnplaced`); `isPlannerPreset`. `plannerOptionsProblems`
+  also checks the fields `unplaced.undated_filter` names.
 
 - `view.planner_options` (J8b, TCK23T73UN): `start_field`, `end_field`, `row_field`,
   `title_field`, `color_field`, `default_preset` (`"weeks"`), `weeks` (16), `weeks_before` (5),
