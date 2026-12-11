@@ -93,7 +93,9 @@ export const ColumnConfigSchema = z
     render: z.string().optional(),
     render_options: z.record(z.string(), z.unknown()).optional(),
     align: z.enum(["left", "right", "center"]).optional(),
-    /** Open: `titlecase`, `truncate:N`, `date_format:PATTERN`, or a pipeline of them. */
+    /**
+     * Open: `titlecase`, `truncate:N`, `date_format:PATTERN` ([the tokens](/concepts/i18n/#date-and-datetime-patterns); it wins over the app's `dateFormat` / `dateTimeFormat`), or a pipeline of them.
+     */
     transform: z.union([z.string(), z.array(z.string())]).optional(),
     color: ColumnColorSchema.optional(),
     bg: ColumnColorSchema.optional(),
