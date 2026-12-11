@@ -6,10 +6,19 @@ page_size_default: 50
 
 columns:
   - {field: name, pin: left, editable: true, width: 220}
-  - {field: key, width: 90}
+  # The key is a short code: it keeps its width, so its header has no resize handle.
+  - {field: key, width: 90, resizable: false}
   - {field: description, editable: true, width: 420}
   - {field: color, width: 110}
   - {field: order, render: number_format, align: right, width: 90}
+
+# Resizing the columns by hand (a handle on each header's right edge) is on without this block;
+# written out, a few of its defaults: a drag stops at 60 and 800 px, and the widths are kept in
+# the browser per collection. Also: keyboard_step (16 px per arrow key), reset_on_double_click.
+column_resize:
+  min_width: 60
+  max_width: 800
+  persist: local
 
 search:
   fields: [name, description]

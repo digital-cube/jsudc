@@ -8,6 +8,7 @@ import { schemaLabelTerms, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
+import type { ColumnResizeProp } from "../table/columnResize.js";
 import { ErrorState, NoRendererState } from "../table/states.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
 import type { PagingMode } from "../udc/keys.js";
@@ -73,6 +74,13 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * "Long lists".
    */
   virtualize?: TableVirtualizeProp | undefined;
+  /**
+   * Resizing the table's columns by hand (a handle on each header's right edge), laid over the
+   * view's `column_resize`: the host's word wins. Left out: as the view says (on by default).
+   * `false`: no handle on any column; `{ persist: "none", max_width: null, … }` sets single keys.
+   * See README "Column sizing".
+   */
+  columnResize?: ColumnResizeProp | undefined;
 }
 
 export {
@@ -105,7 +113,14 @@ export function UdcDataView(props: UdcDataViewProps) {
 }
 
 function DataViewBody(props: UdcDataViewProps) {
-  const { collection, toolbarStart, toolbarEnd, liveIndicator = true, virtualize } = props;
+  const {
+    collection,
+    toolbarStart,
+    toolbarEnd,
+    liveIndicator = true,
+    virtualize,
+    columnResize,
+  } = props;
   const { Button, Segmented, Skeleton, useToast } = useUiKit();
   const { toast } = useToast();
   const { t, tMaybe, locale, intlLocale, setSectionTerms } = useI18n();
@@ -461,6 +476,7 @@ function DataViewBody(props: UdcDataViewProps) {
             {...(selecting ? { selection } : {})}
             {...(rowActions ? { rowActions } : {})}
             {...(virtualize === undefined ? {} : { virtualize })}
+            {...(columnResize === undefined ? {} : { columnResize })}
             {...(props.calendar ? { calendar: props.calendar } : {})}
             {...(props.kanban ? { kanban: props.kanban } : {})}
             {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}

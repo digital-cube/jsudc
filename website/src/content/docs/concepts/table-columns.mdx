@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -108,6 +108,31 @@ with the date still on screen. The pane is measured only when a column uses `fil
 A renderer of your own uses the same pieces: `layoutColumnWidths`, `hiddenAtWidth`, `isFillWidth`
 and `usePaneWidth` from `@jsudc/react/table`, `isFillColumn` and `COLUMN_WIDTH_FILL` from
 `@jsudc/core`.
+
+## Widths a person drags: `column_resize`, `resizable`
+
+Each header has a handle on its right edge (new in 0.16.0, on by default): drag it and the column
+follows the pointer, between a floor and a ceiling; Escape during the drag puts the width back. A
+focused handle takes Left / Right, Home and End; a double click or Enter drops the dragged width,
+so the view lays the column out again. A dragged width is a fixed width, also on a `fill` column,
+and the other `fill` columns share what is left. By default the widths are kept in the browser per
+collection.
+
+```yaml
+column_resize:          # every key optional; these are the defaults
+  enabled: true         # false (or column_resize: false): no handle
+  min_width: 60         # the floor of a drag, for a column without its own min_width
+  max_width: 800        # the ceiling; null: none
+  persist: local        # local: kept in the browser per collection; none: until a reload
+  keyboard_step: 16     # px per arrow key press on a focused handle
+  reset_on_double_click: true
+columns:
+  - { field: key, width: 90, resizable: false } # this column never gets a handle
+```
+
+A column's **`resizable`** wins over the table's `enabled` both ways. A host that decides in code
+passes `UdcDataView`'s `columnResize` (`false`, or some of the keys above), which wins over the
+view. React Native's table has no handle.
 
 ## The offset after a time: `datetime_offset`
 

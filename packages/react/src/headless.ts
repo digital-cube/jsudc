@@ -162,6 +162,23 @@ export {
   type LayoutOptions,
   layoutColumnWidths,
 } from "./table/columnLayout.js";
+// Resizing columns by hand: the settings, the bounds, the kept widths (the handle is the table's).
+export {
+  appliedColumnWidths,
+  type ColumnResizeBounds,
+  type ColumnResizeKeys,
+  type ColumnResizeOptions,
+  type ColumnResizeProp,
+  type ColumnWidthsState,
+  clampColumnWidth,
+  columnResizeBounds,
+  columnWidthsStorageKey,
+  DEFAULT_COLUMN_RESIZE,
+  loadColumnWidths,
+  resolveTableResize,
+  saveColumnWidths,
+  useColumnWidths,
+} from "./table/columnResize.js";
 // Cell editing: which editor, what it shows, what it commits, a field's validation message.
 export * from "./table/editing.js";
 // The pager's page window; the sparkline's and the heading glyph's arithmetic.

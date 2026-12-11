@@ -3,6 +3,7 @@ import { Table2 } from "lucide-react";
 import type { RendererDefinition } from "../renderers/types.js";
 import { TableRenderer } from "./TableRenderer.js";
 
+export { ColumnResizeHandle, type ColumnResizeHandleProps } from "./ColumnResizeHandle.js";
 export { CellValue, displayText, renderKind } from "./cells.js";
 export {
   type ColumnSizing,
@@ -13,6 +14,22 @@ export {
   layoutColumnWidths,
   usePaneWidth,
 } from "./columnLayout.js";
+export {
+  appliedColumnWidths,
+  type ColumnResizeBounds,
+  type ColumnResizeKeys,
+  type ColumnResizeOptions,
+  type ColumnResizeProp,
+  type ColumnWidthsState,
+  clampColumnWidth,
+  columnResizeBounds,
+  columnWidthsStorageKey,
+  DEFAULT_COLUMN_RESIZE,
+  loadColumnWidths,
+  resolveTableResize,
+  saveColumnWidths,
+  useColumnWidths,
+} from "./columnResize.js";
 export { Pager } from "./Pager.js";
 export { TableRenderer, type TableRendererProps } from "./TableRenderer.js";
 export type { TableVirtualization, TableVirtualizeProp } from "./useRowWindow.js";

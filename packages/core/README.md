@@ -421,6 +421,29 @@ columns:
   - { field: date, width: 84, align: right }
 ```
 
+A person can **resize a column by hand** (0.16.0): `@jsudc/react` puts a handle
+on the right edge of each column's header. It is on without a word in the view;
+`column_resize` sets it for the whole table, every key with a default
+(`COLUMN_RESIZE_DEFAULTS`), and `column_resize: false` is short for
+`{ enabled: false }`. A column's `resizable` wins over the table's `enabled`
+both ways, and its `min_width` (on a `fill` column) is its floor instead of the
+table's. A dragged width counts as a fixed width of the column, also of a
+`fill` one; `hide_below` still applies. `resolveColumnResize(view, column?)`
+gives the effective settings of the table or of one column:
+
+```yaml
+# collections/boards/view.yaml
+column_resize:          # all optional; these are the defaults
+  enabled: true         # false: no column has a handle (a column's resizable: true still does)
+  min_width: 60         # px, the floor of a drag for a column without its own min_width
+  max_width: 800        # px, the ceiling of a drag; null: none (never under min_width: refused)
+  persist: local        # local: kept in the browser per collection; none: until a reload
+  keyboard_step: 16     # px per Left / Right key press on a focused handle
+  reset_on_double_click: true # a double click (or Enter) on the handle drops the dragged width
+columns:
+  - { field: key, width: 90, resizable: false } # never a handle, whatever the table says
+```
+
 A view's **default sort** (0.6.0) is the order its rows come in until the user
 picks one: `default_sort`, a list of sort keys (`dir` defaults to `asc`).
 `@jsudc/react` sends it as the list's `sort` while the URL state has none,

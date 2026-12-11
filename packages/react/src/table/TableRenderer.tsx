@@ -63,6 +63,7 @@ import {
   fromEditorValue,
   sameValue,
 } from "./CellEditor.js";
+import { ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { CellValue } from "./cells.js";
 import {
   type ColumnSizing,
@@ -71,6 +72,15 @@ import {
   layoutColumnWidths,
   usePaneWidth,
 } from "./columnLayout.js";
+import {
+  appliedColumnWidths,
+  type ColumnResizeBounds,
+  type ColumnResizeKeys,
+  type ColumnResizeProp,
+  columnResizeBounds,
+  resolveTableResize,
+  useColumnWidths,
+} from "./columnResize.js";
 import { fieldProblem } from "./editing.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
@@ -131,6 +141,11 @@ export interface TableRendererProps extends RowActivationProps {
    * force it on or off. Pages mode is never windowed. See README "Long lists".
    */
   virtualize?: TableVirtualizeProp | undefined;
+  /**
+   * Resizing the columns by hand (TCK6Y3UJTW), laid over the view's `column_resize`: the host's
+   * word wins. `false`: no column has a handle, whatever the view or a column says.
+   */
+  columnResize?: ColumnResizeProp | undefined;
 }
 
 type EditTarget = { rowId: string; colId: string };
@@ -213,15 +228,64 @@ export function TableRenderer(props: TableRendererProps) {
     [live, paneWidth],
   );
   const reserved = selectWidth + actionsWidth + (schemaEdit ? ADD_COLUMN_WIDTH : 0);
+
+  // Resizing by hand (TCK6Y3UJTW): the view's `column_resize` (read loosely: an older server
+  // sends none, which is on) under the host's `columnResize`; a column's `resizable` wins over
+  // the table's `enabled`. A dragged width is a fixed width in the layout below.
+  const viewResize = (view as { column_resize?: unknown }).column_resize;
+  const resizeProp = props.columnResize;
+  const resizePropKey = JSON.stringify(resizeProp ?? null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the prop by value (`resizePropKey`), so an inline object is not a change
+  const resize = useMemo(
+    () => resolveTableResize(viewResize, resizeProp),
+    [viewResize, resizePropKey],
+  );
+  const resizeBounds = useMemo(() => {
+    const out: Record<string, ColumnResizeBounds> = {};
+    for (const c of live)
+      out[c.id ?? c.field] = columnResizeBounds(
+        resize,
+        c as ColumnResizeKeys,
+        resizeProp === false,
+      );
+    return out;
+  }, [live, resize, resizeProp]);
+  const columnWidths = useColumnWidths(collection, resize.persist);
+  const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
+  const manualWidths = useMemo(
+    () =>
+      appliedColumnWidths(
+        resizeDraft
+          ? { ...columnWidths.widths, [resizeDraft.id]: resizeDraft.width }
+          : columnWidths.widths,
+        resizeBounds,
+      ),
+    [columnWidths.widths, resizeDraft, resizeBounds],
+  );
+
   const columnSizing = useMemo(
     () =>
       layoutColumnWidths(
         live
           .filter((c) => columnVisibility[c.id ?? c.field])
           .map((c) => ({ id: c.id ?? c.field, config: c as ColumnSizing })),
-        { paneWidth, reserved, defaultWidth: view.default_column_width },
+        {
+          paneWidth,
+          reserved,
+          defaultWidth: view.default_column_width,
+          manual: manualWidths,
+          bounds: resizeBounds,
+        },
       ),
-    [live, columnVisibility, paneWidth, reserved, view.default_column_width],
+    [
+      live,
+      columnVisibility,
+      paneWidth,
+      reserved,
+      view.default_column_width,
+      manualWidths,
+      resizeBounds,
+    ],
   );
 
   const table = useReactTable({
@@ -474,6 +538,7 @@ export function TableRenderer(props: TableRendererProps) {
     const dir = key ? (key.dir ?? "asc") : null;
     const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown;
     const menu = schemaEdit && def !== undefined && props.onSchemaAction;
+    const bounds = resizeBounds[c.id];
     const text = (
       <span className="udc:flex udc:min-w-0 udc:items-baseline udc:gap-0.5">
         <span className="udc:truncate">{label}</span>
@@ -493,6 +558,7 @@ export function TableRenderer(props: TableRendererProps) {
         scope="col"
         data-testid={`th-${config.field}`}
         data-required={def?.required || undefined}
+        data-resized={manualWidths[c.id] !== undefined || undefined}
         aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
         style={pinStyle(c)}
         className={cn(
@@ -533,7 +599,25 @@ export function TableRenderer(props: TableRendererProps) {
             field={config.field}
             label={label}
             onAction={menu}
-            className="udc:absolute udc:top-1/2 udc:right-1.5 udc:-translate-y-1/2 udc:bg-muted udc:shadow-[-10px_0_8px_-2px_var(--muted)]"
+            className={cn(
+              "udc:absolute udc:top-1/2 udc:-translate-y-1/2 udc:bg-muted udc:shadow-[-10px_0_8px_-2px_var(--muted)]",
+              // Clear of the resize handle on the edge.
+              bounds?.resizable ? "udc:right-2.5" : "udc:right-1.5",
+            )}
+          />
+        ) : null}
+        {bounds?.resizable ? (
+          <ColumnResizeHandle
+            field={config.field}
+            label={t("APP", "COL_RESIZE", { label })}
+            width={c.getSize()}
+            min={bounds.min}
+            max={bounds.max}
+            step={resize.keyboard_step}
+            resettable={resize.reset_on_double_click}
+            onDraft={(width) => setResizeDraft(width === null ? null : { id: c.id, width })}
+            onCommit={(width) => columnWidths.setWidth(c.id, width)}
+            onReset={() => columnWidths.setWidth(c.id, null)}
           />
         ) : null}
       </th>

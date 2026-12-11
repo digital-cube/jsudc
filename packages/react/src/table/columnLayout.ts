@@ -42,6 +42,21 @@ export interface LayoutOptions {
   reserved: number;
   /** The view's `default_column_width`: a column without a width, and a fill column's floor. */
   defaultWidth: number;
+  /**
+   * Widths a person dragged columns to (TCK6Y3UJTW), by column id: such a column is a fixed one
+   * of that width, also when the view says `fill`, and the other `fill` columns share the rest.
+   */
+  manual?: Readonly<Record<string, number>> | undefined;
+  /** Each manual width is held within its column's bounds here (`max` may be `Infinity`). */
+  bounds?: Readonly<Record<string, { min: number; max: number }>> | undefined;
+}
+
+/** A column's manual width, held within its bounds, in whole px; `undefined` when it has none. */
+function manualWidth(id: string, opts: LayoutOptions): number | undefined {
+  const w = positive(opts.manual?.[id]);
+  if (w === undefined) return undefined;
+  const b = opts.bounds?.[id];
+  return Math.round(b ? Math.min(b.max, Math.max(b.min, w)) : w);
 }
 
 /**
@@ -49,7 +64,8 @@ export interface LayoutOptions {
  * pane's free width is shared among the `fill` columns by `grow`; one whose share would be under
  * its `min_width` gets the floor and the rest is shared again among the others. Without a
  * measured pane a fill column is its floor. Shares are rounded down, so the columns never add up
- * to more than the pane and no sideways scrollbar appears for a fraction of a pixel.
+ * to more than the pane and no sideways scrollbar appears for a fraction of a pixel. A manual
+ * width (`opts.manual`) goes first: the column is fixed at it, whatever the view says.
  */
 export function layoutColumnWidths(
   columns: readonly LayoutInput[],
@@ -59,6 +75,12 @@ export function layoutColumnWidths(
   const fills: { id: string; grow: number; min: number }[] = [];
   let fixed = 0;
   for (const c of columns) {
+    const manual = manualWidth(c.id, opts);
+    if (manual !== undefined) {
+      out[c.id] = manual;
+      fixed += manual;
+      continue;
+    }
     if (isFillWidth(c.config)) {
       fills.push({
         id: c.id,
