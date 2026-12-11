@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **`planner`** is a renderer name and **`view.planner_options`** its block (J8b, TCK23T73UN).
+  `RENDERER_NAMES` has one more entry; a view that lists `planner` in `available_renderers` must
+  carry `planner_options` (a parse error otherwise). A view that does not list it parses as on
+  0.15.0. Nothing to migrate.
+
 - **`view.column_resize`** and a column's **`resizable`** (TCK6Y3UJTW) configure resizing a
   table's columns by hand. Both are optional and stay absent from a parsed view that does not set
   them; `@jsudc/react` then treats the table as resizable with the defaults (see its CHANGELOG).
@@ -28,6 +33,14 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   keys). A board that sets none looks as on 0.15.0. Nothing to migrate.
 
 ### Added
+
+- `view.planner_options` (J8b, TCK23T73UN): `start_field`, `end_field`, `row_field`,
+  `title_field`, `color_field`, `default_preset` (`"weeks"`), `weeks` (16), `weeks_before` (5),
+  `today_offset_days` (2), `week_starts_on` (1; a number 0–6 or a weekday name), `day_width`
+  (`"3.5rem"`), `empty_label`, `label_days` (3), `load_weeks` (4). `PlannerOptionsSchema`,
+  `PlannerOptions`, `PLANNER_PRESETS`, `PLANNER_DAY_FIELD_TYPES`, `PLANNER_ROW_FIELD_TYPES`, and
+  `plannerOptionsProblems(opts, schema)`, which `@jsudc/server`'s registry runs: the day fields
+  must be `date` or `datetime`, the row field one a planner can draw rows of.
 
 - `kanban_options.buckets.count_style` (`"pill"` | `"plain"`, default `"pill"`),
   `buckets.name_overflow` (`"ellipsis"` | `"wrap"`, default `"ellipsis"`) and

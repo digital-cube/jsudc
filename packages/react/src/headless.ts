@@ -48,6 +48,11 @@ export * from "./lookup/label.js";
 export * from "./lookup/options.js";
 export * from "./lookup/useUdcLookup.js";
 export * from "./map/model.js";
+// The planner renderer's pure half (J8b): the window and its filter, the runs of days by month
+// and ISO week, rows from a field or the host, groups, the packing of bars onto lines, the patch
+// a drop writes; and its host channel (`PlannerHostOptions`, `beforeChange`).
+export * from "./planner/host.js";
+export * from "./planner/model.js";
 // The scroll frame's controller (J8a): one sideways position for a head and panels of rows,
 // where it opens, a reset, mouse panning and the edge auto-scroll of a drag (the styled frame is
 // `@jsudc/react/planner`).

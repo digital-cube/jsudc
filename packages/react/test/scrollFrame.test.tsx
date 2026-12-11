@@ -679,3 +679,24 @@ describe("useScrollFrame", () => {
     expect(b.scrollLeft).toBe(2 * COL);
   });
 });
+
+describe("resolveLength's probe", () => {
+  it("is no new content: a frame whose columns measure 0 waits instead of measuring forever", async () => {
+    // A CSS-length column width in a container that measures 0 (a hidden tab, jsdom with no
+    // geometry): the probe `resolveLength` appends and removes must not wake the frame's
+    // MutationObserver, or each measure would start another.
+    const { resolveLength } = await import("../src/planner/scrollController");
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const seen: MutationRecord[] = [];
+    const mo = new MutationObserver((records) => seen.push(...records));
+    mo.observe(el, { childList: true, subtree: true });
+    resolveLength(el, "3rem");
+    await new Promise((r) => setTimeout(r, 0));
+    mo.disconnect();
+    el.remove();
+    const nodes = seen.flatMap((r) => [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)]);
+    expect(nodes.length).toBeGreaterThan(0);
+    expect(nodes.every((n) => (n as Element).hasAttribute("data-scroll-frame-probe"))).toBe(true);
+  });
+});

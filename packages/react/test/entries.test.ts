@@ -131,10 +131,12 @@ describe("the platform-neutral entries: headless and i18n", () => {
   });
 });
 
-// The scroll frame (J8a): a frame with no data layer.
+// The scroll frame (J8a): a frame with no data layer. The subpath also carries the planner
+// renderer (J8b), which reads a collection as every renderer's subpath does; the frame's own
+// module stays free of it.
 describe("@jsudc/react/planner", () => {
-  it("reaches no collection, query or data view, and no optional peer", () => {
-    const g = moduleGraph("planner/index.ts");
+  it("the frame reaches no collection, query or data view, and no optional peer", () => {
+    const g = moduleGraph("planner/ScrollFrame.tsx");
     expect(
       g.modules.filter((m) => /^(data-view|udc|lookup|renderers|table|kanban)\//.test(m)),
     ).toEqual([]);

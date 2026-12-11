@@ -13,7 +13,8 @@ head and one scroll box per team, kept together by a `scroll` listener — and a
 at the wrong moment lets one team scroll alone. `@jsudc/react/planner` gives the frame instead:
 the head and every panel live in **one** scroll container, so they cannot be at two sideways
 positions. It knows nothing of a collection, a renderer or dates (it imports no data layer); you
-put your own rows and bars in it. The planner renderer is being built on it.
+put your own rows and bars in it. The [planner renderer](/reference/renderers/planner/) draws a
+collection into it.
 
 <ExampleShot name="scroll-frame" alt="The scroll frame: a head of months, weeks and days, three teams as floating panels, people with bars" />
 

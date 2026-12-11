@@ -610,6 +610,42 @@ columns:
 
 React Native reads the same three keys.
 
+### Planner options: `planner_options`
+
+The `planner` renderer (web only, `@jsudc/react/planner`) draws a row per value
+of a field and a bar per item over the days it covers. A view that lists
+`planner` in `available_renderers` must carry `planner_options`; the server's
+registry checks the fields against the schema at startup.
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `start_field` | field | required | The first day: a `date` (a civil day) or a `datetime` (its day in the display zone). |
+| `end_field` | field | absent | The last day, same types; empty means one day. Without it every item is one day. |
+| `row_field` | field | required | The rows: an `enum`, `lookup`, `lookup_array`, `relation` or `string_array`. An item with two values is in two rows. |
+| `title_field` | field | absent | A bar's title (else the item's id). |
+| `color_field` | field | absent | A bar's tone: a lookup's `color_field`, else the view column's badge `map`, else the accent. |
+| `default_preset` | `"weeks"` | `"weeks"` | The only preset of this version; a Day preset is planned. |
+| `weeks` | 1–104 | 16 | Weeks the strip opens with. |
+| `weeks_before` | 0–103 | 5 | Of those, the weeks before today's week (less than `weeks`). |
+| `today_offset_days` | 0–60 | 2 | Today's column, counted from the left edge when the strip opens. |
+| `week_starts_on` | 0–6 or a weekday | 1 | The first day of a week (0 Sunday, 1 Monday, … or `monday`, `sunday`…). |
+| `day_width` | CSS length or px | `"3.5rem"` | A day column's width. |
+| `empty_label` | string | absent | The name of the row of items with no value (else "Unassigned", translated). |
+| `label_days` | 0–30 | 3 | Days kept free after a bar on its line, for its title. |
+| `load_weeks` | 0–52 | 4 | Weeks added when the strip is scrolled to an end; `0` keeps the window fixed. |
+
+```yaml
+# collections/work_orders/view.yaml (the example app)
+available_renderers: [planner, table]
+planner_options:
+  start_field: scheduled_for
+  end_field: scheduled_to
+  row_field: technicians
+  title_field: customer_name
+  color_field: status
+  empty_label: Unassigned
+```
+
 ## Lookups and drill-down
 
 A field of type `lookup` stores the **key** of a row of another collection,

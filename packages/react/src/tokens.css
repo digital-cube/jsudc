@@ -552,6 +552,263 @@
     padding: 0.25rem;
   }
   /*
+   * The planner renderer (J8b): its head's days, the shading under the rows, the line down
+   * today, the bars and their tones, a group's head. Layout the scroll contract rests on is the
+   * frame's (inline); these are colours, lines and type. Every colour is a token, so light and
+   * dark both hold; a host retunes them with the `--udc-planner-*` variables.
+   */
+  .udc-planner-frame {
+    --udc-planner-shade-color: var(
+      --udc-planner-shade,
+      color-mix(in oklch, var(--muted) 70%, transparent)
+    );
+    --udc-planner-today-color: var(--udc-planner-today, var(--sem-danger));
+  }
+  .udc-planner-frame[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .udc-planner-corner {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+  }
+  .udc-planner-corner-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.5rem;
+    padding: 0 0.375rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .udc-planner-corner-button:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .udc-planner-corner-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-corner-button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .udc-planner-today-button {
+    margin-left: auto;
+  }
+  .udc-planner-day {
+    justify-content: center;
+    padding: 0;
+  }
+  .udc-planner-day[data-weekend],
+  .udc-planner-day[data-off] {
+    background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-day[data-today] {
+    color: var(--udc-planner-today-color);
+    font-weight: 700;
+  }
+  .udc-planner-day-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0.125rem 0;
+    color: inherit;
+  }
+  .udc-planner-day-button:hover {
+    background: var(--muted);
+  }
+  .udc-planner-day-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-day:not(:has(button)) {
+    flex-direction: column;
+    padding: 0.125rem 0;
+  }
+  .udc-planner-weekday {
+    font-size: 0.625rem;
+    line-height: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .udc-planner-daynum {
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-shade {
+    background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-today-line {
+    justify-self: center;
+    width: 2px;
+    background: var(--udc-planner-today-color);
+    opacity: 0.7;
+  }
+  .udc-planner-row-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    width: 100%;
+  }
+  .udc-planner-row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-row-count {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-refused] > .udc-planner-row-body {
+    background-color: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
+  }
+  .udc-planner-bar-cell {
+    padding: 0.1875rem 0.125rem;
+  }
+  .udc-planner-bar {
+    --udc-planner-bar-fg: var(--sem-accent);
+    --udc-planner-bar-bg: var(--sem-accent-bg);
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    min-width: 0.75rem;
+    padding: 0 0.5rem;
+    border-radius: calc(var(--radius) * 0.75);
+    border-left: 3px solid var(--udc-planner-bar-fg);
+    background: var(--udc-planner-bar-bg);
+    color: var(--udc-planner-bar-fg);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .udc-planner-bar[data-draggable] {
+    cursor: grab;
+  }
+  .udc-planner-bar:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-bar[data-active] {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-planner-bar[data-tone="success"] {
+    --udc-planner-bar-fg: var(--sem-success);
+    --udc-planner-bar-bg: var(--sem-success-bg);
+  }
+  .udc-planner-bar[data-tone="warning"] {
+    --udc-planner-bar-fg: var(--sem-warning);
+    --udc-planner-bar-bg: var(--sem-warning-bg);
+  }
+  .udc-planner-bar[data-tone="danger"] {
+    --udc-planner-bar-fg: var(--sem-danger);
+    --udc-planner-bar-bg: var(--sem-danger-bg);
+  }
+  .udc-planner-bar[data-tone="info"] {
+    --udc-planner-bar-fg: var(--sem-info);
+    --udc-planner-bar-bg: var(--sem-info-bg);
+  }
+  .udc-planner-bar[data-tone="default"] {
+    --udc-planner-bar-fg: var(--foreground);
+    --udc-planner-bar-bg: var(--muted);
+  }
+  .udc-planner-bar[data-tone="muted"] {
+    --udc-planner-bar-fg: var(--muted-foreground);
+    --udc-planner-bar-bg: var(--muted);
+  }
+  /* A lookup colour that is no tone: the lookup chip's variables, as its chip. */
+  .udc-planner-bar[data-color] {
+    --udc-planner-bar-fg: var(--udc-chip-fg, var(--foreground));
+    --udc-planner-bar-bg: var(--udc-chip-bg, var(--muted));
+  }
+  .udc-planner-bar[data-drag-source] {
+    opacity: 0.35;
+  }
+  .udc-planner-bar[data-pending] {
+    opacity: 0.7;
+  }
+  [data-testid="planner-bar-preview"].udc-planner-bar {
+    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline-offset: 1px;
+    opacity: 0.85;
+  }
+  .udc-planner-bar[data-clipped-start] {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .udc-planner-bar[data-clipped-end] {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  /* The title runs on past a short bar, over the days kept free for it. */
+  .udc-planner-bar-content {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow: visible;
+  }
+  .udc-planner-bar-title {
+    overflow: visible;
+  }
+  .udc-planner-bar-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0.375rem;
+    cursor: ew-resize;
+  }
+  .udc-planner-bar-edge-start {
+    left: -3px;
+  }
+  .udc-planner-bar-edge-end {
+    right: 0;
+  }
+  .udc-planner-group-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    height: 1.75rem;
+    padding: 0 0.375rem;
+    margin-left: -0.375rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: inherit;
+    font: inherit;
+  }
+  .udc-planner-group-head:hover {
+    background: var(--muted);
+  }
+  .udc-planner-group-head:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-group-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .udc-planner-group-count {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,
    * shown on their host's hover or focus (and while folded, or while their menu is open);
    * always shown on touch.

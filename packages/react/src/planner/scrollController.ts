@@ -51,6 +51,15 @@ const raf = (cb: () => void): number =>
 const caf = (id: number) =>
   typeof cancelAnimationFrame === "function" ? cancelAnimationFrame(id) : clearTimeout(id);
 
+/** The attribute of the element `resolveLength` measures with. */
+const PROBE_ATTR = "data-scroll-frame-probe";
+
+/** Whether a mutation only added or removed a measuring probe. */
+function probeOnly(record: MutationRecord): boolean {
+  const nodes = [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)];
+  return nodes.length > 0 && nodes.every((n) => (n as Element).hasAttribute?.(PROBE_ATTR) === true);
+}
+
 /**
  * A CSS length in px, measured in `container` (so `rem`, `em`, `%` and `var()` resolve as they
  * do there). A number is px already. 0 when the container is not laid out.
@@ -61,6 +70,9 @@ export function resolveLength(container: HTMLElement | null, length: ScrollFrame
   if (px) return Number(px[1]);
   if (!container) return 0;
   const probe = container.ownerDocument.createElement("div");
+  // Marked, so the controller's MutationObserver does not take the probe for new content (and
+  // measure again, appending another probe: an endless loop while the width reads 0).
+  probe.setAttribute(PROBE_ATTR, "");
   probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;height:0;width:${length}`;
   container.appendChild(probe);
   const w = probe.getBoundingClientRect().width;
@@ -197,7 +209,10 @@ export class ScrollFrameController {
       this.cleanup.push(() => ro.disconnect());
     }
     if (typeof MutationObserver === "function") {
-      const mo = new MutationObserver(() => this.applyPending());
+      const mo = new MutationObserver((records) => {
+        if (records.every(probeOnly)) return;
+        this.applyPending();
+      });
       mo.observe(el, { childList: true, subtree: true });
       this.cleanup.push(() => mo.disconnect());
     }

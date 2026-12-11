@@ -7,6 +7,12 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The registry checks a view's `planner_options` against its schema (J8b, TCK23T73UN): a day
+  field that is not a `date` or `datetime`, a `row_field` a planner cannot draw rows of, or a
+  field the schema does not have is reported at startup, as for the other renderers' blocks.
+
 ## [0.15.0] - 2026-12-10
 
 No change in `@jsudc/server`; released with core, react and react-native.

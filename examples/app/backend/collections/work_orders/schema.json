@@ -1,0 +1,18 @@
+{
+  "version": "v1",
+  "core_fields": [],
+  "fields": {
+    "title": { "type": "string", "length": 200, "required": true, "index": true },
+    "customer_name": { "type": "string", "length": 160, "required": true, "index": true },
+    "scheduled_for": { "type": "date", "required": true, "index": true },
+    "scheduled_to": { "type": "date", "index": true },
+    "technicians": { "type": "string_array" },
+    "status": {
+      "type": "enum",
+      "values": ["planned", "in_progress", "done", "late"],
+      "required": true,
+      "index": true
+    },
+    "notes": { "type": "text" }
+  }
+}

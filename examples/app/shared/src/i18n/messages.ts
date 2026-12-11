@@ -45,6 +45,7 @@ export const EXAMPLE_MESSAGES: Messages = {
     TASK_BOARDS: { en: "Task boards (SQLite)", sr: "Table zadataka (SQLite)" },
     TASK_COLUMNS: { en: "Task columns (SQLite)", sr: "Kolone zadataka (SQLite)" },
     APPOINTMENTS: { en: "Appointments", sr: "Termini" },
+    WORK_ORDERS: { en: "Work orders", sr: "Radni nalozi" },
     COMMENTS: { en: "Comments", sr: "Komentari" },
     ORG: { en: "Organisation", sr: "Organizacija" },
     FILES: { en: "Files", sr: "Fajlovi" },
@@ -200,6 +201,15 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: "`/scroll-frame` crta `ScrollFrame` iz `@jsudc/react/planner` sa statičnim sadržajem: zaglavlje u tri reda (meseci, nedelje, dani), tri tima kao plutajući paneli i 40 osoba. Zaglavlje i svi paneli su uvek na istom bočnom položaju, šta god da ih pomera; prevucite prazan deo mreže da ga pomerite, a čip do ivice da vidite automatsko skrolovanje.",
     },
     FRAME_LINK: { en: "Open the scroll frame", sr: "Otvori okvir za skrolovanje" },
+    PLANNER_TITLE: {
+      en: "8. The planner renderer",
+      sr: "8. Planer kao prikaz",
+    },
+    PLANNER_BODY: {
+      en: "`/planner` draws the `work_orders` collection with the `planner` renderer and the host's `planner` prop: the technicians' roster as `rows` (Vesna has no work order: her row is the free one), their teams as `groups` that fold, a holiday as `nonWorkingDay`, a click on a day as `onDayOpen`. Drag a bar to another technician or day; switch *Writes* to *host* and the drop goes through `beforeChange`, answered `\"handled\"`.",
+      sr: '`/planner` crta kolekciju `work_orders` prikazom `planner` i svojstvom `planner` domaćina: spisak tehničara kao `rows` (Vesna nema nalog: njen red je slobodan), njihovi timovi kao `groups` koji se skupljaju, praznik kao `nonWorkingDay`, klik na dan kao `onDayOpen`. Prevucite traku do drugog tehničara ili dana; prebacite *Upis* na *domaćin* i spuštanje ide kroz `beforeChange`, uz odgovor `"handled"`.',
+    },
+    PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {
@@ -211,6 +221,7 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     VIEWS: { en: "Views", sr: "Prikazi" },
     VIEW_TICKETS: { en: "Tickets board", sr: "Tabla tiketa" },
     VIEW_APPOINTMENTS: { en: "Appointments calendar", sr: "Kalendar termina" },
+    VIEW_WORK_ORDERS: { en: "Work orders planner", sr: "Planer radnih naloga" },
     VIEW_COMPANIES: { en: "Companies map", sr: "Mapa preduzeća" },
     VIEW_ORG: { en: "Organisation tree", sr: "Stablo organizacije" },
     VIEW_METRICS: { en: "Metrics chart", sr: "Grafikon metrika" },
@@ -538,6 +549,20 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     ROOM: { en: "Room", sr: "Soba" },
     START: { en: "Start", sr: "Početak" },
     END: { en: "End", sr: "Kraj" },
+    STATUS: { en: "Status", sr: "Status" },
+    NOTES: { en: "Notes", sr: "Beleške" },
+  },
+  TBL_WORK_ORDERS: {
+    __DESCRIPTION: {
+      en: "Field service work orders by technician: drag a bar to another person or day",
+      sr: "Radni nalozi po tehničaru: prevuci traku drugom tehničaru ili na drugi dan",
+    },
+    SEARCH_PLACEHOLDER: { en: "Search customer or job", sr: "Pretraga po klijentu ili poslu" },
+    TITLE: { en: "Job", sr: "Posao" },
+    CUSTOMER_NAME: { en: "Customer", sr: "Klijent" },
+    SCHEDULED_FOR: { en: "From", sr: "Od" },
+    SCHEDULED_TO: { en: "To", sr: "Do" },
+    TECHNICIANS: { en: "Technicians", sr: "Tehničari" },
     STATUS: { en: "Status", sr: "Status" },
     NOTES: { en: "Notes", sr: "Beleške" },
   },

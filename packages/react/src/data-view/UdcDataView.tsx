@@ -6,6 +6,7 @@ import { type CellRegistry, UdcCellsProvider } from "../cells/registry.js";
 import { ChartWindowControl } from "../chart/ChartWindowControl.js";
 import { schemaLabelTerms, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
+import type { PlannerHostOptions } from "../planner/host.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
@@ -94,6 +95,13 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * view's `column_dividers` (off by default). See README "Table header".
    */
   columnDividers?: boolean | undefined;
+  /**
+   * The host's planner (J8b, `PlannerHostOptions`): `rows` (every row to draw, in order, the
+   * empty ones too) and `groups` (panels that fold), `folded` / `onFoldedChange`, `canDrag`,
+   * `canDrop`, `beforeChange` (a patch, `false` or `"handled"`), `onDayOpen`, `nonWorkingDay`,
+   * `renderBar`, `renderRowHead`. Read anew on each call. Other renderers ignore it.
+   */
+  planner?: PlannerHostOptions | undefined;
 }
 
 export {
@@ -548,6 +556,7 @@ function DataViewBody(props: UdcDataViewProps) {
             {...(props.calendar ? { calendar: props.calendar } : {})}
             {...(props.kanban ? { kanban: props.kanban } : {})}
             {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+            {...(props.planner ? { planner: props.planner } : {})}
           />
         ) : live ? (
           <NoRendererState name={state.tab} />

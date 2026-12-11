@@ -6,6 +6,7 @@ import { cardsRenderer } from "./cards/index.js";
 import { chartRenderer } from "./chart/index.js";
 import { kanbanRenderer } from "./kanban/index.js";
 import { mapRenderer } from "./map/index.js";
+import { plannerRenderer } from "./planner/index.js";
 import { createRendererRegistry } from "./renderers/web.js";
 import { tableRenderer } from "./table/index.js";
 import { treeRenderer } from "./tree/index.js";
@@ -15,6 +16,7 @@ export { cardsRenderer } from "./cards/index.js";
 export { chartRenderer } from "./chart/index.js";
 export { kanbanRenderer } from "./kanban/index.js";
 export { mapRenderer } from "./map/index.js";
+export { plannerRenderer } from "./planner/index.js";
 export { tableRenderer } from "./table/index.js";
 export { treeRenderer } from "./tree/index.js";
 
@@ -27,4 +29,5 @@ export const RENDERERS = createRendererRegistry(
   treeRenderer,
   mapRenderer,
   chartRenderer,
+  plannerRenderer,
 );

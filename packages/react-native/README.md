@@ -26,6 +26,9 @@ What is in the package:
 - **`UdcDataView`** and **`createRendererRegistry`**; each renderer is a subpath of its own
   (`@jsudc/react-native/table`, `/cards`, `/kanban`, `/calendar`, `/tree`, `/map`, `/chart`), so
   an app bundles, and installs the peers of, only the renderers it registers; `/all` has them all;
+  there is no planner (the web's `@jsudc/react/planner`): a view that lists `planner` draws its
+  tab disabled, as for any renderer not registered, and opens on its `default_renderer` or the
+  first tab it lists that is registered;
 - the **record sheet** (`RecordSheet`, `RecordFields`, `FieldEditor`, `LookupPicker`), the
   **filter builder** (`FilterBuilderScreen`, `FilterPills`), `CellValue`, and the
   **schema editor** (`@jsudc/react-native/schema-editor`);

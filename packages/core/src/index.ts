@@ -14,6 +14,7 @@ export * from "./lookup.js";
 export * from "./map.js";
 export * from "./menu.js";
 export * from "./order.js";
+export * from "./planner.js";
 export * from "./query.js";
 export * from "./row.js";
 export * from "./schema.js";

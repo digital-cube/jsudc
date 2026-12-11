@@ -23,7 +23,8 @@
     "generate:appointments": "tsx scripts/generate-appointments.ts",
     "generate:trees": "tsx scripts/generate-trees.ts",
     "generate:metrics": "tsx scripts/generate-metrics.ts",
-    "generate:mail": "tsx scripts/generate-mail.ts"
+    "generate:mail": "tsx scripts/generate-mail.ts",
+    "generate:work-orders": "tsx scripts/generate-work-orders.ts"
   },
   "dependencies": {
     "@fastify/swagger": "^9.9.2",

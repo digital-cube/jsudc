@@ -1,6 +1,24 @@
-// @jsudc/react/planner: the scroll frame (J8a): a head and panels of rows over columns of equal
-// width, on one sideways scroll. No collection, no renderer, no dates: the planner renderer (J8b)
-// and a host's own planner are built on it. No optional peer.
+// @jsudc/react/planner: the planner renderer (J8b) and the scroll frame it draws into (J8a): a
+// head and panels of rows over columns of equal width, on one sideways scroll. The frame knows
+// no collection, renderer or dates; a host's own planner may be built on it. No optional peer.
+import { CalendarRange } from "lucide-react";
+import type { RendererDefinition } from "../renderers/types.js";
+import { PlannerRenderer } from "./PlannerRenderer.js";
+
+// The host channel and the pure model, also in `@jsudc/react/headless`.
+export * from "./host.js";
+export * from "./model.js";
+export { PlannerRenderer } from "./PlannerRenderer.js";
+
+/** `createRendererRegistry(plannerRenderer, …)`: the `planner` tab (J8b). */
+export const plannerRenderer: RendererDefinition = {
+  name: "planner",
+  component: PlannerRenderer,
+  icon: CalendarRange,
+  labelKey: "TAB_PLANNER",
+  paging: false,
+  editMode: false,
+};
 export {
   ScrollFrame,
   ScrollFrameCell,

@@ -4,6 +4,7 @@ import { ChartOptionsSchema } from "./chart.js";
 import { FilterNodeSchema, FilterOpSchema } from "./filter.js";
 import { KanbanOptionsSchema } from "./kanban.js";
 import { MapOptionsSchema } from "./map.js";
+import { PlannerOptionsSchema } from "./planner.js";
 import { SortKeySchema } from "./query.js";
 import { FieldNameSchema, type SchemaDoc } from "./schema.js";
 import { TreeOptionsSchema } from "./tree.js";
@@ -23,6 +24,7 @@ export const RENDERER_NAMES = [
   "tree",
   "map",
   "chart",
+  "planner",
 ] as const;
 export type RendererName = (typeof RENDERER_NAMES)[number];
 
@@ -518,6 +520,8 @@ export const ViewConfigSchema = z
     tree_options: TreeOptionsSchema.optional(),
     map_options: MapOptionsSchema.optional(),
     chart_options: ChartOptionsSchema.optional(),
+    /** The planner (J8b): a row per value of a field, the days across, a bar per item. */
+    planner_options: PlannerOptionsSchema.optional(),
     folder_options: FolderOptionsSchema.optional(),
     row_color: RowColorConfigSchema.optional(),
     row_link: RowLinkSchema.optional(),
@@ -563,6 +567,15 @@ export const ViewConfigSchema = z
         code: "custom",
         path: ["chart_options"],
         message: "available_renderers lists chart, so chart_options is required",
+      });
+    }
+    // Nor the planner: it knows neither the days nor the rows without its block.
+    if (v.available_renderers.includes("planner") && !v.planner_options) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["planner_options"],
+        message:
+          "available_renderers lists planner, so planner_options (start_field, row_field) is required",
       });
     }
   });

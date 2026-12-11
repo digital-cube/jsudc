@@ -203,7 +203,7 @@ describe("KanbanOptions", () => {
 });
 
 describe("renderer names", () => {
-  it("knows the seven", () => {
+  it("knows the eight", () => {
     expect(RENDERER_NAMES).toEqual([
       "table",
       "cards",
@@ -212,6 +212,7 @@ describe("renderer names", () => {
       "tree",
       "map",
       "chart",
+      "planner",
     ]);
     expect(isRendererName("kanban")).toBe(true);
     expect(isRendererName("gantt")).toBe(false);

@@ -65,8 +65,9 @@ describe("the demo collections in the registry", () => {
       "task_columns",
       "tasks",
       "tickets",
+      "work_orders",
     ]);
-    // The appointments and the metrics are generated at seed time, around the day it runs;
+    // The appointments, the metrics and the work orders are generated at seed time, around the day it runs;
     // files, the menu and the net need no seed; the mailbox is generated too (src/mail/seed.ts).
     expect(assets.filter((a) => a.seedFile === null).map((a) => a.name)).toEqual([
       "appointments",
@@ -82,6 +83,7 @@ describe("the demo collections in the registry", () => {
       "task_boards",
       "task_columns",
       "tasks",
+      "work_orders",
     ]);
     expect(Object.fromEntries(assets.map((a) => [a.name, a.source.kind]))).toMatchObject({
       companies: "postgres_jsonb",
@@ -104,7 +106,12 @@ describe("the demo collections in the registry", () => {
     // Every field the board reads exists in the schemas it reads it from.
     const opts = tickets?.view.kanban_options;
     const buckets = assets.find((a) => a.name === "buckets");
-    const card = opts ? Object.values(opts.card).flat() : [];
+    // The card's `*_field` keys name fields; `body_icon` and `tags_color` do not.
+    const card = opts
+      ? Object.entries(opts.card)
+          .filter(([k]) => k.endsWith("_field"))
+          .flatMap(([, v]) => v)
+      : [];
     for (const f of [
       opts?.ticket_board_field,
       opts?.ticket_bucket_field,

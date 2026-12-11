@@ -57,6 +57,13 @@
       "when": 1795376279384,
       "tag": "0007_mail_search",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797023607482,
+      "tag": "0008_work_orders_collection",
+      "breakpoints": true
     }
   ]
 }

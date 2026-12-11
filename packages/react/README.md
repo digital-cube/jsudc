@@ -164,7 +164,7 @@ const renderers = createRendererRegistry(tableRenderer, cardsRenderer);
 </UdcProvider>;
 ```
 
-`RENDERERS` from `@jsudc/react/all` is the registry of all seven. A view's tab
+`RENDERERS` from `@jsudc/react/all` is the registry of all eight. A view's tab
 whose renderer is not registered is drawn disabled; `UdcDataView renderers={…}`
 overrides the provider's registry for one view. A renderer of your own is one
 more definition: `{ name: "gantt", component, icon, labelKey, paging, editMode }`
@@ -181,6 +181,7 @@ table.
 | `@jsudc/react/tree`          | `treeRenderer`, `TreeRenderer`                                | `@dnd-kit/core`                                            |
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
 | `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`                              | `recharts`                                                 |
+| `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
 | `@jsudc/react/headless`      | hooks and models, no markup (below)                           | none: `react`, `@tanstack/react-query`, `@jsudc/core` only |
@@ -743,6 +744,96 @@ Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
 `kanban-column-header` (`data-folded`) / `kanban-column-count`. React Native
 ignores lanes.
 
+### Planner
+
+`@jsudc/react/planner`'s `plannerRenderer` (J8b) draws a collection as a
+**Week planner**: a row per value of a field (a work order's technician), the
+rows in groups that fold (teams), the days across under a head of months, ISO
+weeks and days, and a bar per item over the days it covers. It draws into the
+[scroll frame](#scroll-frame) and keeps its contract: the strip opens with
+today `today_offset_days` in, and nothing but the user moves it — not a first
+load that starts empty, an error and its retry, a fold, a refetch, a change from
+the change feed, nor more weeks loaded at an end. React Native has no planner.
+
+```yaml
+available_renderers: [table, cards, planner]
+planner_options:
+  start_field: scheduled_for # a `date`, or a `datetime` drawn on its day in the display zone
+  end_field: scheduled_to # optional; empty means one day
+  row_field: assignee_ids # enum, lookup, lookup_array, relation, string_array
+  title_field: customer_name
+  color_field: status # a lookup's colour, else the column's badge map, else the accent
+  weeks: 16
+  weeks_before: 5
+  today_offset_days: 2
+  week_starts_on: 1 # 0 Sunday … 6 Saturday (or monday / sunday)
+  day_width: 3.5rem
+  empty_label: "Unassigned" # else the i18n default
+  label_days: 3 # days kept free after a bar for its title
+  load_weeks: 4 # weeks added at an end the strip reaches; 0: a fixed window
+```
+
+- **Rows.** Without the host: a row per value the listed items hold, by label
+  (a lookup's through the batch), an `enum`'s values in its order. With
+  `planner.rows`: exactly those, in that order, the empty ones included. The
+  no-value row (`empty_label`) is last and drawn while an item is in it; an
+  item whose value has no row of the host's goes there too. An item with
+  several values is drawn in each of their rows.
+- **Days.** A `date` is a civil day no zone moves; a `datetime` is drawn on its
+  day in the display zone and keeps its wall time when moved. The window is one
+  `list` with a filter on the two fields — an item belongs when any of its days
+  is in it (`plannerWindowFilter`, the calendar's overlap listing on days) —
+  ANDed with the search, the chips and `filter` / `baseFilter`. Scrolled to an
+  end, the strip grows by `load_weeks` (at most 156 weeks); weeks added at the
+  left move the strip by as many columns, so what is on screen stays.
+- **The head.** Months, ISO weeks (`week_starts_on`; a week takes the ISO number
+  of its fourth day) and days, in the i18n locale; month and week labels stay in
+  view while their days pass. Today is marked (`aria-current="date"`) with a
+  line down the grid; weekends and the host's `nonWorkingDay` are shaded. With
+  `onDayOpen` a day is a button.
+- **Bars** run from the first day to the last, packed on as few lines as fit;
+  after each bar `label_days` days stay free for its title, which runs on past
+  a short bar. A row is as tall as its lines. The default bar is the tone of
+  `color_field` and the title of `title_field`; `renderBar(row, ctx)` draws the
+  content (marks such as "late"). A bar is a focusable button named
+  "customer, from … to …, status"; a click is the data view's `onRowActivate`.
+- **Writes.** Drag a bar to another row and / or day (its length kept) or drag
+  one of its ends; `Escape` cancels, the strip scrolls near its edges. `canDrag`
+  and `canDrop` are asked first (a refused row is tinted while the bar is over
+  it), then `beforeChange` with the calendar's three answers: a patch to send
+  instead, `false` (the bar snaps back) or `"handled"` (nothing is sent and the
+  window is listed again: a server action). Without it the planner sends one
+  `update`: the row field (a multi-value field's dragged-from value replaced,
+  the lanes' rule) and the day fields that moved. The bar stays where it was
+  dropped while the write is pending.
+- **Counts.** `onCount` and the toolbar report items, not drawn bars or rows.
+
+```tsx
+<UdcDataView
+  collection="work_orders"
+  planner={{
+    rows: technicians, // [{ value, label, … }]
+    groups: teams, // [{ key, label, rows: [value…] }]; a value in no group goes last
+    folded, onFoldedChange, // else kept through UdcStorage per collection
+    canDrag: (row) => isMovable(row),
+    canDrop: (row, { rowValue, day }) => true,
+    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay }) => "handled",
+    onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
+    nonWorkingDay: (day) => holidays.has(day),
+    renderBar: (row, ctx) => <MyBar row={row} />,
+    renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
+  }}
+/>
+```
+
+The grid is the frame's ARIA grid: a row head names the person, a day column
+head the full date. Test ids: `planner`, `planner-frame`, `planner-row`
+(`data-row`), `planner-bar` (`data-id`, `data-row`, `data-first`, `data-last`),
+`planner-day` (`data-day`, `data-today`), `planner-group-toggle`,
+`planner-fold-all`, `planner-today`. Tokens: `--udc-planner-line-height`,
+`--udc-planner-shade`, `--udc-planner-today`. Not in this version: the Day
+preset, a column of unplaced items and moving a bar from the keyboard (J8c).
+
 ### Writing a renderer: the `RendererProps` contract
 
 A host draws rows its own way (a message list, a timeline) by registering a
@@ -840,7 +931,8 @@ const renderers = createRendererRegistry(tableRenderer, messageList);
 equal width, all on **one sideways scroll**: a planner's days across, its people
 down, its teams as panels. It knows nothing of a collection, a renderer or
 dates (it imports no data layer; a test walks its imports): you put your own
-rows and bars in it. The planner renderer (J8b) is built on it.
+rows and bars in it. The [planner renderer](#planner) (J8b) draws a collection into it; the
+subpath carries both (a bundler keeps only what is imported).
 
 ```tsx
 import {
@@ -993,6 +1085,12 @@ URL state.
   [Custom cells](#custom-cells));
 - the scroll frame's controller (`useScrollFrame`, `ScrollFrameController`,
   `createEdgeAutoScroll`, see [Scroll frame](#scroll-frame));
+- the planner's pure half (see [Planner](#planner)): `plannerWindow` /
+  `plannerWindowFilter` (the window ↔ filter), `monthRuns` / `weekRuns` /
+  `isoWeek` (the head's runs of days), `plannerRowsOf` / `placeItems` /
+  `plannerPanels` (rows from a field or the host, groups), `packBars` (bars on
+  lines), `plannerPatch` / `draggedDays` (what a drop writes), and its host
+  channel (`PlannerHostOptions`, `askPlannerChange`);
 - the registry functions (`createRendererRegistry`, `resolveTab`) and the URL
   state adapters (`windowLocationAdapter`, `prefixUrlStateAdapter`,
   `createMemoryUrlStateAdapter`), so its hooks behave exactly as inside

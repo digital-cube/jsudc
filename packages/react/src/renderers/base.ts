@@ -7,6 +7,7 @@ import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
 import type { KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
+import type { PlannerHostOptions } from "../planner/host.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
@@ -158,6 +159,12 @@ export interface RendererProps extends RendererPropsBase {
    * set it. The table lays it over the view's `column_dividers`; other renderers ignore it.
    */
   columnDividers?: boolean | undefined;
+  /**
+   * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
+   * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,
+   * `renderRowHead`. Passed only when the host set it; the planner renderer reads it.
+   */
+  planner?: PlannerHostOptions | undefined;
 }
 
 /**

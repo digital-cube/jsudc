@@ -9,6 +9,13 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **The planner renderer** (J8b, TCK23T73UN): a new renderer, `planner`, in
+  `@jsudc/react/planner` next to the scroll frame. A host that does not register it, and a view
+  that does not list it, see nothing new. `RENDERERS` of `@jsudc/react/all` now holds eight, so a
+  view listing `planner` gets a working tab there. `UdcDataView` takes one more optional prop,
+  `planner` (web only). The `/planner` subpath now reaches the data layer (as every renderer's
+  subpath does); the frame's own module still does not.
+
 - **App-wide date patterns** (J6, TCKXEY7M9N): without `dateFormat` / `dateTimeFormat` on
   `UdcI18nProvider` every date and datetime reads byte for byte as on 0.15.0. The headless
   formatters keep their signatures; each takes one more optional argument at the end.
@@ -74,6 +81,30 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   string.
 
 ### Added
+
+- **The planner renderer** (J8b, TCK23T73UN): `plannerRenderer` / `PlannerRenderer` in
+  `@jsudc/react/planner`, read from the view's `planner_options` — a row per value of
+  `row_field` (or exactly the host's rows, the empty ones too), the host's groups as panels that
+  fold (the corner folds or opens all; kept per collection in `UdcStorage` unless controlled), a
+  head of months, ISO weeks and days, today marked with a line two days in, weekends and the
+  host's non-working days shaded, bars packed onto lines with `label_days` of room for their
+  title, toned by `color_field`. Whole days: a `date` is a civil day, a `datetime` is drawn on its
+  day in the display zone; one `list` per window with the calendar's overlap filter; scrolled to
+  an end, the strip loads `load_weeks` more without moving. A drag (a real pointer drag, no
+  dnd-kit) to another row and / or day, or of a bar's end, asks `canDrag`, `canDrop`, then
+  `beforeChange` (a patch, `false`, or `"handled"`), else writes the row field (the dragged-from
+  value replaced) and the moved day fields; the strip scrolls near its edges. A bar is a
+  focusable button with a label; a click is `onRowActivate`; `onCount` counts items. Strings in
+  en / sr / de / it, tokens `--udc-planner-*` in both themes.
+- `UdcDataView planner={{ rows, groups, folded, onFoldedChange, canDrag, canDrop,
+  beforeChange, onDayOpen, nonWorkingDay, renderBar, renderRowHead }}` (`PlannerHostOptions`).
+- In `@jsudc/react/headless`: the planner's model — `plannerWindow`, `plannerWindowFilter`,
+  `monthRuns`, `weekRuns`, `isoWeek`, `plannerWeekStart`, `plannerRowsOf`, `placeItems`,
+  `plannerPanels`, `packBars`, `plannerPatch`, `draggedDays`, `dayOfValue`, `shiftDayValue` —
+  and the host channel (`askPlannerChange`, `PlannerChange`, `PlannerChangeAnswer`).
+- The scroll frame no longer spins when its column width measures 0 (a hidden container, jsdom)
+  with an `initialColumn` pending: the length probe it appends and removes started its own
+  mutation observer again, forever (J8a, not released).
 
 - **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
   `<UdcI18nProvider dateFormat="DD/MM/YYYY" dateTimeFormat="DD/MM/YYYY, HH:mm">`, in the
