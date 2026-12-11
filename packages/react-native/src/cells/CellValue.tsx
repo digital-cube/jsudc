@@ -60,7 +60,7 @@ const NUMERIC: ReadonlySet<RenderKind> = new Set(["number_format", "number", "by
 export function CellValue(props: CellValueProps): ReactNode {
   const { value, column, def, row, collection, surface = "table", editable = false } = props;
   const theme = useUdcTheme();
-  const { locale, intlLocale, t } = useI18n();
+  const { locale, intlLocale, t, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   const cells = useCellRegistry();
   const resolveIcon = useResolveIcon();
@@ -149,7 +149,7 @@ export function CellValue(props: CellValueProps): ReactNode {
       ) : null,
     );
   }
-  const text = displayText(value, column, kind, locale, intlLocale, timeZone);
+  const text = displayText(value, column, kind, locale, intlLocale, timeZone, datePatterns);
   return frame(
     <Text
       numberOfLines={1}

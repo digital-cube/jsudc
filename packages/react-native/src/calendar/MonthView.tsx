@@ -233,7 +233,7 @@ export function AgendaRow({
   const theme = useUdcTheme();
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
-  const { t, locale, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
   const from = allDay ? t("APP", "CAL_ALL_DAY") : formatTime(ev.start, intlLocale, timeZone);
   const to = allDay ? "" : formatTime(ev.end, intlLocale, timeZone);
   const busy = ev.look === "busy";
@@ -256,7 +256,15 @@ export function AgendaRow({
       if (v === null || v === undefined || v === "") return "";
       const column = describe.view.columns.find((x) => x.field === field) ?? { field };
       const def = describe.schema.fields[field];
-      return displayText(v, column, renderKind(column, def), locale, intlLocale, timeZone);
+      return displayText(
+        v,
+        column,
+        renderKind(column, def),
+        locale,
+        intlLocale,
+        timeZone,
+        datePatterns,
+      );
     })
     .filter(Boolean)
     .join(" · ");

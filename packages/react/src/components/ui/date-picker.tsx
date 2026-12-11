@@ -87,12 +87,12 @@ function usePickerI18n() {
 }
 
 /**
- * The default pattern when no `format` is given: `undefined` is the locale's medium date.
- * J6 (an app-wide `dateFormat` on `UdcI18nProvider`) plugs in here: read it from the provider
- * once it exists, so every picker and editor follows it.
+ * The pattern a picker shows its day in: its own `format`, else the app's `dateFormat`
+ * (`<UdcI18nProvider dateFormat>`), else `undefined`, the locale's medium date.
  */
 function useDefaultFormat(format: string | undefined): string | undefined {
-  return format;
+  const app = useI18nOptional()?.dateFormat;
+  return format ?? app;
 }
 
 /** Today in the display zone, on the host's clock: the day the calendar renderer marks too. */

@@ -140,7 +140,7 @@ is a whole Expo app over the backend of the live example, every renderer in it.
 | `storage` | Default `createAsyncStorageUdcStorage()`: every `udc*` key read into memory once, writes going through. The provider renders `fallback` until that read resolves, then calls `setUdcStorage`. Any synchronous `{ get, set }` (MMKV) is used as it is. See [Storage](#storage). |
 | `theme` | One theme, or `{ light, dark }`. Default: the package's pair, generated from `@jsudc/react/tokens.css`. See [Theming](#theming). |
 | `scheme` | `light`, `dark` or `system` (default) until the user picks one with `useUdcScheme().setScheme`, which is stored under the web's key `udc-theme`. |
-| `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
+| `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`, `dateFormat`, `dateTimeFormat`); `false` when the host mounts its own. See [i18n](#i18n). |
 | `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
 | `now` | The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`). Mounts headless's `UdcClockProvider`: the calendar's today and now line, the freshness pill, overdue cards, the date an empty picker opens on and a new reply's timestamp follow it. Default `Date.now()`. See the web README's "Host clock". |
 | `zone` | The display zone, owned by the host (a preference of the user's account): headless's `TimezoneProvider zone`. Nothing is read from or written to `udc-tz`, a new value re-renders without a remount, an invalid zone is the device's. Default: the user's pick under `udc-tz`, the device's zone until there is one. See the web README's "Host time zone". |
@@ -718,9 +718,17 @@ The dictionary is the web's (`@jsudc/react/i18n`: `UdcI18nProvider`, `useI18n`, 
 `NATIVE` section: en, sr, de and it built in. `UdcProvider i18n` takes the provider's props —
 `messages` (your sections and overrides, e.g. `APP.TAB_MESSAGES` for a host renderer, or
 `TBL_<COLLECTION>.EMPTY_TITLE` for one collection's empty state), `locale` / `onLocaleChange`,
-`locales`, `intlLocales` — or `false` when the host mounts its own provider. The chosen locale is
-kept through the storage seam (`udc-locale`). There is no `<html lang>` to write (`htmlLang` does
-not apply).
+`locales`, `intlLocales`, `dateFormat` / `dateTimeFormat` — or `false` when the host mounts its
+own provider. The chosen locale is kept through the storage seam (`udc-locale`). There is no
+`<html lang>` to write (`htmlLang` does not apply).
+
+`dateFormat` and `dateTimeFormat` mean what they mean on the web: one pattern for every `date`
+(`"DD/MM/YYYY"` → `13/04/2022`, never moved by the zone) and every `datetime` (`"DD/MM/YYYY,
+HH:mm"`, on the display zone's clock), in the `date_format` transform's tokens. A column's own
+`date_format` wins; without them `Intl`'s medium format as before. Cells, cards, the record
+sheet, kanban cards (due date, footer), the calendar's event rows, chart and map values, the
+filter pills' date operands and the kit's `DatePicker` text follow them; the freshness text and
+the calendar's and the chart's headings do not.
 
 ## Platform
 
@@ -824,7 +832,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting"; `liveIndicator={false}` hides it; with `chrome.header` off the dot moves to the tabs row |
 | Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it), and so are `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (accepted and resolved by the shared `resolveChrome`, not drawn: the native toolbar and toggle stay where they are); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
 | Data view | Sessions (signed-out state) | done (the signed-out state; `onUnauthenticated` through headless' `createUdcQueryClient`, passed as `UdcProvider queryClient`) |
-| Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
+| Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`, `dateFormat` / `dateTimeFormat`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
 | Data view | Time zones | done (`UdcProvider` mounts `TimezoneProvider`, kept under `udc-tz` through the storage seam; every date and time in the chosen zone. The picker is the host's: the example's Settings lists the device's zone, the common zones, then all, with offsets; on Hermes without `Intl.supportedValuesOf` the shipped IANA list) |
 | Data view | Custom cells | done (`createCellRegistry` with native components, `UdcProvider cells`, `UdcDataView cells`) |
 | Data view | Theming, light and dark | differs: a theme object generated from `tokens.css` (`lightTheme`, `darkTheme`), not a stylesheet; a brand's CSS overrides become a theme pair (`themesFromCss`, `gen-theme.mjs`); `scheme` adds `system`, stored under the web's `udc-theme`; no scoped sheet and no stable classes (no CSS) |

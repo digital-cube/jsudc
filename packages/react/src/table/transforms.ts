@@ -56,6 +56,25 @@ export function formatDatePattern(
 ): unknown {
   const p = patternParts(v, timeZone);
   if (!p) return v;
+  return formatPatternParts(p, pattern, locale);
+}
+
+/** The calendar and clock parts a date pattern prints (`zonedParts`, `parseIsoParts`). */
+export interface PatternParts {
+  y: number;
+  m: number;
+  d: number;
+  hh: number;
+  mm: number;
+  ss: number;
+}
+
+/**
+ * `pattern` (the `date_format` transform's tokens: `YYYY MMM MM DD HH mm ss`) filled from
+ * parts already read: what a column's transform and the i18n provider's `dateFormat` /
+ * `dateTimeFormat` both print with. `MMM` is the month's short name in `locale`.
+ */
+export function formatPatternParts(p: PatternParts, pattern: string, locale = "en"): string {
   return pattern.replace(/YYYY|MMM|MM|DD|HH|mm|ss/g, (tok) => {
     switch (tok) {
       case "YYYY":

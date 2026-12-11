@@ -1,7 +1,8 @@
 // The two primitives over optional peers (spec 2026-11-30 §7.4): `@react-native-community/
 // datetimepicker` and `@react-native-community/slider`, reached only when one of these draws.
 // Without the peer each falls back to something usable: a typed ISO date, a − / + stepper.
-import { useUdcClock } from "@jsudc/react/headless";
+import { formatPatternParts, useUdcClock } from "@jsudc/react/headless";
+import { type I18nDatePatterns, useDatePatterns } from "@jsudc/react/i18n";
 import { CalendarDaysIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,12 +13,30 @@ import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 import { useNativeUiKit } from "./context.js";
 import { type DatePickerProps, MIN_TOUCH, type SliderProps } from "./types.js";
 
-/** `value` shown as the mode says, in the locale in effect. */
+/**
+ * `value` shown as the mode says, in the locale in effect. A `date` in the app's `dateFormat`,
+ * a `datetime` in its `dateTimeFormat` (`<UdcProvider i18n={{ dateFormat }}>`), when set: the
+ * picked wall time as the device reads it, the `date_format` transform's tokens.
+ */
 export function formatPickerValue(
   value: Date,
   mode: DatePickerProps["mode"],
   locale?: string,
+  patterns?: Partial<I18nDatePatterns>,
 ): string {
+  const pattern =
+    mode === "datetime" ? patterns?.dateTime : mode === "time" ? undefined : patterns?.date;
+  if (pattern && !Number.isNaN(value.getTime())) {
+    const parts = {
+      y: value.getFullYear(),
+      m: value.getMonth() + 1,
+      d: value.getDate(),
+      hh: value.getHours(),
+      mm: value.getMinutes(),
+      ss: value.getSeconds(),
+    };
+    return formatPatternParts(parts, pattern, locale ?? "en");
+  }
   const opts: Intl.DateTimeFormatOptions =
     mode === "time"
       ? { timeStyle: "short" }
@@ -94,6 +113,7 @@ function NativeDatePicker({
   const theme = useUdcTheme();
   const t = useKitT();
   const locale = useIntlLocale();
+  const patterns = useDatePatterns();
   // An empty value opens on the host's "now" (`UdcProvider now`).
   const clock = useUdcClock();
   const [open, setOpen] = useState(false);
@@ -132,7 +152,7 @@ function NativeDatePicker({
     <>
       <DateField
         label={label}
-        text={value ? formatPickerValue(value, mode, locale) : t("NO_DATE")}
+        text={value ? formatPickerValue(value, mode, locale, patterns) : t("NO_DATE")}
         empty={!value}
         onPress={press}
         {...(clearable && value ? { onClear: () => onChange(null) } : {})}

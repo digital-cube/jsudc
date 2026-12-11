@@ -1,8 +1,7 @@
 import { FileCode2, TriangleAlert } from "lucide-react";
 import { useI18n } from "../i18n/i18n.js";
-import { formatDateTime } from "../table/format.js";
+import { useDateFormat } from "../i18n/useDateFormat.js";
 import { ErrorState } from "../table/states.js";
-import { useTimezone } from "../time/timezone.js";
 import { useUdcSource } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
 
@@ -14,8 +13,8 @@ import { useUiKit } from "../ui-kit/context.js";
  */
 export function SourceTab({ collection }: { collection: string }) {
   const { Skeleton } = useUiKit();
-  const { t, intlLocale } = useI18n();
-  const { timeZone } = useTimezone();
+  const { t } = useI18n();
+  const dates = useDateFormat();
   const source = useUdcSource(collection);
 
   if (source.error) {
@@ -47,7 +46,7 @@ export function SourceTab({ collection }: { collection: string }) {
             data-mtime={data.mtime}
           >
             {t("APP", "SOURCE_MODIFIED", {
-              when: formatDateTime(data.mtime, intlLocale, timeZone),
+              when: dates.dateTime(data.mtime),
             })}
           </span>
         ) : null}

@@ -2440,9 +2440,8 @@ A kit replaces either one with its own (`DatePicker: MyDatePicker` in the kit ob
 `UiDatePickerProps` / `UiDateRangePickerProps`). A kit written before these slots needs nothing:
 `useUiKit()` fills them with the defaults (`resolveUiKit`), drawn with that kit's popover.
 
-The default pattern is the locale's. An app-wide `dateFormat` on `UdcI18nProvider` (J6) is not
-there yet; when it is, the pickers read it as their default (`useDefaultFormat` in
-`components/ui/date-picker.tsx` is the one place to change).
+Without `format` a picker shows its day in the app's `dateFormat` (`<UdcI18nProvider
+dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
 
 **The default kit's primitives** are exported one by one from
 `@jsudc/react/ui` too (`Button`, `Dialog`, `DialogContent`, `Popover`,
@@ -2790,6 +2789,30 @@ const messages: Messages = {
   // English with dates day first and a 24-hour clock: "24 Nov 2026, 00:01"
   <UdcI18nProvider intlLocales={{ en: "en-GB" }}>…</UdcI18nProvider>
   ```
+- **One date and one datetime pattern for the whole app** (J6). `dateFormat` and
+  `dateTimeFormat` take the `date_format` transform's tokens (`YYYY`, `MMM`, `MM`, `DD`, `HH`,
+  `mm`, `ss`; anything else is printed as it is —
+  [the list](https://github.com/digital-cube/jsudc/blob/main/website/src/content/docs/concepts/i18n.mdx#date-and-datetime-patterns)):
+
+  ```tsx
+  // 13/04/2022 for a date, 07/12/2026, 01:23 for a datetime, everywhere
+  <UdcI18nProvider dateFormat="DD/MM/YYYY" dateTimeFormat="DD/MM/YYYY, HH:mm">…</UdcI18nProvider>
+  ```
+
+  A column's own `date_format` transform wins; then the provider's pattern; then today's `Intl`
+  format (`Apr 13, 2022`, `Dec 7, 2026, 1:23 AM`), so leaving the props out changes nothing. A
+  `date` is a civil day and never moves; a `datetime` is read on the display zone's clock
+  (`TimezoneProvider`), and a column's `datetime_offset` suffix still follows it. They apply to
+  table cells, the cards renderer, kanban cards (the due date, a date field of the footer), the
+  card detail dialog and record views, the calendar's event detail, a map's popups, the chart's
+  tooltips, the filter pills' date operands, a source's modified time and the date picker's
+  default `format`. Not to the calendar's and the chart's own headings and axes (layouts, not
+  values) nor to the freshness text. Read them with `useI18n().dateFormat` /
+  `.dateTimeFormat`, or as the object the headless formatters take, `useDatePatterns()`:
+  `displayText(v, column, kind, locale, intlLocale, timeZone, useDatePatterns())`,
+  `formatDate(v, intlLocale, pattern?)`, `formatDateTime(v, intlLocale, zone?, offset?,
+  pattern?)`. `useDateFormat()` (root entry) gives `{ date(v), dateTime(v, zone?, offset?) }`
+  already bound to the provider's locale, patterns and display zone.
 - **`<html lang>`.** The provider writes the current locale's `Intl` tag to
   `document.documentElement.lang` (`sr-Latn-RS`, not the bare `sr`, which
   reads as Cyrillic), after render. A host that keeps `<html lang>` itself

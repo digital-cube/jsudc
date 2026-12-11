@@ -90,6 +90,7 @@ export type { DateRange, Weekday } from "./datepicker/model.js";
 // Strings: the provider, the library dictionary and the helpers over it.
 export {
   formatMessage,
+  type I18nDatePatterns,
   INTL_LOCALE,
   type IntlLocales,
   intlLocaleOf,
@@ -107,6 +108,7 @@ export {
   tableSection,
   UdcI18nProvider,
   type UdcI18nProviderProps,
+  useDatePatterns,
   useI18n,
   type Vars,
 } from "./i18n/i18n.js";
@@ -121,6 +123,7 @@ export {
   TRANSLATIONS,
   type Translations,
 } from "./i18n/translations.js";
+export { type DateFormat, useDateFormat } from "./i18n/useDateFormat.js";
 // Icons, theme, helpers, renderer registry and types, the time zone.
 export { LUCIDE_ICONS } from "./icons/lucide.generated.js";
 // The host's icons (`UdcProvider icons`): names `resolveIcon` and the action buttons know first.

@@ -33,8 +33,8 @@ function ValueText({ tok }: { tok: FilterWordToken }) {
 
 /** A condition's value as words: Yes / No, the options, “text”, a formatted number. */
 export function ValueWords({ d, words }: { d: DraftCondition; words: FilterWords }) {
-  const { t, intlLocale } = useI18n();
-  const tok = filterWordTokens(d, { words, t, intlLocale, top: false, all: true }).find(
+  const { t, intlLocale, datePatterns: dates } = useI18n();
+  const tok = filterWordTokens(d, { words, t, intlLocale, top: false, all: true, dates }).find(
     (x) => x.kind === "value",
   );
   return tok ? <ValueText tok={tok} /> : null;
@@ -42,10 +42,10 @@ export function ValueWords({ d, words }: { d: DraftCondition; words: FilterWords
 
 /** One condition as words: **Field** op value. */
 export function ConditionWords({ d, words }: { d: DraftCondition; words: FilterWords }) {
-  const { t, intlLocale } = useI18n();
+  const { t, intlLocale, datePatterns: dates } = useI18n();
   return (
     <WordTokens
-      list={filterWordTokens(d, { words, t, intlLocale, top: false, all: true })}
+      list={filterWordTokens(d, { words, t, intlLocale, top: false, all: true, dates })}
       tokens={false}
     />
   );
@@ -165,8 +165,8 @@ export function NodeWords({
   /** Every condition, finished or not (a pill: an applied filter may name a field not listed). */
   all?: boolean | undefined;
 }): ReactNode {
-  const { t, intlLocale } = useI18n();
-  const list = filterWordTokens(node, { words, t, intlLocale, top, all });
+  const { t, intlLocale, datePatterns: dates } = useI18n();
+  const list = filterWordTokens(node, { words, t, intlLocale, top, all, dates });
   return <WordTokens list={list} tokens={tokens} highlight={highlight} />;
 }
 

@@ -120,6 +120,31 @@ function HeaderRoute() {
 }
 
 /**
+ * `/dates/:collection` (J6): the plain view under an i18n provider with one date and one
+ * datetime pattern for the whole app, as a design that writes `13/04/2022` and
+ * `07/12/2026, 01:23` everywhere asks: every table cell, kanban card, detail dialog and filter
+ * pill shows them, without a `date_format` transform on each column. A column with its own
+ * (`companies.founded`: `DD.MM.YYYY`) keeps it. The inner provider follows the outer's locale,
+ * so the header's language switch still applies.
+ */
+function DatesRoute() {
+  const { locale, setLocale } = useI18n();
+  return (
+    <UdcI18nProvider
+      locale={locale}
+      onLocaleChange={setLocale}
+      messages={EXAMPLE_MESSAGES}
+      dateFormat="DD/MM/YYYY"
+      dateTimeFormat="DD/MM/YYYY, HH:mm"
+    >
+      <div className="contents" data-testid="date-patterns">
+        <CollectionRoute />
+      </div>
+    </UdcI18nProvider>
+  );
+}
+
+/**
  * Live updates (0.5.0): one change-feed stream for the collections on screen,
  * so a view refetches when the server says its rows changed (the data view
  * shows "live" beside its freshness pill). The server fixes a stream's row
@@ -174,6 +199,7 @@ export function App() {
                             <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="density/:collection" element={<DensityRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
+                            <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

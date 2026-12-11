@@ -115,8 +115,8 @@ export function useNodeTokens(
   words: FilterWords,
   opts: { top: boolean; all?: boolean },
 ): FilterWordToken[] {
-  const { t, intlLocale } = useI18n();
-  return filterWordTokens(node, { words, t, intlLocale, top: opts.top, all: opts.all });
+  const { t, intlLocale, datePatterns: dates } = useI18n();
+  return filterWordTokens(node, { words, t, intlLocale, top: opts.top, all: opts.all, dates });
 }
 
 export { filterWordsText };

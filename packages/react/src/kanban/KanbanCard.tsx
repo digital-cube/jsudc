@@ -24,8 +24,9 @@ import { bareIconName, LEGACY_ICON_NAMES } from "../icons/names.js";
 import { type IconRegistry, registeredIcon, useIconRegistry } from "../icons/registry.js";
 import { cn } from "../lib/utils.js";
 import { useLookupLabels } from "../lookup/LookupValue.js";
-import { BADGE_TONE, formatDate } from "../table/format.js";
+import { BADGE_TONE, fieldValueText, formatDate } from "../table/format.js";
 import { useUdcClock } from "../time/clock.js";
+import { useTimezone } from "../time/timezone.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { warnUnknownCardIcon } from "./cardIcon.js";
 import { type CardTag, useCardTags } from "./cardTags.js";
@@ -171,7 +172,8 @@ export function KanbanCardBody(props: KanbanCardBodyProps) {
 }
 
 function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProps) {
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
+  const { timeZone } = useTimezone();
   const { columns } = useContext(CardLookContext);
   const icons = useIconRegistry();
   const { card, cards } = opts;
@@ -207,9 +209,20 @@ function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProp
     : lookupOf(assigneesDef)
       ? assigneeLabels
       : strings(row[card.assignees_field]);
+  // A date field of the footer in the app's pattern (`dateFormat` / `dateTimeFormat`), when set.
   const footer = (card.footer_fields ?? [])
-    .map((f) => row[f])
-    .filter((v) => v !== null && v !== undefined && v !== "");
+    .filter((f) => row[f] !== null && row[f] !== undefined && row[f] !== "")
+    .map((f) =>
+      fieldValueText(
+        row[f],
+        schema.fields[f],
+        columns?.find((c) => c.field === f),
+        locale,
+        intlLocale,
+        timeZone,
+        datePatterns,
+      ),
+    );
   const compact = cards.density === "compact";
 
   return (
@@ -274,7 +287,7 @@ function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProp
               className="udc:truncate udc:font-mono udc:tabular-nums"
               data-testid="kanban-card-footer"
             >
-              {footer.map(String).join(" · ")}
+              {footer.join(" · ")}
             </span>
           ) : null}
           {typeof due === "string" && due ? (
@@ -288,7 +301,7 @@ function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProp
               )}
             >
               <CalendarDays className="udc:size-3" />
-              {formatDate(due, intlLocale)}
+              {formatDate(due, intlLocale, datePatterns.date)}
             </span>
           ) : null}
           {people.length ? (

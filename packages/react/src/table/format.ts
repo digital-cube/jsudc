@@ -7,8 +7,8 @@ import {
   type DatetimeOffset,
   type FieldDef,
 } from "@jsudc/core";
-import { browserZone, offsetSuffix, zonedFormat } from "../time/zoned.js";
-import { applyTransforms, hasTransforms, parseIsoParts } from "./transforms.js";
+import { browserZone, offsetSuffix, zonedFormat, zonedParts } from "../time/zoned.js";
+import { applyTransforms, formatPatternParts, hasTransforms, parseIsoParts } from "./transforms.js";
 
 export type RenderKind =
   | "text"
@@ -127,10 +127,25 @@ export function badgeTone(value: unknown, options: ColumnConfig["render_options"
   return isTone(options?.default) ? options.default : "muted";
 }
 
-/** A date is a calendar day: formatted in UTC so no time zone moves it. */
-export function formatDate(v: unknown, intlLocale: string): string {
+/**
+ * An app's default date patterns (`<UdcI18nProvider dateFormat dateTimeFormat>`, read with
+ * `useDatePatterns()`), in the `date_format` transform's tokens: `date` for a `date` value,
+ * `dateTime` for a `datetime`. A missing one leaves that kind to `Intl`'s medium format.
+ */
+export interface DatePatterns {
+  date?: string | undefined;
+  dateTime?: string | undefined;
+}
+
+/**
+ * A date is a calendar day: formatted in UTC so no time zone moves it. `pattern` (the app's
+ * `dateFormat`: `DD/MM/YYYY`) prints it in the `date_format` transform's tokens instead of
+ * `Intl`'s medium date; month names (`MMM`) in `intlLocale`.
+ */
+export function formatDate(v: unknown, intlLocale: string, pattern?: string): string {
   const p = parseIsoParts(v);
   if (!p) return String(v);
+  if (pattern) return formatPatternParts(p, pattern, intlLocale);
   return new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(Date.UTC(p.y, p.m - 1, p.d)),
   );
@@ -140,25 +155,33 @@ export function formatDate(v: unknown, intlLocale: string): string {
  * An instant, as the clock of `timeZone` (the header's zone; default the
  * browser's) reads it. `offset` (a column's `datetime_offset`) adds the zone's
  * offset after the wall time: by default only when that wall time occurs twice
- * in the zone (`31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`).
+ * in the zone (`31 Oct 2027, 02:30 UTC+2` and `… 02:30 UTC+1`). `pattern` (the
+ * app's `dateTimeFormat`: `DD/MM/YYYY, HH:mm`) prints the same wall time in the
+ * `date_format` transform's tokens instead of `Intl`'s; the offset still follows it.
  */
 export function formatDateTime(
   v: unknown,
   intlLocale: string,
   timeZone?: string,
   offset: DatetimeOffset = "ambiguous",
+  pattern?: string,
 ): string {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v);
   const zone = timeZone ?? browserZone();
-  const opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
-  return zonedFormat(intlLocale, zone, opts).format(d) + offsetSuffix(d.getTime(), zone, offset);
+  const wall = pattern
+    ? formatPatternParts(zonedParts(d.getTime(), zone), pattern, intlLocale)
+    : zonedFormat(intlLocale, zone, { dateStyle: "medium", timeStyle: "short" }).format(d);
+  return wall + offsetSuffix(d.getTime(), zone, offset);
 }
 
 /**
  * The text a non-bool cell shows: transforms first, else the render kind's
  * format. `timeZone` moves a `datetime` (a `date` has no zone and never moves);
  * the column's `datetime_offset` says when its offset follows the wall time.
+ * `patterns` (the app's, `useDatePatterns()`) format a `date` / `datetime` a column's own
+ * `date_format` transform does not: the column's transform wins, then the app's
+ * pattern, then `Intl`.
  */
 export function displayText(
   value: unknown,
@@ -167,6 +190,7 @@ export function displayText(
   locale: string,
   intlLocale: string,
   timeZone?: string,
+  patterns?: DatePatterns,
 ): string {
   const zone = kind === "datetime" ? timeZone : undefined;
   if (hasTransforms(column.transform)) {
@@ -178,9 +202,9 @@ export function displayText(
     case "bytes":
       return formatBytes(value, intlLocale);
     case "date":
-      return formatDate(value, intlLocale);
+      return formatDate(value, intlLocale, patterns?.date);
     case "datetime":
-      return formatDateTime(value, intlLocale, zone, column.datetime_offset);
+      return formatDateTime(value, intlLocale, zone, column.datetime_offset, patterns?.dateTime);
     default:
       // A string_array reads as a list, not as JSON.
       if (Array.isArray(value) && value.every((v) => typeof v !== "object")) {
@@ -188,4 +212,25 @@ export function displayText(
       }
       return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
+}
+
+/**
+ * A field's value in a line of text (a kanban card's footer): a `date` / `datetime` field in
+ * the app's pattern, when it sets one for that kind; anything else as it is (`String`).
+ * `column` is the field's column, whose own `date_format` transform wins over the app's.
+ */
+export function fieldValueText(
+  value: unknown,
+  def: FieldDef | undefined,
+  column: ColumnConfig | undefined,
+  locale: string,
+  intlLocale: string,
+  timeZone: string | undefined,
+  patterns: DatePatterns | undefined,
+): string {
+  const kind = renderKind(column ?? { field: "" }, def);
+  const pattern =
+    kind === "date" ? patterns?.date : kind === "datetime" ? patterns?.dateTime : undefined;
+  if (!pattern) return String(value);
+  return displayText(value, column ?? { field: "" }, kind, locale, intlLocale, timeZone, patterns);
 }

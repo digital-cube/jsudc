@@ -19,6 +19,7 @@ import {
   avatarTone,
   bareIconName,
   type CardTag,
+  fieldValueText,
   formatDate,
   initials,
   isOverdue,
@@ -28,6 +29,7 @@ import {
   registeredByName,
   useCardTags,
   useLookupRows,
+  useTimezone,
   useUdcClock,
   warnUnknownCardIcon,
 } from "@jsudc/react/headless";
@@ -110,7 +112,8 @@ export interface KanbanCardBodyProps {
 export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProps) {
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
+  const { timeZone } = useTimezone();
   const { card, cards } = opts;
   const sans = fontFamilyOf(theme, "sans");
   const mono = fontFamilyOf(theme, "mono");
@@ -148,9 +151,20 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
           .map((k) => lookupLabel(assignees.row(k), assignees.lookup as LookupDef))
           .filter((l): l is string => l !== undefined)
       : strings(row[card.assignees_field]);
+  // A date field of the footer in the app's pattern (`dateFormat` / `dateTimeFormat`), when set.
   const footer = (card.footer_fields ?? [])
-    .map((f) => row[f])
-    .filter((v) => v !== null && v !== undefined && v !== "");
+    .filter((f) => row[f] !== null && row[f] !== undefined && row[f] !== "")
+    .map((f) =>
+      fieldValueText(
+        row[f],
+        schema.fields[f],
+        columns?.find((c) => c.field === f),
+        locale,
+        intlLocale,
+        timeZone,
+        datePatterns,
+      ),
+    );
   const compact = cards.density === "compact";
   const pill = tone ? toneFill(theme, tone) : null;
 
@@ -241,7 +255,7 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
               numberOfLines={1}
               style={[styles.small, styles.footer, { color: c.mutedForeground, fontFamily: mono }]}
             >
-              {footer.map(String).join(" · ")}
+              {footer.join(" · ")}
             </Text>
           ) : null}
           {typeof due === "string" && due ? (
@@ -249,8 +263,8 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
               testID={overdue ? "kanban-card-due-overdue" : "kanban-card-due"}
               accessibilityLabel={
                 overdue
-                  ? `${formatDate(due, intlLocale)}, ${t("APP", "KANBAN_OVERDUE")}`
-                  : formatDate(due, intlLocale)
+                  ? `${formatDate(due, intlLocale, datePatterns.date)}, ${t("APP", "KANBAN_OVERDUE")}`
+                  : formatDate(due, intlLocale, datePatterns.date)
               }
               style={styles.due}
             >
@@ -262,7 +276,7 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
                   overdue ? styles.strong : null,
                 ]}
               >
-                {formatDate(due, intlLocale)}
+                {formatDate(due, intlLocale, datePatterns.date)}
               </Text>
             </View>
           ) : null}

@@ -219,9 +219,31 @@ function initialLocale(locales: readonly Locale[]): Locale {
   return isLocale(stored, locales) ? stored : "en";
 }
 
+/**
+ * The app's default date patterns, as `<UdcI18nProvider dateFormat dateTimeFormat>` set them:
+ * `date` for a `date` value, `dateTime` for a `datetime`; each `undefined` when not set.
+ * The formatters of `@jsudc/react/headless` (`displayText`, `formatDate`, `formatDateTime`)
+ * take this object as their last argument.
+ */
+export interface I18nDatePatterns {
+  date: string | undefined;
+  dateTime: string | undefined;
+}
+
+const NO_DATE_PATTERNS: I18nDatePatterns = Object.freeze({
+  date: undefined,
+  dateTime: undefined,
+});
+
 interface I18n {
   locale: Locale;
   intlLocale: string;
+  /** The app's pattern for a `date` value (`DD/MM/YYYY`), or `undefined` for `Intl`'s medium date. */
+  dateFormat: string | undefined;
+  /** The app's pattern for a `datetime` value (`DD/MM/YYYY, HH:mm`), or `undefined` for `Intl`'s. */
+  dateTimeFormat: string | undefined;
+  /** `dateFormat` and `dateTimeFormat` as one object, the same while neither changes. */
+  datePatterns: I18nDatePatterns;
   /** The locales on offer: the built-in ones and those the host's messages add. */
   locales: readonly Locale[];
   setLocale: (l: Locale) => void;
@@ -277,6 +299,21 @@ export interface UdcI18nProviderProps {
    * is written.
    */
   htmlLang?: boolean;
+  /**
+   * The app's pattern for every `date` value (a civil day, never moved by the time zone):
+   * `"DD/MM/YYYY"` shows `13/04/2022`. The `date_format` transform's tokens (`YYYY`, `MMM`,
+   * `MM`, `DD`, `HH`, `mm`, `ss`; anything else is printed as it is). A column's own
+   * `date_format` transform wins over it; without it a date is `Intl`'s medium date
+   * (`Apr 13, 2022`). The date picker shows its day in it too, unless given a `format`.
+   */
+  dateFormat?: string;
+  /**
+   * The app's pattern for every `datetime` value, read on the display zone's clock
+   * (`TimezoneProvider`): `"DD/MM/YYYY, HH:mm"` shows `07/12/2026, 01:23`. The same tokens as
+   * `dateFormat`; a column's `datetime_offset` suffix still follows it, and a column's own
+   * `date_format` transform wins over it. Without it, `Intl`'s medium date and short time.
+   */
+  dateTimeFormat?: string;
 }
 
 /**
@@ -293,6 +330,8 @@ export function UdcI18nProvider({
   locales: localesProp,
   intlLocales,
   htmlLang = true,
+  dateFormat,
+  dateTimeFormat,
 }: UdcI18nProviderProps) {
   const dictionary = useMemo(() => mergeMessages(TRANSLATIONS, messages), [messages]);
   const locales = useMemo<readonly Locale[]>(
@@ -331,10 +370,21 @@ export function UdcI18nProvider({
     [],
   );
 
+  const datePatterns = useMemo<I18nDatePatterns>(
+    () =>
+      dateFormat || dateTimeFormat
+        ? { date: dateFormat || undefined, dateTime: dateTimeFormat || undefined }
+        : NO_DATE_PATTERNS,
+    [dateFormat, dateTimeFormat],
+  );
+
   const value = useMemo<I18n>(
     () => ({
       locale,
       intlLocale,
+      dateFormat: datePatterns.date,
+      dateTimeFormat: datePatterns.dateTime,
+      datePatterns,
       locales,
       setLocale,
       t: makeT(locale, dictionary, overlay, intlLocale),
@@ -344,7 +394,7 @@ export function UdcI18nProvider({
       },
       setSectionTerms,
     }),
-    [locale, intlLocale, locales, setLocale, dictionary, overlay, setSectionTerms],
+    [locale, intlLocale, datePatterns, locales, setLocale, dictionary, overlay, setSectionTerms],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -362,6 +412,15 @@ export function useI18n(): I18n {
  */
 export function useI18nOptional(): I18n | null {
   return useContext(I18nContext);
+}
+
+/**
+ * The app's default date patterns (`<UdcI18nProvider dateFormat dateTimeFormat>`), for the
+ * formatters of `@jsudc/react/headless`: `displayText(…, timeZone, useDatePatterns())`. Both
+ * `undefined` without a provider or without the props, which leaves dates to `Intl`.
+ */
+export function useDatePatterns(): I18nDatePatterns {
+  return useContext(I18nContext)?.datePatterns ?? NO_DATE_PATTERNS;
 }
 
 /** The translation section of a collection's own strings: `companies` → `TBL_COMPANIES`. */

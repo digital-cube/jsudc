@@ -2,6 +2,7 @@ import { type ColumnConfig, type FieldDef, lookupOf, type Row } from "@jsudc/cor
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { type CellRegistry, cellComponent } from "../cells/registry.js";
+import { useDatePatterns } from "../i18n/i18n.js";
 import { useIconRegistry } from "../icons/registry.js";
 import { resolveIcon } from "../icons/resolve.js";
 import { cn } from "../lib/utils.js";
@@ -115,6 +116,7 @@ export function CellValue({
   surface?: "table" | "card";
 }): ReactNode {
   const { timeZone } = useTimezone();
+  const datePatterns = useDatePatterns();
   const icons = useIconRegistry();
   const Custom = row && collection !== undefined ? cellComponent(cells, column.render) : undefined;
   if (Custom && row && collection !== undefined) {
@@ -164,7 +166,7 @@ export function CellValue({
       </span>
     ) : null;
   }
-  const text = displayText(value, column, kind, locale, intlLocale, timeZone);
+  const text = displayText(value, column, kind, locale, intlLocale, timeZone, datePatterns);
   return (
     <span
       className={cn(

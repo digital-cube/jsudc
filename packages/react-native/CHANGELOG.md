@@ -9,6 +9,14 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
+  `<UdcProvider i18n={{ dateFormat: "DD/MM/YYYY", dateTimeFormat: "DD/MM/YYYY, HH:mm" }}>`, the
+  web's provider props with the same meaning: cells, the cards renderer, the record sheet, kanban
+  cards (due date and a date field of the footer), the calendar's event rows, the chart's and the
+  map's values, the filter pills' date operands, a source's modified time and the kit's
+  `DatePicker` text (`dateFormat` in `date` mode, `dateTimeFormat` in `datetime`). Without them
+  everything reads as on 0.15.0. The freshness text and the calendar's and the chart's headings
+  keep `Intl`'s format.
 - `kanban_options.buckets.name_overflow: wrap` (J5, TCKQJ9C35E): a column name takes up to two
   lines (`numberOfLines={2}`), else one as before. `buckets.count_style` is read by the web
   only: the phone's count is muted text already. `lanes.count_label` has no native counterpart

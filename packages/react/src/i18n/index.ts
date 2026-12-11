@@ -5,6 +5,7 @@
 // from either entry serves `useI18n` from both.
 export {
   formatMessage,
+  type I18nDatePatterns,
   INTL_LOCALE,
   type IntlLocales,
   intlLocaleOf,
@@ -22,6 +23,7 @@ export {
   tableSection,
   UdcI18nProvider,
   type UdcI18nProviderProps,
+  useDatePatterns,
   useI18n,
   type Vars,
 } from "./i18n.js";

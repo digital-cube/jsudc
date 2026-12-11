@@ -9,6 +9,10 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **App-wide date patterns** (J6, TCKXEY7M9N): without `dateFormat` / `dateTimeFormat` on
+  `UdcI18nProvider` every date and datetime reads byte for byte as on 0.15.0. The headless
+  formatters keep their signatures; each takes one more optional argument at the end.
+
 - **A kanban card whose `tags_field` is a scalar now draws it as one tag** (J4, TCKUMW3YPU). A
   string, an enum or a lookup key drew nothing before (only an array of strings did); a board that
   pointed `tags_field` at one now shows that tag, in today's grey. A board whose `tags_field` is an
@@ -71,6 +75,21 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
+  `<UdcI18nProvider dateFormat="DD/MM/YYYY" dateTimeFormat="DD/MM/YYYY, HH:mm">`, in the
+  `date_format` transform's tokens. A column's own `date_format` wins, then the provider's
+  pattern, then `Intl`'s medium format. A `date` never moves; a `datetime` is read on the display
+  zone's clock, its `datetime_offset` suffix after the pattern. Applies to table cells, the cards
+  renderer, kanban cards (the due date; a `date` / `datetime` field of `footer_fields`, which
+  printed the raw value), the card detail dialog, the calendar's event detail, map popups, chart
+  tooltips, the filter pills' date operands (which printed the stored `2022-04-13`), a source's
+  modified time, and `DatePicker` / `DateRangePicker` without `format`. Not the calendar's and the
+  chart's headings and axes, nor the freshness text. New: `useI18n().dateFormat` /
+  `.dateTimeFormat` / `.datePatterns`, `useDatePatterns()` and the type `I18nDatePatterns` (root
+  and `@jsudc/react/i18n`); `useDateFormat()` → `{ date, dateTime, patterns }` (root); in
+  headless, the type `DatePatterns`, `formatPatternParts` (a pattern filled from parts already
+  read) and `fieldValueText` (a footer's value); a trailing optional `pattern` on `formatDate` /
+  `formatDateTime`, `patterns` on `displayText` and `dates` on `filterWordTokens`'s options.
 - **Kanban headers** (J5, TCKQJ9C35E): `buckets.count_style: plain` draws a column's count as
   muted text after its name (plain board and lanes board column heads; a folded cell keeps its
   pill); `buckets.name_overflow: wrap` gives a long name two lines, then "…", and makes every
