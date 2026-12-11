@@ -66,6 +66,31 @@ function CollectionRoute() {
 }
 
 /**
+ * `/layout/:collection` (J1): the same view with the toolbar as a row of its own on the page,
+ * before the bordered frame that holds only the renderer, and the pages / infinite toggle in
+ * that toolbar: `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`.
+ */
+const SPLIT_CHROME = { toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" } as const;
+
+function LayoutRoute() {
+  const { collection = "" } = useParams();
+  const tickets = useTicketsKanban();
+  return collection === "tickets" ? (
+    <>
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        chrome={SPLIT_CHROME}
+        kanban={tickets.kanban}
+      />
+      {tickets.dialog}
+    </>
+  ) : (
+    <UdcDataView key={collection} collection={collection} chrome={SPLIT_CHROME} />
+  );
+}
+
+/**
  * Live updates (0.5.0): one change-feed stream for the collections on screen,
  * so a view refetches when the server says its rows changed (the data view
  * shows "live" beside its freshness pill). The server fixes a stream's row
@@ -117,6 +142,7 @@ export function App() {
                           <Route element={<AppShell />}>
                             <Route index element={<FirstCollection />} />
                             <Route path="udc/:collection" element={<CollectionRoute />} />
+                            <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="about" element={<AboutPage />} />

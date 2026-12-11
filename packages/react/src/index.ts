@@ -79,7 +79,9 @@ export {
   UdcDataView,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewPagingTogglePlacement,
   type UdcDataViewProps,
+  type UdcDataViewToolbarPlacement,
 } from "./data-view/UdcDataView.js";
 // Strings: the provider, the library dictionary and the helpers over it.
 export {

@@ -87,6 +87,8 @@ export {
   resolveChrome,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewPagingTogglePlacement,
+  type UdcDataViewToolbarPlacement,
 } from "./chrome.js";
 
 export function UdcDataView(props: UdcDataViewProps) {
@@ -206,13 +208,211 @@ function DataViewBody(props: UdcDataViewProps) {
     );
   }
 
+  // Where the toolbar and the paging toggle stand (J1): left out, where they always stood.
+  const outside = chrome.toolbarPlacement === "outside";
+  const toggleInToolbar = chrome.pagingTogglePlacement === "toolbar";
+  // In the toolbar the toggle needs a toolbar: `toolbar: false` draws none.
+  const toggleAbove = showToggle && !toggleInToolbar;
+  const toggleInBar = showToggle && toggleInToolbar && chrome.toolbar;
+  const pagingToggle = (
+    <Segmented<PagingMode>
+      aria-label={t("APP", "PAGING")}
+      data-testid="paging-toggle"
+      value={state.mode}
+      onChange={state.setMode}
+      options={[
+        {
+          value: "pages",
+          testId: "paging-pages",
+          label: (
+            <>
+              <Rows3 />
+              {t("APP", "PAGING_PAGES")}
+            </>
+          ),
+        },
+        {
+          value: "infinite",
+          testId: "paging-infinite",
+          label: (
+            <>
+              <InfinityIcon />
+              {t("APP", "PAGING_INFINITE")}
+            </>
+          ),
+        },
+      ]}
+    />
+  );
+  // Outside the frame a row stands on the page: the frame's side inset, and the gap above the
+  // next row (`--udc-data-view-toolbar-gap`, 8 px by default).
+  const outsideRow = cn(
+    chrome.frame && "udc:mx-6",
+    "udc:mb-[var(--udc-data-view-toolbar-gap,0.5rem)]",
+  );
+  // A row of its own (pills, folder bar, bulk bar) outside the frame: a small card of its own.
+  const outsideCard = cn(outsideRow, "udc:rounded-lg udc:border udc:border-border");
+
+  // The toolbar and the rows of their own under it: inside the frame by default, before it when
+  // the toolbar stands outside.
+  const toolbarRow = chrome.toolbar ? (
+    <div
+      data-testid="toolbar"
+      className={cn(
+        "udc-toolbar",
+        onPage
+          ? "udc:hidden"
+          : outside
+            ? cn("udc:flex udc:flex-wrap udc:items-center udc:gap-2", outsideRow)
+            : "udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-3 udc:py-2.5",
+      )}
+    >
+      {toolbarStart != null && toolbarStart !== false ? (
+        <div data-testid="toolbar-start" className="udc:flex udc:items-center udc:gap-2">
+          {toolbarStart}
+        </div>
+      ) : null}
+      {view ? (
+        <>
+          {/* A view without a `search` block has nothing to search: no box. */}
+          {view.search && chrome.search ? (
+            <SearchBox
+              value={state.search}
+              onChange={onSearch}
+              placeholder={
+                tMaybe(section, "SEARCH_PLACEHOLDER") ??
+                view.search.placeholder ??
+                t("APP", "SEARCH")
+              }
+            />
+          ) : null}
+          {/* Its natural width: on a narrow screen the chips wrap as one group, under the search. */}
+          <div className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5">
+            {view.filters?.length && chrome.chips ? (
+              <FilterChips
+                configs={view.filters}
+                state={state.chips}
+                onChange={state.setChips}
+                label={chipLabel}
+                schema={schema}
+              />
+            ) : null}
+            {live?.filterable.fields.length && chrome.filterBuilder ? (
+              <FilterBuilder
+                fields={live.filterable.fields}
+                tree={userTree}
+                onChange={setUserTree}
+                fieldLabel={fieldLabel}
+                schema={schema}
+                {...(countMatches ? { countMatches } : {})}
+              />
+            ) : null}
+          </div>
+          {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
+          <div className="udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-2">
+            {entry?.toolbar && live ? (
+              <entry.toolbar collection={collection} describe={live} />
+            ) : null}
+            {chartWindow ? <ChartWindowControl win={chartWindow} clearable={!onChart} /> : null}
+            {liveIndicator ? <LiveIndicator status={feed.status} /> : null}
+            {chrome.freshness ? (
+              <Freshness fetchedAt={fetchedAt} stale={stale} source={live?.source} />
+            ) : null}
+            {chrome.count ? (
+              <span
+                className="udc:text-xs udc:whitespace-nowrap udc:text-muted-foreground udc:tabular-nums"
+                data-testid="row-count"
+                data-shown={count.shown}
+                data-total={count.total ?? undefined}
+                data-loading={count.pending ? true : undefined}
+              >
+                {count.pending ? <Skeleton className="udc:h-3 udc:w-24" /> : count.text}
+              </span>
+            ) : null}
+            {toggleInBar ? pagingToggle : null}
+          </div>
+        </>
+      ) : (
+        <>
+          <Skeleton className="udc:h-8 udc:w-80" />
+          <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
+          <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
+        </>
+      )}
+      {toolbarEnd != null && toolbarEnd !== false ? (
+        <div
+          data-testid="toolbar-end"
+          className={cn("udc:flex udc:items-center udc:gap-2", !view && "udc:ml-auto")}
+        >
+          {toolbarEnd}
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+  const pillsRow =
+    live && userTree && !onPage ? (
+      <div
+        data-testid="filter-pills"
+        className={
+          outside
+            ? cn(
+                "udc:flex udc:flex-wrap udc:items-center udc:gap-1.5 udc:bg-muted/40 udc:px-3 udc:py-2",
+                outsideCard,
+              )
+            : "udc:flex udc:flex-wrap udc:items-center udc:gap-1.5 udc:border-b udc:border-border udc:bg-muted/40 udc:px-3 udc:py-2"
+        }
+      >
+        <FilterPills
+          fields={live.filterable.fields}
+          tree={userTree}
+          onChange={setUserTree}
+          fieldLabel={fieldLabel}
+          schema={schema}
+        />
+        <Button size="sm" variant="ghost" className="udc:ml-auto" onClick={() => setUserTree(null)}>
+          {t("APP", "CLEAR")}
+        </Button>
+      </div>
+    ) : null;
+  const folderRow =
+    folderNav && !onPage ? (
+      <FolderBar
+        folder={folder}
+        onOpen={folderNav.open}
+        {...(outside ? { className: outsideCard } : {})}
+      />
+    ) : null;
+  const bulkRow =
+    selecting && !onPage && !selection.isEmpty ? (
+      <BulkBar
+        collection={collection}
+        section={section}
+        defs={bulkDefs}
+        selection={selection}
+        filter={filter}
+        moreThanLoaded={moreThanLoaded}
+        total={data.total}
+        handlers={props.actions}
+        {...(listSearch === undefined ? {} : { allMatching: false })}
+        {...(outside ? { className: outsideCard } : {})}
+      />
+    ) : null;
+  const rows = (
+    <>
+      {toolbarRow}
+      {pillsRow}
+      {folderRow}
+      {bulkRow}
+    </>
+  );
+
   return (
     <div
       className="udc-data-view udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
       data-testid="data-view"
       data-collection={collection}
     >
-      {chrome.header || showToggle || showTabs ? (
+      {chrome.header || toggleAbove || showTabs ? (
         <header className="udc:flex udc:flex-wrap udc:items-end udc:justify-between udc:gap-x-6 udc:gap-y-2 udc:px-6 udc:pt-5 udc:pb-4">
           {chrome.header ? (
             <div className="udc:min-w-0" data-testid="data-view-title">
@@ -229,37 +429,8 @@ function DataViewBody(props: UdcDataViewProps) {
               !chrome.header && "udc:ml-auto",
             )}
           >
-            {showToggle ? (
-              <Segmented<PagingMode>
-                aria-label={t("APP", "PAGING")}
-                data-testid="paging-toggle"
-                value={state.mode}
-                onChange={state.setMode}
-                options={[
-                  {
-                    value: "pages",
-                    testId: "paging-pages",
-                    label: (
-                      <>
-                        <Rows3 />
-                        {t("APP", "PAGING_PAGES")}
-                      </>
-                    ),
-                  },
-                  {
-                    value: "infinite",
-                    testId: "paging-infinite",
-                    label: (
-                      <>
-                        <InfinityIcon />
-                        {t("APP", "PAGING_INFINITE")}
-                      </>
-                    ),
-                  },
-                ]}
-              />
-            ) : null}
-            {showToggle && showTabs ? (
+            {toggleAbove ? pagingToggle : null}
+            {toggleAbove && showTabs ? (
               <span aria-hidden className="udc:mx-1 udc:h-5 udc:w-px udc:bg-border-strong/70" />
             ) : null}
             {showTabs ? (
@@ -302,6 +473,8 @@ function DataViewBody(props: UdcDataViewProps) {
         </header>
       ) : null}
 
+      {outside ? rows : null}
+
       <div
         data-testid="data-view-frame"
         data-framed={chrome.frame}
@@ -311,138 +484,7 @@ function DataViewBody(props: UdcDataViewProps) {
             : "udc:flex udc:min-h-0 udc:flex-1 udc:flex-col udc:overflow-hidden"
         }
       >
-        {chrome.toolbar ? (
-          <div
-            data-testid="toolbar"
-            className={cn(
-              "udc-toolbar",
-              onPage
-                ? "udc:hidden"
-                : "udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-3 udc:py-2.5",
-            )}
-          >
-            {toolbarStart != null && toolbarStart !== false ? (
-              <div data-testid="toolbar-start" className="udc:flex udc:items-center udc:gap-2">
-                {toolbarStart}
-              </div>
-            ) : null}
-            {view ? (
-              <>
-                {/* A view without a `search` block has nothing to search: no box. */}
-                {view.search && chrome.search ? (
-                  <SearchBox
-                    value={state.search}
-                    onChange={onSearch}
-                    placeholder={
-                      tMaybe(section, "SEARCH_PLACEHOLDER") ??
-                      view.search.placeholder ??
-                      t("APP", "SEARCH")
-                    }
-                  />
-                ) : null}
-                {/* Its natural width: on a narrow screen the chips wrap as one group, under the search. */}
-                <div className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5">
-                  {view.filters?.length && chrome.chips ? (
-                    <FilterChips
-                      configs={view.filters}
-                      state={state.chips}
-                      onChange={state.setChips}
-                      label={chipLabel}
-                      schema={schema}
-                    />
-                  ) : null}
-                  {live?.filterable.fields.length && chrome.filterBuilder ? (
-                    <FilterBuilder
-                      fields={live.filterable.fields}
-                      tree={userTree}
-                      onChange={setUserTree}
-                      fieldLabel={fieldLabel}
-                      schema={schema}
-                      {...(countMatches ? { countMatches } : {})}
-                    />
-                  ) : null}
-                </div>
-                {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
-                <div className="udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-2">
-                  {entry?.toolbar && live ? (
-                    <entry.toolbar collection={collection} describe={live} />
-                  ) : null}
-                  {chartWindow ? (
-                    <ChartWindowControl win={chartWindow} clearable={!onChart} />
-                  ) : null}
-                  {liveIndicator ? <LiveIndicator status={feed.status} /> : null}
-                  {chrome.freshness ? (
-                    <Freshness fetchedAt={fetchedAt} stale={stale} source={live?.source} />
-                  ) : null}
-                  {chrome.count ? (
-                    <span
-                      className="udc:text-xs udc:whitespace-nowrap udc:text-muted-foreground udc:tabular-nums"
-                      data-testid="row-count"
-                      data-shown={count.shown}
-                      data-total={count.total ?? undefined}
-                      data-loading={count.pending ? true : undefined}
-                    >
-                      {count.pending ? <Skeleton className="udc:h-3 udc:w-24" /> : count.text}
-                    </span>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <>
-                <Skeleton className="udc:h-8 udc:w-80" />
-                <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
-                <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
-              </>
-            )}
-            {toolbarEnd != null && toolbarEnd !== false ? (
-              <div
-                data-testid="toolbar-end"
-                className={cn("udc:flex udc:items-center udc:gap-2", !view && "udc:ml-auto")}
-              >
-                {toolbarEnd}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {live && userTree && !onPage ? (
-          <div
-            data-testid="filter-pills"
-            className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5 udc:border-b udc:border-border udc:bg-muted/40 udc:px-3 udc:py-2"
-          >
-            <FilterPills
-              fields={live.filterable.fields}
-              tree={userTree}
-              onChange={setUserTree}
-              fieldLabel={fieldLabel}
-              schema={schema}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="udc:ml-auto"
-              onClick={() => setUserTree(null)}
-            >
-              {t("APP", "CLEAR")}
-            </Button>
-          </div>
-        ) : null}
-
-        {folderNav && !onPage ? <FolderBar folder={folder} onOpen={folderNav.open} /> : null}
-
-        {selecting && !onPage && !selection.isEmpty ? (
-          <BulkBar
-            collection={collection}
-            section={section}
-            defs={bulkDefs}
-            selection={selection}
-            filter={filter}
-            moreThanLoaded={moreThanLoaded}
-            total={data.total}
-            handlers={props.actions}
-            {...(listSearch === undefined ? {} : { allMatching: false })}
-          />
-        ) : null}
+        {outside ? null : rows}
 
         {live && onDoc && docText ? (
           <DocTab markdown={docText} />

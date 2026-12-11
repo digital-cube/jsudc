@@ -22,6 +22,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (J1, TCKXN5KN6K): where the data
+  view's toolbar and its pages / infinite toggle stand. `toolbarPlacement: "outside"` draws the
+  toolbar as a row of its own on the page, the sibling before `data-view-frame`, with no border or
+  background, the frame's side inset and an 8 px gap (`--udc-data-view-toolbar-gap`); the frame
+  then encloses only the renderer, and the filter pills, folder bar and bulk bar are rows between
+  the two. `pagingTogglePlacement: "toolbar"` draws the toggle in the toolbar after the row count
+  and before `toolbarEnd`; the row above is not rendered when it is left with neither title nor
+  tabs. `toolbar: false` with the toggle in the toolbar draws no toggle. Both default to today's
+  placement (`"inside"`, `"above"`) in either preset, so the markup and classes of a view that
+  does not set them are unchanged; `resolveChrome` returns the two new keys (a test that compares
+  its whole result with `toEqual` needs them). New types `UdcDataViewToolbarPlacement` and
+  `UdcDataViewPagingTogglePlacement`. `BulkBar` and `FolderBar` take an optional `className`.
+  The example app has `/layout/<collection>` with both set (`/layout/companies`,
+  `/layout/tickets`), linked from `/examples`.
 - Resizing table columns by hand (TCK6Y3UJTW): drag the handle (pointer events with pointer
   capture, mouse and touch; the column follows live, clamped to the floor and the ceiling;
   Escape puts the width back), or focus it and press Left / Right (`keyboard_step`), Home (the

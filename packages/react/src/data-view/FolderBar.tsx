@@ -1,14 +1,18 @@
 import { ChevronRight, FolderOpen } from "lucide-react";
 import { useI18n } from "../i18n/i18n.js";
+import { cn } from "../lib/utils.js";
 import { folderCrumbs } from "./folder.js";
 
 /** Where the folder listing is: the root, then each folder down to the open one; each opens on click. */
 export function FolderBar({
   folder,
   onOpen,
+  className,
 }: {
   folder: string | null;
   onOpen: (path: string) => void;
+  /** Classes laid over the bar's own (the data view's outside toolbar draws it as a card). */
+  className?: string | undefined;
 }) {
   const { t } = useI18n();
   const crumbs = folderCrumbs(folder);
@@ -19,7 +23,10 @@ export function FolderBar({
       aria-label={t("APP", "FOLDER_PATH")}
       data-testid="folder-bar"
       data-folder={folder ?? ""}
-      className="udc:flex udc:flex-wrap udc:items-center udc:gap-0.5 udc:border-b udc:border-border udc:bg-muted/30 udc:px-3 udc:py-1.5 udc:text-[13px] udc:text-muted-foreground"
+      className={cn(
+        "udc:flex udc:flex-wrap udc:items-center udc:gap-0.5 udc:border-b udc:border-border udc:bg-muted/30 udc:px-3 udc:py-1.5 udc:text-[13px] udc:text-muted-foreground",
+        className,
+      )}
     >
       <FolderOpen className="udc:mr-1 udc:size-4 udc:text-sem-info" aria-hidden />
       <button

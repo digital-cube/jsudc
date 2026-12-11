@@ -1033,6 +1033,32 @@ in the renderer's `data` (`rows.length`, `total`, `isFetching`, `fetchedAt`),
 for a renderer of the host's to lift into the host's own toolbar. A filter,
 search or chip in the URL still applies with its control off.
 
+**Where the toolbar and the paging toggle stand.** Two more flags move a part
+rather than draw it. Left out, either preset keeps the markup and classes of
+earlier releases:
+
+| Flag                    | Values                                     | The move                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `toolbarPlacement`      | `"inside"` (default) \| `"outside"`        | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border, background or bottom line; its side inset is the frame's (`mx-6` when framed, none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` (8 px) above the next row. The frame then holds only the renderer (header row, rows, footer / pager). The filter pills, the folder bar and the bulk bar become rows of their own between the toolbar and the frame, each a small bordered card. |
+| `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"`         | `toolbar`: the pages / infinite toggle is drawn in the toolbar, after the row count and before `toolbarEnd`. Nothing is drawn for it above: when that row then has no title and no tabs it is not rendered at all. `pagingToggle: false` still removes the toggle; with `toolbar: false` no toggle is drawn anywhere (it does not fall back to the row above).                                                                                  |
+
+```tsx
+// One toolbar row on the page, a bordered card under it with only the table:
+<UdcDataView
+  collection="teams"
+  chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}
+/>
+```
+
+The two are independent: `pagingTogglePlacement: "toolbar"` works in an inside
+toolbar too. Every `data-testid` stays the same, so a test that finds
+`toolbar`, `paging-toggle` or `filter-pills` by id finds them wherever they
+stand. They work for every renderer (a kanban board's columns sit in the frame
+under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
+view, and on the Doc / Source page, where the toolbar is hidden as before.
+`@jsudc/react-native` resolves both through the shared `resolveChrome` and
+ignores them.
+
 **URL state per view.** By default the view's parameters are the page's own
 (`?q=`, `?sort=`, …), which is right for a view that is the page. A pane
 shares the query string with its host and maybe with other views, so:

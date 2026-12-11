@@ -156,6 +156,19 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: '`/mail` je napisan u primeru: lista foldera i okno za čitanje oko `<UdcDataView collection="mail_messages">`, ugrađenog sa otvorenim folderom kao `filter`, `chrome="embedded"`, dugmetom u `toolbarStart`, URL stanjem pod `urlPrefix="list."`, a `onRowActivate` / `activeRowId` vode okno (j / k i strelice idu kroz listu). Redovi dolaze iz dve relacione tabele (`postgres_table`), a server ih ograničava na demo korisnika izabranog u zaglavlju (`context` i `rowScope`); svaka izmena poruke upisuje red traga u svojoj transakciji (`onMutate`).',
     },
     MAIL_LINK: { en: "Open the mailbox", sr: "Otvori sanduče" },
+    LAYOUT_TITLE: {
+      en: "4. The toolbar outside the frame",
+      sr: "4. Traka sa alatima van okvira",
+    },
+    LAYOUT_BODY: {
+      en: '`/layout/<collection>` mounts the same view with `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`: the toolbar is a row of its own on the page, the bordered frame under it holds only the header row, the rows and the footer, and the pages / infinite toggle sits in the toolbar after the count. Filter pills and the bulk bar stand between the two.',
+      sr: '`/layout/<kolekcija>` postavlja isti prikaz sa `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`: traka sa alatima je zaseban red na stranici, uokvireni deo ispod nje drži samo red zaglavlja, redove i podnožje, a prekidač stranice / beskonačno stoji u traci posle broja redova. Pilule filtera i traka grupnih akcija stoje između njih.',
+    },
+    LAYOUT_LINK_TABLE: { en: "Companies, toolbar outside", sr: "Preduzeća, traka van okvira" },
+    LAYOUT_LINK_KANBAN: {
+      en: "Tickets board, toolbar outside",
+      sr: "Tabla tiketa, traka van okvira",
+    },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {
