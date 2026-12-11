@@ -9,6 +9,7 @@ import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import type { UiKit } from "../src";
 import { RENDERERS } from "../src/all";
 import { type Messages, UdcI18nProvider } from "../src/i18n/i18n";
 import { createUdcQueryClient, UdcProvider } from "../src/udc/provider";
@@ -81,6 +82,8 @@ export interface MountOptions {
   messages?: Messages;
   /** The `describe` answer; default `describeMessages`. */
   describe?: DescribeResponse;
+  /** The host's own kit (`UdcProvider kit`); default the library's. */
+  kit?: UiKit;
 }
 
 /** Render `ui` under the providers a data view needs, with a `fetch` that records every call. */
@@ -92,6 +95,7 @@ export function mountWith(
     fetchedAt,
     messages: hostMessages,
     describe = describeMessages,
+    kit,
   }: MountOptions = {},
 ) {
   const mock = mockUdcFetch({
@@ -106,13 +110,16 @@ export function mountWith(
   });
   const client = new UdcClient({ httpUrl: "http://api", fetch: mock.fetch });
   const qc = createUdcQueryClient();
+  // A host's kit brings its own providers (its `useToast` needs its own `Toaster`).
+  const Tips = kit?.TooltipProvider ?? TooltipProvider;
+  const Toasts = kit?.Toaster ?? Toaster;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <UdcI18nProvider messages={hostMessages}>
-      <UdcProvider client={client} renderers={RENDERERS}>
+      <UdcProvider client={client} renderers={RENDERERS} {...(kit ? { kit } : {})}>
         <QueryClientProvider client={qc}>
-          <TooltipProvider>
-            <Toaster>{children}</Toaster>
-          </TooltipProvider>
+          <Tips>
+            <Toasts>{children}</Toasts>
+          </Tips>
         </QueryClientProvider>
       </UdcProvider>
     </UdcI18nProvider>

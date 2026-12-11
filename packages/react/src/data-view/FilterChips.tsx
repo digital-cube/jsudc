@@ -6,6 +6,7 @@ import { cn } from "../lib/utils.js";
 import { LookupSelectChip } from "../lookup/LookupSelectChip.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { defaultChipLabel } from "./chipLabel.js";
+import { TOOLBAR_CONTROL } from "./toolbarTokens.js";
 import { type ChipState, type ChipValue, isEmptyChip } from "./urlState.js";
 
 type Label = (cfg: FilterChipConfig) => string;
@@ -101,7 +102,8 @@ export function ChipTrigger({
     <div
       className={cn(
         "udc-filter-chip",
-        "udc:inline-flex udc:h-7 udc:items-center udc:rounded-full udc:border udc:text-xs udc:font-medium udc:transition-colors",
+        "udc:inline-flex udc:items-center udc:rounded-full udc:border udc:font-medium udc:transition-colors",
+        TOOLBAR_CONTROL,
         active
           ? "udc:border-primary/40 udc:bg-primary/8 udc:text-foreground"
           : "udc:border-dashed udc:border-border-strong udc:text-muted-foreground udc:hover:border-solid udc:hover:bg-hover udc:hover:text-foreground",

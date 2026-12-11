@@ -1,0 +1,152 @@
+// J2: the toolbar's density tokens. The search box, the chips, the Filter button, the paging
+// toggle (when it stands in the toolbar), the count and the toolbar's gaps read CSS variables
+// whose fallbacks are the values they had before; a host sets the variables to restyle the
+// toolbar, with the default kit or its own. jsdom computes no Tailwind, so the computed values
+// are the Cypress spec's (toolbar-tokens.cy.ts); here: the classes, and that each fallback is
+// the value of the utility it replaced.
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { UdcDataView } from "../src/data-view/UdcDataView";
+import { at, mountWith } from "./embedFixture";
+import { stubKit } from "./stubKit";
+
+afterEach(() => at("/"));
+
+const IN_TOOLBAR = { pagingTogglePlacement: "toolbar" } as const;
+
+/** The classes of the element with `testId` (the chip's shell for a chip trigger). */
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+const byId = (id: string) => screen.getByTestId(id);
+const chipShell = () => byId("chip-read").parentElement as HTMLElement;
+
+/** `udc:h-[var(--udc-x,2rem)]` → `{ name: "--udc-x", fallback: "2rem" }`, for every token class. */
+function tokensOf(el: Element): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const c of classes(el)) {
+    // `var(--a,calc(var(--radius)*0.75))`: the fallback runs to the bracket closing `var(`.
+    const m = /var\((--udc-[\w-]+),(.*)\)\]$/.exec(c);
+    if (!m) continue;
+    const prop = c
+      .replace(/^udc:/, "")
+      .replace(/-\[.*$/, "")
+      .replace(/^\[([\w-]+):.*$/, "$1");
+    out[`${prop} ${m[1]}`] = (m[2] as string).replace(/^(color|length):/, "");
+  }
+  return out;
+}
+
+async function mountToolbar(kit?: typeof stubKit) {
+  mountWith(<UdcDataView collection="messages" chrome={IN_TOOLBAR} />, kit ? { kit } : {});
+  await waitFor(() => expect(byId("row-count")).toHaveAttribute("data-total", "5"));
+}
+
+describe("the toolbar's tokens, default kit", () => {
+  it("each control reads its tokens, with today's value as the fallback", async () => {
+    await mountToolbar();
+    const input = byId("search-input");
+    const wrapper = input.parentElement as HTMLElement;
+    expect(wrapper).toHaveClass("udc-search");
+
+    // The search input: 32 px, 13 px, the inherited line height, `--surface`, `--input`,
+    // `rounded-md`, the 32 px inset after the icon — and its shadow on the wrapper.
+    expect(tokensOf(input)).toEqual({
+      "h --udc-toolbar-control-height": "2rem",
+      "text --udc-toolbar-font-size": "13px",
+      "leading --udc-toolbar-line-height": "inherit",
+      "bg --udc-search-bg": "var(--surface)",
+      "border --udc-search-border": "var(--input)",
+      "rounded --udc-search-radius": "calc(var(--radius)*0.75)",
+      "pl --udc-search-inset": "2rem",
+    });
+    expect(tokensOf(wrapper)).toEqual({
+      "w --udc-search-width": "18rem",
+      "box-shadow --udc-search-shadow": "0_1px_2px_0_#0000000d",
+      "rounded --udc-search-radius": "calc(var(--radius)*0.75)",
+    });
+    // The utilities they replace are gone (the kit's `cn` merged them away), the rest stays.
+    for (const gone of [
+      "udc:h-8",
+      "udc:text-[13px]",
+      "udc:bg-surface",
+      "udc:border-input",
+      "udc:shadow-xs",
+      "udc:rounded-md",
+      "udc:pl-8",
+    ]) {
+      expect(classes(input)).not.toContain(gone);
+    }
+    expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:pr-8", "udc:px-2.5");
+    expect(classes(wrapper)).not.toContain("udc:w-72");
+
+    // The chip and the Filter button: 28 px, 12 px / 16 px, as `h-7 text-xs` drew them.
+    for (const el of [chipShell(), byId("fb-open")]) {
+      expect(tokensOf(el)).toEqual({
+        "h --udc-toolbar-control-height": "1.75rem",
+        "text --udc-toolbar-font-size": "0.75rem",
+        "leading --udc-toolbar-line-height": "1rem",
+      });
+      expect(classes(el)).not.toContain("udc:h-7");
+      expect(classes(el)).not.toContain("udc:text-xs");
+    }
+    expect(byId("fb-open")).toHaveClass("udc:rounded-full");
+
+    // The count: 12 px in `--muted-foreground`.
+    expect(tokensOf(byId("row-count"))).toEqual({
+      "text --udc-count-font-size": "0.75rem",
+      "text --udc-count-color": "var(--muted-foreground)",
+    });
+    expect(byId("row-count")).toHaveClass("udc:leading-4");
+
+    // The gap between the toolbar's groups: 8 px.
+    expect(tokensOf(byId("toolbar"))).toEqual({ "gap --udc-toolbar-gap": "0.5rem" });
+  });
+
+  it("the paging toggle follows the tokens in the toolbar, and only there", async () => {
+    await mountToolbar();
+    const toggle = byId("paging-toggle");
+    expect(toggle).toHaveClass(
+      "udc:h-[var(--udc-toolbar-control-height,2rem)]",
+      "udc:[&_button]:h-[calc(var(--udc-toolbar-control-height,2rem)-0.25rem)]",
+      "udc:[&_button]:text-[length:var(--udc-toolbar-font-size,0.75rem)]",
+      "udc:[&_button]:leading-[var(--udc-toolbar-line-height,1rem)]",
+    );
+    expect(classes(toggle)).not.toContain("udc:h-8");
+  });
+
+  it("above the view (the default placement) the toggle keeps its own classes", async () => {
+    mountWith(<UdcDataView collection="messages" />);
+    await waitFor(() => expect(byId("row-count")).toHaveAttribute("data-total", "5"));
+    const toggle = byId("paging-toggle");
+    expect(toggle).toHaveClass("udc:h-8");
+    expect(toggle.getAttribute("class")).not.toContain("--udc-toolbar");
+  });
+});
+
+describe("the toolbar's tokens, a host's kit", () => {
+  it("the host's Input, Button and Segmented get the token classes as className", async () => {
+    await mountToolbar(stubKit);
+    const input = byId("search-input");
+    expect(input).toHaveAttribute("data-kit", "stub");
+    expect(input).toHaveClass(
+      "udc:h-[var(--udc-toolbar-control-height,2rem)]",
+      "udc:text-[length:var(--udc-toolbar-font-size,13px)]",
+      "udc:bg-[color:var(--udc-search-bg,var(--surface))]",
+      "udc:pl-[var(--udc-search-inset,2rem)]",
+    );
+    expect(input.parentElement).toHaveClass("udc:w-[var(--udc-search-width,18rem)]");
+    const fb = byId("fb-open");
+    expect(fb).toHaveAttribute("data-kit", "stub");
+    expect(fb).toHaveClass(
+      "udc:h-[var(--udc-toolbar-control-height,1.75rem)]",
+      "udc:text-[length:var(--udc-toolbar-font-size,0.75rem)]",
+    );
+    const toggle = byId("paging-toggle");
+    expect(toggle).toHaveAttribute("data-kit", "stub");
+    expect(toggle).toHaveClass("udc:h-[var(--udc-toolbar-control-height,2rem)]");
+    // The chip shell and the count are the library's own markup, on any kit.
+    expect(chipShell()).toHaveClass("udc:h-[var(--udc-toolbar-control-height,1.75rem)]");
+    expect(byId("row-count")).toHaveClass(
+      "udc:text-[color:var(--udc-count-color,var(--muted-foreground))]",
+    );
+  });
+});

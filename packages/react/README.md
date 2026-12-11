@@ -2242,6 +2242,60 @@ compiled utilities read these variables themselves (`var(--radius)`,
 `var(--font-sans)`), so the stylesheet's internal `--udc-*` names are not
 part of the theme.
 
+### Toolbar tokens
+
+The data view's toolbar takes its sizes from CSS variables too, so a host
+matches its own density beside the colour tokens instead of overriding the
+toolbar's markup. None is set by the library: each is read with the toolbar's
+default look as the fallback, so nothing changes until a host sets one. Set
+them on `:root` / `.dark`, or on any wrapper around a view to restyle only
+the views inside it.
+
+| Variable                       | What it sizes or paints                                                                                        | Unset                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `--udc-toolbar-control-height` | the search box, the Filter button, the filter chips, and the pages / infinite toggle when it is in the toolbar | 32 px search box and toggle (its segments 4 px less), 28 px chips and Filter |
+| `--udc-toolbar-font-size`      | their text                                                                                                     | 13 px in the search box, 12 px the others                                    |
+| `--udc-toolbar-line-height`    | their line height                                                                                              | inherited in the search box, 16 px the others                                |
+| `--udc-toolbar-gap`            | the gap between the toolbar's groups (`toolbarStart`, search, chips, the end group, `toolbarEnd`)              | `0.5rem`                                                                     |
+| `--udc-search-bg`              | the search box's ground                                                                                        | `var(--surface)`                                                             |
+| `--udc-search-border`          | its border colour                                                                                              | `var(--input)`                                                               |
+| `--udc-search-shadow`          | its shadow: any `box-shadow`, or `none`                                                                        | `0 1px 2px 0 #0000000d` (`shadow-xs`)                                        |
+| `--udc-search-radius`          | its corners                                                                                                    | `calc(var(--radius) * 0.75)` (`rounded-md`)                                  |
+| `--udc-search-inset`           | where its text starts, after the magnifier icon                                                                | `2rem`                                                                       |
+| `--udc-search-width`           | its width                                                                                                      | `18rem`                                                                      |
+| `--udc-count-color`            | the row count's colour                                                                                         | `var(--muted-foreground)`                                                    |
+| `--udc-count-font-size`        | the row count's size                                                                                           | `0.75rem`                                                                    |
+
+```css
+/* 28 px controls, 12 px text, a quiet search box. */
+:root {
+  --udc-toolbar-control-height: 1.75rem;
+  --udc-toolbar-font-size: 0.75rem;
+  --udc-toolbar-line-height: 1rem;
+  --udc-search-bg: transparent;
+  --udc-search-border: var(--border);
+  --udc-search-shadow: none;
+  --udc-search-radius: 0.5rem;
+  --udc-search-inset: 1.875rem;
+}
+```
+
+The focus ring is unchanged (`--ring`): the search box's shadow is drawn by
+its `udc-search` wrapper, not by the input, so `--udc-search-shadow: none`
+does not take the ring with it. `--udc-toolbar-gap` is the space between the
+toolbar's controls; the space under a toolbar that stands outside the frame is
+`--udc-data-view-toolbar-gap` (`chrome.toolbarPlacement`). The radius token's
+default is spelled out as `calc(var(--radius) * 0.75)` because the compiled
+sheet has no `--radius-md` variable of its own.
+
+The tokens are applied where the toolbar draws its controls: on its own
+wrappers, and as `className` on the kit's `Input`, `Button` and `Segmented`.
+With your own kit (`UdcProvider kit`) they reach your components when those
+forward `className` — and then the classes carry their fallbacks as well, so
+an unset token gives your search box, Filter button and toolbar toggle the
+default look's height, text, ground, line and corners. Set the tokens to your
+kit's values to keep your kit's look in the toolbar.
+
 ### Stable classes
 
 Next to its utilities every structural element carries a class that does not

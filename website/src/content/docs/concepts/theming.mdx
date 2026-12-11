@@ -55,6 +55,36 @@ Tailwind. For what a variable cannot reach, every structural element carries a s
 }
 ```
 
+### The toolbar's density
+
+Sizes are tokens too, for the data view's toolbar. Each is read with today's look as the
+fallback, so a host that sets none sees no change; one that sets them on `:root` (or on a
+wrapper around one view) restyles the search box, the filter chips, the Filter button, the
+pages / infinite toggle when it stands in the toolbar, and the row count:
+
+```css
+/* 28 px controls, 12 px text, a quiet search box and a muted count. */
+:root {
+  --udc-toolbar-control-height: 1.75rem; /* unset: 32 px search, 28 px chips */
+  --udc-toolbar-font-size: 0.75rem;      /* unset: 13 px search, 12 px chips */
+  --udc-toolbar-line-height: 1rem;
+  --udc-toolbar-gap: 0.5rem;             /* between the toolbar's groups */
+  --udc-search-bg: transparent;          /* unset: var(--surface) */
+  --udc-search-border: var(--border);    /* unset: var(--input) */
+  --udc-search-shadow: none;             /* unset: shadow-xs; the focus ring stays */
+  --udc-search-radius: 0.5rem;           /* unset: calc(var(--radius) * 0.75) */
+  --udc-search-inset: 1.875rem;          /* text start after the icon; unset: 2rem */
+  --udc-search-width: 18rem;
+  --udc-count-color: var(--muted-foreground);
+  --udc-count-font-size: 0.75rem;
+}
+```
+
+They are applied where the toolbar draws its controls, as `className` on the kit's `Input`,
+`Button` and `Segmented`, so they work with [your own kit](#2-the-ui-kit-your-own-components)
+when its components forward `className`. The full table with every default is in the
+`@jsudc/react` README, "Toolbar tokens".
+
 ## 2. The UI kit: your own components
 
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI

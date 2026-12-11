@@ -37,9 +37,10 @@ const tokenProblems = [
   ...[
     ...new Set(
       // `rounded-full` is `calc(infinity * 1px)`: Tailwind up to 4.3.3 prints it as 3.4…e38px,
-      // 4.3.5 as 2147483647px.
+      // 4.3.5 as 2147483647px. A host token read with a `--radius` fallback
+      // (`var(--udc-search-radius,calc(var(--radius) * .75))`) is a token as well.
       rest.match(
-        /border-radius:(?!0[;}]|3\.4\d*e38px|2147483647px|calc\(var\(--radius\)|var\(--radius\))[^;}]*/g,
+        /border-radius:(?!0[;}]|3\.4\d*e38px|2147483647px|(?:var\(--udc-[\w-]+,)?(?:calc\(var\(--radius\)|var\(--radius\)))[^;}]*/g,
       ) ?? [],
     ),
   ].map((d) => `a literal radius (${d})`),

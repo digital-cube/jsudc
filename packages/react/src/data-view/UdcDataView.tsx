@@ -26,6 +26,7 @@ import { Freshness } from "./Freshness.js";
 import { LiveIndicator } from "./LiveIndicator.js";
 import { SearchBox } from "./SearchBox.js";
 import { SourceTab } from "./SourceTab.js";
+import { COUNT_TEXT, TOOLBAR_GAP, TOOLBAR_TOGGLE } from "./toolbarTokens.js";
 import { type DataViewModelProps, useDataViewModel } from "./useDataViewModel.js";
 import { SOURCE_TAB } from "./useDataViewState.js";
 
@@ -218,6 +219,7 @@ function DataViewBody(props: UdcDataViewProps) {
     <Segmented<PagingMode>
       aria-label={t("APP", "PAGING")}
       data-testid="paging-toggle"
+      {...(toggleInToolbar ? { className: TOOLBAR_TOGGLE } : {})}
       value={state.mode}
       onChange={state.setMode}
       options={[
@@ -263,12 +265,15 @@ function DataViewBody(props: UdcDataViewProps) {
         onPage
           ? "udc:hidden"
           : outside
-            ? cn("udc:flex udc:flex-wrap udc:items-center udc:gap-2", outsideRow)
-            : "udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-3 udc:py-2.5",
+            ? cn("udc:flex udc:flex-wrap udc:items-center", TOOLBAR_GAP, outsideRow)
+            : cn(
+                "udc:flex udc:flex-wrap udc:items-center udc:border-b udc:border-border udc:px-3 udc:py-2.5",
+                TOOLBAR_GAP,
+              ),
       )}
     >
       {toolbarStart != null && toolbarStart !== false ? (
-        <div data-testid="toolbar-start" className="udc:flex udc:items-center udc:gap-2">
+        <div data-testid="toolbar-start" className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}>
           {toolbarStart}
         </div>
       ) : null}
@@ -309,7 +314,12 @@ function DataViewBody(props: UdcDataViewProps) {
             ) : null}
           </div>
           {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
-          <div className="udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-2">
+          <div
+            className={cn(
+              "udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center",
+              TOOLBAR_GAP,
+            )}
+          >
             {entry?.toolbar && live ? (
               <entry.toolbar collection={collection} describe={live} />
             ) : null}
@@ -320,7 +330,7 @@ function DataViewBody(props: UdcDataViewProps) {
             ) : null}
             {chrome.count ? (
               <span
-                className="udc:text-xs udc:whitespace-nowrap udc:text-muted-foreground udc:tabular-nums"
+                className={cn("udc:whitespace-nowrap udc:tabular-nums", COUNT_TEXT)}
                 data-testid="row-count"
                 data-shown={count.shown}
                 data-total={count.total ?? undefined}
@@ -334,7 +344,7 @@ function DataViewBody(props: UdcDataViewProps) {
         </>
       ) : (
         <>
-          <Skeleton className="udc:h-8 udc:w-80" />
+          <Skeleton className="udc:h-[var(--udc-toolbar-control-height,2rem)] udc:w-80" />
           <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
           <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
         </>
@@ -342,7 +352,7 @@ function DataViewBody(props: UdcDataViewProps) {
       {toolbarEnd != null && toolbarEnd !== false ? (
         <div
           data-testid="toolbar-end"
-          className={cn("udc:flex udc:items-center udc:gap-2", !view && "udc:ml-auto")}
+          className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
         >
           {toolbarEnd}
         </div>

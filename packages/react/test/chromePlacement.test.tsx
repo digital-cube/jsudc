@@ -78,9 +78,9 @@ describe("the four combinations: DOM order", () => {
     const header = view().querySelector("header") as HTMLElement;
     expect(within(header).getByTestId("paging-toggle")).toBeInTheDocument();
     expect(within(toolbar()).queryByTestId("paging-toggle")).toBeNull();
-    // Today's classes, to the letter.
+    // Today's classes, to the letter; the gap is `--udc-toolbar-gap` since J2 (8 px unset).
     expect(toolbar().className).toBe(
-      "udc-toolbar udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-3 udc:py-2.5",
+      "udc-toolbar udc:flex udc:flex-wrap udc:items-center udc:border-b udc:border-border udc:px-3 udc:py-2.5 udc:gap-[var(--udc-toolbar-gap,0.5rem)]",
     );
   });
 

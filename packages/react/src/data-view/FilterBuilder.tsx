@@ -48,6 +48,7 @@ import {
   saysSomething,
   useFilterMatchCount,
 } from "./filterWords.js";
+import { TOOLBAR_CONTROL } from "./toolbarTokens.js";
 
 export {
   conditionToDraft,
@@ -614,7 +615,7 @@ export function FilterBuilder({
           size="sm"
           variant="outline"
           data-testid="fb-open"
-          className="udc:h-7 udc:rounded-full"
+          className={cn("udc:rounded-full", TOOLBAR_CONTROL)}
         >
           <ListFilter className="udc:size-3.5!" />
           {t("APP", "FILTER")}

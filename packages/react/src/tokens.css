@@ -11,6 +11,37 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * Toolbar tokens (J2). The data view's toolbar reads these with today's look as the
+ * fallback, so they are deliberately NOT set here: an unset variable is what keeps the
+ * default. A host sets them (on :root, .dark or any wrapper around a view) beside the
+ * colour tokens below. The values in brackets are what the toolbar uses while unset.
+ *
+ *   --udc-toolbar-control-height  search box, Filter button, filter chips, and the
+ *                                 pages / infinite toggle when it stands in the toolbar
+ *                                 [search and toggle 2rem (its segments 0.25rem less),
+ *                                 chips and Filter button 1.75rem]
+ *   --udc-toolbar-font-size       their text [search 13px, the others 0.75rem]
+ *   --udc-toolbar-line-height     their line height [search inherited, the others 1rem]
+ *   --udc-toolbar-gap             the gap between the toolbar's groups [0.5rem]
+ *   --udc-search-bg               the search box's ground [var(--surface)]
+ *   --udc-search-border           its border colour [var(--input)]
+ *   --udc-search-shadow           its shadow, any box-shadow or none; drawn by the
+ *                                 .udc-search wrapper, so the focus ring (--ring) stays
+ *                                 [0 1px 2px 0 #0000000d]
+ *   --udc-search-radius           its corners [calc(var(--radius) * 0.75), rounded-md]
+ *   --udc-search-inset            where its text starts, after the icon [2rem]
+ *   --udc-search-width            its width [18rem]
+ *   --udc-count-color             the row count's colour [var(--muted-foreground)]
+ *   --udc-count-font-size         the row count's size [0.75rem]
+ *
+ * e.g. 28 px controls with 12 px text and a quiet search box:
+ *   :root { --udc-toolbar-control-height: 1.75rem; --udc-toolbar-font-size: 0.75rem;
+ *           --udc-toolbar-line-height: 1rem; --udc-search-bg: transparent;
+ *           --udc-search-border: var(--border); --udc-search-shadow: none;
+ *           --udc-search-radius: 0.5rem; --udc-search-inset: 1.875rem; }
+ */
+
+/*
  * Design tokens. Every colour, radius and font the components use is one of
  * these, so the light and dark themes differ only here.
  */

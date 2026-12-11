@@ -169,6 +169,15 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       en: "Tickets board, toolbar outside",
       sr: "Tabla tiketa, traka van okvira",
     },
+    DENSITY_TITLE: {
+      en: "5. A denser toolbar, from CSS tokens",
+      sr: "5. Gušća traka sa alatima, iz CSS tokena",
+    },
+    DENSITY_BODY: {
+      en: "`/density/<collection>` is the same view inside a wrapper that sets the toolbar's tokens (`--udc-toolbar-control-height: 1.75rem`, `--udc-toolbar-font-size: 0.75rem`, `--udc-search-bg: transparent`, `--udc-search-shadow: none`, …): 28 px controls, 12 px text, a quiet search box and a muted count. Unset, every token keeps the look of the other pages.",
+      sr: "`/density/<kolekcija>` je isti prikaz u omotaču koji postavlja tokene trake sa alatima (`--udc-toolbar-control-height: 1.75rem`, `--udc-toolbar-font-size: 0.75rem`, `--udc-search-bg: transparent`, `--udc-search-shadow: none`, …): kontrole od 28 px, tekst od 12 px, nenametljivo polje pretrage i prigušen broj redova. Bez tokena sve izgleda kao na ostalim stranicama.",
+    },
+    DENSITY_LINK_TABLE: { en: "Companies, dense toolbar", sr: "Preduzeća, gušća traka" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {

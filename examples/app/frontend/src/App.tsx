@@ -91,6 +91,19 @@ function LayoutRoute() {
 }
 
 /**
+ * `/density/:collection` (J2): the `/layout` view inside a wrapper that sets the toolbar's
+ * density tokens (`.toolbar-density` in index.css): 28 px controls, 12 px text, a quiet
+ * search box and a muted count. `display: contents`, so the wrapper adds no box of its own.
+ */
+function DensityRoute() {
+  return (
+    <div className="toolbar-density contents" data-testid="toolbar-density">
+      <LayoutRoute />
+    </div>
+  );
+}
+
+/**
  * Live updates (0.5.0): one change-feed stream for the collections on screen,
  * so a view refetches when the server says its rows changed (the data view
  * shows "live" beside its freshness pill). The server fixes a stream's row
@@ -143,6 +156,7 @@ export function App() {
                             <Route index element={<FirstCollection />} />
                             <Route path="udc/:collection" element={<CollectionRoute />} />
                             <Route path="layout/:collection" element={<LayoutRoute />} />
+                            <Route path="density/:collection" element={<DensityRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="about" element={<AboutPage />} />

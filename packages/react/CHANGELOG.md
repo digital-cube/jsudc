@@ -19,9 +19,26 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   To keep 0.15.0's table: `column_resize: false` in the view, or `columnResize={false}` on
   `UdcDataView` / `TableRenderer`.
 - The column menu's `⋮` button sits 4 px further left on a column with a handle, clear of it.
+- **A host's own UI kit gets the toolbar's sizes as classes** (J2, TCKFEJ7FN5): the data view
+  now passes the toolbar tokens below as `className` to the kit's search `Input`, the Filter
+  `Button` and the toolbar's `Segmented`, each with the default look's value as the fallback. With
+  the default kit nothing changes. A kit that forwards `className` sees its search box take 32 px /
+  13 px, `--surface`, `--input` and `rounded-md` unless the tokens are set; set them to the kit's
+  own values to keep its look.
+- The search box's shadow is drawn by its `udc-search` wrapper (now `display: flex`, exactly the
+  input's box) instead of the input; the input carries `udc:shadow-none`. Same pixels; a test that
+  reads the input's computed `box-shadow` sees the change.
 
 ### Added
 
+- Toolbar density tokens (J2, TCKFEJ7FN5): CSS variables for the data view's toolbar, read with
+  today's values as fallbacks so nothing changes until a host sets one —
+  `--udc-toolbar-control-height` (search box, Filter button, filter chips, the paging toggle in
+  the toolbar), `--udc-toolbar-font-size`, `--udc-toolbar-line-height`, `--udc-toolbar-gap`,
+  `--udc-search-bg`, `--udc-search-border`, `--udc-search-shadow` (`none` keeps the focus ring),
+  `--udc-search-radius`, `--udc-search-inset`, `--udc-search-width`, `--udc-count-color`,
+  `--udc-count-font-size`. Listed with defaults in `tokens.css` and the README ("Toolbar
+  tokens"). The example app has `/density/companies`, linked from `/examples`.
 - `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (J1, TCKXN5KN6K): where the data
   view's toolbar and its pages / infinite toggle stand. `toolbarPlacement: "outside"` draws the
   toolbar as a row of its own on the page, the sibling before `data-view-frame`, with no border or
