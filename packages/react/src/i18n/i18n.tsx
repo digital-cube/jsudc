@@ -13,6 +13,8 @@ import {
   type BuiltinLocale,
   LOCALES,
   type Locale,
+  type Message,
+  type PluralCategory,
   type Term,
   TRANSLATIONS,
 } from "./translations.js";
@@ -45,6 +47,51 @@ export type Vars = Record<string, string | number>;
 
 function fill(s: string, vars: Vars | undefined): string {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m)) : s;
+}
+
+const pluralRules = new Map<string, Intl.PluralRules>();
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function cached<T>(map: Map<string, T>, tag: string, make: (tag: string) => T): T {
+  let v = map.get(tag);
+  if (!v) {
+    try {
+      v = make(tag);
+    } catch {
+      // A tag `Intl` does not know (a host's made-up locale): its language part, else English.
+      v = make(tag.split(/[-_]/)[0] || "en");
+    }
+    map.set(tag, v);
+  }
+  return v;
+}
+
+/**
+ * The plural category of `n` in a locale (`Intl.PluralRules`): Serbian 1, 21 → `one`;
+ * 2–4, 22 → `few`; 5–20, 25 → `other`.
+ */
+export function pluralCategory(n: number, intlLocale: string): PluralCategory {
+  return cached(pluralRules, intlLocale, (tag) => new Intl.PluralRules(tag)).select(
+    n,
+  ) as PluralCategory;
+}
+
+/**
+ * The text of one message with its variables filled. A string is filled as it is. A plural
+ * message takes the form of `vars.n`'s category (`other` when the message lacks it, or when
+ * `n` is not a number) and shows `{n}` formatted in `intlLocale` ("1.234" in German).
+ */
+export function formatMessage(
+  message: Message,
+  vars: Vars | undefined,
+  intlLocale: string,
+): string {
+  if (typeof message === "string") return fill(message, vars);
+  const n = vars?.n;
+  if (typeof n !== "number") return fill(message.other, vars);
+  const form = message[pluralCategory(n, intlLocale)] ?? message.other;
+  const shown = cached(numberFormats, intlLocale, (tag) => new Intl.NumberFormat(tag)).format(n);
+  return fill(form, { ...vars, n: shown });
 }
 
 /** Sections of terms where a locale may be missing: runtime terms (field labels from the schema), a host's messages. */
@@ -84,16 +131,17 @@ export function messageLocales(messages: Overlay): Locale[] {
 }
 
 /**
- * The translation of `SECTION.TERM`, or `null` when neither the locale nor
- * `en` has one. An `overlay` entry wins over the static map, locale by locale.
+ * The message of `SECTION.TERM` as it is stored (a string or a plural message), or `null`
+ * when neither the locale nor `en` has one. An `overlay` entry wins over the static map,
+ * locale by locale.
  */
-export function lookup(
+export function lookupMessage(
   translations: Overlay,
   locale: Locale,
   section: string,
   term: string,
   overlay?: Overlay,
-): string | null {
+): Message | null {
   const s = section.toUpperCase();
   const k = term.toUpperCase();
   const extra = overlay?.[s]?.[k];
@@ -101,10 +149,40 @@ export function lookup(
   return extra?.[locale] || entry?.[locale] || extra?.en || entry?.en || null;
 }
 
-/** `t` for a fixed locale; a missing term falls back to the humanised term (`revenue_eur` → `Revenue eur`). */
-export function makeT(locale: Locale, translations: Overlay = TRANSLATIONS, overlay?: Overlay) {
+/**
+ * The translation of `SECTION.TERM`, unfilled, or `null` when neither the locale nor `en` has
+ * one. A plural message gives the form for `n` (its `other` without one).
+ */
+export function lookup(
+  translations: Overlay,
+  locale: Locale,
+  section: string,
+  term: string,
+  overlay?: Overlay,
+  n?: number,
+): string | null {
+  const m = lookupMessage(translations, locale, section, term, overlay);
+  if (m === null || typeof m === "string") return m;
+  return n === undefined ? m.other : (m[pluralCategory(n, intlLocaleOf(locale))] ?? m.other);
+}
+
+/**
+ * `t` for a fixed locale; a missing term falls back to the humanised term (`revenue_eur` →
+ * `Revenue eur`). A plural message picks its form from `vars.n` (a number), with
+ * `Intl.PluralRules` and `Intl.NumberFormat` of `intlLocale` (default: the locale's built-in tag).
+ */
+export function makeT(
+  locale: Locale,
+  translations: Overlay = TRANSLATIONS,
+  overlay?: Overlay,
+  intlLocale: string = intlLocaleOf(locale),
+) {
   return (section: string, term: string, vars?: Vars): string =>
-    fill(lookup(translations, locale, section, term, overlay) ?? humanize(term), vars);
+    formatMessage(
+      lookupMessage(translations, locale, section, term, overlay) ?? humanize(term),
+      vars,
+      intlLocale,
+    );
 }
 
 /**
@@ -147,6 +225,10 @@ interface I18n {
   /** The locales on offer: the built-in ones and those the host's messages add. */
   locales: readonly Locale[];
   setLocale: (l: Locale) => void;
+  /**
+   * The translation of `SECTION.TERM` in the locale, `{name}` filled from `vars`. A plural
+   * message picks its form from `vars.n`, which must then be a number (formatted for you).
+   */
   t: (section: string, term: string, vars?: Vars) => string;
   /** The translation, or `null` when there is none (so a caller can use its own fallback). */
   tMaybe: (section: string, term: string, vars?: Vars) => string | null;
@@ -255,10 +337,10 @@ export function UdcI18nProvider({
       intlLocale,
       locales,
       setLocale,
-      t: makeT(locale, dictionary, overlay),
+      t: makeT(locale, dictionary, overlay, intlLocale),
       tMaybe: (section, term, vars) => {
-        const s = lookup(dictionary, locale, section, term, overlay);
-        return s === null ? null : fill(s, vars);
+        const m = lookupMessage(dictionary, locale, section, term, overlay);
+        return m === null ? null : formatMessage(m, vars, intlLocale);
       },
       setSectionTerms,
     }),

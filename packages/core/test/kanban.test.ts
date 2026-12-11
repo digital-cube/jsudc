@@ -40,6 +40,8 @@ describe("KanbanOptions", () => {
         show_count: true,
         show_add_ticket_button: true,
         min_width_px: 280,
+        count_style: "pill",
+        name_overflow: "ellipsis",
       },
       board: { extendable_with_buckets: true, buckets_sortable: true, buckets_editable: true },
       permissions: { read_only: false },
@@ -104,11 +106,28 @@ describe("KanbanOptions", () => {
       fields: ["priority", "type"],
       empty_label: "None",
       hide_empty: false,
+      count_label: false,
     });
     expect(KanbanOptionsSchema.parse({ ...minimal, lanes: {} }).lanes).toEqual({
       hide_empty: false,
+      count_label: false,
     });
     expect(KanbanOptionsSchema.safeParse({ ...minimal, lanes: { field: "" } }).success).toBe(false);
+  });
+
+  it("takes the header looks: count_style, name_overflow, lanes.count_label", () => {
+    const opts = KanbanOptionsSchema.parse({
+      ...minimal,
+      buckets: { count_style: "plain", name_overflow: "wrap" },
+      lanes: { field: "priority", count_label: true },
+    });
+    expect(opts.buckets).toMatchObject({ count_style: "plain", name_overflow: "wrap" });
+    expect(opts.lanes?.count_label).toBe(true);
+    for (const bad of [{ count_style: "badge" }, { name_overflow: "clip" }])
+      expect(KanbanOptionsSchema.safeParse({ ...minimal, buckets: bad }).success).toBe(false);
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, lanes: { count_label: "yes" } }).success,
+    ).toBe(false);
   });
 
   it("knows which fields can be lane fields", () => {

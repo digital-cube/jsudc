@@ -58,6 +58,37 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   input').type("2026-12-11")`, `fb-value-N` / `fb-value2-N` of a date, `chart-from` / `chart-to`)
   has to pick in the calendar now (see "Changed").
 
+- **Kanban headers** (J5, TCKQJ9C35E): without `buckets.count_style`, `buckets.name_overflow`
+  and `lanes.count_label` a board looks as on 0.15.0 (a pill count, a name on one cut line, the
+  bare lane number) and every string reads as before. The column count now carries
+  `data-count-style`, the name `data-overflow`. The lanes board's corner over the lane heads is
+  `min-h-11` instead of `h-11` (same 44 px unless a column name wraps).
+- **`Term`'s locales may hold a plural message** (J5): `Term`, `Translations` and `Messages`
+  take `string | PluralMessage` per locale. A host that only writes dictionaries is unaffected;
+  one that reads `TRANSLATIONS.APP.X.en` as a `string` narrows it first (`typeof … ===
+  "string"`), and `KANBAN_LANE_COUNT_LABEL` is a plural message. `lookup()` still answers a
+  string.
+
+### Added
+
+- **Kanban headers** (J5, TCKQJ9C35E): `buckets.count_style: plain` draws a column's count as
+  muted text after its name (plain board and lanes board column heads; a folded cell keeps its
+  pill); `buckets.name_overflow: wrap` gives a long name two lines, then "…", and makes every
+  column head of the row as tall as the tallest (the lanes board's grid row does it by itself;
+  the plain board and the lanes board on a phone set `--udc-kanban-head-h` on `kanban-scroll`
+  from the heads' measured heights), the rename input unchanged; `lanes.count_label` shows
+  "6 cards" under a lane's name (a folded lane: on its one line), the count's `title` still
+  "6 in this lane". The noun is the plural message `KANBAN_LANE_COUNT_LABEL` from
+  `TBL_<COLLECTION>`, else `APP` ("{n} card(s)", "{n} kartica / kartice", "{n} Karte(n)",
+  "{n} scheda / schede").
+- **Plural messages in the i18n layer** (J5): a term's text in a locale may be
+  `{ zero?, one?, two?, few?, many?, other }` (`PluralMessage`); `t()` / `tMaybe()` pick the form
+  `Intl.PluralRules(intlLocale)` gives for the number `vars.n` (falling back to `other`) and fill
+  `{n}` with it formatted in the locale. Plain strings are filled as before. New exports (root and
+  `@jsudc/react/i18n`): `formatMessage`, `pluralCategory`, `lookupMessage`, and the types
+  `Message`, `PluralMessage`, `PluralCategory`; `makeT` takes an optional `intlLocale`, `lookup`
+  an optional `n`.
+
 ### Added
 
 - **The scroll frame, `@jsudc/react/planner`** (J8a, TCKJHMW22M): `ScrollFrame`,

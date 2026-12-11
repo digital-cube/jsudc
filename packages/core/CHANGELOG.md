@@ -21,8 +21,19 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   `card` block now always carries `tags_color: "none"` (a test that `toEqual`s a parsed
   `kanban_options` sees the key); `body_icon` stays absent unless set. The look of a board that
   sets neither is 0.15.0's. Nothing to migrate.
+- **`kanban_options.buckets.count_style`**, **`buckets.name_overflow`** and
+  **`lanes.count_label`** (J5, TCKQJ9C35E) draw the kanban's headers. They default to `"pill"`,
+  `"ellipsis"` and `false`, so a parsed `buckets` block now always carries `count_style` and
+  `name_overflow`, and a parsed `lanes` block `count_label` (a test that `toEqual`s them sees the
+  keys). A board that sets none looks as on 0.15.0. Nothing to migrate.
 
 ### Added
+
+- `kanban_options.buckets.count_style` (`"pill"` | `"plain"`, default `"pill"`),
+  `buckets.name_overflow` (`"ellipsis"` | `"wrap"`, default `"ellipsis"`) and
+  `lanes.count_label` (boolean, default `false`) (J5, TCKQJ9C35E): the column count as muted text
+  after the name, a long column name on two lines, "6 tickets" under a lane's name;
+  `KanbanCountStyle`, `KanbanNameOverflow`.
 
 - `kanban_options.card.tags_color` (`"none"` | `"field"`, default `"none"`) and
   `card.body_icon` (an icon name) (J4, TCKUMW3YPU); `KanbanTagsColor`. `card.tags_field` is

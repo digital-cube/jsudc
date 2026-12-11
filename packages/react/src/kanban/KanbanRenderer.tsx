@@ -51,6 +51,7 @@ import {
   cardsContainerId,
   KanbanColumn,
   type PendingAdd,
+  useEqualHeadHeights,
 } from "./KanbanColumn.js";
 import { LanesSelect } from "./lanes/LaneParts.js";
 import { type LaneMove, LanesBoard } from "./lanes/LanesBoard.js";
@@ -560,6 +561,16 @@ function Board({
 
   // The cards' lookup fields (assignees, the detail's fields): one batch for the board.
   const lookups = useLookupBatch(cardsQ.rows, schema);
+  // `name_overflow: wrap`: every column header as tall as the tallest (the plain board, and the
+  // lanes board's phone layout); the key names what changes the headers.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEqualHeadHeights(
+    scrollRef,
+    opts.buckets.name_overflow === "wrap",
+    `${laneField ?? ""}|${board.isLoading || bucketsQ.isLoading || cardsQ.isLoading}|${buckets
+      .map((b) => `${b.id}:${b.label}`)
+      .join("|")}`,
+  );
 
   // --- render ----------------------------------------------------------------------
   const error = cardsQ.error ?? bucketsQ.error;
@@ -629,6 +640,7 @@ function Board({
           again — a loop React stops with "Maximum update depth exceeded" (TCKPFXRCM6).
         */}
           <div
+            ref={scrollRef}
             data-testid="kanban-scroll"
             className={
               lanesOn

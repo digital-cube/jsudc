@@ -9,6 +9,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- `kanban_options.buckets.name_overflow: wrap` (J5, TCKQJ9C35E): a column name takes up to two
+  lines (`numberOfLines={2}`), else one as before. `buckets.count_style` is read by the web
+  only: the phone's count is muted text already. `lanes.count_label` has no native counterpart
+  (no lanes). The i18n layer is the web's (`@jsudc/react/i18n`), so plural messages work in the
+  native kit's `t()` as well.
+
 - The kanban card reads J4's options as the web does (TCKUMW3YPU): a scalar `card.tags_field`
   is one tag (it drew nothing before; a lookup's tags read as their labels), `card.tags_color:
   field` fills a tag as the native badge (the view column's `render_options.map`) or the lookup

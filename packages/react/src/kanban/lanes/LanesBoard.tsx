@@ -690,6 +690,7 @@ export function LanesBoard(props: LanesBoardProps) {
                 folded={laneFolded}
                 onFold={() => folds.setLane(lane.key, !laneFolded)}
                 labelId={laneLabelId(li)}
+                countLabel={opts.lanes?.count_label ? { collection: props.collection } : undefined}
               />
               {buckets.map((bucket, bi) =>
                 cellOf(bucket, lane, {

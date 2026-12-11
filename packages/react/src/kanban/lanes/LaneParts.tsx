@@ -12,12 +12,12 @@ import {
   MoveRight,
 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useState } from "react";
-import { useI18n } from "../../i18n/i18n.js";
+import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import { useUiKit } from "../../ui-kit/context.js";
 import { cardShellClass, KanbanCardBody, PendingCard, TONE_DOT } from "../KanbanCard.js";
-import { BucketHeadParts, bucketDndId, QuickAdd } from "../KanbanColumn.js";
+import { BucketHeadParts, bucketDndId, headHeight, QuickAdd } from "../KanbanColumn.js";
 import { type Bucket, priorityTone } from "../model.js";
 import { cellKey, type KanbanLane } from "./model.js";
 
@@ -386,6 +386,7 @@ export function LaneColumnHead({
 }) {
   const { t } = useI18n();
   const sortable = opts.board.buckets_sortable && !readOnly;
+  const head = headHeight(opts);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: bucketDndId(bucket.id),
     data: { type: "bucket", bucketId: bucket.id },
@@ -401,9 +402,10 @@ export function LaneColumnHead({
       data-bucket-name={bucket.label}
       data-count={count}
       data-folded={folded || undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={{ ...head.style, transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "udc-lanes-reveal-host udc:relative udc:flex udc:h-11 udc:min-w-0 udc:items-center udc:gap-2 udc:rounded-t-xl udc:border udc:border-b-0 udc:border-border/80 udc:bg-muted/45 udc:pr-1.5 udc:pl-3 udc:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:dark:bg-muted/30",
+        head.className,
+        "udc-lanes-reveal-host udc:relative udc:flex udc:min-w-0 udc:items-center udc:gap-2 udc:rounded-t-xl udc:border udc:border-b-0 udc:border-border/80 udc:bg-muted/45 udc:pr-1.5 udc:pl-3 udc:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:dark:bg-muted/30",
         folded && "udc:gap-1.5 udc:bg-muted/70 udc:pl-2.5 udc:dark:bg-muted/50",
         sortable && "udc:cursor-grab udc:active:cursor-grabbing",
         isDragging && "udc:z-10 udc:opacity-60",
@@ -452,6 +454,7 @@ export function LaneHead({
   folded = false,
   onFold,
   labelId,
+  countLabel,
 }: {
   lane: KanbanLane;
   count: number;
@@ -460,9 +463,19 @@ export function LaneHead({
   onFold: () => void;
   /** The label's id: the lane's cells are labelled by it. */
   labelId: string;
+  /**
+   * `lanes.count_label`: the count with the cards' noun ("6 tickets") from this collection's
+   * `TBL_<COLLECTION>.KANBAN_LANE_COUNT_LABEL`, else the library's ("6 cards"). Absent: the bare
+   * number.
+   */
+  countLabel?: { collection: string } | undefined;
 }) {
-  const { t, intlLocale } = useI18n();
+  const { t, tMaybe, intlLocale } = useI18n();
   const n = new Intl.NumberFormat(intlLocale).format(count);
+  const shown = countLabel
+    ? (tMaybe(tableSection(countLabel.collection), "KANBAN_LANE_COUNT_LABEL", { n: count }) ??
+      t("APP", "KANBAN_LANE_COUNT_LABEL", { n: count }))
+    : n;
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: its fold button is the tab stop
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
@@ -523,13 +536,15 @@ export function LaneHead({
       <span
         data-testid="kanban-lane-count"
         data-count={count}
+        data-count-label={countLabel ? true : undefined}
         title={t("APP", "KANBAN_LANE_COUNT", { n })}
         className={cn(
           "udc:shrink-0 udc:text-xs udc:text-muted-foreground udc:tabular-nums",
+          countLabel && "udc:whitespace-nowrap",
           !folded && "udc:pl-[2.125rem]",
         )}
       >
-        {n}
+        {shown}
       </span>
     </div>
   );
@@ -557,7 +572,7 @@ export function LaneCorner({
       role="columnheader"
       aria-colindex={1}
       className={cn(
-        "udc-lanes-reveal-host udc:sticky udc:left-0 udc:z-10 udc:flex udc:h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
+        "udc-lanes-reveal-host udc:sticky udc:left-0 udc:z-10 udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
         SURFACE,
       )}
       style={{ boxShadow: "0.75rem 0 0 var(--background)" }}

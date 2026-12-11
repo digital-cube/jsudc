@@ -388,6 +388,20 @@ describe("the board", () => {
     expect(within(t1).queryByTestId("kanban-card-body")).toBeNull();
   });
 
+  it("name_overflow: a column name on one line by default", async () => {
+    await open(server());
+    for (const n of screen.getAllByTestId("kanban-column-name"))
+      expect(n.props.numberOfLines).toBe(1);
+  });
+
+  it("name_overflow: wrap gives a name two lines; count_style changes nothing on the phone", async () => {
+    await open(server({ kanban: { buckets: { name_overflow: "wrap", count_style: "plain" } } }));
+    for (const n of screen.getAllByTestId("kanban-column-name"))
+      expect(n.props.numberOfLines).toBe(2);
+    // The phone's count is muted text already: plain and pill draw it alike.
+    expect(screen.getAllByTestId("kanban-column-count").length).toBeGreaterThan(0);
+  });
+
   it("show_count off; past max_visible_tickets a column says Show N more", async () => {
     await open(server({ kanban: { buckets: { max_visible_tickets: 2, show_count: false } } }));
     expect(screen.queryByTestId("kanban-column-count")).toBeNull();

@@ -43,6 +43,11 @@ kanban_options:
     show_count: true
     show_add_ticket_button: true
     min_width_px: 280
+    # The column header as the design draws it (J5): the count as muted
+    # text after the name ("In progress 6", no pill), and a long name on up
+    # to two lines ("Waiting for the client") instead of "Waiting for the…".
+    count_style: plain
+    name_overflow: wrap
   board:
     extendable_with_buckets: true
     buckets_sortable: true
@@ -52,6 +57,9 @@ kanban_options:
   # assignees in both lanes), each with a "no value" lane last.
   lanes:
     fields: [priority, assignees]
+    # Under a lane's name, "6 tickets": the noun is TBL_TICKETS's
+    # KANBAN_LANE_COUNT_LABEL in the frontend's messages (plural forms).
+    count_label: true
   permissions:
     read_only: false
 

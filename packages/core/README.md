@@ -528,7 +528,7 @@ options:
   version_column: version
 ```
 
-### Kanban options: `board`, `buckets.add_ticket_visibility` and `lanes`
+### Kanban options: `board`, `buckets` and `lanes`
 
 `KanbanOptionsSchema` parses a view's `kanban_options`. These are switches a
 host flips in YAML (`@jsudc/react`'s README has the board itself):
@@ -536,6 +536,8 @@ host flips in YAML (`@jsudc/react`'s README has the board itself):
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `buckets.add_ticket_visibility` (0.15.0) | `"always"` \| `"hover"` | not set | When a column's (a lanes cell's) "+ Add ticket" row shows: `always`, or `hover` — only while the pointer or the keyboard focus is in that column (cell), always on touch. Not set: `always` on the plain board, `hover` on the lanes board. It never adds a row `show_add_ticket_button: false` or read-only takes away. |
+| `buckets.count_style` (J5) | `"pill"` \| `"plain"` | `"pill"` | How a column header's count (`show_count`) is drawn: the number in a small badge, or muted text after the name ("In progress 6"). The plain board's and the lanes board's column heads alike; a folded lanes cell keeps its pill. |
+| `buckets.name_overflow` (J5) | `"ellipsis"` \| `"wrap"` | `"ellipsis"` | A column name longer than its header: one line cut with "…", or up to two lines and then "…". With `wrap` every header of the row takes the tallest one's height. |
 | `board.extendable_with_buckets` | boolean | `true` | The "+ Add bucket" slot after the last column. |
 | `board.buckets_sortable` | boolean | `true` | Columns reorder by dragging their heads. |
 | `board.buckets_editable` (0.14.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
@@ -544,6 +546,7 @@ host flips in YAML (`@jsudc/react`'s README has the board itself):
 | `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
 | `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |
 | `lanes.hide_empty` | boolean | `false` | A lane with no card is not drawn. |
+| `lanes.count_label` (J5) | boolean | `false` | Under a lane's name, its count with the cards' noun ("6 tickets"; a folded lane, on its one line) instead of the bare number. The words are the i18n message `KANBAN_LANE_COUNT_LABEL`: a collection's own in `TBL_<COLLECTION>`, else the library's neutral "6 cards". |
 
 `add_ticket_visibility` has no schema default on purpose, so a renderer can
 tell "not set" from a choice: `addTicketVisibility(opts.buckets, lanes)`
@@ -561,9 +564,16 @@ kanban_options:
     buckets_editable: false
   buckets:
     add_ticket_visibility: always # keep every cell's "+ Add ticket" on screen
+    count_style: plain            # "In progress 6", no pill
+    name_overflow: wrap           # "Waiting for the client" whole, on two lines
   lanes:
     fields: [priority, assignees] # no `field`: the board opens plain
+    count_label: true             # "6 tickets" under the lane's name
 ```
+
+React Native's kanban has columns and no lanes: it reads `name_overflow`
+(a column name on two lines with `wrap`) and ignores `count_style` (its count
+is muted text already) and `lanes`.
 
 ### Kanban card: `tags_field`, `tags_color` and `body_icon`
 

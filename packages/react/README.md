@@ -605,6 +605,58 @@ kanban_options:
     add_ticket_visibility: always # every cell's row on screen, as in 0.14.0
 ```
 
+### Kanban headers: a plain count, the whole name, "6 tickets"
+
+Three switches (J5) give the column and lane heads another look; without them
+a board looks as before (a pill count, one cut line, the bare lane number).
+
+```yaml
+kanban_options:
+  buckets:
+    count_style: plain   # pill (default) | plain — "In progress 6": muted text after the name
+    name_overflow: wrap  # ellipsis (default) | wrap — two lines at most, then "…"
+  lanes:
+    count_label: true    # default false — "6 tickets" under the lane's name
+```
+
+- **`count_style: plain`** draws the column count (`kanban-column-count`,
+  `data-count-style="plain"`) as muted text after the name, on the plain board
+  and on the lanes board's column heads (a folded column's head too). A folded
+  **cell**'s count keeps its pill: it stands in for the cell's cards, it is not
+  a header.
+- **`name_overflow: wrap`** lets a long name (`kanban-column-name`,
+  `data-overflow="wrap"`) take two lines, then cuts it with "…"; the whole name
+  is its `title`. Every column head of the row is as tall as the tallest: the
+  lanes board's header row is one grid row (it stays on top while the board
+  scrolls); the plain board, and the lanes board on a phone, measure their
+  heads and set `--udc-kanban-head-h` on `kanban-scroll`, so every column's
+  cards start on one line. A double click still renames.
+- **`lanes.count_label`** puts the count with a noun under the lane's name
+  (`kanban-lane-count`, `data-count-label`): "1 card", "2 cards" by default
+  (Serbian "1 kartica", "2 kartice", "5 kartica"), the number formatted in the
+  locale. A folded lane shows it on its one line. The count's `title` keeps the
+  full "6 in this lane" (`KANBAN_LANE_COUNT`).
+
+**The cards' own noun.** The words are the plural message
+`KANBAN_LANE_COUNT_LABEL`, looked up in the cards' collection's section
+`TBL_<COLLECTION>` first, then in `APP` — the same place as a collection's
+field labels and its empty state. Name the noun there, with a form per plural
+category of each locale (see [i18n](#i18n)):
+
+```tsx
+const messages: Messages = {
+  TBL_TICKETS: {
+    KANBAN_LANE_COUNT_LABEL: {
+      en: { one: "{n} ticket", other: "{n} tickets" },
+      sr: { one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" },
+    },
+  },
+};
+```
+
+Overriding `APP.KANBAN_LANE_COUNT_LABEL` instead renames the noun of every
+board. React Native's kanban (no lanes) reads `name_overflow` only.
+
 **The host's side** is data, in a prop of its own — `kanbanLanes`
 (`KanbanLanesProp`):
 
@@ -2745,6 +2797,32 @@ const messages: Messages = {
 - **Who owns the locale**: by default the provider does, remembered in
   `localStorage` (`udc-locale`). Pass `locale` and `onLocaleChange` to keep it in
   your own state, a URL or a user profile.
+- **Plural messages.** A term's text in a locale may be an object with a form
+  per plural category instead of a string — `{ one, few, many, other }`, any
+  of `zero`, `one`, `two`, `few`, `many`, and `other`, which is required.
+  `t(section, term, { n })` picks the form `Intl.PluralRules(intlLocale)`
+  gives for the number `n` (a category the message lacks falls back to
+  `other`) and fills `{n}` formatted in the locale ("1.234"). Serbian has
+  `one` (1, 21, 31…), `few` (2–4, 22–24…) and `other` (0, 5–20, 25…).
+  `n` must be a number; with none, `other` is used. Plain strings work as
+  before (a number in their variables is not reformatted).
+
+  ```tsx
+  const messages: Messages = {
+    APP: {
+      // every board's lane count: "1 item" / "2 items"
+      KANBAN_LANE_COUNT_LABEL: {
+        en: { one: "{n} item", other: "{n} items" },
+        sr: { one: "{n} stavka", few: "{n} stavke", other: "{n} stavki" },
+      },
+    },
+  };
+  t("APP", "KANBAN_LANE_COUNT_LABEL", { n: 22 }); // sr: "22 stavke"
+  ```
+
+  `formatMessage(message, vars, intlLocale)` and
+  `pluralCategory(n, intlLocale)` are exported for a host's own components
+  (React Native shares this i18n layer through `@jsudc/react/i18n`).
 - `useI18n()` gives `t`, `tMaybe` (`null` when missing), `locale`,
   `intlLocale`, `locales` and `setLocale` to your own components too.
 

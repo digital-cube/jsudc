@@ -562,6 +562,12 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     ASSIGNEES: { en: "Assignees", sr: "Zaduženi" },
     STARTS_AT: { en: "Starts", sr: "Početak" },
     ENDS_AT: { en: "Ends", sr: "Kraj" },
+    // The board's noun for its cards (`lanes.count_label`): "6 tickets", "6 tiketa". A plural
+    // message: Serbian has a form for 1, 2–4 and the rest.
+    KANBAN_LANE_COUNT_LABEL: {
+      en: { one: "{n} ticket", other: "{n} tickets" },
+      sr: { one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" },
+    },
   },
   TBL_BOARDS: {
     __DESCRIPTION: { en: "The boards of the tickets kanban", sr: "Table kanbana sa tiketima" },

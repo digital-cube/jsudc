@@ -4,14 +4,32 @@ export type BuiltinLocale = (typeof LOCALES)[number];
 /** A locale tag: `en`, `sr`, `de` or `it`, or any other a host supplies strings for. */
 export type Locale = BuiltinLocale | (string & {});
 
+/** A plural category of `Intl.PluralRules`: `one`, `few`, `other`… */
+export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
+
 /**
- * One term: `en` and `sr`, plus any other locale a host adds. The library's
- * own terms carry every built-in locale (`TRANSLATIONS` is checked for it).
+ * A message with one form per plural category of its locale, `other` required:
+ * `{ one: "{n} ticket", other: "{n} tickets" }`, Serbian
+ * `{ one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" }`. `t()` picks the form
+ * `Intl.PluralRules` gives for the number in its `n` variable (a category the message lacks
+ * falls back to `other`) and fills `{n}` formatted in the locale.
  */
-export type Term = Record<"en" | "sr", string> & Partial<Record<string, string>>;
+export type PluralMessage = Partial<Record<Exclude<PluralCategory, "other">, string>> & {
+  other: string;
+};
+
+/** One locale's text of a term: a string, or a plural message. */
+export type Message = string | PluralMessage;
+
+/**
+ * One term: `en` and `sr`, plus any other locale a host adds; each a string or a
+ * plural message. The library's own terms carry every built-in locale
+ * (`TRANSLATIONS` is checked for it).
+ */
+export type Term = Record<"en" | "sr", Message> & Partial<Record<string, Message>>;
 export type Translations = Record<string, Record<string, Term>>;
 /** A term of the library's own dictionary: every locale in `LOCALES`. */
-type BuiltinTerm = Record<BuiltinLocale, string>;
+type BuiltinTerm = Record<BuiltinLocale, Message>;
 
 /**
  * The library's dictionary, `{SECTION: {TERM: {en, sr, de, it}}}`. `APP` is the
@@ -578,6 +596,14 @@ export const TRANSLATIONS: Translations = {
       sr: "{n} u ovoj traci",
       de: "{n} in dieser Bahn",
       it: "{n} in questa corsia",
+    },
+    // The lane's count with the cards' noun (`lanes.count_label`). A collection names its own
+    // noun with this term in its `TBL_<COLLECTION>` section.
+    KANBAN_LANE_COUNT_LABEL: {
+      en: { one: "{n} card", other: "{n} cards" },
+      sr: { one: "{n} kartica", few: "{n} kartice", other: "{n} kartica" },
+      de: { one: "{n} Karte", other: "{n} Karten" },
+      it: { one: "{n} scheda", other: "{n} schede" },
     },
     KANBAN_FOLD: {
       en: "Collapse {name}",
