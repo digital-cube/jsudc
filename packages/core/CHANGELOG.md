@@ -13,8 +13,16 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   table's columns by hand. Both are optional and stay absent from a parsed view that does not set
   them; `@jsudc/react` then treats the table as resizable with the defaults (see its CHANGELOG).
   A `view.yaml` that sets neither parses exactly as on 0.15.0. Nothing to migrate.
+- **`view.sort_indicator`** and **`view.column_dividers`** (J3, TCKUWD5Q3U) draw the table's
+  header. Both optional and absent from a parsed view that does not set them, which keeps
+  0.15.0's header. Nothing to migrate.
 
 ### Added
+
+- `view.sort_indicator` (`"always"` | `"sorted"`) and `view.column_dividers` (boolean) (J3,
+  TCKUWD5Q3U): the ↕ of a sortable column visible at rest, and a short line between the header
+  cells. `resolveTableHeader(view)` fills in `TABLE_HEADER_DEFAULTS` (`"sorted"`, `false`);
+  `SORT_INDICATOR_MODES`, `SortIndicatorSchema`, `SortIndicator`, `TableHeaderSettings`.
 
 - `view.column_resize` (TCK6Y3UJTW): `{ enabled, min_width, max_width, persist, keyboard_step,
   reset_on_double_click }`, every key with a default (`COLUMN_RESIZE_DEFAULTS`: `true`, 60, 800,

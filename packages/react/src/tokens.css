@@ -42,6 +42,36 @@
  */
 
 /*
+ * Table tokens (J3). The table reads these with today's look as the fallback; like the
+ * toolbar tokens above they are NOT set here. The values in brackets are used while unset.
+ *
+ *   --udc-table-header-height      the header row's height [2.25rem]
+ *   --udc-table-header-weight      the header labels' weight [500]
+ *   --udc-table-header-bg          every header cell's ground, pinned ones, the checkbox,
+ *                                  row-actions, add-column and filler cells, and the column
+ *                                  menu's fade [var(--muted)]
+ *   --udc-table-header-color       the header labels' colour [var(--muted-foreground)]
+ *   --udc-table-header-line        the line under the header, a border-bottom value
+ *                                  [1px solid var(--border)]
+ *   --udc-table-header-shadow      a box-shadow on every header cell, e.g. the line as an
+ *                                  inset shadow [none]
+ *   --udc-table-cell-px            left / right padding of header labels and body cells
+ *                                  [0.75rem]
+ *   --udc-table-sort-color         the sorted column's arrow [var(--primary)]
+ *   --udc-table-sort-rest-opacity  an unsorted column's arrows at rest, with
+ *                                  sort_indicator: always [0.4]
+ *   --udc-table-divider-color      the column dividers at rest, with column_dividers
+ *                                  [var(--input)]
+ *
+ * e.g. a 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells:
+ *   :root { --udc-table-header-height: 2.5rem; --udc-table-header-weight: 600;
+ *           --udc-table-header-bg: oklch(0.976 0.0025 256);
+ *           --udc-table-header-line: 0 none;
+ *           --udc-table-header-shadow: inset 0 -1px 0 var(--border);
+ *           --udc-table-cell-px: 1rem; --udc-table-sort-color: var(--link); }
+ */
+
+/*
  * Design tokens. Every colour, radius and font the components use is one of
  * these, so the light and dark themes differ only here.
  */

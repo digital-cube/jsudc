@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -133,6 +133,26 @@ columns:
 A column's **`resizable`** wins over the table's `enabled` both ways. A host that decides in code
 passes `UdcDataView`'s `columnResize` (`false`, or some of the keys above), which wins over the
 view. React Native's table has no handle.
+
+## The header: `sort_indicator`, `column_dividers`
+
+Two keys beside `column_resize` (new in 0.16.0) decide what the header draws between its labels.
+Both are off by default, which is the header of 0.15.0:
+
+```yaml
+sort_indicator: always  # sorted (default): a sortable column's ↕ shows on hover only
+column_dividers: true   # false (default): no lines between the header cells
+```
+
+With **`sort_indicator: always`** every sortable column that is not sorted shows its ↕ beside the
+label at rest, dimmed (0.4); the sorted column shows its ↑ / ↓ either way. The icon is hidden from
+assistive technology, and the header keeps `aria-sort`. With **`column_dividers: true`** a 1 px ×
+16 px line stands at the right edge of every column's header but the last. On a column that
+resizes, the line is the resize handle's at rest: on hover, focus and while dragging it becomes the
+full-height primary line. The checkbox and row-actions columns get none. A host passes
+`UdcDataView`'s `sortIndicator` and `columnDividers` to decide in code, over the view. The header's
+height, weight, ground, line, cell padding and colours are CSS tokens: see
+[Theming](/concepts/theming/#the-table-header). React Native's table ignores both keys.
 
 ## The offset after a time: `datetime_offset`
 

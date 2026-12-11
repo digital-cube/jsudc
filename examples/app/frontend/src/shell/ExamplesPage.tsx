@@ -131,6 +131,32 @@ export function ExamplesPage() {
             </Link>
           </div>
         </section>
+        <section
+          data-testid="examples-header"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "HEADER_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "HEADER_BODY"), { async: false }),
+            }}
+          />
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+            {(["companies", "boards"] as const).map((c) => (
+              <Link
+                key={c}
+                to={`/header/${c}`}
+                data-testid={`examples-link-header-${c}`}
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+              >
+                {t("EXAMPLES", c === "companies" ? "HEADER_LINK_COMPANIES" : "HEADER_LINK_BOARDS")}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

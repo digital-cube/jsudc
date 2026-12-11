@@ -10,6 +10,7 @@ import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
 import { ErrorState, NoRendererState } from "../table/states.js";
+import type { SortIndicatorMode } from "../table/tableHeader.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
 import type { PagingMode } from "../udc/keys.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -82,6 +83,17 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * See README "Column sizing".
    */
   columnResize?: ColumnResizeProp | undefined;
+  /**
+   * The table's sort icon on a sortable column that is not sorted, laid over the view's
+   * `sort_indicator`: `always` keeps a dimmed ↕ beside the label at rest, `sorted` shows it on
+   * hover of the header only (the default). See README "Table header".
+   */
+  sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * A short line at the right edge of each table header cell but the last, laid over the
+   * view's `column_dividers` (off by default). See README "Table header".
+   */
+  columnDividers?: boolean | undefined;
 }
 
 export {
@@ -123,6 +135,8 @@ function DataViewBody(props: UdcDataViewProps) {
     liveIndicator = true,
     virtualize,
     columnResize,
+    sortIndicator,
+    columnDividers,
   } = props;
   const { Button, Segmented, Skeleton, useToast } = useUiKit();
   const { toast } = useToast();
@@ -529,6 +543,8 @@ function DataViewBody(props: UdcDataViewProps) {
             {...(rowActions ? { rowActions } : {})}
             {...(virtualize === undefined ? {} : { virtualize })}
             {...(columnResize === undefined ? {} : { columnResize })}
+            {...(sortIndicator === undefined ? {} : { sortIndicator })}
+            {...(columnDividers === undefined ? {} : { columnDividers })}
             {...(props.calendar ? { calendar: props.calendar } : {})}
             {...(props.kanban ? { kanban: props.kanban } : {})}
             {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}

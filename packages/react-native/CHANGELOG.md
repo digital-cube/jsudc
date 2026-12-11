@@ -7,6 +7,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing in the code: the view's `sort_indicator` and `column_dividers` (J3, TCKUWD5Q3U, the web
+  table's header) parse and are ignored here; the native header keeps its dimmed ↕ at rest and
+  draws no dividers. README "The table" says so.
+
 ## [0.15.0] - 2026-12-10
 
 ### Changed

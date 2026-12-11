@@ -257,6 +257,42 @@ export function resolveColumnResize(
   };
 }
 
+/**
+ * When the table's header shows the sort icon of a sortable column that is not
+ * sorted (J3, 0.16.0). `sorted` (the default): only on hover of the header
+ * cell, and always on the sorted column. `always`: the ↕ icon stays visible at
+ * rest, dimmed.
+ */
+export const SORT_INDICATOR_MODES = ["always", "sorted"] as const;
+export const SortIndicatorSchema = z.enum(SORT_INDICATOR_MODES);
+export type SortIndicator = z.infer<typeof SortIndicatorSchema>;
+
+/**
+ * The table header's two drawing options with their value when the view
+ * leaves them out (J3, 0.16.0): today's look, no icon at rest and no dividers.
+ */
+export const TABLE_HEADER_DEFAULTS = {
+  sort_indicator: "sorted",
+  column_dividers: false,
+} as const satisfies { sort_indicator: SortIndicator; column_dividers: boolean };
+
+/** The table header's drawing options of a view, every key filled: `resolveTableHeader`. */
+export interface TableHeaderSettings {
+  sort_indicator: SortIndicator;
+  column_dividers: boolean;
+}
+
+/** The view's `sort_indicator` and `column_dividers` over `TABLE_HEADER_DEFAULTS` (J3, 0.16.0). */
+export function resolveTableHeader(view: {
+  sort_indicator?: SortIndicator | undefined;
+  column_dividers?: boolean | undefined;
+}): TableHeaderSettings {
+  return {
+    sort_indicator: view.sort_indicator ?? TABLE_HEADER_DEFAULTS.sort_indicator,
+    column_dividers: view.column_dividers ?? TABLE_HEADER_DEFAULTS.column_dividers,
+  };
+}
+
 export const COLUMNS_MODES = ["all", "listed"] as const;
 export const ColumnsModeSchema = z.enum(COLUMNS_MODES);
 export type ColumnsMode = z.infer<typeof ColumnsModeSchema>;
@@ -449,6 +485,18 @@ export const ViewConfigSchema = z
      * column's `resizable` wins over `enabled`. See `resolveColumnResize`.
      */
     column_resize: ColumnResizeConfigSchema.optional(),
+    /**
+     * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
+     * `sorted` (absent) shows it on hover of the header only, `always` keeps
+     * a dimmed ↕ beside the label at rest. See `resolveTableHeader`.
+     */
+    sort_indicator: SortIndicatorSchema.optional(),
+    /**
+     * A short line at the right edge of each header cell but the last (J3,
+     * 0.16.0); on a resizable column it is the resize handle's line at rest.
+     * Absent: `false`, no dividers. See `resolveTableHeader`.
+     */
+    column_dividers: z.boolean().optional(),
     search: SearchConfigSchema.optional(),
     /**
      * The order the rows come in when the user has picked none (0.6.0): the

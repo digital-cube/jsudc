@@ -184,5 +184,12 @@ export * from "./table/editing.js";
 // The pager's page window; the sparkline's and the heading glyph's arithmetic.
 export * from "./table/pageWindow.js";
 export * from "./table/spark.js";
+// The table header's options (J3): the sort icon at rest, the column dividers.
+export {
+  DEFAULT_TABLE_HEADER,
+  resolveTableHeader,
+  type SortIndicatorMode,
+  type TableHeaderOptions,
+} from "./table/tableHeader.js";
 export * from "./tree/moves.js";
 export * from "./udc/busyMessage.js";

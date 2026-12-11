@@ -178,6 +178,19 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: "`/density/<kolekcija>` je isti prikaz u omotaču koji postavlja tokene trake sa alatima (`--udc-toolbar-control-height: 1.75rem`, `--udc-toolbar-font-size: 0.75rem`, `--udc-search-bg: transparent`, `--udc-search-shadow: none`, …): kontrole od 28 px, tekst od 12 px, nenametljivo polje pretrage i prigušen broj redova. Bez tokena sve izgleda kao na ostalim stranicama.",
     },
     DENSITY_LINK_TABLE: { en: "Companies, dense toolbar", sr: "Preduzeća, gušća traka" },
+    HEADER_TITLE: {
+      en: "6. A table header from CSS tokens, sort icons and dividers",
+      sr: "6. Zaglavlje tabele iz CSS tokena, ikonice sortiranja i razdelnici",
+    },
+    HEADER_BODY: {
+      en: '`/header/<collection>` is the plain view inside a wrapper that sets the table\'s tokens (`--udc-table-header-height: 2.5rem`, `--udc-table-header-weight: 600`, `--udc-table-cell-px: 1rem`, `--udc-table-sort-color`, …) and passes `sortIndicator="always"` and `columnDividers`: a 40 px header, the ↕ of every sortable column visible at rest, and a short line between the columns, which turns into the resize handle on hover. Unset, the table keeps the look of the other pages.',
+      sr: '`/header/<kolekcija>` je običan prikaz u omotaču koji postavlja tokene tabele (`--udc-table-header-height: 2.5rem`, `--udc-table-header-weight: 600`, `--udc-table-cell-px: 1rem`, `--udc-table-sort-color`, …) i prosleđuje `sortIndicator="always"` i `columnDividers`: zaglavlje od 40 px, ↕ svake kolone koja se sortira vidljiv i u mirovanju, i kratka linija između kolona, koja na hover postaje ručica za promenu širine. Bez tokena tabela izgleda kao na ostalim stranicama.',
+    },
+    HEADER_LINK_COMPANIES: {
+      en: "Companies, design header",
+      sr: "Preduzeća, zaglavlje po dizajnu",
+    },
+    HEADER_LINK_BOARDS: { en: "Boards, design header", sr: "Table, zaglavlje po dizajnu" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {

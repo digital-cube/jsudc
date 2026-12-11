@@ -104,6 +104,21 @@ function DensityRoute() {
 }
 
 /**
+ * `/header/:collection` (J3): the plain view inside a wrapper that sets the table's header and
+ * cell tokens (`.table-header-design` in index.css: a 40 px header, 600 weight, a lighter
+ * ground with an inset line, 16 px cell padding, `--link` arrows, `--input` dividers), with
+ * the sort icon visible at rest and column dividers on. `display: contents`, no box of its own.
+ */
+function HeaderRoute() {
+  const { collection = "" } = useParams();
+  return (
+    <div className="table-header-design contents" data-testid="table-header-design">
+      <UdcDataView key={collection} collection={collection} sortIndicator="always" columnDividers />
+    </div>
+  );
+}
+
+/**
  * Live updates (0.5.0): one change-feed stream for the collections on screen,
  * so a view refetches when the server says its rows changed (the data view
  * shows "live" beside its freshness pill). The server fixes a stream's row
@@ -157,6 +172,7 @@ export function App() {
                             <Route path="udc/:collection" element={<CollectionRoute />} />
                             <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="density/:collection" element={<DensityRoute />} />
+                            <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="about" element={<AboutPage />} />

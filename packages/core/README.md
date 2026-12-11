@@ -444,6 +444,24 @@ columns:
   - { field: key, width: 90, resizable: false } # never a handle, whatever the table says
 ```
 
+Two more view keys draw the **table header** (J3, 0.16.0), both optional and
+absent from a parsed view that does not set them; `resolveTableHeader(view)`
+fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:
+
+```yaml
+sort_indicator: always  # always | sorted (default): a sortable column's ↕ at rest, or on hover only
+column_dividers: true   # default false: a short line at the right edge of each header but the last
+```
+
+With `sort_indicator: always` the ↕ of every sortable column that is not sorted
+stays visible beside the label, dimmed; `sorted` shows it only on hover of the
+header (the sorted column always shows its ↑ / ↓). With `column_dividers: true`
+the header draws a 1 px × 16 px line between the columns; on a resizable column
+it is the resize handle's line at rest. They sit beside `column_resize`, not in
+a `table_options` block: the view has none, and the table's options stay in one
+place. Native tables ignore both. The sizes and colours of the header are CSS
+tokens of `@jsudc/react` ("Table tokens" in its README).
+
 A view's **default sort** (0.6.0) is the order its rows come in until the user
 picks one: `default_sort`, a list of sort keys (`dir` defaults to `asc`).
 `@jsudc/react` sends it as the list's `sort` while the URL state has none,

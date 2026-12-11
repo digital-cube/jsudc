@@ -10,6 +10,7 @@ import type { KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
+import type { SortIndicatorMode } from "../table/tableHeader.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
 import type { UdcCollectionResult } from "../udc/hooks.js";
 import type { PagingMode } from "../udc/keys.js";
@@ -147,6 +148,16 @@ export interface RendererProps extends RendererPropsBase {
    * host set it. The table lays it over the view's `column_resize`; other renderers ignore it.
    */
   columnResize?: ColumnResizeProp | undefined;
+  /**
+   * The table's sort icon at rest: `UdcDataView`'s `sortIndicator`, passed only when the host
+   * set it. The table lays it over the view's `sort_indicator`; other renderers ignore it.
+   */
+  sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * The table's column dividers: `UdcDataView`'s `columnDividers`, passed only when the host
+   * set it. The table lays it over the view's `column_dividers`; other renderers ignore it.
+   */
+  columnDividers?: boolean | undefined;
 }
 
 /**

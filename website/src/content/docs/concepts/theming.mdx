@@ -85,6 +85,32 @@ They are applied where the toolbar draws its controls, as `className` on the kit
 when its components forward `className`. The full table with every default is in the
 `@jsudc/react` README, "Toolbar tokens".
 
+### The table header
+
+The table's header and its cell padding read tokens the same way, unset by default:
+
+```css
+/* A 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells. */
+:root {
+  --udc-table-header-height: 2.5rem;           /* unset: 2.25rem */
+  --udc-table-header-weight: 600;              /* unset: 500 */
+  --udc-table-header-bg: oklch(0.976 0.0025 256); /* unset: var(--muted) */
+  --udc-table-header-color: var(--muted-foreground);
+  --udc-table-header-line: 0 none;             /* unset: 1px solid var(--border) */
+  --udc-table-header-shadow: inset 0 -1px 0 var(--border); /* unset: none */
+  --udc-table-cell-px: 1rem;                   /* header and body; unset: 0.75rem */
+  --udc-table-sort-color: var(--link);         /* the sorted arrow; unset: var(--primary) */
+  --udc-table-sort-rest-opacity: 0.4;          /* with sort_indicator: always */
+  --udc-table-divider-color: var(--input);     /* with column_dividers: true */
+}
+```
+
+The ground reaches every header cell, pinned columns, the checkbox and row-actions columns and
+the column menu included. The body's row height does not change, and column widths do not depend
+on the padding. The last two tokens paint the header options `sort_indicator` and
+`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers)).
+The full table is in the `@jsudc/react` README, "Table tokens".
+
 ## 2. The UI kit: your own components
 
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI

@@ -33,6 +33,12 @@ export interface ColumnResizeHandleProps {
   onCommit: (width: number) => void;
   /** Drop the manual width: the view lays the column out again. */
   onReset: () => void;
+  /**
+   * The table draws column dividers (J3): the handle's line shows at rest as the divider,
+   * 1 px × 16 px in `--udc-table-divider-color`, and turns into today's full-height
+   * `--primary` line on hover, focus and while dragging.
+   */
+  divider?: boolean | undefined;
 }
 
 interface Drag {
@@ -164,16 +170,46 @@ export function ColumnResizeHandle(props: ColumnResizeHandleProps) {
       tabIndex={0}
       data-testid={`col-resize-${props.field}`}
       data-dragging={dragging || undefined}
+      data-divider={props.divider || undefined}
       onPointerDown={onPointerDown}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       className={cn(
         "udc-col-resize udc:group/resize udc:absolute udc:inset-y-0 udc:right-0 udc:z-[2] udc:w-2 udc:cursor-col-resize udc:touch-none udc:select-none udc:outline-none",
-        // The line: on the column's right edge, shown on hover, focus and while dragging.
-        "udc:after:pointer-events-none udc:after:absolute udc:after:inset-y-1 udc:after:right-0 udc:after:w-0.5 udc:after:rounded-full udc:after:bg-primary udc:after:opacity-0 udc:after:transition-opacity",
-        "udc:hover:after:opacity-60 udc:focus-visible:after:opacity-100 udc:data-[dragging]:after:opacity-100 udc:data-[dragging]:after:inset-y-0",
-        "udc:focus-visible:after:inset-y-0",
+        props.divider
+          ? // The divider at rest (1 px × 16 px, centred); on hover, focus and while dragging
+            // the primary line, full height.
+            cn(
+              "udc:after:pointer-events-none udc:after:absolute udc:after:top-1/2 udc:after:right-0 udc:after:h-4 udc:after:w-px udc:after:-translate-y-1/2 udc:after:rounded-full udc:after:transition-[height,background-color,opacity]",
+              "udc:after:bg-[color:var(--udc-table-divider-color,var(--input))]",
+              "udc:hover:after:h-full udc:hover:after:w-0.5 udc:hover:after:bg-primary udc:hover:after:opacity-60",
+              "udc:focus-visible:after:h-full udc:focus-visible:after:w-0.5 udc:focus-visible:after:bg-primary udc:focus-visible:after:opacity-100",
+              "udc:data-[dragging]:after:h-full udc:data-[dragging]:after:w-0.5 udc:data-[dragging]:after:bg-primary udc:data-[dragging]:after:opacity-100",
+            )
+          : cn(
+              // The line: on the column's right edge, shown on hover, focus and while dragging.
+              "udc:after:pointer-events-none udc:after:absolute udc:after:inset-y-1 udc:after:right-0 udc:after:w-0.5 udc:after:rounded-full udc:after:bg-primary udc:after:opacity-0 udc:after:transition-opacity",
+              "udc:hover:after:opacity-60 udc:focus-visible:after:opacity-100 udc:data-[dragging]:after:opacity-100 udc:data-[dragging]:after:inset-y-0",
+              "udc:focus-visible:after:inset-y-0",
+            ),
+      )}
+    />
+  );
+}
+
+/**
+ * The divider of a column that has no resize handle (J3): the same resting line, 1 px × 16 px
+ * at the header cell's right edge, without the handle.
+ */
+export function ColumnDivider({ field }: { field: string }) {
+  return (
+    <span
+      aria-hidden
+      data-testid={`col-divider-${field}`}
+      className={cn(
+        "udc-col-divider udc:pointer-events-none udc:absolute udc:top-1/2 udc:right-0 udc:h-4 udc:w-px udc:-translate-y-1/2 udc:rounded-full",
+        "udc:bg-[color:var(--udc-table-divider-color,var(--input))]",
       )}
     />
   );

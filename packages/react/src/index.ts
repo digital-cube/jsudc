@@ -237,6 +237,13 @@ export {
   resolveTableResize,
 } from "./table/columnResize.js";
 export { EmptyState, ErrorState, NoRendererState } from "./table/states.js";
+// The table header's options (J3): `UdcDataView`'s `sortIndicator` / `columnDividers`.
+export {
+  DEFAULT_TABLE_HEADER,
+  resolveTableHeader,
+  type SortIndicatorMode,
+  type TableHeaderOptions,
+} from "./table/tableHeader.js";
 // Long lists (0.5.0): the table's row window, its options (also in `@jsudc/react/headless`).
 export {
   DEFAULT_VIRTUAL_OVERSCAN,

@@ -180,3 +180,6 @@ describe("the toolbar's density tokens (J2)", () => {
     });
   });
 });
+
+// A module of its own: its helpers do not clash with those of other spec files.
+export {};

@@ -254,6 +254,40 @@ still overrides. `resolveTableResize`, `columnResizeBounds`,
 `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle` in
 `@jsudc/react/table`.
 
+### Table header: the sort icon at rest, column dividers
+
+Two view keys (see `@jsudc/core`'s README) and two props laid over them, the
+host's word winning, as with `columnResize`:
+
+| View key         | Prop             | Values                                    | Unset                                       |
+| ---------------- | ---------------- | ----------------------------------------- | ------------------------------------------- |
+| `sort_indicator` | `sortIndicator`  | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
+| `column_dividers`| `columnDividers` | `boolean`                                 | `false`: no dividers                        |
+
+```tsx
+<UdcDataView collection="tickets" sortIndicator="always" columnDividers />
+```
+
+- **`sortIndicator="always"`**: every sortable column that is not sorted shows
+  its ↕ (14 px) beside the label at rest, at `--udc-table-sort-rest-opacity`
+  (0.4), 0.6 on hover. The icon is `aria-hidden`; the `<th>` keeps `aria-sort`
+  and the header button sorts by click, Enter and Space as before. The sorted
+  column's ↑ / ↓ is `--udc-table-sort-color` in either mode.
+- **`columnDividers`**: a 1 px × 16 px line, vertically centred, in
+  `--udc-table-divider-color`, at the right edge of every view column's header
+  but the last (`data-divider` on the `<th>`). On a resizable column it is the
+  resize handle's own line at rest: on hover, focus and while dragging it turns
+  into the full-height `--primary` line it always was. A column without a handle
+  (`resizable: false`, `column_resize: false`) gets the same resting line
+  (`.udc-col-divider`, `aria-hidden`) and nothing to drag. The checkbox, row
+  actions and add-column cells get none: they are the table's furniture, not
+  columns of the data, and a line beside a 40 px checkbox cell reads as noise.
+
+`resolveTableHeader(view, props)` and `DEFAULT_TABLE_HEADER` are exported from
+`@jsudc/react`, `@jsudc/react/headless` and `@jsudc/react/table`;
+`ColumnDivider` from `@jsudc/react/table`. `@jsudc/react-native`'s table
+ignores both options.
+
 ### The calendar's host: `beforeChange` and series
 
 `calendar_options` in `view.yaml` says everything declarative about a
@@ -2295,6 +2329,48 @@ forward `className` — and then the classes carry their fallbacks as well, so
 an unset token gives your search box, Filter button and toolbar toggle the
 default look's height, text, ground, line and corners. Set the tokens to your
 kit's values to keep your kit's look in the toolbar.
+
+### Table tokens
+
+The table's header and its cell padding are CSS variables as well, read with
+today's look as the fallback (none is set by the library). They reach every
+header cell — the view columns, pinned ones, the checkbox, row-actions,
+add-column and filler cells, so no `--muted` patch shows through anywhere — the
+column menu's fade, and the body and skeleton cells.
+
+| Variable                         | What it sizes or paints                                                                       | Unset                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------- |
+| `--udc-table-header-height`      | the header row's height                                                                       | `2.25rem`                 |
+| `--udc-table-header-weight`      | the header labels' weight (their size stays 12 px)                                            | `500`                     |
+| `--udc-table-header-bg`          | the ground of every header cell, pinned ones included, and the column menu's fade             | `var(--muted)`            |
+| `--udc-table-header-color`       | the header labels' colour (a sorted or hovered label is `--foreground`)                       | `var(--muted-foreground)` |
+| `--udc-table-header-line`        | the line under the header, a `border-bottom` value                                            | `1px solid var(--border)` |
+| `--udc-table-header-shadow`      | a `box-shadow` on every header cell, e.g. the line as an inset shadow                         | `none`                    |
+| `--udc-table-cell-px`            | the left / right padding of a header label and of a body cell                                 | `0.75rem`                 |
+| `--udc-table-sort-color`         | the sorted column's ↑ / ↓                                                                     | `var(--primary)`          |
+| `--udc-table-sort-rest-opacity`  | an unsorted column's ↕ at rest, with `sortIndicator="always"`                                 | `0.4`                     |
+| `--udc-table-divider-color`      | the column dividers at rest, with `columnDividers`                                            | `var(--input)`            |
+
+```css
+/* A 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells. */
+:root {
+  --udc-table-header-height: 2.5rem;
+  --udc-table-header-weight: 600;
+  --udc-table-header-bg: oklch(0.976 0.0025 256);
+  --udc-table-header-line: 0 none;
+  --udc-table-header-shadow: inset 0 -1px 0 var(--border);
+  --udc-table-cell-px: 1rem;
+  --udc-table-sort-color: var(--link);
+  --udc-table-divider-color: var(--input);
+}
+```
+
+The header tokens do not touch the body: a row is as high as before
+(`row_height`). Column widths do not depend on `--udc-table-cell-px` either:
+the table lays out with `table-layout: fixed`, the padding sits inside each
+column's width, and pinned columns are offset by the columns' widths. The
+example app's `/header/companies` and `/header/boards` set these tokens with
+`sortIndicator="always"` and `columnDividers`.
 
 ### Stable classes
 

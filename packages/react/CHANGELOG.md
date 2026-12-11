@@ -29,8 +29,29 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   input's box) instead of the input; the input carries `udc:shadow-none`. Same pixels; a test that
   reads the input's computed `box-shadow` sees the change.
 
+- **The table header's cells read CSS tokens** (J3, TCKUWD5Q3U), each with 0.15.0's value as the
+  fallback, so the pixels are the same. A test that reads class names sees the change: the header
+  cells no longer carry `udc:h-9`, `udc:bg-muted`, `udc:font-medium`, `udc:border-b`; the header
+  labels and body cells no longer `udc:px-3`. Every header cell now has an explicit
+  `box-shadow: var(--udc-table-header-shadow, none)`, which overrides a host rule that put a
+  box shadow on `.udc-table th` with lower specificity. The sort icon is `aria-hidden`.
+
 ### Added
 
+- Table tokens and header options (J3, TCKUWD5Q3U): `--udc-table-header-height`,
+  `--udc-table-header-weight`, `--udc-table-header-bg` (every header cell, pinned, checkbox,
+  row-actions, add-column and filler cells, the column menu's fade), `--udc-table-header-color`,
+  `--udc-table-header-line`, `--udc-table-header-shadow`, `--udc-table-cell-px` (header and body
+  alike), `--udc-table-sort-color`, `--udc-table-sort-rest-opacity`,
+  `--udc-table-divider-color`; README "Table tokens", `tokens.css`. The view's `sort_indicator`
+  and `column_dividers` with the props `sortIndicator` (`"always"` | `"sorted"`) and
+  `columnDividers` on `UdcDataView` / `TableRenderer` (and `RendererProps`), laid over them:
+  the ↕ of an unsorted sortable column at rest (14 px, 0.4), and a 1 px × 16 px divider at the
+  right edge of each header but the last — on a resizable column the resize handle's line at
+  rest, which turns into the full-height `--primary` line on hover, focus and drag; a
+  `ColumnDivider` without a handle elsewhere. `resolveTableHeader`, `DEFAULT_TABLE_HEADER`,
+  `SortIndicatorMode`, `TableHeaderOptions`. The example app has `/header/companies` and
+  `/header/boards`, linked from `/examples`.
 - Toolbar density tokens (J2, TCKFEJ7FN5): CSS variables for the data view's toolbar, read with
   today's values as fallbacks so nothing changes until a host sets one —
   `--udc-toolbar-control-height` (search box, Filter button, filter chips, the paging toggle in

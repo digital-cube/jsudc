@@ -331,6 +331,11 @@ sortable header cycles asc → desc → none (the arrow and, with several keys, 
 the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
+The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
+header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
+header keeps its own look, the ↕ of an unsorted sortable column dimmed at rest (a phone has no
+hover) and no dividers, in the theme's colours.
+
 A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows loaded),
 a `lookup_array` as chips toned by `lookup.color_field`; with `links` a value opens its target
 filtered by the key (see [Navigation](#navigation-and-expo-router)). A lookup `select` chip lists
