@@ -274,6 +274,23 @@ describe("KanbanRenderer: lanes", () => {
     expect(within(cell("b1", "medium")).getByTestId("kanban-add-bottom")).toBeInTheDocument();
   });
 
+  it("renderCardBody draws the lanes board's cards too, and a drop still moves them", async () => {
+    const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
+    const { mutations } = renderBoard({
+      lanes: { field: "priority" },
+      kanban: {
+        beforeMove,
+        renderCardBody: (r) => <span data-testid="mine">custom {r.__meta.id}</span>,
+      },
+    });
+    await screen.findByText("custom c1");
+    expect(screen.getAllByTestId("mine")).toHaveLength(3);
+    expect(screen.queryByTestId("kanban-card-title")).toBeNull();
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+  });
+
   it("a drop in another bucket and lane asks beforeMove once and sends one update", async () => {
     const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
     const { mutations } = renderBoard({ lanes: { field: "priority" }, kanban: { beforeMove } });

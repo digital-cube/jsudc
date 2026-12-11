@@ -12,9 +12,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { StyleSheet } from "react-native";
 import { AllRowsStatus, UdcDataView } from "../../src";
 import { cardsRenderer } from "../../src/cards";
+import { toneFill } from "../../src/cells/tone";
 import { EDGE_DWELL_MS, kanbanRenderer } from "../../src/kanban";
 import { createRendererRegistry } from "../../src/renderers/types";
 import { tableRenderer } from "../../src/table";
+import { lightTheme } from "../../src/theme/themes.generated";
 import { describeOf, fakeServer, type MutateHook, renderServer } from "./backend";
 
 const RENDERERS = createRendererRegistry(kanbanRenderer, tableRenderer, cardsRenderer);
@@ -105,6 +107,8 @@ function server(
     tickets?: Row[];
     onMutate?: MutateHook;
     mutate?: boolean;
+    /** The tickets view's columns (`describe.view.columns`). */
+    columns?: Record<string, unknown>[];
   } = {},
 ) {
   const tickets = opts.tickets ?? TICKETS();
@@ -130,7 +134,7 @@ function server(
           {
             available_renderers: ["kanban", "table", "cards"],
             default_renderer: "kanban",
-            columns: [{ field: "key" }, { field: "title" }, { field: "priority" }],
+            columns: opts.columns ?? [{ field: "key" }, { field: "title" }, { field: "priority" }],
             search: { fields: ["title", "body", "key"], case_insensitive: true },
             card_options: { title_field: "title", subtitle_field: "key" },
             kanban_options: { ...KANBAN, ...opts.kanban },
@@ -323,6 +327,54 @@ describe("the board", () => {
     expect(StyleSheet.flatten(t1.props.style).borderLeftWidth).toBe(3);
     const t2 = screen.getByTestId("kanban-card:t2");
     expect(within(t2).getByTestId("kanban-card-due-overdue")).toBeOnTheScreen();
+  });
+
+  it("a scalar tags_field is one tag; tags_color: field takes the badge's tone; body_icon before the body", async () => {
+    await open(
+      server({
+        kanban: {
+          card: {
+            ...KANBAN.card,
+            tags_field: "priority",
+            tags_color: "field",
+            body_icon: "building-2",
+          },
+        },
+        columns: [
+          { field: "title" },
+          { field: "priority", render: "badge", render_options: { map: { high: "danger" } } },
+        ],
+      }),
+    );
+    const t1 = screen.getByTestId("kanban-card:t1");
+    const high = within(t1).getByTestId("kanban-card-tag:high");
+    const fill = StyleSheet.flatten(high.props.style);
+    expect(fill.backgroundColor).toBe(toneFill(lightTheme, "danger").bg);
+    expect(fill.borderWidth).toBe(0);
+    // Hidden from a screen reader (the web's aria-hidden), so asked for with the hidden ones.
+    const hidden = { includeHiddenElements: true };
+    expect(within(t1).getByTestId("kanban-card-body-icon", hidden)).toBeTruthy();
+    expect(within(t1).queryByTestId("kanban-card-body-icon")).toBeNull();
+    // Not in the map: muted, the muted fill (as the native badge).
+    const normal = within(screen.getByTestId("kanban-card:t2")).getByTestId(
+      "kanban-card-tag:normal",
+    );
+    expect(StyleSheet.flatten(normal.props.style).backgroundColor).toBe(lightTheme.colors.muted);
+    // No body: no icon.
+    expect(
+      within(screen.getByTestId("kanban-card:t2")).queryByTestId("kanban-card-body-icon", hidden),
+    ).toBeNull();
+  });
+
+  it("without the new options: grey bordered tags, a text-only body", async () => {
+    await open(server());
+    const t1 = screen.getByTestId("kanban-card:t1");
+    const ux = StyleSheet.flatten(within(t1).getByTestId("kanban-card-tag:ux").props.style);
+    expect(ux.backgroundColor).toBe(lightTheme.colors.muted);
+    expect(ux.borderColor).toBe(lightTheme.colors.border);
+    expect(
+      within(t1).queryByTestId("kanban-card-body-icon", { includeHiddenElements: true }),
+    ).toBeNull();
   });
 
   it("density compact, no left border, body_lines 0", async () => {

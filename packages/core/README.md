@@ -565,6 +565,41 @@ kanban_options:
     fields: [priority, assignees] # no `field`: the board opens plain
 ```
 
+### Kanban card: `tags_field`, `tags_color` and `body_icon`
+
+What a card shows is `kanban_options.card`: field names, plus two switches
+for its look (J4):
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `card.tags_field` | field | absent | The card's tags: an array field (`string_array`, `lookup_array`) is one tag per value, a scalar one (a string, an `enum`, a `lookup` key) is one tag. A lookup's tags read as their labels. `cards.tags_max_visible` caps them, then "+N". |
+| `card.tags_color` | `"none"` \| `"field"` | `"none"` | `none`: every tag grey, as always. `field`: a tag takes the colour its value has elsewhere — (1) a `lookup` / `lookup_array` field's `color_field`, drawn as its chip; (2) else the view's column for the field with `render_options.map`, drawn as that badge (the column may be `hidden: true`); (3) else grey. |
+| `card.body_icon` | icon name | absent | An icon before the body's first line: a bundled lucide name (`building-2`, `lucide:building-2`) or one the host registered. Not drawn when the body is empty; an unknown name draws nothing. |
+
+**Which colours.** A badge's `render_options.map` names one of the seven
+tones (`default`, `accent`, `success`, `warning`, `danger`, `info`,
+`muted`). A design with more hues (Vivex's chip has 13) takes them from a
+lookup instead: its `color_field` holds any name (`teal`, `violet`, …),
+which the host maps to a colour pair (`@jsudc/react`'s README, "Lookups").
+
+```yaml
+# collections/tickets/view.yaml
+kanban_options:
+  card:
+    title_field: title
+    tags_field: type # an enum: one tag
+    tags_color: field # the tone of `type`'s badge below
+    body_field: client_short
+    body_icon: building-2
+columns:
+  - field: type
+    hidden: true # only here for the card's colours
+    render: badge
+    render_options: { map: { fault: danger, request: info, question: muted } }
+```
+
+React Native reads the same three keys.
+
 ## Lookups and drill-down
 
 A field of type `lookup` stores the **key** of a row of another collection,

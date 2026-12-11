@@ -426,7 +426,16 @@ The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/h
 `false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
 dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
 and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
-replaces the read-only detail on a tap and on "Details".
+replaces the read-only detail on a tap and on "Details". `renderCardBody` is web only: the native
+card always draws its own body.
+
+The card reads the web's look options (J4): a scalar `card.tags_field` (a string, an enum, a lookup
+key) is one tag, a lookup's tags read as their labels; `card.tags_color: field` fills a tag as the
+native badge of the view column's `render_options.map` draws it, or as the lookup chip of its
+`color_field` (a tone, else `theme.chips[name]`, else the default chip), without the grey tag's
+border; `card.body_icon` draws a 14 px icon in `mutedForeground` left of the body's first line,
+hidden from a screen reader, and nothing for an empty body or an unknown name (`UdcProvider icons`
+names count). Tags are `kanban-card-tag:<value>`, the icon `kanban-card-body-icon`.
 
 Lanes (`kanban_options.lanes`, the data view's `kanbanLanes`) are web only: React Native ignores
 them and draws the plain board. A view with `lanes` parses and opens as it did before, with no
@@ -861,7 +870,9 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: `permissions.read_only` (and a source without `mutate`) | done (no add, no column menu, no drag, no "Move to…"; the card menu keeps "Details") |
 | Renderers | Kanban: `card.title_field`, `card.body_field`, `cards.title_lines`, `cards.body_lines` | done (`numberOfLines`) |
 | Renderers | Kanban: `card.priority_field`, `cards.show_priority_left_border` | differs: the tone is the left border and a pill with the value (the web draws a dot before the title) |
-| Renderers | Kanban: `card.tags_field`, `cards.tags_max_visible` | done (then "+N") |
+| Renderers | Kanban: `card.tags_field`, `cards.tags_max_visible` | done (then "+N"; a scalar field is one tag) |
+| Renderers | Kanban: `card.tags_color`, `card.body_icon` | done (the badge's / lookup chip's fill; `theme.chips` for a lookup's other colours) |
+| Renderers | Kanban: `UdcDataView kanban` `renderCardBody` | not done (web only): the native card draws its own body |
 | Renderers | Kanban: `card.due_field` and overdue | differs: overdue is the danger tone and part of the accessibility label (no tooltip) |
 | Renderers | Kanban: `card.assignees_field` | differs: up to three initials then "+N"; the names are the accessibility label (no tooltip) |
 | Renderers | Kanban: `card.footer_fields`, `cards.density` | done |

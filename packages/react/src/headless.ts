@@ -26,6 +26,9 @@ export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
 export * from "./data-view/urlState.js";
 export * from "./data-view/useDataViewState.js";
+// A card's tags (scalar or array, coloured by `tags_color: field`) and its body icon's warning.
+export * from "./kanban/cardIcon.js";
+export * from "./kanban/cardTags.js";
 // The kanban's host channel: `KanbanHostOptions` (the data view's `kanban` prop), `beforeMove`.
 export * from "./kanban/host.js";
 // The lanes board's model (lanes, cells, the drop in a cell, the multi-value rule).

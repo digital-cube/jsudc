@@ -415,6 +415,9 @@ same prop on React Native's `UdcDataView`):
   `kanban-column`. The card's own column always takes it back (a reorder).
 - `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
   own read-only card dialog does not open.
+- `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
+  card, in place of the kanban's own body — see
+  [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
 - The prop is read anew on each call, so an inline object needs no
   `useMemo`. Without it the board behaves, draws and writes as before.
 
@@ -429,6 +432,80 @@ kanban_options:
   board:
     buckets_editable: false # the pipeline's stages are the host's
 ```
+
+### Kanban card look: coloured tags, a body icon, `renderCardBody`
+
+A card draws `kanban_options.card`'s fields: the title, the body line, the
+tags, the due date, the assignees' avatars, the footer. Three things change
+its look (J4); without them every card is drawn as on 0.15.0.
+
+```yaml
+kanban_options:
+  card:
+    tags_field: type # a scalar (string, enum, lookup key) is one tag; an array one per value
+    tags_color: field # none (default: grey) | field
+    body_field: client_short
+    body_icon: building-2 # drawn before the body's first line
+```
+
+- **`tags_color: field`.** A tag takes the colour its value has elsewhere in
+  jsudc, in this order: (1) the field is a `lookup` / `lookup_array` whose
+  `lookup.color_field` has a value for the target row — the tag is drawn as
+  that lookup chip (a tone as its badge, any other name with `data-color` and
+  the class `udc-lookup-chip`, so the host's `--udc-chip-bg` / `--udc-chip-fg`
+  rule of [Lookups](#lookups-and-drill-down) colours it, light and dark) and
+  reads the target's label, not its key; (2) the view has a column for the
+  field with `render_options.map` — the tag has that badge's tone and classes
+  (`BADGE_TONE`); a value the map does not name is `render_options.default`,
+  else muted, as in the table; (3) otherwise today's grey tag. A coloured tag
+  has no border and round ends.
+- **Seven tones, or any colour.** `render_options.map` names one of the seven
+  palette tones (`default`, `accent`, `success`, `warning`, `danger`, `info`,
+  `muted`): `badgeTone` has no more, and that is not changing here. A design
+  with more hues (Vivex's chip: 13, a tint ground with dark text of the same
+  hue) takes them from a **lookup**: point `tags_field` at a lookup whose
+  target rows carry a colour name and map each name once in CSS.
+- **No column for the field?** Add a hidden one; it carries the map without
+  showing in the table: `{field: type, hidden: true, render: badge,
+  render_options: {map: {fault: danger}}}`. There is no separate map on the
+  card.
+- **Size.** Tags are `--udc-chip-height` high (default `1.25rem`) at
+  `--udc-chip-font-size` (default `11px`), a coloured one at
+  `--udc-chip-font-weight` (default `500`). Vivex's 22 px / 12 px chip:
+
+  ```css
+  .udc-kanban { --udc-chip-height: 22px; --udc-chip-font-size: 12px; }
+  ```
+- **`body_icon`.** An icon name: a bundled lucide name (`building-2`, also
+  as `lucide:building-2`) or one registered with `UdcProvider icons`. It is
+  drawn 14 px in `--muted-foreground` before the body text, on its first
+  line, `aria-hidden`. A card whose body is empty has neither; an unknown
+  name draws no icon and warns once per name in development.
+- **Test handles.** `kanban-card-tag` (with `data-tag`, and `data-tone` or
+  `data-color` when coloured), `kanban-card-tags-more`,
+  `kanban-card-body-icon`.
+
+**`renderCardBody`** (the `kanban` prop, web only) replaces what is drawn
+**inside** a card — the title, body, tags, due date, avatars and footer —
+with the host's own content. The card around it stays the kanban's: its frame
+and priority border, the drag (pointer and keyboard), "Move to…", the focus
+ring, and a click or Enter opening it (`onCardOpen` or the kanban's dialog).
+It draws the card in its column, the copy under the pointer while it is
+dragged, and the cards of the lanes board.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanban={{
+    renderCardBody: (row, { opts }) =>
+      row.type === "fault" ? <FaultCard row={row} /> : undefined, // undefined: the kanban's own
+  }}
+/>
+```
+
+It is a render function, called as the card draws: a host that needs hooks
+returns a component of its own, as above. A control inside it that must not
+open the card stops the click's propagation. `null` draws an empty card.
 
 ### Kanban lanes (swimlanes)
 
@@ -995,7 +1072,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
-| `kanban`                     | `{ beforeMove, canDrop, onCardOpen }`: asked before a card move is written, which columns a dragged card may land in, and the host's own card screen; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanban`                     | `{ beforeMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, which columns a dragged card may land in, the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 | `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
@@ -2574,9 +2651,10 @@ only stores and filters keys.
 - **Chip size.** A long chip ends in "…" inside its rounded box. The chip is
   at most `--udc-chip-max-width` wide (default `12em`); when the chips do not
   fit in the cell, the first keep their width and the last visible one
-  shrinks, down to `--udc-chip-min-width` (default `2.5rem`). The text is
+  shrinks, down to `--udc-chip-min-width` (default `2.5rem`). The chip is
+  `--udc-chip-height` high (default `1.25rem`); its text is
   `--udc-chip-font-weight` (default `500`) at `--udc-chip-font-size` (default
-  `11px`):
+  `11px`). A kanban card's tags read the same height and size:
 
   ```css
   .udc-lookup-chip { --udc-chip-max-width: 10em; --udc-chip-font-weight: 600; --udc-chip-font-size: 11.5px; }

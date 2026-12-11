@@ -9,6 +9,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Read first: what a host gains, and what stays
 
+- **A kanban card whose `tags_field` is a scalar now draws it as one tag** (J4, TCKUMW3YPU). A
+  string, an enum or a lookup key drew nothing before (only an array of strings did); a board that
+  pointed `tags_field` at one now shows that tag, in today's grey. A board whose `tags_field` is an
+  array of strings looks exactly as on 0.15.0.
+- **A lookup's tags read as their labels** (J4): a `lookup` / `lookup_array` `tags_field` drew
+  the raw keys (ids) before; it now draws the target's `label_field`, the key until it arrives.
+- Without `card.tags_color` / `card.body_icon` / `renderCardBody` every card renders as on 0.15.0:
+  grey tags, a text-only body. Each tag is now a `data-testid="kanban-card-tag"` element with
+  `data-tag` (and `data-tone` / `data-color` when coloured), its text in an inner span that
+  truncates; the "+N" is `kanban-card-tags-more`.
+
 - **Every table column gets a resize handle with no option set** (TCK6Y3UJTW): an 8 px area on
   the right edge of each view column's header (`data-testid="col-resize-<field>"`,
   `role="separator"`), invisible until hovered or focused. The widths the view gives are
@@ -37,6 +48,27 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   box shadow on `.udc-table th` with lower specificity. The sort icon is `aria-hidden`.
 
 ### Added
+
+- `kanban_options.card.tags_color: field` (J4, TCKUMW3YPU): a kanban tag takes the colour its
+  value has elsewhere in jsudc — a `lookup` / `lookup_array` field's `color_field` (drawn as the
+  lookup chip: a tone as its badge, another name with `data-color` and the host's `--udc-chip-bg` /
+  `--udc-chip-fg`, class `udc-lookup-chip`), else the `render_options.map` of the view's column
+  for the field (the badge's `BADGE_TONE`; a hidden column works too), else today's grey. A
+  coloured tag has no border.
+- `kanban_options.card.body_icon` (J4): an icon name (a bundled lucide name such as `building-2`,
+  with or without `lucide:`, or a name registered with `UdcProvider icons`) drawn before the
+  body's first line, 14 px, `--muted-foreground`, `aria-hidden` (`kanban-card-body-icon`). Not
+  drawn when the body is empty; an unknown name draws nothing and warns once per name in
+  development.
+- `KanbanHostOptions.renderCardBody(row, { opts, schema })` (J4, web only): the host's content
+  inside the card, in its column, in the drag overlay and on the lanes board; the frame, drag, the
+  keyboard move, the focus ring and open stay the kanban's. `undefined` draws the kanban's own
+  body for that card. `KanbanCardBodyContext`.
+- `--udc-chip-height` (J4, default `1.25rem`): the height of a kanban tag, of its "+N" and of a
+  lookup chip. With `--udc-chip-font-size` (now also read by the tags, default `11px`) a host
+  reaches `22px` / `12px` without touching markup.
+- Headless (J4): `useCardTags`, `cardTagValues`, `tagColumnOptions`, `CardTag`,
+  `warnUnknownCardIcon`; web: `cardBodyIcon`, `KanbanCardLookProvider`.
 
 - Table tokens and header options (J3, TCKUWD5Q3U): `--udc-table-header-height`,
   `--udc-table-header-weight`, `--udc-table-header-bg` (every header cell, pinned, checkbox,

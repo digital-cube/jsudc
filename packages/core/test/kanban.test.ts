@@ -24,6 +24,7 @@ describe("KanbanOptions", () => {
   it("fills every default from a minimal block", () => {
     expect(KanbanOptionsSchema.parse(minimal)).toEqual({
       ...minimal,
+      card: { title_field: "title", tags_color: "none" },
       bucket_order_field: "order",
       bucket_label_field: "name",
       ticket_order_field: "order",
@@ -125,6 +126,36 @@ describe("KanbanOptions", () => {
     expect(laneFieldType(def({ type: "integer" }))).toBeNull();
     expect(laneFieldType(def({ type: "enum", values: ["a"], deleted: true }))).toBeNull();
     expect(laneFieldType(undefined)).toBeNull();
+  });
+
+  it("reads the card's tag colour and body icon", () => {
+    const opts = KanbanOptionsSchema.parse({
+      ...minimal,
+      card: {
+        title_field: "title",
+        tags_field: "type",
+        tags_color: "field",
+        body_icon: "building-2",
+      },
+    });
+    expect(opts.card).toMatchObject({
+      tags_field: "type",
+      tags_color: "field",
+      body_icon: "building-2",
+    });
+    expect(KanbanOptionsSchema.parse(minimal).card.body_icon).toBeUndefined();
+  });
+
+  it.each([
+    [{ tags_color: "rainbow" }],
+    [{ tags_color: true }],
+    [{ body_icon: "" }],
+    [{ body_icon: 3 }],
+  ])("rejects a bad card option %j", (extra) => {
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, card: { title_field: "title", ...extra } })
+        .success,
+    ).toBe(false);
   });
 
   it("rejects a bad density", () => {

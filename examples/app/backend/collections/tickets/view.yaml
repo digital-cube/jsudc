@@ -20,8 +20,15 @@ kanban_options:
   card:
     title_field: title
     body_field: body
+    # An icon before the body's first line: a bundled lucide name or one
+    # the host registered; drawn only when the body has text.
+    body_icon: file-text
     priority_field: priority
     tags_field: tags
+    # A tag takes the tone its value's badge has in the table: the `tags`
+    # column's render_options.map below (a lookup field would take its
+    # color_field). `none`, the default, is the grey tag.
+    tags_color: field
     due_field: due
     assignees_field: assignees
     footer_fields: [key]
@@ -52,7 +59,26 @@ columns:
   - {field: key, pin: left, width: 100}
   - {field: title, pin: left, editable: true, width: 300}
   - {field: priority, width: 100}
-  - {field: tags, width: 200}
+  # A badge per tag, toned by the map; the board's tags take the same tones
+  # (`tags_color: field`). A tag not in the map is muted.
+  - field: tags
+    width: 200
+    render: badge
+    render_options:
+      map:
+        bug: danger
+        security: danger
+        urgent-customer: danger
+        performance: warning
+        billing: warning
+        ux: accent
+        a11y: accent
+        api: info
+        data: info
+        infra: info
+        mobile: info
+        release: success
+        qa: success
   - {field: assignees, editable: true, width: 260}
   - {field: due, width: 120}
   - {field: body, width: 320}

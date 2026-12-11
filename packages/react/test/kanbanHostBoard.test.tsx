@@ -380,3 +380,52 @@ describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
     expect(await screen.findByTestId("kanban-rename-input")).toBeInTheDocument();
   });
 });
+
+describe("KanbanRenderer: renderCardBody", () => {
+  const mine = (r: Row) => <span data-testid="mine">custom {r.__meta.id}</span>;
+
+  it("draws the host's content in the card; click, Enter and a drop still work", async () => {
+    const onCardOpen = vi.fn();
+    const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
+    const { mutations } = renderBoard({ renderCardBody: mine, onCardOpen, beforeMove });
+    const c1 = (await screen.findByText("custom c1")).closest(
+      "[data-testid=kanban-card]",
+    ) as HTMLElement;
+    expect(screen.getAllByTestId("mine")).toHaveLength(2);
+    expect(screen.queryByTestId("kanban-card-title")).toBeNull();
+    // The card around it is still the kanban's: focusable, a button, sortable.
+    expect(c1).toHaveAttribute("tabindex", "0");
+    expect(c1).toHaveAttribute("role", "button");
+    expect(c1).toHaveAttribute("aria-roledescription", "sortable");
+    fireEvent.click(c1);
+    fireEvent.keyDown(c1, { key: "Enter" });
+    expect(onCardOpen).toHaveBeenCalledTimes(2);
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    expect(mutations()[0]?.body).toMatchObject({
+      op: "update",
+      id: "c1",
+      row: { bucket_id: "b2" },
+    });
+  });
+
+  it("the dragged card under the pointer is the host's content too", async () => {
+    renderBoard({ renderCardBody: mine });
+    const c1 = (await screen.findByText("custom c1")).closest(
+      "[data-testid=kanban-card]",
+    ) as HTMLElement;
+    // A keyboard drag: dnd-kit's own, so its overlay draws.
+    c1.focus();
+    fireEvent.keyDown(c1, { key: " ", code: "Space" });
+    // The card in its column and its copy in the overlay.
+    await waitFor(() => expect(screen.getAllByText("custom c1")).toHaveLength(2));
+    fireEvent.keyDown(c1, { key: "Escape", code: "Escape" });
+  });
+
+  it("undefined for a row draws the kanban's own body for that card", async () => {
+    renderBoard({ renderCardBody: (r) => (r.__meta.id === "c1" ? mine(r) : undefined) });
+    await screen.findByText("custom c1");
+    expect(screen.getAllByTestId("kanban-card-title").map((t) => t.textContent)).toEqual(["c2"]);
+  });
+});

@@ -18,8 +18,14 @@ is [docs/demo.md](../../../docs/demo.md#the-kanban-tickets).
   columns are kept per board in local storage. The seed has, on *Product
   roadmap*, tickets in every priority, tickets with two and three assignees
   and tickets with none, so every kind of lane has cards.
+- **The card's look.** `card.tags_color: field` gives each tag the tone its
+  value's badge has in the table (the `tags` column's `render_options.map`;
+  a tag the map does not name is muted), and `card.body_icon: file-text`
+  draws an icon before the body's first line.
 - **The host channel.** `frontend/src/ticketsKanban.tsx` hands the board a
   `beforeMove` that asks for a confirmation before a ticket enters the last
   column of its board (*Done*) and lets every other move through.
-- **Tests.** `frontend/cypress/e2e/kanban.cy.ts` (the plain board) and
-  `kanban-lanes.cy.ts` (lanes, the confirmation, folding, "Move to…", 360px).
+- **Tests.** `frontend/cypress/e2e/kanban.cy.ts` (the plain board),
+  `kanban-lanes.cy.ts` (lanes, the confirmation, folding, "Move to…", 360px)
+  and `kanban-card-look.cy.ts` (coloured tags against the table's badges and
+  the body icon, light and dark).

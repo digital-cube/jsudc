@@ -16,8 +16,18 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 - **`view.sort_indicator`** and **`view.column_dividers`** (J3, TCKUWD5Q3U) draw the table's
   header. Both optional and absent from a parsed view that does not set them, which keeps
   0.15.0's header. Nothing to migrate.
+- **`kanban_options.card.tags_color`** and **`card.body_icon`** (J4, TCKUMW3YPU) colour a kanban
+  card's tags and put an icon before its body. `tags_color` defaults to `"none"`, so a parsed
+  `card` block now always carries `tags_color: "none"` (a test that `toEqual`s a parsed
+  `kanban_options` sees the key); `body_icon` stays absent unless set. The look of a board that
+  sets neither is 0.15.0's. Nothing to migrate.
 
 ### Added
+
+- `kanban_options.card.tags_color` (`"none"` | `"field"`, default `"none"`) and
+  `card.body_icon` (an icon name) (J4, TCKUMW3YPU); `KanbanTagsColor`. `card.tags_field` is
+  documented to take a scalar field (a string, an enum, a lookup key) as one tag as well as an
+  array.
 
 - `view.sort_indicator` (`"always"` | `"sorted"`) and `view.column_dividers` (boolean) (J3,
   TCKUWD5Q3U): the ↕ of a sortable column visible at rest, and a short line between the header

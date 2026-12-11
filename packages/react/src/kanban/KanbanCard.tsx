@@ -2,20 +2,34 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   type ColumnColor,
+  type ColumnConfig,
   type KanbanOptions,
   lookupOf,
   type Row,
   type SchemaDoc,
 } from "@jsudc/core";
-import { CalendarDays } from "lucide-react";
-import type { CSSProperties, KeyboardEvent } from "react";
+import { CalendarDays, type LucideIcon } from "lucide-react";
+import {
+  type CSSProperties,
+  createContext,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useMemo,
+} from "react";
 import { avatarTone, initials } from "../cards/cardModel.js";
 import { useI18n } from "../i18n/i18n.js";
+import { LUCIDE_ICONS } from "../icons/lucide.generated.js";
+import { bareIconName, LEGACY_ICON_NAMES } from "../icons/names.js";
+import { type IconRegistry, registeredIcon, useIconRegistry } from "../icons/registry.js";
 import { cn } from "../lib/utils.js";
 import { useLookupLabels } from "../lookup/LookupValue.js";
-import { formatDate } from "../table/format.js";
+import { BADGE_TONE, formatDate } from "../table/format.js";
 import { useUdcClock } from "../time/clock.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { warnUnknownCardIcon } from "./cardIcon.js";
+import { type CardTag, useCardTags } from "./cardTags.js";
+import type { KanbanHostOptions } from "./host.js";
 import { isOverdue, priorityTone } from "./model.js";
 
 /** Literal classes, so Tailwind sees them. */
@@ -61,6 +75,82 @@ const clamp = (lines: number): CSSProperties => ({
   overflow: "hidden",
 });
 
+/**
+ * What every card of a board reads besides its row: the view's columns (a tag's
+ * `render_options.map`) and the host's `renderCardBody`. The renderer provides it once, so the
+ * column, the drag overlay and the lanes board draw the same card.
+ */
+export interface KanbanCardLook {
+  columns?: readonly ColumnConfig[] | undefined;
+  renderCardBody?: KanbanHostOptions["renderCardBody"];
+}
+
+const CardLookContext = createContext<KanbanCardLook>({});
+
+export function KanbanCardLookProvider({
+  columns,
+  renderCardBody,
+  children,
+}: KanbanCardLook & { children: ReactNode }) {
+  const value = useMemo(() => ({ columns, renderCardBody }), [columns, renderCardBody]);
+  return <CardLookContext.Provider value={value}>{children}</CardLookContext.Provider>;
+}
+
+/**
+ * The component `card.body_icon` names: the host's registered icon, else the bundled lucide icon
+ * of that name (`building-2` and `lucide:building-2` alike; a legacy bare name as its lucide
+ * one), else `null` — an unknown name draws nothing, not the fallback circle.
+ */
+export function cardBodyIcon(name: string, icons: IconRegistry | undefined): LucideIcon | null {
+  const own = registeredIcon(icons, name);
+  if (own) return own;
+  const bare = bareIconName(name);
+  const lucide = Object.hasOwn(LUCIDE_ICONS, bare) ? LUCIDE_ICONS[bare] : undefined;
+  if (lucide) return lucide;
+  const legacy = Object.hasOwn(LEGACY_ICON_NAMES, bare) ? LEGACY_ICON_NAMES[bare] : undefined;
+  return (legacy && LUCIDE_ICONS[legacy]) || null;
+}
+
+/**
+ * A tag's box. Grey (`tags_color: none`, or a value with no colour) is the tag as it always was;
+ * a coloured one is the badge (or the lookup chip) of its value: no border, its tone's ground
+ * and text. Height and type follow `--udc-chip-height` / `--udc-chip-font-size` /
+ * `--udc-chip-font-weight`, the lookup chip's variables, each with the old value as fallback.
+ */
+const TAG_BOX =
+  "udc:inline-flex udc:max-w-full udc:h-[var(--udc-chip-height,1.25rem)] udc:items-center udc:rounded-full udc:px-2 udc:text-[length:var(--udc-chip-font-size,11px)]";
+
+/** A lookup colour that is no tone: the host's `--udc-chip-bg` / `--udc-chip-fg`, as the chip. */
+const NAMED_TAG: CSSProperties = {
+  backgroundColor: "var(--udc-chip-bg, var(--muted))",
+  color: "var(--udc-chip-fg, var(--foreground))",
+};
+
+function Tag({ tag }: { tag: CardTag }) {
+  const colored = tag.tone !== null || tag.color !== undefined;
+  return (
+    <span
+      data-testid="kanban-card-tag"
+      data-tag={tag.key}
+      data-tone={tag.tone ?? undefined}
+      data-color={tag.color}
+      title={tag.label}
+      style={tag.color !== undefined ? NAMED_TAG : undefined}
+      className={cn(
+        TAG_BOX,
+        colored
+          ? "udc:font-[number:var(--udc-chip-font-weight,500)]"
+          : "udc:border udc:border-border udc:bg-muted/60 udc:text-muted-foreground",
+        tag.tone && BADGE_TONE[tag.tone],
+        // The lookup chip's class, so a host's `.udc-lookup-chip[data-color=…]` rule colours it.
+        tag.color !== undefined && "udc-lookup-chip",
+      )}
+    >
+      <span className="udc:truncate">{tag.label}</span>
+    </span>
+  );
+}
+
 export interface KanbanCardBodyProps {
   row: Row;
   opts: KanbanOptions;
@@ -69,9 +159,21 @@ export interface KanbanCardBodyProps {
   hidePriority?: boolean | undefined;
 }
 
-/** What a card shows; the sortable wrapper and the drag overlay both draw it. */
-export function KanbanCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProps) {
+/**
+ * What a card shows; the sortable wrapper, the drag overlay and the lanes board all draw it: the
+ * host's `renderCardBody` when it gives something for the row, else the kanban's own.
+ */
+export function KanbanCardBody(props: KanbanCardBodyProps) {
+  const { renderCardBody } = useContext(CardLookContext);
+  const own = renderCardBody?.(props.row, { opts: props.opts, schema: props.schema });
+  if (own !== undefined) return <>{own}</>;
+  return <BuiltInCardBody {...props} />;
+}
+
+function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProps) {
   const { t, intlLocale } = useI18n();
+  const { columns } = useContext(CardLookContext);
+  const icons = useIconRegistry();
   const { card, cards } = opts;
   const title = String(row[card.title_field] ?? "");
   const body = card.body_field ? row[card.body_field] : null;
@@ -80,7 +182,14 @@ export function KanbanCardBody({ row, opts, schema, hidePriority }: KanbanCardBo
     card.priority_field && !hidePriority
       ? priorityTone(priority, schema.fields[card.priority_field])
       : null;
-  const tags = card.tags_field ? strings(row[card.tags_field]) : [];
+  const tags = useCardTags(
+    card.tags_field ? row[card.tags_field] : undefined,
+    opts,
+    schema,
+    columns,
+  );
+  const BodyIcon = card.body_icon ? cardBodyIcon(card.body_icon, icons) : null;
+  if (card.body_icon && !BodyIcon) warnUnknownCardIcon(card.body_icon);
   const shownTags = tags.slice(0, cards.tags_max_visible);
   const due = card.due_field ? row[card.due_field] : null;
   // Against the host's clock (`UdcClockProvider`), read as the card draws.
@@ -133,21 +242,26 @@ export function KanbanCardBody({ row, opts, schema, hidePriority }: KanbanCardBo
           className="udc:text-xs udc:leading-[1.35rem] udc:text-muted-foreground"
           style={clamp(cards.body_lines)}
         >
+          {BodyIcon ? (
+            <BodyIcon
+              aria-hidden
+              data-testid="kanban-card-body-icon"
+              className="udc:relative udc:-top-px udc:mr-1 udc:inline-block udc:size-3.5 udc:align-middle udc:text-muted-foreground"
+            />
+          ) : null}
           {body}
         </p>
       ) : null}
       {shownTags.length ? (
         <div className="udc:flex udc:flex-wrap udc:gap-1" data-testid="kanban-card-tags">
           {shownTags.map((tag) => (
-            <span
-              key={tag}
-              className="udc:inline-flex udc:h-5 udc:items-center udc:rounded-full udc:border udc:border-border udc:bg-muted/60 udc:px-2 udc:text-[11px] udc:text-muted-foreground"
-            >
-              {tag}
-            </span>
+            <Tag key={tag.key} tag={tag} />
           ))}
           {tags.length > shownTags.length ? (
-            <span className="udc:inline-flex udc:h-5 udc:items-center udc:px-1 udc:text-[11px] udc:text-muted-foreground">
+            <span
+              data-testid="kanban-card-tags-more"
+              className="udc:inline-flex udc:h-[var(--udc-chip-height,1.25rem)] udc:items-center udc:px-1 udc:text-[length:var(--udc-chip-font-size,11px)] udc:text-muted-foreground"
+            >
               +{tags.length - shownTags.length}
             </span>
           ) : null}

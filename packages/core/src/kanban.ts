@@ -11,7 +11,22 @@ export const KanbanCardFieldsSchema = z.looseObject({
   title_field: Field,
   body_field: Field.optional(),
   priority_field: Field.optional(),
+  /**
+   * The card's tags: a `string_array` / `lookup_array` (one tag per value), or a scalar — a
+   * string, an enum, a lookup key — as one tag. A lookup's tags read as their labels.
+   */
   tags_field: Field.optional(),
+  /**
+   * How a tag is coloured. `none` (default): grey, as tags always were. `field`: the colour its
+   * value has elsewhere — a lookup's `color_field` (as its chip), else the `render_options.map`
+   * of the view's column for `tags_field` (as its badge), else grey.
+   */
+  tags_color: z.enum(["none", "field"]).default("none"),
+  /**
+   * An icon name (`building-2`, `lucide:building-2`, or a name the host registered) drawn before
+   * the body's first line; nothing when the body is empty or the name is unknown.
+   */
+  body_icon: Field.optional(),
   due_field: Field.optional(),
   /** A `string_array` of names, or a `lookup_array` (the labels are shown); the card shows their initials. */
   assignees_field: Field.optional(),
@@ -132,3 +147,4 @@ export const KanbanOptionsSchema = z.looseObject({
 export type KanbanOptionsInput = z.input<typeof KanbanOptionsSchema>;
 export type KanbanOptions = z.output<typeof KanbanOptionsSchema>;
 export type KanbanLanesOptions = z.output<typeof KanbanLanesSchema>;
+export type KanbanTagsColor = KanbanOptions["card"]["tags_color"];

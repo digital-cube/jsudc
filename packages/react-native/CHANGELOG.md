@@ -7,6 +7,16 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- The kanban card reads J4's options as the web does (TCKUMW3YPU): a scalar `card.tags_field`
+  is one tag (it drew nothing before; a lookup's tags read as their labels), `card.tags_color:
+  field` fills a tag as the native badge (the view column's `render_options.map`) or the lookup
+  chip (`color_field`: a tone, else `theme.chips[name]`) draws it, and `card.body_icon` draws a
+  14 px muted icon before the body (hidden from a screen reader; none for an empty body or an
+  unknown name, which warns once in development). Tags are `kanban-card-tag:<value>`. Without the
+  options every card looks as on 0.15.0. The web's `renderCardBody` has no native counterpart.
+
 ### Changed
 
 - Nothing in the code: the view's `sort_indicator` and `column_dividers` (J3, TCKUWD5Q3U, the web
