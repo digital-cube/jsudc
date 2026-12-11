@@ -274,6 +274,14 @@ export function useI18n(): I18n {
   return ctx;
 }
 
+/**
+ * The provider's strings and `Intl` tag, or `null` without a provider: for a kit primitive (the
+ * date picker) a host may mount on a page of its own.
+ */
+export function useI18nOptional(): I18n | null {
+  return useContext(I18nContext);
+}
+
 /** The translation section of a collection's own strings: `companies` → `TBL_COMPANIES`. */
 export function tableSection(collection: string): string {
   return `TBL_${collection.toUpperCase()}`;

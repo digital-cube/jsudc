@@ -96,6 +96,7 @@ import {
   type SortIndicatorMode,
   sortRestClass,
 } from "./tableHeader.js";
+import { datePatternOf } from "./transforms.js";
 import { useInfiniteSentinel } from "./useInfiniteSentinel.js";
 import {
   bodySlices,
@@ -890,6 +891,7 @@ export function TableRenderer(props: TableRendererProps) {
               errorSeq={editError?.seq ?? 0}
               align={config.align}
               timeZone={timeZone}
+              dateFormat={datePatternOf(config.transform)}
               onCommit={(raw, reason) => void commit(row, c, raw, reason)}
               onCancel={() => {
                 setEdit(null);

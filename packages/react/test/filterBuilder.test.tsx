@@ -20,6 +20,7 @@ import {
 } from "../src/data-view/FilterBuilder";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import { UdcUiProvider } from "../src/ui-kit/context";
+import { pickDate } from "./datePick";
 import { stubKit } from "./stubKit";
 
 const field = (name: string, type: FieldType, label?: string): FilterableField => ({
@@ -176,7 +177,7 @@ describe("the panel edits any tree", () => {
     await user.click(screen.getByTestId("fb-add-2"));
     await user.selectOptions(select("fb-field-6"), "date");
     await user.selectOptions(select("fb-op-6"), "lt");
-    fireEvent.change(screen.getByTestId("fb-value-6"), { target: { value: "2026-10-01" } });
+    await pickDate(user, "fb-value-6", "2026-10-01");
 
     expect(screen.queryByTestId("fb-unfinished")).toBeNull();
     await user.click(screen.getByTestId("fb-apply"));

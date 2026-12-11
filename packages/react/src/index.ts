@@ -70,6 +70,9 @@ export {
   type UdcCellsProviderProps,
   useCellRegistry,
 } from "./cells/registry.js";
+// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
+// `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
+export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
 export { LiveIndicator } from "./data-view/LiveIndicator.js";
 // Which headers offer a sort (0.6.0): `describe.sortable` and a column's `sortable: false`.
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";
@@ -83,6 +86,7 @@ export {
   type UdcDataViewProps,
   type UdcDataViewToolbarPlacement,
 } from "./data-view/UdcDataView.js";
+export type { DateRange, Weekday } from "./datepicker/model.js";
 // Strings: the provider, the library dictionary and the helpers over it.
 export {
   INTL_LOCALE,
@@ -328,6 +332,8 @@ export {
   type ButtonSize,
   type ButtonVariant,
   type PreventableEvent,
+  type ResolvedUiKit,
+  resolveUiKit,
   type SegmentedOption,
   type SelectOption,
   type ToastInput,
@@ -337,6 +343,9 @@ export {
   type UiBlockProps,
   type UiButtonProps,
   type UiCheckboxProps,
+  type UiDatePickerBaseProps,
+  type UiDatePickerProps,
+  type UiDateRangePickerProps,
   type UiDialogContentProps,
   type UiDialogProps,
   type UiDropdownMenuContentProps,

@@ -47,7 +47,49 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `box-shadow: var(--udc-table-header-shadow, none)`, which overrides a host rule that put a
   box shadow on `.udc-table th` with lower specificity. The sort icon is `aria-hidden`.
 
+- **jsudc's own date fields are the kit's new `DatePicker` / `DateRangePicker`** (J7,
+  TCKCNPD7TT), not the browser's `<input type="date">` / `datetime-local`: the table's inline
+  `date` and `datetime` editors, the filter builder's date values and the chart's custom window.
+  The value shown no longer follows the browser's locale (an en-US browser showed `12/11/2026` for
+  11 December): the inline editor shows the column's `date_format` pattern, elsewhere the UI
+  locale's medium date (`Dec 11, 2026`). The values written are the same: a `date` is ISO
+  `YYYY-MM-DD`, a `datetime` is the same instant for the same wall time and display zone as on
+  0.15.0. A host Cypress test that typed into those inputs (`cy.get('[data-testid="cell-editor"]
+  input').type("2026-12-11")`, `fb-value-N` / `fb-value2-N` of a date, `chart-from` / `chart-to`)
+  has to pick in the calendar now (see "Changed").
+
 ### Added
+
+- `DatePicker` and `DateRangePicker` (J7, TCKCNPD7TT), exported from `@jsudc/react` and
+  `@jsudc/react/ui`, and two new **optional** slots of `UiKit` (`DatePicker?`,
+  `DateRangePicker?`): a kit that does not define them gets the default ones, drawn with that
+  kit's `Popover` and `Button`, so an existing custom kit keeps compiling and working.
+  `useUiKit()` returns `ResolvedUiKit` (the kit with both filled); `resolveUiKit(kit)` does the
+  same for a host. Props: `value` (ISO `YYYY-MM-DD` or `null`; `{ from, to }` for the range),
+  `onChange`, `placeholder`, `weekStartsOn` (0–6; default the locale's first day where `Intl`
+  tells it, else Monday), `format` (the `date_format` transform's tokens; default the locale's
+  medium date), `min`, `max`, `clearable`, `disabled`, `aria-label`, `aria-invalid`,
+  `defaultOpen`, `autoFocus`, `onOpenChange`, `className`, `data-testid` (`<id>-calendar` is the
+  popover, `<id>-clear` the clear control). An outline trigger (32 px, a calendar icon, the
+  placeholder when empty), a month grid in the kit's popover — today and the selected day marked,
+  month and year buttons ("Go to the previous month" …), two months side by side and the span
+  shaded for a range (a second click completes it, one before the start moves the start). Keys:
+  arrows by a day / a week, PageUp / PageDown by a month (Shift: a year), Home / End to the
+  week's ends, Enter / Space pick, Esc closes and gives the focus back to the trigger; ArrowDown
+  on the trigger opens it. The grid is `role="grid"` labelled by the month's live heading
+  (`aria-live="polite"`), each day labelled with its full date in the UI locale (", today",
+  ", selected"). No new dependency: the grid is drawn by hand.
+- Headless (J7): the picker's month model in `@jsudc/react/headless` — `monthWeeks`,
+  `startOfWeek`, `weekdayOrder`, `weekdayNames`, `daysInMonth`, `addMonthsTo`, `moveDay`,
+  `clampDay`, `isOutOfBounds`, `canShowMonth`, `pickRange`, `rangeMark`, `localeWeekStart`,
+  `formatPickerDate`, `formatPickerRange`, `dayLabel`, `monthLabel`, `parseIsoDay`, `isoDay`,
+  `splitWall`, `joinWall` and the types `DateRange`, `Weekday`, `YearMonth`; `datePatternOf`
+  (the date part of a column's `date_format`).
+- `CellEditor dateFormat`: the pattern a date editor shows its day in; the table passes its
+  column's `date_format`. `UiPopoverContentProps["aria-label"]` (optional).
+- Terms (en / sr / de / it): `APP.DATE_PICK`, `DATE_PICK_RANGE`, `DATE_DIALOG`,
+  `DATE_PREV_MONTH`, `DATE_NEXT_MONTH`, `DATE_PREV_YEAR`, `DATE_NEXT_YEAR`, `DATE_CLEAR`,
+  `DATE_TODAY`, `DATE_SELECTED`, `DATE_TIME`.
 
 - `kanban_options.card.tags_color: field` (J4, TCKUMW3YPU): a kanban tag takes the colour its
   value has elsewhere in jsudc — a `lookup` / `lookup_array` field's `color_field` (drawn as the
@@ -129,6 +171,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `appliedColumnWidths`, `loadColumnWidths`, `saveColumnWidths`, `columnWidthsStorageKey`,
   `useColumnWidths` from `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle`
   from `@jsudc/react/table`.
+
+### Changed
+
+- jsudc's date editors use the kit's pickers (J7, TCKCNPD7TT); this replaces the native inputs
+  by design and is the one visible change. The table's inline `date` editor opens with its
+  calendar out, the focus on the value's day: a pick commits, Esc cancels, Tab commits and moves
+  on, Enter on the trigger commits, leaving the editor commits (as before). The `datetime` editor
+  is the picker and a plain time field (`cell-date`, `cell-time`), still the wall time in the
+  display zone (TCKYRE3WMJ): Tab goes from the day to the time, Shift+Tab back, Esc in its
+  calendar closes the calendar only. The filter builder's date value is a `DatePicker`
+  (`fb-value-N`), its `between` one `DateRangePicker` (`fb-value-N`; there is no `fb-value2-N`
+  for a date any more); a list operator (`in`) keeps its text field. The chart's custom window is
+  a picker and a time field per end (`chart-from`, `chart-from-time`, `chart-to`,
+  `chart-to-time`). `useUiKit()`'s return type is `ResolvedUiKit`, a subtype of `UiKit`.
 
 ## [0.15.0] - 2026-12-10
 

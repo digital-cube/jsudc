@@ -19,6 +19,7 @@ import type {
   Ref,
   SelectHTMLAttributes,
 } from "react";
+import type { DateRange, Weekday } from "../datepicker/model.js";
 
 /** What the renderers put on nearly every primitive. */
 interface Base {
@@ -218,6 +219,8 @@ export interface UiPopoverContentProps extends Base {
   align?: "start" | "center" | "end";
   collisionPadding?: number;
   "data-event-id"?: string;
+  /** The panel's accessible name (0.16.0, optional): the date picker's "Choose a date". */
+  "aria-label"?: string;
   /** `preventDefault()` keeps the focus where it was. */
   onOpenAutoFocus?: (e: PreventableEvent) => void;
   children?: ReactNode;
@@ -232,6 +235,52 @@ export interface UiPopoverAnchorProps {
 export interface UiTipProps {
   label: ReactNode;
   children: ReactNode;
+}
+
+// ---------- Date pickers ----------
+
+/** What `DatePicker` and `DateRangePicker` share (0.16.0). */
+export interface UiDatePickerBaseProps extends Base {
+  id?: string;
+  /** Shown while there is no value. Default "Pick a day" / "Pick a range", translated. */
+  placeholder?: string;
+  /** 0 = Sunday … 6 = Saturday. Default: the locale's first day where `Intl` tells it, else Monday. */
+  weekStartsOn?: Weekday;
+  /**
+   * The text of a value, in the `date_format` transform's tokens (`DD/MM/YYYY`, `DD. MMM YYYY`).
+   * Default: the locale's medium date (`Dec 11, 2026`).
+   */
+  format?: string;
+  /** The first and last day that can be picked, ISO `YYYY-MM-DD`. */
+  min?: string | null;
+  max?: string | null;
+  /** A clear control on the trigger while there is a value. */
+  clearable?: boolean;
+  disabled?: boolean;
+  /** Names the trigger for a screen reader; the value is read after it. */
+  "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  /** Open the calendar on mount, with the focus on the selected day (an inline editor). */
+  defaultOpen?: boolean;
+  /** Focus the trigger on mount. */
+  autoFocus?: boolean;
+  /** The calendar opened or closed. */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** One civil date, ISO `YYYY-MM-DD` (no zone moves it); `null` when empty. */
+export interface UiDatePickerProps extends UiDatePickerBaseProps {
+  value: string | null;
+  onChange: (value: string | null) => void;
+}
+
+/**
+ * A span of civil dates: the first click picks `from`, the second `to` and calls `onChange`
+ * once; `null` when cleared.
+ */
+export interface UiDateRangePickerProps extends UiDatePickerBaseProps {
+  value: DateRange | null;
+  onChange: (value: DateRange | null) => void;
 }
 
 // ---------- Toasts ----------
@@ -290,4 +339,15 @@ export interface UiKit {
   Toaster: ComponentType<{ children: ReactNode }>;
   /** A hook: returns the function that shows a toast. */
   useToast: () => { toast: (t: ToastInput) => void };
+
+  /**
+   * A date field: a trigger and a month grid in a popover (0.16.0). Optional: a kit without it
+   * gets the default one, drawn with this kit's `Popover` and `Button`.
+   */
+  DatePicker?: ComponentType<UiDatePickerProps>;
+  /** A range of dates over two months (0.16.0). Optional, like `DatePicker`. */
+  DateRangePicker?: ComponentType<UiDateRangePickerProps>;
 }
+
+/** The kit as the renderers read it (`useUiKit()`): the optional slots filled with the defaults. */
+export type ResolvedUiKit = UiKit & Required<Pick<UiKit, "DatePicker" | "DateRangePicker">>;

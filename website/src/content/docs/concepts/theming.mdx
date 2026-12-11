@@ -115,12 +115,21 @@ The full table is in the `@jsudc/react` README, "Table tokens".
 
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI
 kit** in context (`useUiKit()`): `Button`, `Input`, `Checkbox`, `Select`, `Dialog`,
-`DropdownMenu`, `Popover`, `Tooltip`, `Toast`, `Segmented`, `Spinner`. The kit the package ships,
+`DropdownMenu`, `Popover`, `Tooltip`, `Toast`, `Segmented`, `Spinner`, `DatePicker`,
+`DateRangePicker`. The kit the package ships,
 Radix primitives styled with Tailwind in the shadcn pattern, is `defaultUiKit` from
 `@jsudc/react/ui`. Hand another one to the provider and the same data view draws with Material,
 Ant Design or your own shadcn components:
 
 <Code code={region(kitTsx, "provider")} lang="tsx" />
+
+The kit also has two optional date slots, `DatePicker` and `DateRangePicker`. jsudc's own date
+fields draw with them: the table's inline `date` / `datetime` editors, the filter builder's dates
+and the chart's custom window. A kit without them gets the default ones, drawn with the kit's own
+`Popover` and `Button`; a kit that has them replaces every date field of the view at once. The
+default ones show the value in a `date_format` pattern (`format="DD/MM/YYYY"`) or the UI locale's
+medium date, never in the browser's own format, and their values are ISO `YYYY-MM-DD` strings. The
+props and the keyboard are in the `@jsudc/react` README, "Date pickers".
 
 Kits for MUI and Ant Design are planned as `@jsudc/ui-mui` and `@jsudc/ui-antd` (phase 2).
 

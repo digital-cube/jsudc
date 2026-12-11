@@ -2174,6 +2174,7 @@ so on). It lists exactly the props the renderers pass, no more:
 | Popover | `Popover` (controlled or not), `PopoverTrigger`, `PopoverContent`, `PopoverAnchor` (a `virtualRef`)                                                 |
 | Tooltip | `TooltipProvider`, `Tip` (`label` on its single child)                                                                                              |
 | Toast   | `Toaster` (the stack and its viewport), `useToast()` → `{ toast({ title, description?, variant? }) }`                                               |
+| Dates   | `DatePicker?`, `DateRangePicker?` (optional: the default ones, drawn with the kit's `Popover` and `Button`, fill a kit without them)                 |
 
 Three things a kit must honour: a trigger with `asChild` merges into its single
 child instead of drawing a button; `DialogContent`'s `onEscapeKeyDown` /
@@ -2205,6 +2206,58 @@ export const stubKit: UiKit = {
   // see test/stubKit.tsx for all of it.
 };
 ```
+
+### Date pickers
+
+`DatePicker` and `DateRangePicker` are the kit's date fields, exported from `@jsudc/react` (and
+`@jsudc/react/ui`). jsudc's own date editors draw with them: the table's inline `date` and
+`datetime` editors, the filter builder's date values (a range for `between`) and the chart's
+custom window. No calendar dependency: the month grid is drawn by hand on the kit's `Popover`,
+from the month model in `@jsudc/react/headless` (`monthWeeks`, `moveDay`, `pickRange`, …).
+
+```tsx
+import { DatePicker, DateRangePicker, type DateRange } from "@jsudc/react";
+
+<DatePicker
+  value={due} // ISO "YYYY-MM-DD", or null
+  onChange={setDue}
+  placeholder="Pick a day"
+  weekStartsOn={1}
+  format="DD/MM/YYYY" // the date_format transform's tokens: 11/12/2026, whatever the browser
+  min="2026-01-01"
+  max="2026-12-31"
+  clearable
+/>;
+<DateRangePicker value={span} onChange={(r: DateRange | null) => setSpan(r)} />;
+```
+
+| Prop                        | Meaning                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `value` / `onChange`        | ISO `YYYY-MM-DD` or `null`; the range picker's is `{ from, to }` or `null`, called once both are set |
+| `placeholder`               | the empty trigger's text; default "Pick a day" / "Pick a range", translated                         |
+| `weekStartsOn`              | 0 = Sunday … 6 = Saturday; default the UI locale's first day where `Intl` tells it, else Monday     |
+| `format`                    | `DD/MM/YYYY`, `DD. MMM YYYY`, …; default the UI locale's medium date (`Dec 11, 2026`)              |
+| `min` / `max`               | the first and last day that can be picked                                                           |
+| `clearable`, `disabled`     | a clear control on the trigger while there is a value; a trigger that does not open                 |
+| `defaultOpen`, `autoFocus`  | open on mount with the focus on the day (an inline editor); focus the trigger on mount              |
+| `aria-label`, `data-testid` | the trigger's name (the value is read after it); `<id>-calendar` is the popover, `<id>-clear`        |
+
+The trigger is an outline button of the kit's control height (32 px) with a calendar icon. The
+popover holds one month (two side by side for a range, the span shaded), today and the selected
+day marked, and buttons for the month and the year. Keys in the grid: arrows by a day / a week,
+PageUp / PageDown by a month (Shift: a year), Home / End to the week's ends, Enter / Space pick,
+Esc closes and gives the focus back to the trigger; ArrowDown on the trigger opens it. The grid
+is `role="grid"`, labelled by the month's heading (`aria-live="polite"`); each day is labelled
+with its full date in the UI locale, with ", today" and ", selected". Month and weekday names come
+from `Intl` in the UI locale; the other strings (`APP.DATE_*`) are in en / sr / de / it.
+
+A kit replaces either one with its own (`DatePicker: MyDatePicker` in the kit object, typed
+`UiDatePickerProps` / `UiDateRangePickerProps`). A kit written before these slots needs nothing:
+`useUiKit()` fills them with the defaults (`resolveUiKit`), drawn with that kit's popover.
+
+The default pattern is the locale's. An app-wide `dateFormat` on `UdcI18nProvider` (J6) is not
+there yet; when it is, the pickers read it as their default (`useDefaultFormat` in
+`components/ui/date-picker.tsx` is the one place to change).
 
 **The default kit's primitives** are exported one by one from
 `@jsudc/react/ui` too (`Button`, `Dialog`, `DialogContent`, `Popover`,
@@ -2742,8 +2795,9 @@ types; `mergeMessages`, `makeT`,
 `prefixUrlStateAdapter`, `createMemoryUrlStateAdapter` and the
 `UrlStateAdapter` / `MemoryUrlStateAdapter` types; the embedding types
 `UdcDataViewChrome` / `UdcDataViewChromePreset` with `resolveChrome`, and
-`UDC_SCOPE_CLASS` (also on `@jsudc/react/ui`); `UdcUiProvider`, `useUiKit` and the `UiKit` type with
-its props types; `resolveIcon` (a registered icon first, given the registry)
+`UDC_SCOPE_CLASS` (also on `@jsudc/react/ui`); `UdcUiProvider`, `useUiKit`, `resolveUiKit` and the
+`UiKit` / `ResolvedUiKit` types with its props types; `DatePicker`, `DateRangePicker` (also on
+`@jsudc/react/ui`) with the `DateRange` and `Weekday` types; `resolveIcon` (a registered icon first, given the registry)
 with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zone helpers `allZones`, `offsetLabel`,
 `zoneCity`; the lookups: `useUdcLookup`, `useUdcLookups`, `useLookupBatch`,
 `UdcLookupBatch`, `LookupValue`, `useLookupLabels`, `useLookupOptions`,
