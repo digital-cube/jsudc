@@ -159,10 +159,10 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
     editMode: false,
   };
 
-  it("RendererProps is RendererPropsBase plus virtualize, and nothing else", () => {
-    expectTypeOf<
-      Exclude<keyof RendererProps, keyof RendererPropsBase>
-    >().toEqualTypeOf<"virtualize">();
+  it("RendererProps is RendererPropsBase plus virtualize and columnResize, and nothing else", () => {
+    expectTypeOf<Exclude<keyof RendererProps, keyof RendererPropsBase>>().toEqualTypeOf<
+      "virtualize" | "columnResize"
+    >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });
 

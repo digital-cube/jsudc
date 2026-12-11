@@ -1320,6 +1320,12 @@ export const TRANSLATIONS: Translations = {
       de: "Spaltenoptionen: {label}",
       it: "Opzioni della colonna: {label}",
     },
+    COL_RESIZE: {
+      en: "Resize column {label}",
+      sr: "Promeni širinu kolone {label}",
+      de: "Spaltenbreite ändern: {label}",
+      it: "Ridimensiona la colonna {label}",
+    },
     COL_ADD: {
       en: "Add column",
       sr: "Dodaj kolonu",

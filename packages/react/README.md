@@ -219,6 +219,41 @@ the table honours them even in a view parsed by an older core.
 `layoutColumnWidths`, `hiddenAtWidth` and `usePaneWidth`
 (`@jsudc/react/table`) are the pieces, for a renderer of your own.
 
+### Resizing columns by hand
+
+Every column of a table has a handle on the right edge of its header (not the
+checkbox, row-actions or add-column columns), on by default. Drag it, mouse or
+touch: the column follows the pointer, held between a floor and a ceiling, and
+Escape during the drag puts the width back. A focused handle (`role="separator"`,
+`aria-valuenow/min/max`, named "Resize column …") takes Left / Right
+(`keyboard_step` px), Home (the floor) and End (the ceiling); Enter or a double
+click drops the dragged width, so the view lays the column out again. A dragged
+width is a fixed width: also a `fill` column keeps it, and the other `fill`
+columns share what is left; a table wider than its pane scrolls sideways.
+
+The view's `column_resize` block sets it per table and a column's `resizable`
+per column (see `@jsudc/core`'s README); a view without them (also one from a
+server on an older core) is on with the defaults. With `persist: local` (the
+default) the widths are kept through `UdcStorage` (`setUdcStorage`) under
+`udc:table:widths:<collection>` and come back on the next mount; a kept width of
+a column that is gone or no longer resizable is ignored, one out of bounds is
+clamped. `persist: none` keeps them until the table unmounts.
+
+A host that decides in code passes `columnResize`, laid over the view's block,
+the host's word winning:
+
+```tsx
+<UdcDataView collection="boards" columnResize={false} />            // no handle anywhere
+<UdcDataView collection="boards" columnResize={{ persist: "none", max_width: null }} />
+```
+
+`false` is absolute (also a column's `resizable: true` gets no handle);
+`{ enabled: false }` is the table's switch, which a column's `resizable: true`
+still overrides. `resolveTableResize`, `columnResizeBounds`,
+`appliedColumnWidths`, `useColumnWidths` and the storage helpers are in
+`@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle` in
+`@jsudc/react/table`.
+
 ### The calendar's host: `beforeChange` and series
 
 `calendar_options` in `view.yaml` says everything declarative about a

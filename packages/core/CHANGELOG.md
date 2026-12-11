@@ -7,6 +7,25 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host gains, and what stays
+
+- **`view.column_resize`** and a column's **`resizable`** (TCK6Y3UJTW) configure resizing a
+  table's columns by hand. Both are optional and stay absent from a parsed view that does not set
+  them; `@jsudc/react` then treats the table as resizable with the defaults (see its CHANGELOG).
+  A `view.yaml` that sets neither parses exactly as on 0.15.0. Nothing to migrate.
+
+### Added
+
+- `view.column_resize` (TCK6Y3UJTW): `{ enabled, min_width, max_width, persist, keyboard_step,
+  reset_on_double_click }`, every key with a default (`COLUMN_RESIZE_DEFAULTS`: `true`, 60, 800,
+  `"local"`, 16, `true`); `false` parses as `{ enabled: false }`, `true` as the defaults.
+  `max_width` takes `null` (no ceiling); one under `min_width` is refused at load.
+  `ColumnResizeConfigSchema`, `ColumnResizePersistSchema`, `COLUMN_RESIZE_PERSIST_MODES` and the
+  inferred types.
+- Column `resizable: boolean` (TCK6Y3UJTW): wins over the table's `enabled` both ways.
+- `resolveColumnResize(view, column?)`: the effective settings of a table or of one column (its
+  `resizable`, its `min_width` as the floor, a ceiling never under the floor).
+
 ## [0.15.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays

@@ -7,6 +7,45 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host gains, and what stays
+
+- **Every table column gets a resize handle with no option set** (TCK6Y3UJTW): an 8 px area on
+  the right edge of each view column's header (`data-testid="col-resize-<field>"`,
+  `role="separator"`), invisible until hovered or focused. The widths the view gives are
+  unchanged until somebody drags; then the dragged width is kept in the browser per collection
+  (`UdcStorage`, key `udc:table:widths:<collection>`). The handle is one more tab stop per
+  header. A host Cypress test that asserts a header's `have.text` is unaffected (the handle has no
+  text); one that counts the focusable elements of the header or compares screenshots sees it.
+  To keep 0.15.0's table: `column_resize: false` in the view, or `columnResize={false}` on
+  `UdcDataView` / `TableRenderer`.
+- The column menu's `⋮` button sits 4 px further left on a column with a handle, clear of it.
+
+### Added
+
+- Resizing table columns by hand (TCK6Y3UJTW): drag the handle (pointer events with pointer
+  capture, mouse and touch; the column follows live, clamped to the floor and the ceiling;
+  Escape puts the width back), or focus it and press Left / Right (`keyboard_step`), Home (the
+  floor), End (the ceiling); a double click or Enter drops the dragged width
+  (`reset_on_double_click`). A press does not sort. The handle's name is the new term
+  `APP.COL_RESIZE` ("Resize column {label}", in en / sr / de / it).
+- A dragged width goes first in `layoutColumnWidths` (`LayoutOptions.manual`, held within
+  `LayoutOptions.bounds`): the column is fixed at it, also a `fill` one, and the other `fill`
+  columns share what is left. `hide_below` is unchanged; virtualised and infinite lists keep
+  working during and after a drag. `th[data-resized]` marks a column with a dragged width.
+- `columnResize?: false | Partial<ColumnResizeOptions>` on `UdcDataView` (passed to the renderer
+  as `RendererProps.columnResize`, web only) and `TableRenderer`, laid over the view's
+  `column_resize`: the host's word wins. `false` turns every handle off, also a column's
+  `resizable: true`. The view's block and a column's `resizable` are read loosely, so a server
+  on an older `@jsudc/core` that sends neither gets the defaults: on.
+- `persist: local` keeps the widths through `UdcStorage` and restores them on the next mount (a
+  width of a column that is gone or no longer resizable is ignored, one out of bounds clamped);
+  `persist: none` keeps them in component state only.
+- Exports: `ColumnResizeOptions`, `ColumnResizeProp`, `DEFAULT_COLUMN_RESIZE`,
+  `resolveTableResize` from the root; those and `columnResizeBounds`, `clampColumnWidth`,
+  `appliedColumnWidths`, `loadColumnWidths`, `saveColumnWidths`, `columnWidthsStorageKey`,
+  `useColumnWidths` from `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle`
+  from `@jsudc/react/table`.
+
 ## [0.15.0] - 2026-12-10
 
 ### Read first: what a host gains, and what stays

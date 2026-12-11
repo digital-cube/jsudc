@@ -227,6 +227,13 @@ export {
   type UseRowSelectionOptions,
   useRowSelection,
 } from "./rows/useRowSelection.js";
+// Resizing columns by hand: the options of `UdcDataView`'s `columnResize` (also in headless).
+export {
+  type ColumnResizeOptions,
+  type ColumnResizeProp,
+  DEFAULT_COLUMN_RESIZE,
+  resolveTableResize,
+} from "./table/columnResize.js";
 export { EmptyState, ErrorState, NoRendererState } from "./table/states.js";
 // Long lists (0.5.0): the table's row window, its options (also in `@jsudc/react/headless`).
 export {

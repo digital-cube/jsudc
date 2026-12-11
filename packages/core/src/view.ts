@@ -119,6 +119,13 @@ export const ColumnConfigSchema = z
      * clocks go back; `always`; `never`.
      */
     datetime_offset: DatetimeOffsetSchema.optional(),
+    /**
+     * Whether a person may resize this column by dragging its header's edge
+     * (0.16.0). Absent: the table's `column_resize.enabled`. Set, it wins both
+     * ways: `false` gives the column no handle on a table that resizes, `true`
+     * gives it one on a table with `column_resize.enabled: false`.
+     */
+    resizable: z.boolean().optional(),
   })
   .superRefine((c, ctx) => {
     // `grow` and `min_width` size a fill column; on a fixed width they would be silently ignored.
@@ -140,6 +147,114 @@ export type ColumnConfig = z.infer<typeof ColumnConfigSchema>;
 /** Whether a column takes the rest of the table's width (`width: fill`, 0.6.0). */
 export function isFillColumn(column: Pick<ColumnConfig, "width">): boolean {
   return column.width === COLUMN_WIDTH_FILL;
+}
+
+/** Where a table keeps the widths a person dragged its columns to (0.16.0). */
+export const COLUMN_RESIZE_PERSIST_MODES = ["local", "none"] as const;
+export const ColumnResizePersistSchema = z.enum(COLUMN_RESIZE_PERSIST_MODES);
+export type ColumnResizePersist = z.infer<typeof ColumnResizePersistSchema>;
+
+/** Every key of `column_resize` with its value when the view leaves it out (0.16.0). */
+export const COLUMN_RESIZE_DEFAULTS = {
+  enabled: true,
+  min_width: 60,
+  max_width: 800,
+  persist: "local",
+  keyboard_step: 16,
+  reset_on_double_click: true,
+} as const satisfies {
+  enabled: boolean;
+  min_width: number;
+  max_width: number | null;
+  persist: ColumnResizePersist;
+  keyboard_step: number;
+  reset_on_double_click: boolean;
+};
+
+const ColumnResizeBlockSchema = z
+  .looseObject({
+    /** `false`: no column of the table can be resized (a column's `resizable: true` still can). */
+    enabled: z.boolean().default(COLUMN_RESIZE_DEFAULTS.enabled),
+    /** The narrowest a drag makes a column without a `min_width` of its own, in px. */
+    min_width: z.number().positive().default(COLUMN_RESIZE_DEFAULTS.min_width),
+    /** The widest a drag makes a column, in px; `null`: no ceiling. */
+    max_width: z.number().positive().nullable().default(COLUMN_RESIZE_DEFAULTS.max_width),
+    /** `local`: the widths are kept in the browser per collection; `none`: until a reload. */
+    persist: ColumnResizePersistSchema.default(COLUMN_RESIZE_DEFAULTS.persist),
+    /** Pixels per Left / Right key press on a focused handle. */
+    keyboard_step: z.number().positive().default(COLUMN_RESIZE_DEFAULTS.keyboard_step),
+    /** A double click (or Enter) on a handle drops the dragged width: the view lays it out again. */
+    reset_on_double_click: z.boolean().default(COLUMN_RESIZE_DEFAULTS.reset_on_double_click),
+  })
+  .superRefine((r, ctx) => {
+    if (r.max_width !== null && r.max_width < r.min_width) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["max_width"],
+        message: `column_resize.max_width (${r.max_width}) is under min_width (${r.min_width})`,
+      });
+    }
+  });
+
+/**
+ * Resizing a table's columns by hand (0.16.0): a handle on the right edge of
+ * each column's header. The block, with a default for every key, or `false`
+ * for `{ enabled: false }` (`true`: every default). Absent from the view: the
+ * defaults, so a table resizes unless the view says otherwise.
+ */
+export const ColumnResizeConfigSchema = z.union([
+  z.boolean().transform((enabled) => ColumnResizeBlockSchema.parse({ enabled })),
+  ColumnResizeBlockSchema,
+]);
+export type ColumnResizeConfigInput = z.input<typeof ColumnResizeConfigSchema>;
+export type ColumnResizeConfig = z.output<typeof ColumnResizeConfigSchema>;
+
+/** What resizing one column comes to: `resolveColumnResize`. */
+export interface ColumnResizeSettings {
+  /** Whether the column has a handle. */
+  enabled: boolean;
+  /** Its floor: the column's own `min_width`, else the table's `column_resize.min_width`. */
+  min_width: number;
+  /** Its ceiling (never under the floor); `null`: none. */
+  max_width: number | null;
+  persist: ColumnResizePersist;
+  keyboard_step: number;
+  reset_on_double_click: boolean;
+}
+
+/**
+ * The effective resize settings of a table, or of one of its columns (0.16.0):
+ * the view's `column_resize` over the defaults, then the column's `resizable`
+ * (it wins both ways) and `min_width` (its floor when present). A ceiling under
+ * the floor is raised to it.
+ */
+export function resolveColumnResize(
+  view: { column_resize?: ColumnResizeConfigInput | undefined },
+  column?: Pick<ColumnConfig, "resizable" | "min_width"> | undefined,
+): ColumnResizeSettings {
+  const raw = view.column_resize;
+  const table: ColumnResizeSettings =
+    raw === undefined
+      ? { ...COLUMN_RESIZE_DEFAULTS }
+      : (() => {
+          const r = ColumnResizeConfigSchema.parse(raw);
+          return {
+            enabled: r.enabled,
+            min_width: r.min_width,
+            max_width: r.max_width,
+            persist: r.persist,
+            keyboard_step: r.keyboard_step,
+            reset_on_double_click: r.reset_on_double_click,
+          };
+        })();
+  if (!column) return table;
+  const min = column.min_width ?? table.min_width;
+  return {
+    ...table,
+    enabled: column.resizable ?? table.enabled,
+    min_width: min,
+    max_width: table.max_width === null ? null : Math.max(table.max_width, min),
+  };
 }
 
 export const COLUMNS_MODES = ["all", "listed"] as const;
@@ -328,6 +443,12 @@ export const ViewConfigSchema = z
     pagination: z.enum(["infinite", "pages"]).default("infinite"),
     row_height: z.number().positive().optional(),
     default_column_width: z.number().positive().default(160),
+    /**
+     * Resizing the columns by hand (0.16.0): a handle on each header's right
+     * edge. Absent: on, with `COLUMN_RESIZE_DEFAULTS`; `false`: off. A
+     * column's `resizable` wins over `enabled`. See `resolveColumnResize`.
+     */
+    column_resize: ColumnResizeConfigSchema.optional(),
     search: SearchConfigSchema.optional(),
     /**
      * The order the rows come in when the user has picked none (0.6.0): the

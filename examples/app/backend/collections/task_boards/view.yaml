@@ -5,6 +5,8 @@ available_renderers: [table]
 pagination: infinite
 page_size_default: 50
 default_sort: [{field: position}]
+# Two short columns: no resize handle on either (`false` is `{enabled: false}`).
+column_resize: false
 
 columns:
   - {field: name, pin: left, editable: true, width: 220}
