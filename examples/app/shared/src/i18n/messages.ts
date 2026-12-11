@@ -191,6 +191,15 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: "Preduzeća, zaglavlje po dizajnu",
     },
     HEADER_LINK_BOARDS: { en: "Boards, design header", sr: "Table, zaglavlje po dizajnu" },
+    FRAME_TITLE: {
+      en: "7. A planner's scroll frame",
+      sr: "7. Okvir za skrolovanje planera",
+    },
+    FRAME_BODY: {
+      en: "`/scroll-frame` draws `ScrollFrame` from `@jsudc/react/planner` with static content: a head of three lines (months, weeks, days), three teams as floating panels and 40 people. The head and every panel are on one sideways position whatever scrolls them; drag an empty part of the grid to pan, and drag the chip to an edge to see the edge auto-scroll.",
+      sr: "`/scroll-frame` crta `ScrollFrame` iz `@jsudc/react/planner` sa statičnim sadržajem: zaglavlje u tri reda (meseci, nedelje, dani), tri tima kao plutajući paneli i 40 osoba. Zaglavlje i svi paneli su uvek na istom bočnom položaju, šta god da ih pomera; prevucite prazan deo mreže da ga pomerite, a čip do ivice da vidite automatsko skrolovanje.",
+    },
+    FRAME_LINK: { en: "Open the scroll frame", sr: "Otvori okvir za skrolovanje" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {

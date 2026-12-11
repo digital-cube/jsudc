@@ -60,6 +60,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **The scroll frame, `@jsudc/react/planner`** (J8a, TCKJHMW22M): `ScrollFrame`,
+  `ScrollFrameHeadLine`, `ScrollFrameHeadCell`, `ScrollFramePanel`, `ScrollFrameRow` and
+  `ScrollFrameCell` — a head and panels of rows over columns of equal width on ONE sideways
+  scroll (one scroll container, so the head and every panel cannot be at two positions, however
+  late the rows come). Sticky head, row heads, panel heads and span labels; `initialColumn` (once
+  per mount, also when the content arrives later), `resetKey`, mouse panning on an empty part of
+  the grid (`data-no-pan` opts out), an edge auto-scroll for a drag, floating rounded panels with
+  a transparent gap, an ARIA `grid`. Tokens `--udc-frame-*` (README, "Scroll frame"). No data
+  layer, no optional peer. A new subpath only: nothing existing changes.
+- In `@jsudc/react/headless`: `useScrollFrame`, `useScrollFrameColumn`, `ScrollFrameController`,
+  `createEdgeAutoScroll`, `resolveLength`, `NO_PAN_SELECTOR`, `PAN_THRESHOLD`, `VISIBLE_WIDTH_VAR`.
 - `DatePicker` and `DateRangePicker` (J7, TCKCNPD7TT), exported from `@jsudc/react` and
   `@jsudc/react/ui`, and two new **optional** slots of `UiKit` (`DatePicker?`,
   `DateRangePicker?`): a kit that does not define them gets the default ones, drawn with that

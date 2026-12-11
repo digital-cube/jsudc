@@ -48,6 +48,11 @@ export * from "./lookup/label.js";
 export * from "./lookup/options.js";
 export * from "./lookup/useUdcLookup.js";
 export * from "./map/model.js";
+// The scroll frame's controller (J8a): one sideways position for a head and panels of rows,
+// where it opens, a reset, mouse panning and the edge auto-scroll of a drag (the styled frame is
+// `@jsudc/react/planner`).
+export * from "./planner/scrollController.js";
+export * from "./planner/useScrollFrame.js";
 // Which renderer draws a tab (the registry holds components, but this module imports none). The
 // platform-neutral forms: generic in the renderer's props and icon, so no web type (no
 // lucide-react) is reached; the root entry has them typed with the web's `RendererDefinition`.

@@ -81,6 +81,10 @@
       "types": "./dist/chart.d.ts",
       "default": "./dist/chart.js"
     },
+    "./planner": {
+      "types": "./dist/planner.d.ts",
+      "default": "./dist/planner.js"
+    },
     "./schema-editor": {
       "types": "./dist/schema-editor.d.ts",
       "default": "./dist/schema-editor.js"

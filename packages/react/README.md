@@ -782,6 +782,137 @@ export const messageList: RendererDefinition = {
 const renderers = createRendererRegistry(tableRenderer, messageList);
 ```
 
+## Scroll frame
+
+`@jsudc/react/planner` (J8a) draws a head and panels of rows over columns of
+equal width, all on **one sideways scroll**: a planner's days across, its people
+down, its teams as panels. It knows nothing of a collection, a renderer or
+dates (it imports no data layer; a test walks its imports): you put your own
+rows and bars in it. The planner renderer (J8b) is built on it.
+
+```tsx
+import {
+  ScrollFrame, ScrollFrameCell, ScrollFrameHeadCell, ScrollFrameHeadLine,
+  ScrollFramePanel, ScrollFrameRow, type ScrollFrameHandle,
+} from "@jsudc/react/planner";
+
+const frame = useRef<ScrollFrameHandle>(null);
+
+<ScrollFrame
+  ref={frame}
+  aria-label="Team plan"
+  columns={112} columnWidth="3.5rem" rowHeadWidth="12rem"
+  initialColumn={todayIndex - 2}     // where it opens, once per mount
+  resetKey={period}                  // a change may move the strip; nothing else does
+  corner={<span>People</span>}       // the sticky top-left cell
+  head={<>
+    <ScrollFrameHeadLine>{months.map((m) =>
+      <ScrollFrameHeadCell key={m.key} column={m.start} span={m.days}>{m.label}</ScrollFrameHeadCell>)}
+    </ScrollFrameHeadLine>
+    <ScrollFrameHeadLine>{/* weeks */}</ScrollFrameHeadLine>
+    <ScrollFrameHeadLine>{/* days, one cell each */}</ScrollFrameHeadLine>
+  </>}
+>
+  {teams.map((t) => (
+    <ScrollFramePanel key={t.id} head={t.name} folded={folded[t.id]}>
+      {t.people.map((p) => (
+        <ScrollFrameRow key={p.id} head={p.name}>
+          {p.bars.map((b) => (
+            <ScrollFrameCell key={b.id} column={b.start} span={b.days} line={b.line}>
+              <Bar bar={b} />
+            </ScrollFrameCell>
+          ))}
+        </ScrollFrameRow>
+      ))}
+    </ScrollFramePanel>
+  ))}
+</ScrollFrame>
+```
+
+**The scroll contract.** The head and every panel live in ONE scroll
+container (the frame, `role="grid"`), so:
+
+1. **One sideways position.** They are always at the same horizontal offset; a
+   wheel, trackpad, touch, key or the scrollbar over any of them moves all.
+2. **Same frame.** Nothing is synchronised, so no panel can trail another.
+3. **Independent of when content comes.** Rows that arrive after the first
+   render, an error then a retry (new elements), a panel that unfolds or
+   appears, a change of `columns`: all inside the same container. The frame is
+   as wide as `rowHeadWidth + columns × columnWidth` from the first render,
+   whatever the rows.
+4. **What stays in place.** Row heads and panel heads at the left, the head on
+   top, the corner both ways; a head cell over several columns (a month, a
+   week) keeps its label in view just right of the row heads while its columns
+   pass (`stickyLabel`, on by default when `span > 1`). The frame is never
+   wider than its parent and contains sideways overscroll: the page does not
+   scroll sideways.
+5. **A kept position.** Re-renders, folding and content changes do not move
+   the strip; a change of `resetKey` moves it back to `initialColumn`.
+6. **Where it opens.** `initialColumn` at the left edge (right after the row
+   heads), once per mount; when the content cannot reach it yet it is applied
+   as soon as it can, unless the user has scrolled, pressed or used a key.
+7. **Panning.** A mouse press on an empty part of the grid (not a button, link,
+   input, `role="button"`… or anything under `data-no-pan`) and a drag past
+   4 px moves the strip sideways and down (`data-panning` on the frame while
+   it does); the click that ends a pan is swallowed, a press without a move is
+   a click. Touch scrolls natively. `pan={false}` turns it off.
+8. **One scrollbar**, the frame's own, at its bottom.
+9. **Edge auto-scroll** for a drag: `frame.current.edgeAutoScroll()` returns
+   `{ update(clientX, clientY), stop(), active }`; its left zone starts after
+   the row heads. `createEdgeAutoScroll(element, options)` is the same over any
+   element (`zone` 48 px, `maxSpeed` 18 px a frame, `insetLeft`/`insetRight`,
+   `vertical`).
+10. **Floating panels.** The head and each panel are separate rounded panels
+    with a transparent gap. Each draws its ground under its rows and its border
+    over them as layers kept in the visible part sideways; a panel's top
+    corners belong to its head and its bottom corners to a strip as tall as the
+    radius, so no row passes under a rounded corner.
+
+The frame needs a bounded height to scroll down under its head: a parent with
+a height (a flex child with `min-height: 0`), or `height` (default `100%`).
+
+**Parts.** `ScrollFrameHeadLine` (a `row`) holds `ScrollFrameHeadCell column
+span` (`columnheader`); `ScrollFramePanel head folded` (`rowgroup`, its head a
+`rowheader` spanning the row); `ScrollFrameRow head bodyProps` (`row`, its head
+a `rowheader`, its body the columns' grid: `bodyProps` takes a click handler);
+`ScrollFrameCell column span line` (`gridcell`): a row grows a line for each
+line its cells use. Every part takes `className`, `style` and `data-*`. The
+frame takes `aria-label` / `aria-labelledby`; it is focusable, so the arrow
+keys scroll it (J8c adds a cell focus). Test ids: `scroll-frame`,
+`scroll-frame-head`, `-corner`, `-head-line`, `-head-cell`, `-sticky-label`,
+`-panel` (`data-folded`), `-panel-head`, `-row`, `-row-head`, `-row-body`,
+`-cell`.
+
+**The handle** (`ref`): `scrollToColumn(column, { behavior })`, `position()`
+(`{ left, top, column }`: the first column at the left edge), `element`,
+`controller` (`subscribe(listener)`, at most once a frame, and
+`columnWidthPx()`), `edgeAutoScroll()`. `onPositionChange` is the same
+subscription as a prop.
+
+**Headless.** `@jsudc/react/headless` exports the controller without the
+markup: `useScrollFrame({ columns, columnWidth, initialColumn, resetKey, pan })`
+returns `{ ref, controller, scrollToColumn, position, edgeAutoScroll }`; put
+`ref` on your own single scroll container (it is a ref callback: the listeners
+follow the element's lifetime) and the head and panels inside it.
+`useScrollFrameColumn(controller)` is the first visible column as state.
+`ScrollFrameController` and `createEdgeAutoScroll` need no React.
+
+**Tokens.** Unset, the defaults in brackets apply; `columnWidth`,
+`rowHeadWidth`, `gap` and `radius` set the first four on the frame:
+`--udc-frame-col-width` [3.5rem], `--udc-frame-row-head-width` [12rem],
+`--udc-frame-row-height` [2.5rem, a line], `--udc-frame-gap` [0.5rem],
+`--udc-frame-radius` [1.5 × `--radius`], `--udc-frame-panel-bg`
+[`--surface`], `--udc-frame-head-bg` [the panel's], `--udc-frame-panel-border`
+[`--border`], `--udc-frame-line` [`--border` at 60 %], `--udc-frame-backdrop`
+[transparent: set it to the page's ground to hide what scrolls up under the
+head]. Light and dark follow the colour tokens. The classes
+(`.udc-scroll-frame`, `-panel`, `-row-head`, `-row-body`, `-head-cell`, …)
+are stable; the layout the contract rests on (overflow, sticky, z-order,
+widths) is inline, so it holds with the scoped sheet too. Web only.
+
+The example app's `/scroll-frame` is a demo with a head of three lines, three
+panels and 40 people.
+
 ## Headless
 
 `@jsudc/react/headless` is the data layer under the renderers, with no JSX, no
@@ -808,6 +939,8 @@ URL state.
   [Selection and bulk actions](#selection-and-bulk-actions)) and the cell
   registry (`createCellRegistry`, `UdcCellsProvider`, `useCellRegistry`, see
   [Custom cells](#custom-cells));
+- the scroll frame's controller (`useScrollFrame`, `ScrollFrameController`,
+  `createEdgeAutoScroll`, see [Scroll frame](#scroll-frame));
 - the registry functions (`createRendererRegistry`, `resolveTab`) and the URL
   state adapters (`windowLocationAdapter`, `prefixUrlStateAdapter`,
   `createMemoryUrlStateAdapter`), so its hooks behave exactly as inside

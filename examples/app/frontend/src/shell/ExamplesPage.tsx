@@ -157,6 +157,27 @@ export function ExamplesPage() {
             ))}
           </div>
         </section>
+        <section
+          data-testid="examples-scroll-frame"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "FRAME_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "FRAME_BODY"), { async: false }),
+            }}
+          />
+          <Link
+            to="/scroll-frame"
+            data-testid="examples-link-scroll-frame"
+            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+          >
+            {t("EXAMPLES", "FRAME_LINK")}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </section>
       </div>
     </div>
   );

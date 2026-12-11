@@ -1,0 +1,78 @@
+---
+title: Scroll frame
+description: A head and panels of rows over columns of equal width, on one sideways scroll — the frame a planner is built on, its scroll contract, its parts, its controller and its tokens. Web only; new after 0.15.0.
+sidebar:
+  order: 22
+---
+
+import ExampleShot from "../../../components/ExampleShot.astro";
+import LiveExample from "../../../components/LiveExample.astro";
+
+A planner shows people down and days across, grouped into teams. Built by hand it is often a
+head and one scroll box per team, kept together by a `scroll` listener — and a listener attached
+at the wrong moment lets one team scroll alone. `@jsudc/react/planner` gives the frame instead:
+the head and every panel live in **one** scroll container, so they cannot be at two sideways
+positions. It knows nothing of a collection, a renderer or dates (it imports no data layer); you
+put your own rows and bars in it. The planner renderer is being built on it.
+
+<ExampleShot name="scroll-frame" alt="The scroll frame: a head of months, weeks and days, three teams as floating panels, people with bars" />
+
+## The parts
+
+| Part                  | Role          | What it is                                                                                     |
+| --------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
+| `ScrollFrame`         | `grid`        | The scroll container: `columns`, `columnWidth`, `rowHeadWidth`, `initialColumn`, `resetKey`, `head`, `corner` |
+| `ScrollFrameHeadLine` | `row`         | One line of the head (months, weeks, days)                                                     |
+| `ScrollFrameHeadCell` | `columnheader`| A head cell over `span` columns from `column`; a wide one keeps its label in view              |
+| `ScrollFramePanel`    | `rowgroup`    | A floating panel of rows with an optional `head`, `folded`                                     |
+| `ScrollFrameRow`      | `row`         | A row: its `head` (`rowheader`) at the left, its body over the columns                         |
+| `ScrollFrameCell`     | `gridcell`    | Content over `span` columns from `column`, on `line` (a row grows a line per line used)        |
+
+The [README's "Scroll frame" section](https://github.com/digital-cube/jsudc/tree/main/packages/react#scroll-frame)
+has the full example and every prop.
+
+## The scroll contract
+
+1. **One sideways position.** The head and every panel are always at the same horizontal offset:
+   a wheel, a trackpad, touch, a key or the scrollbar over any of them moves all of them.
+2. **Same frame.** Nothing is synchronised, so no panel can trail another.
+3. **Independent of when content comes.** Rows that arrive after the first render, an error then a
+   retry, a panel that unfolds or appears, a change in the number of columns — all inside the same
+   container. The frame is as wide as the row heads plus the columns from its first render.
+4. **What stays in place.** Row heads and panel heads at the left, the head on top; a head cell over
+   several columns (a month, a week) keeps its label in view while its columns pass. The page
+   itself never scrolls sideways.
+5. **A kept position.** Re-renders, folding and content changes do not move the strip; a change of
+   `resetKey` moves it back to `initialColumn`.
+6. **Where it opens.** `initialColumn` at the left edge, right after the row heads, once per mount
+   — also when the content arrives after the first render, unless the user has scrolled first.
+7. **Panning.** A mouse press on an empty part of the grid (not a button, a link, an input or
+   anything under `data-no-pan`) and a drag moves the strip sideways and down; a press without a
+   move is still a click. Touch scrolls natively.
+8. **One scrollbar,** the frame's own.
+9. **Edge auto-scroll.** `edgeAutoScroll()` on the frame's handle scrolls the strip while a drag's
+   pointer is near the left or right edge; `createEdgeAutoScroll` does the same over any element.
+10. **Floating panels.** The head and each panel are separate rounded, bordered panels with a
+    transparent gap, inside the one container: each panel's ground and border are layers that
+    stay in the visible part while the content scrolls, and no row passes under a rounded corner.
+
+## Your own frame: the controller
+
+`@jsudc/react/headless` exports the controller without the markup. `useScrollFrame({ columns,
+columnWidth, initialColumn, resetKey })` returns a `ref` for your single scroll container (a ref
+callback, so its listeners follow the element's lifetime), `scrollToColumn`, `position` and
+`edgeAutoScroll`. `ScrollFrameController` and `createEdgeAutoScroll` need no React.
+
+## Tokens
+
+`--udc-frame-col-width`, `--udc-frame-row-head-width`, `--udc-frame-row-height`,
+`--udc-frame-gap`, `--udc-frame-radius`, `--udc-frame-panel-bg`, `--udc-frame-head-bg`,
+`--udc-frame-panel-border`, `--udc-frame-line` and `--udc-frame-backdrop`, none set by default;
+the frame's props set the first four. Light and dark follow the colour tokens (see
+[Theming](/concepts/theming/)).
+
+<LiveExample
+  path="/scroll-frame"
+  title="See it live"
+  description="A head of three lines, three teams as floating panels and 40 people: wheel, drag an empty cell, drag the chip to an edge."
+/>

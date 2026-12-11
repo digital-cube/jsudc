@@ -21,6 +21,7 @@ import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";
 import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
+import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { EXAMPLE_RENDERERS } from "./renderers";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
@@ -175,6 +176,7 @@ export function App() {
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
+                            <Route path="scroll-frame" element={<ScrollFrameDemo />} />
                             <Route path="about" element={<AboutPage />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                           </Route>
