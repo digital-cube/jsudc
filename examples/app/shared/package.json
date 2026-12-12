@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "jsudc example: what the backend and both clients import \u2014 the mailbox's host actions, defined once; the clients' dictionary and the menu model (the web's sidebar, the phone's Browse tab).",
+  "description": "jsudc example: what the backend and both clients import — the mailbox's host actions, defined once; the clients' dictionary and the menu model (the web's sidebar, the phone's Browse tab).",
   "exports": {
     ".": "./src/index.ts",
     "./messages": "./src/i18n/messages.ts",
@@ -14,8 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@jsudc/core": "^0.15.0",
-    "@jsudc/react": "^0.15.0",
+    "@jsudc/core": "^0.16.0",
+    "@jsudc/react": "^0.16.0",
     "zod": "^4.6.7"
   }
 }

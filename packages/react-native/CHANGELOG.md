@@ -7,6 +7,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
 ### Added
 
 - **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
@@ -36,6 +38,14 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - Nothing in the code: the view's `sort_indicator` and `column_dividers` (J3, TCKUWD5Q3U, the web
   table's header) parse and are ignored here; the native header keeps its dimmed ↕ at rest and
   draws no dividers. README "The table" says so.
+- Nothing in the code: `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (J1,
+  TCKXN5KN6K, the web's data view layout) are accepted and resolved by the shared
+  `resolveChrome`, and not drawn; the native toolbar and paging toggle stay where they are.
+  README "Embedding" says so.
+- Nothing in the code: there is no planner here (J8b, TCK23T73UN, the web's
+  `@jsudc/react/planner`). A view that lists `planner` draws its tab disabled, as for any
+  renderer not registered, and opens on its `default_renderer` or the first registered tab. The
+  README says so.
 
 ## [0.15.0] - 2026-12-10
 
@@ -639,7 +649,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0

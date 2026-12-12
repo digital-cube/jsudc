@@ -7,6 +7,8 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
 ### Read first: what a host gains, and what stays
 
 - **`planner_options.presets`**, **`default_preset: day`** and **`planner_options.unplaced`**
@@ -79,6 +81,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 - Column `resizable: boolean` (TCK6Y3UJTW): wins over the table's `enabled` both ways.
 - `resolveColumnResize(view, column?)`: the effective settings of a table or of one column (its
   `resizable`, its `min_width` as the floor, a ceiling never under the floor).
+
+### Changed
+
+- The JSDoc of a column's `transform` (J6, TCKXEY7M9N) links the tokens of `date_format:PATTERN`
+  and says that it wins over the app's `dateFormat` / `dateTimeFormat`. Documentation only.
 
 ## [0.15.0] - 2026-12-10
 
@@ -479,7 +486,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0
