@@ -36,6 +36,8 @@ planner_options:
     enabled: true
     undated: true
     undated_filter: {field: status, op: neq, value: done}
+    # After the grid (the default); `start` puts it before the people, as Vivex's design.
+    side: end
 
 columns:
   - {field: scheduled_for, pin: left, width: 130}

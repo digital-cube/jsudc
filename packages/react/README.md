@@ -872,6 +872,19 @@ planner_options:
   field emptied (`[]` for an array field), the days kept — with `canDrop`
   asked `{ rowValue: null, unplaced: true }` and `beforeChange` `toRow: null`.
   A `"handled"` answer lists the grid and the column again.
+  `unplaced.side: start` (default `end`) puts it before the row heads — the
+  layout's first child, the right in a right-to-left document — its fold arrow
+  pointing to that edge; the drag, the strip's edge auto-scroll and the
+  keyboard (DOM order: the column before the grid) work as on the end side.
+  The toolbar's count (`onCount`) adds the undated list's items (its query's
+  total) to the window's, a folded column included; an item is counted once.
+- **The column off for one render** (`planner.unplaced: false`, a technician
+  who reads only their own row): no column in any state (no folded strip, no
+  toggle), no undated query, no drop target, nothing for it in "Move to…". The
+  window's items with no row value are then drawn **nowhere** and not counted —
+  unlike the view's `unplaced.enabled: false`, where they are the grid's
+  no-value row. Absent, the view's setting holds; there is no `true` (a host
+  cannot turn on a column the view does not configure).
 - **A host's own list** that is not a collection view joins the same drag:
   `usePlannerDraggable({ collection, row })` makes an element a source (spread
   its `props`; a press and a move start the planner's drag of that row) and
@@ -917,6 +930,7 @@ planner_options:
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
+    unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
   }}
 />
 ```
@@ -931,7 +945,8 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `data-day`, one per day of a row), `planner-cell`,
 `planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
-/ `-today` / `-label`, `planner-unplaced` (`data-folded`), `planner-unplaced-toggle`,
+/ `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
+`planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:

@@ -44,6 +44,11 @@ import { useMemo, useState } from "react";
  * "Assign" is Vivex's ghost button across the bottom of a card (`renderCardActions`): on the
  * unplaced column's cards, a real button outside the card's own — Tab reaches it after its card,
  * a press on it drags nothing, a click on it opens a menu of the technicians, not the order.
+ *
+ * "Unassigned column" off is Vivex's technician, who reads only their own row: the host's
+ * `unplaced: false` draws no column (no strip, no undated query), and the orders with nobody are
+ * drawn nowhere — not in a no-value row — nor counted. Its side is the view's
+ * (`planner_options.unplaced.side` in `view.yaml`: `end` here, `start` puts it before the people).
  */
 
 type Writes = "jsudc" | "host";
@@ -130,6 +135,7 @@ export function WorkOrdersPlanner() {
   const [last, setLast] = useState<PlannerChange | null>(null);
   const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(null);
   const [showFree, setShowFree] = useState(true);
+  const [unplaced, setUnplaced] = useState(true);
   const [assigned, setAssigned] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
 
@@ -138,6 +144,7 @@ export function WorkOrdersPlanner() {
       rows: ROWS,
       groups: GROUPS,
       hideEmptyRows: !showFree,
+      ...(unplaced ? {} : { unplaced: false as const }),
       nonWorkingDay: isHoliday,
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
@@ -206,7 +213,7 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree],
+    [client, writes, plannedDays, showFree, unplaced],
   );
 
   return (
@@ -234,6 +241,15 @@ export function WorkOrdersPlanner() {
             onCheckedChange={(v) => setShowFree(v === true)}
           />
           <label htmlFor="planner-show-free">Show free people</label>
+        </div>
+        <div className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            id="planner-unplaced-switch"
+            data-testid="planner-unplaced-switch"
+            checked={unplaced}
+            onCheckedChange={(v) => setUnplaced(v === true)}
+          />
+          <label htmlFor="planner-unplaced-switch">Unassigned column</label>
         </div>
         <div className="w-56" data-testid="planner-planned-days">
           <DateRangePicker

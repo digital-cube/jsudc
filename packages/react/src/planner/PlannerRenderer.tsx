@@ -295,8 +295,12 @@ function Planner({
   };
 
   // --- the unplaced column's second list: the items with no day -------------------------------
-  const unplacedOn = opts.unplaced?.enabled === true;
+  // The host's `unplaced: false` (a reader of their own row): no column for this render, no
+  // undated query, and the window's no-value items drawn nowhere (not in a row of the grid).
+  const unplacedHidden = planner?.unplaced === false;
+  const unplacedOn = opts.unplaced?.enabled === true && !unplacedHidden;
   const undatedOn = unplacedOn && opts.unplaced?.undated === true;
+  const unplacedSide = opts.unplaced?.side === "start" ? "start" : "end";
   const uq = useUdcAllRows({
     collection,
     filter: plannerUndatedFilter(filter, opts),
@@ -342,11 +346,6 @@ function Planner({
   );
   const pendingIds = pending;
 
-  useEffect(() => {
-    onCount({ shown: items.length, total: q.total ?? items.length });
-  }, [onCount, items.length, q.total]);
-  useEffect(() => () => onCount(null), [onCount]);
-
   // --- rows, labels, looks -------------------------------------------------------------------
   const lookupFields = useMemo(
     () => [opts.row_field, opts.color_field].filter((f): f is string => !!f),
@@ -378,11 +377,39 @@ function Planner({
     () => placeItems(items, plannerRows, opts.row_field),
     [items, plannerRows, opts.row_field],
   );
-  // With the column, the no-value items are in it, not in a row of the grid.
+  // With the column, the no-value items are in it, not in a row of the grid; with the host's
+  // `unplaced: false`, nowhere.
+  const noRowOff = unplacedOn || unplacedHidden;
   const gridRows = useMemo(
-    () => (unplacedOn ? plannerRows.filter((r) => r.key !== NO_ROW) : plannerRows),
-    [unplacedOn, plannerRows],
+    () => (noRowOff ? plannerRows.filter((r) => r.key !== NO_ROW) : plannerRows),
+    [noRowOff, plannerRows],
   );
+  // What `onCount` and the toolbar report: the items the planner shows. The window's items (less
+  // the no-value ones the host's switch hides) and, with the column's undated list, its items
+  // (its query's total) — a folded column counts, folding hides. An item is counted once.
+  const hiddenItems = useMemo(() => {
+    if (!unplacedHidden) return 0;
+    const drawn = new Set<string>();
+    for (const [key, list] of placed) if (key !== NO_ROW) for (const i of list) drawn.add(i.id);
+    return items.filter((i) => !drawn.has(i.id)).length;
+  }, [unplacedHidden, placed, items]);
+  const count = useMemo(() => {
+    let shown = items.length - hiddenItems;
+    let total = (q.total ?? items.length) - hiddenItems;
+    if (undatedOn) {
+      const ids = new Set(items.map((i) => i.id));
+      const extra = undatedRows.filter((r) => !ids.has(r.__meta.id)).length;
+      // Those of the list drawn elsewhere now (placed from it, or listed again with a day).
+      const elsewhere = undatedListed.length - extra;
+      shown += extra;
+      total += uq.total == null ? extra : Math.max(extra, uq.total - elsewhere);
+    }
+    return { shown, total: Math.max(shown, total) };
+  }, [items, hiddenItems, q.total, undatedOn, undatedRows, undatedListed, uq.total]);
+  useEffect(() => {
+    onCount({ shown: count.shown, total: count.total });
+  }, [onCount, count.shown, count.total]);
+  useEffect(() => () => onCount(null), [onCount]);
   const noRow = useMemo<PlannerRow>(
     () =>
       plannerRows.find((r) => r.key === NO_ROW) ?? {
@@ -1622,16 +1649,25 @@ function Planner({
             <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           </div>
         ) : null}
-        {filtered && !q.isFetching && items.length === 0 && !q.error ? (
+        {filtered && !q.isFetching && items.length - hiddenItems === 0 && !q.error ? (
           <div className="udc:border-b udc:border-border">
             <EmptyState collection={collection} filtered onClear={onClearFilters} />
           </div>
         ) : null}
         {unplacedOn ? (
-          <div className="udc:relative udc:flex udc:min-h-0 udc:flex-1 udc:gap-2 udc:p-2">
-            <div className="udc:relative udc:min-h-0 udc:min-w-0 udc:flex-1">{grid}</div>
+          // `side: start`: the column is the layout's first child, before the row heads (the
+          // right in a right-to-left document: the flex row follows the direction).
+          <div
+            className="udc:relative udc:flex udc:min-h-0 udc:flex-1 udc:gap-2 udc:p-2"
+            data-testid="planner-layout"
+            data-unplaced-side={unplacedSide}
+          >
+            {unplacedSide === "end" ? (
+              <div className="udc:relative udc:min-h-0 udc:min-w-0 udc:flex-1">{grid}</div>
+            ) : null}
             <PlannerUnplacedColumn
               collection={collection}
+              side={unplacedSide}
               label={unplacedLabel}
               folded={unplacedFold.folded}
               onFold={unplacedFold.set}
@@ -1642,6 +1678,9 @@ function Planner({
               onRetryUndated={() => void uq.refetch()}
               card={(c, tab) => renderCard(c, "unplaced", null, tab)}
             />
+            {unplacedSide === "start" ? (
+              <div className="udc:relative udc:min-h-0 udc:min-w-0 udc:flex-1">{grid}</div>
+            ) : null}
           </div>
         ) : (
           <div className="udc:relative udc:min-h-0 udc:flex-1 udc:p-2">{grid}</div>

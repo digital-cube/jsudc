@@ -2,7 +2,14 @@
 // `exports` (a self-reference to dist/, so run it after `npm run build`), compiled once under
 // moduleResolution NodeNext and once under Bundler (smoke/tsconfig.*.json). An import the
 // declarations cannot resolve turns its types into `any`; the @ts-expect-error lines fail then.
-import type { DescribeResponse, FilterNode, Row, SortKey } from "@jsudc/core";
+import type {
+  DescribeResponse,
+  FilterNode,
+  PlannerUnplaced,
+  PlannerUnplacedSide,
+  Row,
+  SortKey,
+} from "@jsudc/core";
 import {
   type CalendarHostOptions,
   type CellProps,
@@ -491,3 +498,9 @@ export const actionsFn: Equal<
   PlannerEntryHostOptions["renderCardActions"],
   ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined
 > = true;
+// The planner's unplaced column off for a render (the host's `false`, never `true`) and on the
+// start side (core's `unplaced.side`, always present once parsed).
+export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };
+export const unplacedFlag: Equal<PlannerEntryHostOptions["unplaced"], false | undefined> = true;
+export const unplacedSide: Equal<PlannerUnplacedSide, "start" | "end"> = true;
+export const unplacedParsedSide: Equal<PlannerUnplaced["side"], PlannerUnplacedSide> = true;

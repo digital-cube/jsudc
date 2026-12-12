@@ -1039,3 +1039,116 @@ describe("renderCardActions on /planner: Assign under the unplaced column's card
     });
   });
 });
+
+// --- The unplaced column: off for a render, on the start side, counted (TCKTWRXFT5) -----------
+
+describe("the unplaced column on /planner: the host's switch, the start side, the count", () => {
+  const COUNT = '[data-testid="row-count"]';
+  const shown = (): Cypress.Chainable<number> =>
+    cy.get(COUNT).should("have.attr", "data-shown").then(Number);
+
+  /** The page, with `planner_options.unplaced.side` as the view would set it. */
+  function open(side: "start" | "end") {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+    localStorage.removeItem("udc:planner:unplaced-folded:work_orders");
+    // The side is the view's (`view.yaml`, `end` here): the describe answer carries `start`.
+    if (side === "start") {
+      cy.intercept("POST", "/udc/describe", (req) => {
+        if ((req.body as { collection?: string }).collection !== "work_orders") return;
+        req.continue((res) => {
+          const env = res.body as {
+            payload?: { view?: { planner_options?: { unplaced?: Record<string, unknown> } } };
+          };
+          const unplaced = env.payload?.view?.planner_options?.unplaced;
+          if (unplaced) unplaced.side = "start";
+        });
+      });
+    }
+    cy.clock(SEED_NOW, ["Date"]);
+    cy.visit("/planner", {
+      onBeforeLoad: (w) => w.localStorage.removeItem("udc:planner:unplaced-folded:work_orders"),
+    });
+    cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
+    cy.get(`${UNPLACED} [data-testid="planner-unplaced-count"]`).should("have.text", "8");
+  }
+
+  it("counts the column's undated orders; off, no column, no no-value row, 8 fewer counted", () => {
+    open("end");
+    cy.get('[data-testid="planner-layout"]').should("have.attr", "data-unplaced-side", "end");
+    cy.get('[data-testid="planner-layout"] > :last-child').should("match", UNPLACED);
+    // The toolbar counts what the planner shows: the window's orders and the 4 with no day.
+    shown().then((on) => {
+      cy.get('[data-testid="planner-unplaced-switch"]').click();
+      cy.get(UNPLACED).should("not.exist");
+      cy.get('[data-testid="planner-unplaced-toggle"]').should("not.exist");
+      cy.get('[data-testid="planner-row"][data-row=""]').should("not.exist");
+      cy.get('[data-testid="planner-row"]').should("have.length", 9);
+      // The 4 in the window with nobody and the 4 with no day: drawn nowhere, not counted.
+      shown().should("eq", on - 8);
+      cy.get(COUNT).should("have.attr", "data-total", String(on - 8));
+      cy.get('[data-testid="planner-unplaced-switch"]').click();
+      cy.get(UNPLACED).should("exist");
+      shown().should("eq", on);
+    });
+  });
+
+  it("start: the layout's first child, its arrow left; a card to a person's day and back", () => {
+    open("start");
+    cy.get('[data-testid="planner-layout"]').should("have.attr", "data-unplaced-side", "start");
+    cy.get('[data-testid="planner-layout"] > :first-child').should("match", UNPLACED);
+    cy.get(UNPLACED).then(($u) => {
+      const column = ($u[0] as HTMLElement).getBoundingClientRect();
+      frame().should(($f) => {
+        expect(column.right).to.be.at.most(($f[0] as HTMLElement).getBoundingClientRect().left);
+      });
+    });
+    cy.get('[data-testid="planner-unplaced-toggle"] svg').should(
+      "have.class",
+      "lucide-chevron-left",
+    );
+    shot("unplaced-start-light");
+    showRow("Vesna Jović");
+    cy.get('[data-testid="planner-unplaced-undated"] [data-testid="planner-card"]')
+      .first()
+      .then(($c) => {
+        const id = ($c[0] as HTMLElement).dataset.id as string;
+        const from = centreOf($c[0] as Element);
+        cy.get('[data-testid="planner-day"][data-day="2026-10-28"]').then(($d) => {
+          const x = centreOf($d[0] as Element).x;
+          // In one move: a path from the column crosses the row heads and the strip's left
+          // edge, whose auto-scroll would move the strip under the pointer (as it should).
+          rowY("Vesna Jović").then((y) => drag(from, { x, y }, { steps: 1 }));
+        });
+        cy.get('[data-testid="planner-last-change"]').should(
+          "contain.text",
+          "move: — → Vesna Jović, 2026-10-28..2026-10-28",
+        );
+        const bar = `${rowSel("Vesna Jović")} [data-testid="planner-bar"][data-id="${id}"]`;
+        cy.get(bar).should("have.attr", "data-first", "2026-10-28");
+        cy.get(`${UNPLACED} [data-id="${id}"]`).should("not.exist");
+        // And back, leftwards: the bar onto the column takes Vesna off; the day is kept.
+        cy.get(bar).then(($b) => {
+          const r = ($b[0] as HTMLElement).getBoundingClientRect();
+          const start = { x: r.left + Math.min(r.width / 2, 20), y: r.top + r.height / 2 };
+          cy.get(UNPLACED).then(($u) => drag(start, centreOf($u[0] as Element)));
+        });
+        cy.get('[data-testid="planner-last-change"]').should(
+          "contain.text",
+          "move: Vesna Jović → —, 2026-10-28..2026-10-28",
+        );
+        cy.get(bar).should("not.exist");
+        cy.get(
+          `[data-testid="planner-unplaced-dated"] [data-testid="planner-card"][data-id="${id}"]`,
+        ).should("exist");
+      });
+    // Folded, the strip stays on the start side, its arrow the way it unfolds.
+    cy.get('[data-testid="planner-unplaced-toggle"]').click(NO_SCROLL);
+    cy.get(UNPLACED).should("have.attr", "data-folded");
+    cy.get('[data-testid="planner-layout"] > :first-child').should("match", UNPLACED);
+    cy.get('[data-testid="planner-unplaced-toggle"] svg').should(
+      "have.class",
+      "lucide-chevron-right",
+    );
+  });
+});

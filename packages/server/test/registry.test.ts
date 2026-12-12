@@ -97,6 +97,7 @@ describe("collection registry", () => {
     ["map-without-options", /plain\/view\.yaml.*invalid.*lists map, so map_options/s],
     ["bad-chart", /series\/view\.yaml.*chart_options.*\n.*series\[1\]\.field: mem is not a field/s],
     ["bad-pie", /stars\/view\.yaml.*invalid.*a pie needs value_field/s],
+    ["bad-planner-side", /crew\/view\.yaml.*invalid.*planner_options.*unplaced.*side/s],
     [
       "bad-default-sort",
       /inbox\/view\.yaml.*default_sort.*\n.*default_sort\[1\]: recieved is not a field/s,

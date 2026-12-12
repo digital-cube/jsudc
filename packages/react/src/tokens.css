@@ -1012,6 +1012,11 @@
   .udc-planner-unplaced[data-folded] {
     width: 2.5rem;
   }
+  /* The fold arrow points to the edge the column folds to: mirrored in a right-to-left document,
+   * where the end is the left and the start the right. */
+  [dir="rtl"] .udc-planner-unplaced-chevron {
+    transform: scaleX(-1);
+  }
   .udc-planner-unplaced[data-dragging] {
     border-style: dashed;
   }

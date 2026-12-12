@@ -2,6 +2,7 @@ import { Code } from "@astrojs/starlight/components";
 import dayRangeTsx from "../../../../../snippets/planner/day-range.tsx?raw";
 import hideEmptyRowsTsx from "../../../../../snippets/planner/hide-empty-rows.tsx?raw";
 import cardActionsTsx from "../../../../../snippets/planner/card-actions.tsx?raw";
+import unplacedOffTsx from "../../../../../snippets/planner/unplaced-off.tsx?raw";
 
 ## The Week planner
 
@@ -100,6 +101,7 @@ planner_options:
     label: Nedodeljeno       # else empty_label
     undated: true            # a second list: the items with no start day
     undated_filter: {field: status, op: neq, value: done}
+    side: end                # or start: before the people
 ```
 
 Beside the grid, outside its sideways scroll: the window's items with nobody (they leave the
@@ -110,6 +112,33 @@ the column takes everybody off (the row field emptied, the days kept), asking `c
 `{ rowValue: null, unplaced: true }` and `beforeChange` with `toRow: null`. A host whose own list
 is not a collection view joins the same drag with `usePlannerDraggable` (a source) and
 `usePlannerDropTarget` (a target), from `@jsudc/react/planner`.
+
+**Its side.** `side: end` (the default) draws it after the grid; `side: start` before the row
+heads, as the layout's first child — the right in a right-to-left document, where the end is the
+left. Its fold arrow points to the edge it folds to, and folded it is a strip on that same side.
+The drag goes both ways as on the end side, the strip's edge auto-scroll included, and the
+keyboard reaches the column in the page's order: before the grid with `start`, after it with
+`end`.
+
+**The count.** The toolbar's "Showing *n* of *m*" (`onCount`) counts what the planner shows: the
+window's items and, with `undated`, the undated list's (its query's total) — so a Day with one
+planned order and two with no day in the column says 3. A folded column still counts: folding
+hides, it does not filter. An item is never counted twice.
+
+### Off for one render
+
+A technician who reads only their own row has no business with other people's unassigned work.
+`planner.unplaced: false` takes the column away **for that render**: it is not drawn in any
+state (no folded strip, no toggle), its undated query is not sent, it is no drop target and
+"Move to…" does not offer it.
+
+The window's items with no row value are then **drawn nowhere**, and not counted. That is the
+difference from the view's `unplaced.enabled: false`, which is for every reader: there, those
+items are the grid's no-value row (*Unassigned*); with the host's `false` they do not fall back to
+it. Absent, the view's setting holds. There is no `true`: a host cannot turn on a column the view
+does not configure.
+
+<Code code={unplacedOffTsx} lang="tsx" title="Schedule.tsx" />
 
 ## Without a pointer
 
@@ -141,6 +170,7 @@ hold.
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
 | `renderCardActions(row, ctx)` | a card's own buttons, under its content, outside its button (the Day, the unplaced column) |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
+| `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
 
 
 ### Only the people with work

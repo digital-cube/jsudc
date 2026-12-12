@@ -20,6 +20,13 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - **The planner's `renderCardActions`** (Vivex 3/5, TCKKPHRCTE): a host that does not set it,
   and a card for which it returns `null` / `undefined` / `false`, get a card whose DOM and pixels
   are 0.16.0's. Nothing to migrate.
+- **The planner's unplaced column** (Vivex 4/5, TCKTWRXFT5) — **the one visible change**: with
+  the column on and `unplaced.undated: true`, the toolbar's count and `onCount` now include the
+  undated list's items (its query's total) in both `shown` and `total`, in the Week and in the
+  Day, a folded column included (a Day with 1 dated order and 2 undated ones says 3, not 1). A
+  view without the undated list counts as on 0.16.0. Everything else is opt-in: a view that does
+  not set `unplaced.side` and a host that does not set `planner.unplaced` draw the column where
+  and as 0.16.0 did. Nothing to migrate.
 
 ### Added
 
@@ -73,6 +80,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   dragged card too; the drop preview draws none. Not built: the handoff's alternative of the
   host's items in the item's ⋯ menu (`cardActions: [...]`) — the design asks for a visible
   button on the card.
+- **`planner.unplaced: false`**: no unplaced column for this render — Vivex's technician, who
+  reads only their own row. The column is not drawn in any state (no folded strip, no toggle),
+  its undated query is not sent, it is no drop target and "Move to…" does not offer it. The
+  window's items with no row value are then **drawn nowhere** and not counted: they do **not**
+  fall back to the grid's no-value row, which is what the view's `unplaced.enabled: false` does
+  (for every reader). `undefined` keeps the view's setting; the type has no `true` (a host cannot
+  turn on a column the view does not configure).
+- **`planner_options.unplaced.side: start`** (core): the column is the layout's first child,
+  before the row heads (the right in a right-to-left document, the flex row following the
+  direction). Its fold arrow points to the edge it folds to (left, folded right), and the folded
+  strip stays on that side. The drag works both ways as on the end side, the strip's edge
+  auto-scroll included; the keyboard reaches the column in DOM order, before the grid. In a
+  right-to-left document the fold arrow of either side is mirrored (`[dir="rtl"]`), so it points
+  to its edge there too. Test ids: `planner-layout` (`data-unplaced-side`), `planner-unplaced`'s
+  `data-side`.
+- **The count** follows what is drawn: the window's items, less the no-value ones the host's
+  `unplaced: false` hides, plus the undated list's when the column has one. An item in both
+  lists (an undated list not yet listed again after a write) is counted once.
 - Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
   `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
   Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).

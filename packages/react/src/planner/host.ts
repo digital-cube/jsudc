@@ -195,6 +195,15 @@ export interface PlannerHostOptions {
    * `ctx.dragging`): disabling them then is the host's choice. The drop preview draws none.
    */
   renderCardActions?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /**
+   * `false`: no unplaced column for this render (a technician who reads only their own row) —
+   * not drawn in any state (no folded strip, no toggle), its undated query not sent, no drop
+   * target, not offered by "Move to…". The window's items with no row value are then drawn
+   * nowhere and not counted: unlike the view's `unplaced.enabled: false`, they do not fall back
+   * to the no-value row of the grid. `undefined`: the view's `planner_options.unplaced`. There is
+   * no `true`: a host cannot turn on a column the view does not configure.
+   */
+  unplaced?: false | undefined;
   /** The unplaced column folded, controlled; else kept through `UdcStorage` per collection. */
   unplacedFolded?: boolean | undefined;
   /** Hears every fold and unfold of the unplaced column, controlled or not. */

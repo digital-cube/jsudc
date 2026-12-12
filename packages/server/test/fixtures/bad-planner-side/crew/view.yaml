@@ -1,0 +1,7 @@
+available_renderers: [planner]
+planner_options:
+  start_field: day
+  row_field: tech
+  unplaced:
+    enabled: true
+    side: left
