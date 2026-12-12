@@ -134,6 +134,8 @@ tags: [browse]
     direction: DOWN
     centerElement: true
 - assertVisible: { id: menu-TICKETS_KANBAN }
+# INTERNET's leaves sit above VIEWS: centring Tickets can leave the list at its end (ten VIEWS
+# leaves since WORK_ORDERS_PLANNER), so look up for them.
 - scrollUntilVisible:
     element: { id: nav-quakes }
-    direction: DOWN
+    direction: UP

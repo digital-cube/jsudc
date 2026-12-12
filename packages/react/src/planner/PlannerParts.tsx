@@ -4,12 +4,25 @@
 // parts carry the roving focus's tab stop and its `data-nav-*` marks.
 import type { ColumnColor, Row } from "@jsudc/core";
 import { ChevronDown, ChevronRight, MoreHorizontal, MoveRight } from "lucide-react";
-import { type CSSProperties, memo, type PointerEvent, type ReactNode, useMemo } from "react";
-import { useI18n } from "../i18n/i18n.js";
+import {
+  type CSSProperties,
+  memo,
+  type PointerEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
-import { type CivilDay, dayKey, formatDay } from "../time/zoned.js";
+import { addDays, type CivilDay, dayKey, formatDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import type { PlannerBarContext, PlannerCardContext, PlannerHostOptions } from "./host.js";
+import type {
+  PlannerBarContext,
+  PlannerCardContext,
+  PlannerCardDay,
+  PlannerHostOptions,
+} from "./host.js";
 import {
   type MonthRun,
   type PackedBar,
@@ -39,6 +52,8 @@ export interface PlannerDayInfo {
   /** The host's `nonWorkingDay`. */
   off: boolean;
   today: boolean;
+  /** One of the Week's focus range (`focusRange`); always `false` in the Day preset. */
+  focus?: boolean | undefined;
 }
 
 // --- head -----------------------------------------------------------------------------------
@@ -98,7 +113,8 @@ export function PlannerHead({
       </ScrollFrameHeadLine>
       <ScrollFrameHeadLine data-testid="planner-days" className="udc-planner-head-days">
         {days.map((d, i) => {
-          const label = formatDay(d.day, intlLocale, { dateStyle: "full" });
+          const full = formatDay(d.day, intlLocale, { dateStyle: "full" });
+          const label = d.focus ? t("APP", "PLANNER_DAY_FOCUS", { day: full }) : full;
           const inner = (
             <>
               <span className="udc-planner-weekday">
@@ -117,6 +133,7 @@ export function PlannerHead({
               data-today={d.today || undefined}
               data-weekend={d.weekend || undefined}
               data-off={d.off || undefined}
+              data-focus={d.focus || undefined}
               aria-label={label}
               aria-current={d.today ? "date" : undefined}
               className="udc-planner-day"
@@ -165,6 +182,11 @@ export function PlannerBackdrop({
     else runs.push({ from: i, span: 1 });
   });
   const today = days.findIndex((d) => d.today);
+  // The focus range: a cell per day (over the shading, under the line down today).
+  const focused: number[] = [];
+  days.forEach((d, i) => {
+    if (d.focus) focused.push(i);
+  });
   return (
     <div
       aria-hidden
@@ -183,6 +205,18 @@ export function PlannerBackdrop({
           className="udc-planner-shade"
           data-testid="planner-shade"
           style={{ gridColumn: `${r.from + 1} / span ${r.span}`, gridRow: 1 }}
+        />
+      ))}
+      {focused.map((i) => (
+        <div
+          key={`focus:${i}`}
+          className="udc-planner-focus-cell"
+          data-testid="planner-focus-cell"
+          data-day={days[i]?.key}
+          data-focus=""
+          data-focus-start={days[i - 1]?.focus ? undefined : ""}
+          data-focus-end={days[i + 1]?.focus ? undefined : ""}
+          style={{ gridColumn: `${i + 1} / span 1`, gridRow: 1 }}
         />
       ))}
       {today >= 0 ? (
@@ -242,6 +276,8 @@ export interface PlannerRowViewProps {
   cursor?: { column: number; bar: string | null } | null | undefined;
   /** The name of the day cell the focus is on (`Ana, Tuesday 12 …`). */
   cellLabel?: ((column: number) => string) | undefined;
+  /** Is this column a day of the focus range (`focusRange`)? */
+  focusAt?: ((column: number) => boolean) | undefined;
   /** The item whose menu is open (its id), and the menu's wish to open or close. */
   menuId?: string | null | undefined;
   onMenuChange?: ((item: PlannerItem, row: PlannerRow, open: boolean) => void) | undefined;
@@ -306,6 +342,8 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
           aria-colindex={cursor.column + 2}
           tabIndex={0}
           data-testid="planner-cell"
+          data-day={dayKey(addDays(win.first, cursor.column))}
+          data-focus={props.focusAt?.(cursor.column) || undefined}
           {...navAttrs(props.navLine, cursor.column)}
           aria-label={props.cellLabel?.(cursor.column)}
           className="udc-planner-cell-cursor"
@@ -537,9 +575,13 @@ export interface PlannerCardProps {
   onClick: () => void;
   renderCard?: PlannerHostOptions["renderCard"];
   renderBar?: PlannerHostOptions["renderBar"];
+  /** The host's controls under the card's content, outside its button (`renderCardActions`). */
+  renderCardActions?: PlannerHostOptions["renderCardActions"];
   menuOpen: boolean;
   onMenuChange?: ((open: boolean) => void) | undefined;
   onMoveTo?: (() => void) | undefined;
+  /** The day column the card is in (`ctx.day`); `null` in the unplaced column. */
+  day?: PlannerCardDay | null | undefined;
 }
 
 /**
@@ -558,6 +600,7 @@ export function PlannerCard(props: PlannerCardProps) {
     title,
     dragging: item.preview === true || props.dragSource,
     pending: item.pending === true,
+    day: props.day ?? null,
   };
   const content = props.renderCard
     ? props.renderCard(item.row, ctx)
@@ -573,48 +616,81 @@ export function PlannerCard(props: PlannerCardProps) {
           clippedEnd: false,
         })
       : null;
+  // The host's own controls: not on the drop preview; nothing returned, no container.
+  const actions =
+    props.renderCardActions && !item.preview ? props.renderCardActions(item.row, ctx) : null;
+  const hasActions = actions !== null && actions !== undefined && actions !== false;
+  const button = (
+    <button
+      type="button"
+      data-testid={item.preview ? "planner-card-preview" : "planner-card"}
+      data-id={item.id}
+      data-row={props.plannerRow?.key}
+      data-first={first ?? undefined}
+      data-last={last ?? undefined}
+      data-undated={first === null || undefined}
+      data-tone={look.tone ?? undefined}
+      data-color={look.color}
+      data-active={props.active || undefined}
+      data-drag-source={props.dragSource || undefined}
+      data-pending={item.pending || undefined}
+      data-draggable={props.draggable || undefined}
+      aria-label={props.ariaLabel}
+      aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
+      tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
+      {...props.nav}
+      className={cn(
+        "udc-planner-bar udc-planner-card",
+        look.color !== undefined && "udc-lookup-chip",
+      )}
+      style={{ pointerEvents: item.preview ? "none" : "auto" }}
+      onPointerDown={props.draggable ? props.onPointerDown : undefined}
+      onClick={props.onClick}
+      onKeyDown={(e) => {
+        if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === "m" || e.key === "M") {
+          e.preventDefault();
+          props.onMoveTo();
+        } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          props.onMenuChange?.(true);
+        }
+      }}
+    >
+      <span className="udc-planner-bar-content">
+        {content ?? <span className="udc-planner-card-title">{title}</span>}
+      </span>
+    </button>
+  );
   return (
-    <div className="udc-planner-card-wrap udc-lanes-reveal-host">
-      <button
-        type="button"
-        data-testid={item.preview ? "planner-card-preview" : "planner-card"}
-        data-id={item.id}
-        data-row={props.plannerRow?.key}
-        data-first={first ?? undefined}
-        data-last={last ?? undefined}
-        data-undated={first === null || undefined}
-        data-tone={look.tone ?? undefined}
-        data-color={look.color}
-        data-active={props.active || undefined}
-        data-drag-source={props.dragSource || undefined}
-        data-pending={item.pending || undefined}
-        data-draggable={props.draggable || undefined}
-        aria-label={props.ariaLabel}
-        aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
-        tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
-        {...props.nav}
-        className={cn(
-          "udc-planner-bar udc-planner-card",
-          look.color !== undefined && "udc-lookup-chip",
-        )}
-        style={{ pointerEvents: item.preview ? "none" : "auto" }}
-        onPointerDown={props.draggable ? props.onPointerDown : undefined}
-        onClick={props.onClick}
-        onKeyDown={(e) => {
-          if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
-          if (e.key === "m" || e.key === "M") {
-            e.preventDefault();
-            props.onMoveTo();
-          } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-            e.preventDefault();
-            props.onMenuChange?.(true);
-          }
-        }}
-      >
-        <span className="udc-planner-bar-content">
-          {content ?? <span className="udc-planner-card-title">{title}</span>}
-        </span>
-      </button>
+    <div
+      className="udc-planner-card-wrap udc-lanes-reveal-host"
+      data-card-actions={hasActions || undefined}
+    >
+      {hasActions ? (
+        // The frame is the card's box (its tone, border, background), the button and the host's
+        // controls side by side in it: a `<button>` may not hold another.
+        <div
+          data-testid="planner-card-frame"
+          data-tone={look.tone ?? undefined}
+          data-color={look.color}
+          data-active={props.active || undefined}
+          data-drag-source={props.dragSource || undefined}
+          data-pending={item.pending || undefined}
+          data-undated={first === null || undefined}
+          className={cn(
+            "udc-planner-bar udc-planner-card-frame",
+            look.color !== undefined && "udc-lookup-chip",
+          )}
+        >
+          {button}
+          <PlannerCardActions id={item.id} label={title} tab={props.tab}>
+            {actions}
+          </PlannerCardActions>
+        </div>
+      ) : (
+        button
+      )}
       {props.onMoveTo && props.onMenuChange && !item.preview ? (
         <PlannerItemMenu
           name={title}
@@ -624,6 +700,81 @@ export function PlannerCard(props: PlannerCardProps) {
           className="udc-planner-card-menu"
         />
       ) : null}
+    </div>
+  );
+}
+
+/** What can take the focus inside a host's card actions. */
+const FOCUSABLE =
+  'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
+/** The `tabindex` a host's control had before the roving focus took it out of the tab order. */
+const HOST_TABINDEX = "data-udc-host-tabindex";
+
+/**
+ * In the tab order (`tab`) or not: every focusable element inside `el` gets `tabindex="-1"`,
+ * its own value kept aside to be given back. A host's later change of it is kept too.
+ */
+export function syncCardActionsTabOrder(el: HTMLElement, tab: boolean): void {
+  for (const node of el.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    const current = node.getAttribute("tabindex");
+    const kept = node.getAttribute(HOST_TABINDEX);
+    if (tab) {
+      if (kept === null) continue;
+      node.removeAttribute(HOST_TABINDEX);
+      if (kept === "") node.removeAttribute("tabindex");
+      else node.setAttribute("tabindex", kept);
+    } else if (current !== "-1") {
+      node.setAttribute(HOST_TABINDEX, current ?? "");
+      node.setAttribute("tabindex", "-1");
+    } else if (kept === null) {
+      node.setAttribute(HOST_TABINDEX, "-1");
+    }
+  }
+}
+
+/**
+ * A card's host controls: a `group` named by the card's title, outside the card's button. Only
+ * the card that is the roving focus's tab stop has them in the tab order (Tab from the card
+ * reaches them, then leaves the grid); the others' are taken out, as the host's tree changes too.
+ */
+function PlannerCardActions({
+  id,
+  label,
+  tab,
+  children,
+}: {
+  id: string;
+  label: string;
+  tab: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    syncCardActionsTabOrder(el, tab);
+    if (typeof MutationObserver === "undefined") return;
+    const watch = new MutationObserver(() => syncCardActionsTabOrder(el, tab));
+    watch.observe(el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["tabindex"],
+    });
+    return () => watch.disconnect();
+  }, [tab]);
+  return (
+    // A group inside the grid's cell, named by its card: no <fieldset> (a form's, styled as one).
+    // biome-ignore lint/a11y/useSemanticElements: see above
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      data-testid="planner-card-actions"
+      data-id={id}
+      className="udc-planner-card-actions"
+    >
+      {children}
     </div>
   );
 }
@@ -670,6 +821,113 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
   );
 });
 
+// --- the Day preset over a range of days ----------------------------------------------------
+
+/**
+ * The head of a Day range: one cell per day (its weekday and date; today marked; weekends and
+ * the host's days off shaded, as in the Week). Its days are the head line of the keyboard.
+ */
+export function PlannerDayRangeHead({
+  days,
+  tabColumn,
+}: {
+  days: readonly PlannerDayInfo[];
+  /** The day that is the grid's tab stop (the roving focus is on the head), else none. */
+  tabColumn?: number | null | undefined;
+}) {
+  const { intlLocale } = useI18n();
+  return (
+    <ScrollFrameHeadLine data-testid="planner-days" className="udc-planner-head-range">
+      {days.map((d, i) => (
+        <ScrollFrameHeadCell
+          key={d.key}
+          column={i}
+          stickyLabel={false}
+          data-testid="planner-day"
+          data-day={d.key}
+          data-today={d.today || undefined}
+          data-weekend={d.weekend || undefined}
+          data-off={d.off || undefined}
+          aria-label={formatDay(d.day, intlLocale, { dateStyle: "full" })}
+          aria-current={d.today ? "date" : undefined}
+          tabIndex={tabColumn === i ? 0 : -1}
+          {...navAttrs("head", i)}
+          className="udc-planner-day udc-planner-day-range"
+        >
+          <span className="udc-planner-weekday">
+            {formatDay(d.day, intlLocale, { weekday: "short" })}
+          </span>
+          <span className="udc-planner-daynum">
+            {formatDay(d.day, intlLocale, { day: "numeric", month: "short" })}
+          </span>
+        </ScrollFrameHeadCell>
+      ))}
+    </ScrollFrameHeadLine>
+  );
+}
+
+/** One day column of a row of a Day range: its day, and its cards in `dayCards`' order. */
+export interface PlannerDayColumn {
+  info: PlannerDayInfo;
+  cards: readonly DrawnCard[];
+}
+
+export interface PlannerDayRangeRowViewProps {
+  row: PlannerRow;
+  /** The row's day columns, left to right. */
+  columns: readonly PlannerDayColumn[];
+  /** The items drawn in the row (each once, however many days it covers). */
+  count: number;
+  navLine: string;
+  cursor?: { column: number; bar: string | null } | null | undefined;
+  /** The name of a day cell of the row. */
+  cellLabel: (column: number) => string;
+  renderRowHead?: PlannerHostOptions["renderRowHead"];
+  refused?: boolean;
+  /** Draws one card of a column (the renderer's, with its drag, menu and look). */
+  card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
+}
+
+/**
+ * A row of a Day range: its head, then a cell per day with that day's cards stacked (an item
+ * over several days is a card in each of its columns); the row grows with its fullest day.
+ */
+export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
+  const { row, columns, cursor, navLine } = props;
+  return (
+    <ScrollFrameRow
+      data-testid="planner-row"
+      data-planner-row={row.key}
+      data-row={row.key}
+      data-refused={props.refused || undefined}
+      head={rowHeadOf(row, props.count, props.renderRowHead)}
+      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label)}
+      bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
+    >
+      {columns.map((col, i) => (
+        <ScrollFrameCell
+          key={col.info.key}
+          column={i}
+          data-testid="planner-day-cell"
+          data-planner-day={col.info.key}
+          data-day={col.info.key}
+          data-today={col.info.today || undefined}
+          data-weekend={col.info.weekend || undefined}
+          data-off={col.info.off || undefined}
+          aria-label={props.cellLabel(i)}
+          tabIndex={cursor && cursor.column === i && cursor.bar === null ? 0 : -1}
+          {...navAttrs(navLine, i)}
+          className="udc-planner-day-cards udc-planner-day-column"
+        >
+          {col.cards.map((c, j) =>
+            props.card(c, i, j, cursor?.bar === c.id && cursor.column === i),
+          )}
+        </ScrollFrameCell>
+      ))}
+    </ScrollFrameRow>
+  );
+}
+
 // --- groups ---------------------------------------------------------------------------------
 
 export function PlannerGroupHead({
@@ -679,6 +937,7 @@ export function PlannerGroupHead({
   onToggle,
   groupKey,
   tab = false,
+  collection,
 }: {
   label: string;
   rows: number;
@@ -687,8 +946,16 @@ export function PlannerGroupHead({
   groupKey: string;
   /** The roving focus's tab stop is on this head. */
   tab?: boolean;
+  /**
+   * The planner's collection: the count's noun ("2 people") is its
+   * `TBL_<COLLECTION>.PLANNER_ROWS` first, else the app's / library's `PLANNER_ROWS`.
+   */
+  collection?: string | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, tMaybe } = useI18n();
+  const rowsLabel =
+    (collection ? tMaybe(tableSection(collection), "PLANNER_ROWS", { n: rows }) : null) ??
+    t("APP", "PLANNER_ROWS", { n: rows });
   const Chevron = folded ? ChevronRight : ChevronDown;
   return (
     <button
@@ -705,7 +972,7 @@ export function PlannerGroupHead({
       <Chevron aria-hidden className="udc-planner-group-chevron" />
       <span className="udc-planner-group-label">{label}</span>
       <span className="udc-planner-group-count" data-testid="planner-group-count">
-        {t("APP", "PLANNER_ROWS", { n: rows })}
+        {rowsLabel}
       </span>
     </button>
   );

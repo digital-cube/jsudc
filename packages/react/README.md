@@ -779,6 +779,19 @@ planner_options:
   no-value row (`empty_label`) is last and drawn while an item is in it; an
   item whose value has no row of the host's goes there too. An item with
   several values is drawn in each of their rows.
+- **Only the rows with work.** `planner.hideEmptyRows: true` draws only the
+  host's rows that hold an item in the loaded window (the Week with what the
+  strip has loaded at its ends, the Day's day or days; the filter and search
+  count), and no group left without a row. The no-value row and the unplaced
+  column are not affected; the rows are frozen while a drag and its write last;
+  "Move to…" still offers every row. Without `planner.rows` it does nothing
+  (`plannerFilledRows`, `plannerPanels(…, { hideEmptyGroups })`).
+- **Buttons on a card.** `planner.renderCardActions(row, ctx)` draws the host's
+  controls ("Assign") inside a card's frame but outside its `<button>`, under
+  its content — the Day's cards and the unplaced column's, not the Week's bars.
+  A press there drags nothing, a click activates nothing; Tab from the focused
+  card reaches its controls, then leaves the grid (one tab stop kept); they are
+  a `group` named by the card's title. Nothing returned: the card as without it.
 - **Days.** A `date` is a civil day no zone moves; a `datetime` is drawn on its
   day in the display zone and keeps its wall time when moved. The window is one
   `list` with a filter on the two fields — an item belongs when any of its days
@@ -819,6 +832,51 @@ planner_options:
   reload when the view keeps its state in the URL). **A day of the Week's head
   opens the Day on that day** when `day` is among `presets` and the host gives
   no `onDayOpen`; with `onDayOpen` the host's handler runs instead.
+- **The Day over a range of days** (Unreleased). `&to=` makes the Day a range:
+  `?preset=day&date=2026-12-08&to=2026-12-12` draws **a column per day** inside
+  each row, under a head with each day's weekday and date (today marked,
+  weekends and `nonWorkingDay` shaded as in the Week). `to` absent, unparsable
+  or before `date` is one day, exactly the Day above; more than
+  `PLANNER_DAY_RANGE_MAX` (31) days is cut to 31. One `list` covers the range
+  (`plannerDayWindow(first, today, days)`, the same overlap filter). An item
+  over several days is a card in **each** column it covers, and
+  `renderCard`'s `ctx.day` says which — `{ day, index, of }`, `index` 1-based,
+  `of` all the item's days (`null` in the unplaced column); `dayCards` keeps
+  its order per column. The columns are `--udc-planner-day-column-width`
+  (10rem) at least, wider while the days fit, and scroll sideways on the frame
+  with the row heads fixed. The title is the range (`formatPlannerDayRange`:
+  the provider's `dateFormat` with the year once, `08.12. – 12.12.2026.`, else
+  the locale's range). ‹ › move by the range's length, *Today* goes back to one
+  day, a day of the Week's head opens the Day on that single day. A drop on a
+  day column targets that row and that day — `canDrop` is asked `{ rowValue,
+  day }` of the column, `beforeChange` hears the item's resulting `day` /
+  `lastDay`; a card of a multi-day item moves it by the distance between the
+  column it was taken from and the one it lands in, keeping its length.
+  "Move to…" offers the range's days; the arrows move between a row's day cells
+  as well as between rows, PageUp / PageDown by the range. The unplaced column
+  stays one column for the whole range. **`planner.dayRange`** (`{ from, to }`)
+  hands the range over from the host's own filter: it wins over the URL, which
+  the planner then does not write; **`onDayRangeChange(range)`** hears ‹ ›,
+  *Today* and a day opened from the Week's head (with `dayRange` and no handler
+  those controls are disabled).
+- **The host's days in the Week** (`planner.focusRange`, `{ from, to }`): a
+  page that filters by a planned day or a range moves the Week there. When it
+  is set and whenever its days change, the strip scrolls its first day to near
+  its start (a range wider than the strip shows its start); a range outside the
+  loaded window first loads the whole weeks that hold it (one query per window,
+  as scrolling to an end), then scrolls. Its day heads and the rows' day cells
+  carry `data-focus` (`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+  over a weekend's shade), and a marked day head's name says "in the selected
+  range". A change is a change of its days: an inline object with the same days
+  is none, and a person's own scrolling is not fought; `undefined` again removes
+  the marks and leaves the strip where it is. A range that starts more than 52
+  weeks (`PLANNER_FOCUS_MAX_WEEKS`) from the window is not followed (a
+  development build warns once); `to` before `from` is the day `from`. The Day
+  preset ignores it.
+- **The row count's noun** of a group's head ("2 rows") is
+  `TBL_<COLLECTION>.PLANNER_ROWS` first, then `APP.PLANNER_ROWS`, then the
+  library's — as the kanban's `KANBAN_LANE_COUNT_LABEL` — so one planner counts
+  "people" and another "machines".
 - **The unplaced column** (0.16.0). `unplaced.enabled` puts a column beside
   the grid, outside the strip's sideways scroll: the window's items with no
   value in `row_field` (they leave the grid's no-value row) and, with
@@ -832,6 +890,19 @@ planner_options:
   field emptied (`[]` for an array field), the days kept — with `canDrop`
   asked `{ rowValue: null, unplaced: true }` and `beforeChange` `toRow: null`.
   A `"handled"` answer lists the grid and the column again.
+  `unplaced.side: start` (default `end`) puts it before the row heads — the
+  layout's first child, the right in a right-to-left document — its fold arrow
+  pointing to that edge; the drag, the strip's edge auto-scroll and the
+  keyboard (DOM order: the column before the grid) work as on the end side.
+  The toolbar's count (`onCount`) adds the undated list's items (its query's
+  total) to the window's, a folded column included; an item is counted once.
+- **The column off for one render** (`planner.unplaced: false`, a technician
+  who reads only their own row): no column in any state (no folded strip, no
+  toggle), no undated query, no drop target, nothing for it in "Move to…". The
+  window's items with no row value are then drawn **nowhere** and not counted —
+  unlike the view's `unplaced.enabled: false`, where they are the grid's
+  no-value row. Absent, the view's setting holds; there is no `true` (a host
+  cannot turn on a column the view does not configure).
 - **A host's own list** that is not a collection view joins the same drag:
   `usePlannerDraggable({ collection, row })` makes an element a source (spread
   its `props`; a press and a move start the planner's drag of that row) and
@@ -851,7 +922,8 @@ planner_options:
   between day cells and bars (a bar is passed over whole sideways; up and down
   go through a row's lines first), from a row's first day Left reaches its row
   head, Home / End go to the first / last day (with Ctrl: the first / last line),
-  PageUp / PageDown a week back / on (in the Day: the day before / after), and
+  PageUp / PageDown a week back / on (in the Day: the day — or range — before /
+  after), and
   the strip scrolls to keep the focus in view (the frame's controller). Enter on
   a bar is a click (`onRowActivate`), on a day of the head `onDayOpen`, on a
   group's head its fold. The focus follows an item "Move to…" moved. In the
@@ -868,11 +940,16 @@ planner_options:
     canDrop: (row, { rowValue, day }) => true,
     beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
+    dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
+    onDayRangeChange: ({ from, to }) => setPlannedDays({ from, to }),
+    focusRange: plannedDays, // the Week scrolls to these days and marks them
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
-    renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement: "day" | "unplaced"
+    renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
+    renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
+    unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
   }}
 />
 ```
@@ -881,16 +958,23 @@ The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
 `gridcell`): a row head names the person, a day column head the full date, the
 focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-frame`, `planner-row` (`data-row`), `planner-bar` (`data-id`,
-`data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`),
-`planner-day` (`data-day`, `data-today`), `planner-day-cell`, `planner-cell`,
+`data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`), `planner-card-frame` and
+`planner-card-actions` (`data-id`; only a card with `renderCardActions`),
+`planner-day` (`data-day`, `data-today`, `data-focus`), `planner-day-cell` (in a range:
+`data-day`, one per day of a row), `planner-cell` (`data-day`, `data-focus`),
+`planner-focus-cell` (`data-day`, `data-focus-start` / `-end`; one per day of
+the `focusRange` under each row),
 `planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
-/ `-today` / `-label`, `planner-unplaced` (`data-folded`), `planner-unplaced-toggle`,
+/ `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
+`planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
 `--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
-`--udc-planner-unplaced-width` (16rem). Not in the planner: hours inside a day,
+`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+`--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
+a day column of a Day range at least). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract
@@ -1147,10 +1231,13 @@ URL state.
 - the planner's pure half (see [Planner](#planner)): `plannerWindow` /
   `plannerWindowFilter` (the window ↔ filter), `monthRuns` / `weekRuns` /
   `isoWeek` (the head's runs of days), `plannerRowsOf` / `placeItems` /
-  `plannerPanels` (rows from a field or the host, groups), `packBars` (bars on
+  `plannerPanels` / `plannerFilledRows` (rows from a field or the host, groups,
+  `hideEmptyRows`), `packBars` (bars on
   lines), `plannerPatch` / `draggedDays` / `plannerPlacePatch` (what a drop, a
   drop on the unplaced column or "Move to…" writes), `plannerDayWindow` /
-  `dayCards` (the Day preset), `plannerUndatedFilter` / `looseItemOf` (the
+  `dayCards` (the Day preset), `plannerDayRangeDays` / `windowCards` /
+  `dayCardPlace` / `formatPlannerDayRange` / `PLANNER_DAY_RANGE_MAX` (the Day
+  over a range), `plannerUndatedFilter` / `looseItemOf` (the
   column's undated list), `plannerNavMove` / `plannerCursorAt` (the grid's
   keys), and its host channel (`PlannerHostOptions`, `askPlannerChange`);
 - the registry functions (`createRendererRegistry`, `resolveTab`) and the URL

@@ -563,6 +563,16 @@
       color-mix(in oklch, var(--muted) 70%, transparent)
     );
     --udc-planner-today-color: var(--udc-planner-today, var(--sem-danger));
+    /* The focus range (`focusRange`): a wash of the primary colour over the shading, and its
+       edges; neither today's red line nor the weekend's grey. */
+    --udc-planner-focus-bg-color: var(
+      --udc-planner-focus-bg,
+      color-mix(in oklch, var(--primary) 14%, transparent)
+    );
+    --udc-planner-focus-border-color: var(
+      --udc-planner-focus-border,
+      color-mix(in oklch, var(--primary) 60%, transparent)
+    );
   }
   .udc-planner-frame[data-dragging] {
     cursor: grabbing;
@@ -608,6 +618,14 @@
   .udc-planner-day[data-off] {
     background: var(--udc-planner-shade-color);
   }
+  /* Over the shading of a non-working day: a layer on top of its colour, not in place of it. */
+  .udc-planner-day[data-focus] {
+    background-image: linear-gradient(
+      var(--udc-planner-focus-bg-color),
+      var(--udc-planner-focus-bg-color)
+    );
+    box-shadow: inset 0 -2px 0 var(--udc-planner-focus-border-color);
+  }
   .udc-planner-day[data-today] {
     color: var(--udc-planner-today-color);
     font-weight: 700;
@@ -645,6 +663,20 @@
   }
   .udc-planner-shade {
     background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-focus-cell {
+    background: var(--udc-planner-focus-bg-color);
+  }
+  .udc-planner-focus-cell[data-focus-start] {
+    box-shadow: inset 1px 0 0 var(--udc-planner-focus-border-color);
+  }
+  .udc-planner-focus-cell[data-focus-end] {
+    box-shadow: inset -1px 0 0 var(--udc-planner-focus-border-color);
+  }
+  .udc-planner-focus-cell[data-focus-start][data-focus-end] {
+    box-shadow:
+      inset 1px 0 0 var(--udc-planner-focus-border-color),
+      inset -1px 0 0 var(--udc-planner-focus-border-color);
   }
   .udc-planner-today-line {
     justify-self: center;
@@ -882,6 +914,44 @@
     outline-offset: 1px;
     opacity: 0.85;
   }
+  /*
+   * The Day over a range of days: a head cell and a column per day, each
+   * `--udc-planner-day-column-width` (10rem) at least, wider when the days fit; the cards
+   * stack down their day. Weekends, the host's days off and today as in the Week.
+   */
+  .udc-planner-day-range {
+    flex-direction: row;
+    gap: 0.375rem;
+    align-items: baseline;
+    justify-content: flex-start;
+    padding: 0.375rem 0.75rem;
+  }
+  .udc-planner-day-range[data-today] {
+    box-shadow: inset 0 -2px 0 var(--udc-planner-today-color);
+  }
+  .udc-planner-day-column {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    border-left: 1px solid var(--border);
+  }
+  .udc-planner-day-column:first-child {
+    border-left: 0;
+  }
+  .udc-planner-day-column[data-weekend],
+  .udc-planner-day-column[data-off] {
+    background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-day-column[data-today] {
+    box-shadow: inset 2px 0 0 color-mix(in oklch, var(--udc-planner-today-color) 70%, transparent);
+  }
+  .udc-planner-day-column .udc-planner-card-wrap {
+    width: 100%;
+  }
+  .udc-planner-day-column .udc-planner-card {
+    width: 100%;
+    max-width: none;
+  }
   .udc-planner-item-menu {
     position: absolute;
     top: 50%;
@@ -907,6 +977,55 @@
   .udc-planner-card-menu {
     right: 0.25rem;
   }
+  /*
+   * A card with the host's controls (`renderCardActions`): the frame is the card's box (its
+   * tone, border, background, fade and ring), the card's button and the controls under a
+   * divider inside it.
+   */
+  .udc-planner-card-frame {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    max-width: 18rem;
+    padding: 0;
+    white-space: normal;
+    cursor: default;
+  }
+  .udc-planner-card-frame > .udc-planner-card {
+    width: 100%;
+    max-width: none;
+    border-left: 0;
+    background: transparent;
+  }
+  .udc-planner-card-frame > .udc-planner-card:focus-visible {
+    outline-offset: -2px;
+  }
+  .udc-planner-card-frame > .udc-planner-card[data-drag-source],
+  .udc-planner-card-frame > .udc-planner-card[data-pending] {
+    opacity: 1;
+  }
+  .udc-planner-card-frame > .udc-planner-card[data-active] {
+    box-shadow: none;
+  }
+  .udc-planner-card-frame[data-undated] {
+    border-left-style: dashed;
+  }
+  .udc-planner-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.25rem 0.5rem;
+    border-top: 1px solid color-mix(in oklch, var(--udc-planner-bar-fg) 20%, transparent);
+  }
+  .udc-planner-card-wrap[data-card-actions] > .udc-planner-card-menu {
+    top: 0.875rem;
+  }
+  .udc-planner-day-column .udc-planner-card-frame {
+    width: 100%;
+    max-width: none;
+  }
   .udc-planner-bar-cell:hover .udc-lanes-reveal,
   .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
     opacity: 1;
@@ -924,6 +1043,11 @@
   }
   .udc-planner-unplaced[data-folded] {
     width: 2.5rem;
+  }
+  /* The fold arrow points to the edge the column folds to: mirrored in a right-to-left document,
+   * where the end is the left and the start the right. */
+  [dir="rtl"] .udc-planner-unplaced-chevron {
+    transform: scaleX(-1);
   }
   .udc-planner-unplaced[data-dragging] {
     border-style: dashed;
@@ -1015,7 +1139,8 @@
     padding: 0;
     list-style: none;
   }
-  .udc-planner-unplaced-cards .udc-planner-card {
+  .udc-planner-unplaced-cards .udc-planner-card,
+  .udc-planner-unplaced-cards .udc-planner-card-frame {
     width: 100%;
     max-width: none;
   }

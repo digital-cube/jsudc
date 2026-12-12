@@ -4,7 +4,14 @@
 // one cannot be confirmed), then `beforeChange` with `via: "move-to"`.
 import { useId, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
-import { addDays, type CivilDay, dayKey, daysBetween, parseDayKey } from "../time/zoned.js";
+import {
+  addDays,
+  type CivilDay,
+  dayKey,
+  daysBetween,
+  formatDay,
+  parseDayKey,
+} from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
 import type { PlannerDropTarget } from "./host.js";
 import type { PlannerLooseItem, PlannerPanel, PlannerRow } from "./model.js";
@@ -36,6 +43,11 @@ export interface PlannerMoveToDialogProps {
   hasEnd: boolean;
   /** The day an item with no day is offered (the Day's day, else today). */
   defaultDay: CivilDay;
+  /**
+   * The days of a Day range: the first day is chosen among them (the item's own first day, when
+   * it is outside them, stays on offer).
+   */
+  days?: readonly CivilDay[] | undefined;
   canDrop: (target: PlannerDropTarget) => boolean;
   onCancel: () => void;
   onConfirm: (choice: PlannerMoveToChoice) => void;
@@ -69,12 +81,13 @@ function MoveToForm({
   unplacedLabel,
   hasEnd,
   defaultDay,
+  days: rangeDays,
   canDrop,
   onCancel,
   onConfirm,
 }: PlannerMoveToDialogProps & { request: PlannerMoveToRequest }) {
   const { Button, DialogBody, DialogFooter, NativeSelect, DatePicker } = useUiKit();
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const id = useId();
   const { item, from } = request;
   const rows = panels.flatMap((p) => p.rows);
@@ -100,6 +113,13 @@ function MoveToForm({
       ...(toUnplaced ? { unplaced: true } : {}),
     });
   const refused = moved && !allowed;
+  const pickFirst = (v: string | null) => {
+    const d = parseDayKey(v);
+    if (!d) return;
+    // A new first day keeps the length (a move), as a drag of the bar's body.
+    setLast(addDays(last, daysBetween(first, d)));
+    setFirst(d);
+  };
   const field = "udc:flex udc:flex-col udc:gap-1.5 udc:text-xs udc:font-medium";
 
   return (
@@ -146,19 +166,30 @@ function MoveToForm({
             <label htmlFor={`${id}-first`}>
               {t("APP", hasEnd ? "PLANNER_MOVE_FROM" : "PLANNER_MOVE_DAY")}
             </label>
-            <DatePicker
-              id={`${id}-first`}
-              data-testid="planner-move-to-first"
-              value={toUnplaced ? (item.first ? dayKey(item.first) : null) : dayKey(first)}
-              disabled={toUnplaced}
-              onChange={(v) => {
-                const d = parseDayKey(v);
-                if (!d) return;
-                // A new first day keeps the length (a move), as a drag of the bar's body.
-                setLast(addDays(last, daysBetween(first, d)));
-                setFirst(d);
-              }}
-            />
+            {rangeDays && rangeDays.length > 1 ? (
+              // A Day range: its days (and the item's own first day, when outside them).
+              <NativeSelect
+                id={`${id}-first`}
+                data-testid="planner-move-to-first"
+                value={toUnplaced ? (item.first ? dayKey(item.first) : "") : dayKey(first)}
+                disabled={toUnplaced}
+                onChange={(e) => pickFirst(e.target.value)}
+              >
+                {dayOptions(rangeDays, toUnplaced ? item.first : first).map((d) => (
+                  <option key={dayKey(d)} value={dayKey(d)}>
+                    {formatDay(d, intlLocale, { weekday: "short", day: "numeric", month: "short" })}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <DatePicker
+                id={`${id}-first`}
+                data-testid="planner-move-to-first"
+                value={toUnplaced ? (item.first ? dayKey(item.first) : null) : dayKey(first)}
+                disabled={toUnplaced}
+                onChange={pickFirst}
+              />
+            )}
           </div>
           {hasEnd ? (
             <div className={field}>
@@ -209,6 +240,12 @@ function MoveToForm({
       </DialogFooter>
     </form>
   );
+}
+
+/** A range's days to choose from, with `current` (when outside them) in its place by date. */
+function dayOptions(days: readonly CivilDay[], current: CivilDay | null): CivilDay[] {
+  if (!current || days.some((d) => daysBetween(d, current) === 0)) return [...days];
+  return [...days, current].sort((a, b) => daysBetween(b, a));
 }
 
 const same = (a: CivilDay | null, b: CivilDay | null) =>

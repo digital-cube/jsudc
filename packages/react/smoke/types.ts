@@ -2,7 +2,14 @@
 // `exports` (a self-reference to dist/, so run it after `npm run build`), compiled once under
 // moduleResolution NodeNext and once under Bundler (smoke/tsconfig.*.json). An import the
 // declarations cannot resolve turns its types into `any`; the @ts-expect-error lines fail then.
-import type { DescribeResponse, FilterNode, Row, SortKey } from "@jsudc/core";
+import type {
+  DescribeResponse,
+  FilterNode,
+  PlannerUnplaced,
+  PlannerUnplacedSide,
+  Row,
+  SortKey,
+} from "@jsudc/core";
 import {
   type CalendarHostOptions,
   type CellProps,
@@ -86,11 +93,30 @@ import {
   UdcI18nProvider,
   useI18n,
 } from "@jsudc/react/i18n";
+import {
+  formatPlannerDayRange,
+  inFocus,
+  PLANNER_DAY_RANGE_MAX,
+  PLANNER_FOCUS_MAX_WEEKS,
+  PLANNER_TO_PARAM,
+  type PlannerCardContext,
+  type PlannerCardDay,
+  type PlannerDayRange,
+  type PlannerHostOptions as PlannerEntryHostOptions,
+  type PlannerFocusDays,
+  type PlannerPanel,
+  type PlannerRow,
+  plannerDayWindow,
+  plannerFilledRows,
+  plannerFocusDays,
+  plannerFocusExtent,
+  plannerPanels,
+} from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import { defaultUiKit, Toaster } from "@jsudc/react/ui";
 import { Inbox, type LucideIcon } from "lucide-react";
-import { type ComponentType, createElement } from "react";
+import { type ComponentType, createElement, type ReactNode } from "react";
 
 const registry = createRendererRegistry(tableRenderer, cardsRenderer);
 
@@ -434,3 +460,66 @@ export const modelOptions: Parameters<typeof useDataViewModel>[0] = {
 };
 // @ts-expect-error the model needs the platform's words
 export const noWords: Parameters<typeof useDataViewModel>[0] = { collection: "mail" };
+// The planner's Day over a range of days: the host's range and its handler, a card's
+// day, the limit, the URL's `to`.
+export const dayRange: PlannerDayRange = { from: "2026-12-08", to: "2026-12-12" };
+export const rangeHost: PlannerEntryHostOptions = {
+  dayRange,
+  onDayRangeChange: (r: PlannerDayRange) => void r.to,
+};
+export const cardDay: Equal<PlannerCardContext["day"], PlannerCardDay | null> = true;
+export const cardDayShape: Equal<PlannerCardDay, { day: string; index: number; of: number }> = true;
+export const rangeMax: number = PLANNER_DAY_RANGE_MAX;
+export const toParam: string = PLANNER_TO_PARAM;
+export const rangeDays: number = plannerDayWindow(
+  { y: 2026, m: 12, d: 8 },
+  { y: 2026, m: 12, d: 12 },
+  5,
+).days;
+export const rangeTitle: string = formatPlannerDayRange(
+  { y: 2026, m: 12, d: 8 },
+  { y: 2026, m: 12, d: 12 },
+  "en",
+);
+// The planner's hideEmptyRows: the host's flag, the model's filter (frozen during a drag) and
+// the groups with no row left.
+export const hideHost: PlannerEntryHostOptions = {
+  rows: [{ value: 1, label: "Ana" }],
+  hideEmptyRows: true,
+};
+export const hideFlag: Equal<PlannerEntryHostOptions["hideEmptyRows"], boolean | undefined> = true;
+const someRows: PlannerRow[] = [{ key: "1", value: "1", raw: 1, label: "Ana" }];
+export const filledRows: PlannerRow[] = plannerFilledRows(someRows, new Map([["1", [1]]]));
+export const frozenRows: PlannerRow[] = plannerFilledRows(someRows, new Map(), new Set(["1"]));
+export const hiddenGroups: PlannerPanel[] = plannerPanels(filledRows, [], {
+  hideEmptyGroups: true,
+});
+// The planner's renderCardActions: the host's controls under a card, given the card's context.
+export const actionsHost: PlannerEntryHostOptions = {
+  renderCardActions: (_row: Row, ctx: PlannerCardContext) =>
+    ctx.placement === "unplaced" ? ctx.title : null,
+};
+export const actionsFn: Equal<
+  PlannerEntryHostOptions["renderCardActions"],
+  ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined
+> = true;
+// The planner's unplaced column off for a render (the host's `false`, never `true`) and on the
+// start side (core's `unplaced.side`, always present once parsed).
+export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };
+export const unplacedFlag: Equal<PlannerEntryHostOptions["unplaced"], false | undefined> = true;
+export const unplacedSide: Equal<PlannerUnplacedSide, "start" | "end"> = true;
+export const unplacedParsedSide: Equal<PlannerUnplaced["side"], PlannerUnplacedSide> = true;
+// The Week's focus range (the host's day filter): a `PlannerDayRange`, and its headless pieces.
+export const focusHost: PlannerEntryHostOptions = { focusRange: dayRange };
+export const focusRangeType: Equal<
+  PlannerEntryHostOptions["focusRange"],
+  PlannerDayRange | undefined
+> = true;
+export const focusDays: PlannerFocusDays | null = plannerFocusDays(dayRange);
+export const focusMax: number = PLANNER_FOCUS_MAX_WEEKS;
+export const focusGrow = focusDays
+  ? plannerFocusExtent({ first: focusDays.first, days: 28 }, focusDays)
+  : "far";
+export const focusGrowType: Equal<typeof focusGrow, { before: number; after: number } | "far"> =
+  true;
+export const focusHas: boolean = focusDays ? inFocus(focusDays, focusDays.first) : false;

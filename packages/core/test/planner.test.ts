@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isPlannerPreset,
+  PLANNER_UNPLACED_SIDES,
   PlannerOptionsSchema,
   plannerOptionsProblems,
   plannerPresets,
@@ -45,7 +46,7 @@ describe("PlannerOptions", () => {
       day_width: "3.5rem",
       label_days: 3,
       load_weeks: 4,
-      unplaced: { enabled: false, undated: false },
+      unplaced: { enabled: false, undated: false, side: "end" },
     });
   });
 
@@ -90,6 +91,7 @@ describe("PlannerOptions", () => {
       label: "Nedodeljeno",
       undated: true,
       undated_filter: { field: "status", op: "neq", value: "done" },
+      side: "end",
     });
     // Without `presets`: the default alone (no control is drawn), as J8b.
     expect(plannerPresets(PlannerOptionsSchema.parse(base))).toEqual(["weeks"]);
@@ -100,7 +102,14 @@ describe("PlannerOptions", () => {
     expect(PlannerOptionsSchema.parse({ ...base, unplaced: { enabled: true } }).unplaced).toEqual({
       enabled: true,
       undated: false,
+      side: "end",
     });
+    // `side: start`: the column before the row heads.
+    expect(
+      PlannerOptionsSchema.parse({ ...base, unplaced: { enabled: true, side: "start" } }).unplaced
+        .side,
+    ).toBe("start");
+    expect(PLANNER_UNPLACED_SIDES).toEqual(["start", "end"]);
     expect(isPlannerPreset("day")).toBe(true);
     expect(isPlannerPreset("week")).toBe(false);
   });
@@ -114,6 +123,7 @@ describe("PlannerOptions", () => {
     no({ presets: ["weeks", "month"] });
     no({ unplaced: { enabled: "yes" } });
     no({ unplaced: { undated_filter: { field: "status", op: "near" } } });
+    no({ unplaced: { enabled: true, side: "left" } });
   });
 
   it("week_starts_on takes a number or the calendar's names", () => {

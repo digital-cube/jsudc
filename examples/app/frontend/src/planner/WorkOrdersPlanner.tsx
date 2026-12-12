@@ -1,11 +1,24 @@
-import { UdcDataView, useUdcClient } from "@jsudc/react";
+import type { Row } from "@jsudc/core";
+import { UdcDataView, useUdcClient, useUdcMutate } from "@jsudc/react";
 import type {
+  PlannerCardContext,
   PlannerChange,
+  PlannerDayRange,
   PlannerGroupSpec,
   PlannerHostOptions,
   PlannerRowSpec,
 } from "@jsudc/react/planner";
-import { Segmented } from "@jsudc/react/ui";
+import {
+  Button,
+  Checkbox,
+  DateRangePicker,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  Segmented,
+} from "@jsudc/react/ui";
 import { FREE_TECHNICIAN, TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
 import { useMemo, useState } from "react";
 
@@ -18,6 +31,27 @@ import { useMemo, useState } from "react";
  * late order carries a mark (`renderBar`). Writes: "jsudc" lets the planner send its patch;
  * "host" answers `beforeChange` with `"handled"` after writing the change itself, as a CRM's
  * server action would (here the same `mutate`, sent by the page).
+ *
+ * "Planned days" is the page's own filter, as Vivex's "Planned day": a range set there is the
+ * Day preset's `dayRange` — a column per day, an order over several days a card in each (its
+ * "2/3" mark is `ctx.day`) — and the Day's ‹ › and "Today" come back through
+ * `onDayRangeChange`. Cleared, the Day keeps its days in the URL (`?date=&to=`). The same range
+ * is the Week's `focusRange`: the strip scrolls to it (loading the weeks that hold it) and marks
+ * its days; cleared, the marks go and the strip stays. A link may carry it
+ * (`/planner?planned=2027-02-01..2027-02-03`), as a CRM's saved filter would.
+ *
+ * "Show free people" is Vivex's check box of the same name: off, the planner's `hideEmptyRows`
+ * draws only the technicians with an order in the loaded weeks (or the Day's days), a team with
+ * nobody left not at all; "Move to…" still offers everyone.
+ *
+ * "Assign" is Vivex's ghost button across the bottom of a card (`renderCardActions`): on the
+ * unplaced column's cards, a real button outside the card's own — Tab reaches it after its card,
+ * a press on it drags nothing, a click on it opens a menu of the technicians, not the order.
+ *
+ * "Unassigned column" off is Vivex's technician, who reads only their own row: the host's
+ * `unplaced: false` draws no column (no strip, no undated query), and the orders with nobody are
+ * drawn nowhere — not in a no-value row — nor counted. Its side is the view's
+ * (`planner_options.unplaced.side` in `view.yaml`: `end` here, `start` puts it before the people).
  */
 
 type Writes = "jsudc" | "host";
@@ -37,26 +71,127 @@ const GROUPS: PlannerGroupSpec[] = WORK_ORDER_TEAMS.map((team) => ({
 /** Armistice Day, a public holiday in Serbia: shaded as a day off. */
 const isHoliday = (day: string) => day.endsWith("-11-11");
 
+/** The page's "Planned days" from a link (`?planned=YYYY-MM-DD..YYYY-MM-DD`), else none. */
+function plannedFromUrl(): PlannerDayRange | null {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?$/.exec(
+    new URLSearchParams(window.location.search).get("planned") ?? "",
+  );
+  return m?.[1] ? { from: m[1], to: m[2] ?? m[1] } : null;
+}
+
 /** Saturday or Sunday, of a `YYYY-MM-DD`. */
 const weekend = (day: string) => {
   const d = new Date(`${day}T12:00:00Z`).getUTCDay();
   return d === 0 || d === 6;
 };
 
+/** The unplaced card's "Assign": a technician picked writes `technicians` (the data view's mutate). */
+function AssignAction({
+  row,
+  ctx,
+  onAssigned,
+}: {
+  row: Row;
+  ctx: PlannerCardContext;
+  onAssigned: (text: string) => void;
+}) {
+  const mutate = useUdcMutate("work_orders");
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="planner-assign"
+          className="h-6 w-full justify-center px-2 text-xs"
+          disabled={ctx.pending || ctx.dragging || mutate.isPending}
+        >
+          Assign
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" data-testid="planner-assign-menu">
+        <DropdownMenuLabel>Assign {ctx.title} to</DropdownMenuLabel>
+        {ROWS.map((r) => (
+          <DropdownMenuItem
+            key={r.value}
+            data-testid="planner-assign-to"
+            // The card leaves the column (this button with it) before the write settles: the
+            // promise, not mutate's per-call callbacks, which an unmounted caller never hears.
+            onSelect={() =>
+              void mutate
+                .mutateAsync({
+                  op: "update",
+                  id: row.__meta.id,
+                  row: { technicians: [r.value] },
+                  expected_version: row.__meta.version,
+                })
+                .then(
+                  () => onAssigned(`${ctx.title} → ${r.label}`),
+                  (e: unknown) => onAssigned(`${ctx.title}: failed (${String(e)})`),
+                )
+            }
+          >
+            {r.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function WorkOrdersPlanner() {
   const client = useUdcClient();
   const [writes, setWrites] = useState<Writes>("jsudc");
   const [openedDay, setOpenedDay] = useState<string | null>(null);
   const [last, setLast] = useState<PlannerChange | null>(null);
+  const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(plannedFromUrl);
+  const [showFree, setShowFree] = useState(true);
+  const [unplaced, setUnplaced] = useState(true);
+  const [assigned, setAssigned] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
 
   const planner = useMemo<PlannerHostOptions>(
     () => ({
       rows: ROWS,
       groups: GROUPS,
+      hideEmptyRows: !showFree,
+      ...(unplaced ? {} : { unplaced: false as const }),
       nonWorkingDay: isHoliday,
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
       canDrop: (_row, target) => !weekend(target.day),
+      // The page's filter: the Day's days, and the Week's range to scroll to and mark.
+      ...(plannedDays
+        ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays, focusRange: plannedDays }
+        : {}),
+      // A card (the Day, the unplaced column): the bar's content, and which of the order's
+      // days the card is when it has several.
+      renderCard: (row, ctx) => (
+        <>
+          <span className="truncate">{ctx.title}</span>
+          {ctx.day && ctx.day.of > 1 ? (
+            <span
+              data-testid="card-day-of"
+              className="shrink-0 rounded bg-muted px-1 text-[10px] font-semibold tabular-nums"
+            >
+              {ctx.day.index}/{ctx.day.of}
+            </span>
+          ) : null}
+          {row.status === "late" ? (
+            <span
+              data-testid="bar-late"
+              className="rounded bg-sem-danger px-1 text-[10px] font-semibold text-white uppercase"
+            >
+              late
+            </span>
+          ) : null}
+        </>
+      ),
+      // Vivex's "Assign" across the bottom of an unplaced card, under a divider.
+      renderCardActions: (row, ctx) =>
+        ctx.placement === "unplaced" ? (
+          <AssignAction row={row} ctx={ctx} onAssigned={setAssigned} />
+        ) : null,
       renderBar: (row, ctx) => (
         <>
           <span className="truncate">{ctx.title}</span>
@@ -92,7 +227,7 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes],
+    [client, writes, plannedDays, showFree, unplaced],
   );
 
   return (
@@ -112,8 +247,41 @@ export function WorkOrdersPlanner() {
             { value: "host", label: "host (handled)", testId: "planner-writes-host" },
           ]}
         />
+        <div className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            id="planner-show-free"
+            data-testid="planner-show-free"
+            checked={showFree}
+            onCheckedChange={(v) => setShowFree(v === true)}
+          />
+          <label htmlFor="planner-show-free">Show free people</label>
+        </div>
+        <div className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            id="planner-unplaced-switch"
+            data-testid="planner-unplaced-switch"
+            checked={unplaced}
+            onCheckedChange={(v) => setUnplaced(v === true)}
+          />
+          <label htmlFor="planner-unplaced-switch">Unassigned column</label>
+        </div>
+        <div className="w-56" data-testid="planner-planned-days">
+          <DateRangePicker
+            aria-label="Planned days"
+            placeholder="Planned days"
+            clearable
+            value={plannedDays}
+            onChange={(r) => setPlannedDays(r?.from ? { from: r.from, to: r.to ?? r.from } : null)}
+          />
+        </div>
         <span className="text-xs text-muted-foreground" data-testid="planner-opened-day">
           {openedDay ? `Opened ${openedDay}` : ""}
+        </span>
+        <span className="text-xs text-muted-foreground" data-testid="planner-assigned">
+          {assigned ? `Assigned ${assigned}` : ""}
+        </span>
+        <span className="text-xs text-muted-foreground" data-testid="planner-opened">
+          {opened ? `Opened ${opened}` : ""}
         </span>
         <span className="text-xs text-muted-foreground" data-testid="planner-last-change">
           {last
@@ -122,7 +290,11 @@ export function WorkOrdersPlanner() {
         </span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <UdcDataView collection="work_orders" planner={planner} />
+        <UdcDataView
+          collection="work_orders"
+          planner={planner}
+          onRowActivate={(row) => setOpened(String(row.customer_name ?? row.__meta.id))}
+        />
       </div>
     </div>
   );

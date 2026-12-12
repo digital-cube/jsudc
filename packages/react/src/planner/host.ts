@@ -4,7 +4,13 @@
 // and the drawing of a bar or a row head.
 import type { Row } from "@jsudc/core";
 import { type ReactNode, useCallback, useRef } from "react";
-import type { PlannerDay, PlannerGroupSpec, PlannerRow, PlannerRowSpec } from "./model.js";
+import type {
+  PlannerDay,
+  PlannerDayRange,
+  PlannerGroupSpec,
+  PlannerRow,
+  PlannerRowSpec,
+} from "./model.js";
 
 /** What a write of the planner is: a drag of a bar's body, or of one of its ends. */
 export type PlannerChangeKind = "move" | "resize";
@@ -44,8 +50,21 @@ export interface PlannerDropTarget {
   rowValue: string | null;
   /** The unplaced column (or a host's own drop target of the planner's drag). */
   unplaced?: boolean;
-  /** The bar's first day there (`YYYY-MM-DD`). */
+  /**
+   * The bar's first day there (`YYYY-MM-DD`). In the Day preset over a range of days: the day of
+   * the column under the pointer (`beforeChange` hears the item's resulting days).
+   */
   day: PlannerDay;
+}
+
+/** Where a card of the Day preset is drawn among its item's days. */
+export interface PlannerCardDay {
+  /** The day of the column the card is in. */
+  day: PlannerDay;
+  /** Which of the item's days it is, 1-based ("day 2 of 3"). */
+  index: number;
+  /** How many days the item has (all of them, not only those in view). */
+  of: number;
 }
 
 /** What `renderBar` gets besides the row. */
@@ -78,6 +97,12 @@ export interface PlannerCardContext {
   title: string;
   dragging: boolean;
   pending: boolean;
+  /**
+   * The day column the card is in and which of the item's days that is — an item over three
+   * days is a card in each of its columns: `{ index: 1, of: 3 }`, `{ index: 2, of: 3 }`, …
+   * `null` in the unplaced column.
+   */
+  day: PlannerCardDay | null;
 }
 
 /** What `renderRowHead` gets besides the row. */
@@ -96,6 +121,15 @@ export interface PlannerHostOptions {
    * the loaded items hold. An item whose value has no row here goes to the no-value row.
    */
   rows?: readonly PlannerRowSpec[] | undefined;
+  /**
+   * Draw only the rows of `rows` that hold an item in the loaded window ("Show free people"
+   * off): the Week with the weeks the strip has loaded at either end, the Day's day or days. The
+   * data view's filter and search count. A group with no row left is not drawn; the no-value row
+   * and the unplaced column are not affected. While a drag and its write last the rows do not
+   * change; "Move to…" still offers every row. Without `rows` it does nothing (those rows come
+   * from the items). Default `false`.
+   */
+  hideEmptyRows?: boolean | undefined;
   /**
    * Groups of rows, each a panel with a head that folds (a person's team is not a field of the
    * work order). A row value in no group goes last, in a panel without a head.
@@ -122,6 +156,31 @@ export interface PlannerHostOptions {
    * view's `presets`, a day of the head opens the Day preset on that day.
    */
   onDayOpen?: ((day: PlannerDay) => void) | undefined;
+  /**
+   * The Day preset's days, from the host's own filter (a "planned day" range): one column per
+   * day, at most `PLANNER_DAY_RANGE_MAX` (a longer range is cut; `to` before `from` is one day).
+   * It wins over the URL's `?date=&to=`, which the planner then does not write.
+   */
+  dayRange?: PlannerDayRange | undefined;
+  /**
+   * Hears the Day's navigation — ‹ ›, "Today", a day opened from the Week's head — as the range
+   * it asks for. With `dayRange` set the host applies it (no handler: those controls are
+   * disabled); without, the planner writes the URL and tells this too.
+   */
+  onDayRangeChange?: ((range: PlannerDayRange) => void) | undefined;
+  /**
+   * The Week's days to show and mark, from the host's own filter (a "planned day" or a range of
+   * them): when it is set and whenever its days change, the strip scrolls its first day to near
+   * its start (a range wider than the strip shows its start), loading the whole weeks that hold
+   * it first when it is outside the loaded window. Its day heads and day cells carry
+   * `data-focus`, and a day head's name says it is marked. Not followed when it starts more than
+   * `PLANNER_FOCUS_MAX_WEEKS` (52) weeks before or after the window (a development build warns
+   * once). `to` before `from` is the one day `from`. A change is a change of its days (an inline
+   * object with the same days is none), so a person's own scrolling afterwards stays;
+   * `undefined` again takes the marks away and leaves the strip where it is. The Day preset
+   * ignores it (`dayRange` is its days).
+   */
+  focusRange?: PlannerDayRange | undefined;
   /** Shade this day as not worked (weekends are shaded anyway). Called while drawing: keep it cheap. */
   nonWorkingDay?: ((day: PlannerDay) => boolean) | undefined;
   /** The bar's content (marks such as "late", "double booked"); the bar's box stays jsudc's. */
@@ -134,6 +193,30 @@ export interface PlannerHostOptions {
    * item with no day), else its title.
    */
   renderCard?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /**
+   * A card's own controls — real buttons ("Assign", "Plan") under its content, inside the card's
+   * frame but outside its `<button>` (`data-testid="planner-card-actions"`, a `group` named by
+   * the card's title). For the cards of the Day preset and of the unplaced column (`ctx.placement`,
+   * `ctx.day`), not for the Week's bars. `null` / `undefined` / `false`: none for that card, which
+   * is then drawn as without the option.
+   *
+   * A press there never starts the planner's drag and a click there never activates the item;
+   * the host's handlers run as they are. From the keyboard they come after their card: Tab from
+   * the focused card reaches them (only that card's are in the tab order), then leaves the grid;
+   * Shift+Tab goes back to the card. Arrows, Enter and Space there are the host's; `M` and
+   * Shift+F10 work on the card only. Also called for a pending or dragged card (`ctx.pending`,
+   * `ctx.dragging`): disabling them then is the host's choice. The drop preview draws none.
+   */
+  renderCardActions?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /**
+   * `false`: no unplaced column for this render (a technician who reads only their own row) —
+   * not drawn in any state (no folded strip, no toggle), its undated query not sent, no drop
+   * target, not offered by "Move to…". The window's items with no row value are then drawn
+   * nowhere and not counted: unlike the view's `unplaced.enabled: false`, they do not fall back
+   * to the no-value row of the grid. `undefined`: the view's `planner_options.unplaced`. There is
+   * no `true`: a host cannot turn on a column the view does not configure.
+   */
+  unplaced?: false | undefined;
   /** The unplaced column folded, controlled; else kept through `UdcStorage` per collection. */
   unplacedFolded?: boolean | undefined;
   /** Hears every fold and unfold of the unplaced column, controlled or not. */

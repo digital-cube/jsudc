@@ -2,7 +2,10 @@
 // scroll: the window's items with no value in `row_field` and (`unplaced.undated`) the items
 // with no day at all. A source of the planner's drag (its cards) and a target (the whole
 // column, through `usePlannerDropTarget`: a drop takes every row value off). Folds to a strip
-// with its count. Its cards take the focus one at a time (Up / Down, Home / End).
+// with its count. Its cards take the focus one at a time (Up / Down, Home / End). On the layout's
+// end (after the grid) or, `side: start`, its start: the fold arrow points to the edge it folds
+// to, mirrored in a right-to-left document.
+import type { PlannerUnplacedSide } from "@jsudc/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
@@ -11,6 +14,8 @@ import type { DrawnCard } from "./PlannerParts.js";
 
 export interface PlannerUnplacedColumnProps {
   collection: string;
+  /** The side of the layout it is on (`end`: after the grid). */
+  side?: PlannerUnplacedSide | undefined;
   label: string;
   folded: boolean;
   onFold: (folded: boolean) => void;
@@ -57,7 +62,10 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
     next.focus();
   };
 
-  const Chevron = props.folded ? ChevronLeft : ChevronRight;
+  // Towards the edge it folds to (folded: the way it unfolds). `start` is the left in a
+  // left-to-right document; the CSS mirrors the arrow in a right-to-left one.
+  const start = props.side === "start";
+  const Chevron = props.folded !== start ? ChevronLeft : ChevronRight;
   const toggle = (
     <button
       type="button"
@@ -69,7 +77,7 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       className="udc-planner-unplaced-toggle"
       onClick={() => props.onFold(!props.folded)}
     >
-      <Chevron aria-hidden className="udc-planner-group-chevron" />
+      <Chevron aria-hidden className="udc-planner-group-chevron udc-planner-unplaced-chevron" />
       <span className="udc-planner-unplaced-label">{props.label}</span>
       <span className="udc-planner-unplaced-count" data-testid="planner-unplaced-count">
         {count}
@@ -82,6 +90,7 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       {...drop.props}
       data-testid="planner-unplaced"
       data-folded={props.folded || undefined}
+      data-side={start ? "start" : "end"}
       data-drop-over={drop.allowed || undefined}
       data-drop-refused={drop.refused || undefined}
       data-dragging={drop.dragging || undefined}
@@ -96,8 +105,13 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
           data-testid="planner-unplaced-body"
           onKeyDown={onKeyDown}
           onFocus={(e) => {
-            const id = (e.target as HTMLElement).getAttribute("data-id");
-            if (id && (e.target as HTMLElement).matches(CARD_SELECTOR)) setFocusId(id);
+            const target = e.target as HTMLElement;
+            // A card, or its host controls (`renderCardActions`): that card is the tab stop.
+            const at = target.matches(CARD_SELECTOR)
+              ? target
+              : target.closest('[data-testid="planner-card-actions"]');
+            const id = at?.getAttribute("data-id");
+            if (id) setFocusId(id);
           }}
         >
           <UnplacedList

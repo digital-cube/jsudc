@@ -7,6 +7,20 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host gains, and what stays
+
+- **`planner_options.unplaced.side`** (Vivex 4/5, TCKTWRXFT5) puts the planner's unplaced column
+  on the layout's `start` (before the row heads) or `end` (after the grid). It defaults to
+  `"end"`, so a parsed `unplaced` block now always carries `side: "end"` (a test that `toEqual`s
+  a parsed `planner_options` sees the key, and a hand-built `PlannerUnplaced` value needs it). A
+  view that does not set it draws the column where 0.16.0 did. Nothing to migrate.
+
+### Added
+
+- `planner_options.unplaced.side` (`"start"` | `"end"`, default `"end"`): `PLANNER_UNPLACED_SIDES`,
+  `PlannerUnplacedSideSchema`, `PlannerUnplacedSide`. Another value is a parse error, so
+  `@jsudc/server`'s registry names the `view.yaml` at startup.
+
 ## [0.16.0] - 2026-12-12
 
 ### Read first: what a host gains, and what stays

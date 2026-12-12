@@ -23,6 +23,14 @@ export const isPlannerPreset = (v: unknown): v is PlannerPreset =>
  * value in `row_field` and, with `undated`, the items with no day at all. Both a source and a
  * target of the drag. Off by default: the no-value items are then a row of the grid (J8b).
  */
+/**
+ * The side of the planner's layout the unplaced column is on: `end` (after the grid, the right in
+ * a left-to-right document) or `start` (before the row heads; the right in a right-to-left one).
+ */
+export const PLANNER_UNPLACED_SIDES = ["start", "end"] as const;
+export const PlannerUnplacedSideSchema = z.enum(PLANNER_UNPLACED_SIDES);
+export type PlannerUnplacedSide = z.infer<typeof PlannerUnplacedSideSchema>;
+
 export const PlannerUnplacedSchema = z.looseObject({
   enabled: z.boolean().default(false),
   /** The column's title; else `empty_label`, else the i18n default ("Unassigned"). */
@@ -31,6 +39,8 @@ export const PlannerUnplacedSchema = z.looseObject({
   undated: z.boolean().default(false),
   /** A filter for that list only (open orders, say), with the data view's filter and search. */
   undated_filter: FilterNodeSchema.optional(),
+  /** The side of the layout it is on: `end` (after the grid) or `start` (before it). */
+  side: PlannerUnplacedSideSchema.default("end"),
 });
 export type PlannerUnplaced = z.output<typeof PlannerUnplacedSchema>;
 
@@ -108,7 +118,7 @@ export const PlannerOptionsSchema = z
      */
     load_weeks: z.number().int().min(0).max(52).default(4),
     /** The column of unplaced items (J8c). Default: off. */
-    unplaced: PlannerUnplacedSchema.default({ enabled: false, undated: false }),
+    unplaced: PlannerUnplacedSchema.default({ enabled: false, undated: false, side: "end" }),
   })
   .superRefine((o, ctx) => {
     if (o.weeks_before >= o.weeks) {

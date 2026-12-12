@@ -7,6 +7,131 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host sees without setting anything
+
+- **The planner's Day over a range of days** (Vivex 1/5, TCKT392DE3): a view, a URL and a host
+  that set no range — no `&to=`, no `planner.dayRange` — draw and behave exactly as on 0.16.0:
+  the Day is one day, ‹ › step a day, a drop in it changes only the row. `PlannerCardContext`
+  has one more field, `day` (`{ day, index, of } | null`): a test that builds a
+  `PlannerCardContext` literal needs it. Nothing to migrate.
+- **The planner's `hideEmptyRows`** (Vivex 2/5, TCKWXRURP5): off by default — a host that does
+  not set it sees every row of its `rows` as on 0.16.0. `plannerPanels` takes an optional third
+  argument; a call with two is unchanged. Nothing to migrate.
+- **The planner's `renderCardActions`** (Vivex 3/5, TCKKPHRCTE): a host that does not set it,
+  and a card for which it returns `null` / `undefined` / `false`, get a card whose DOM and pixels
+  are 0.16.0's. Nothing to migrate.
+- **The planner's unplaced column** (Vivex 4/5, TCKTWRXFT5) — **the one visible change**: with
+  the column on and `unplaced.undated: true`, the toolbar's count and `onCount` now include the
+  undated list's items (its query's total) in both `shown` and `total`, in the Week and in the
+  Day, a folded column included (a Day with 1 dated order and 2 undated ones says 3, not 1). A
+  view without the undated list counts as on 0.16.0. Everything else is opt-in: a view that does
+  not set `unplaced.side` and a host that does not set `planner.unplaced` draw the column where
+  and as 0.16.0 did. Nothing to migrate.
+- **The planner's `focusRange`** (Vivex 5/5, TCKNT7X6NX): a host that does not set it sees the
+  Week as on 0.16.0 — it opens at today, nothing is marked, the window grows only as the strip
+  is scrolled to an end. Nothing to migrate.
+- **The row count's noun per collection** (Vivex 5/5, TCKNT7X6NX): an app without
+  `TBL_<COLLECTION>.PLANNER_ROWS` counts a group's rows with its `APP.PLANNER_ROWS` or the
+  library's as on 0.16.0. Nothing to migrate.
+
+### Added
+
+- **The Day preset over a range of days, one column per day, up to 31.**
+  `?preset=day&date=<first>&to=<last>` (`PLANNER_TO_PARAM`) through `usePlannerUrl`; `to`
+  absent, unparsable or before `date` is one day; more than `PLANNER_DAY_RANGE_MAX` (31) days
+  is cut to 31. `plannerDayWindow(first, today, days = 1)` covers the range — one `list`, the
+  same overlap filter. Each person's row holds a column per day under a head with the day's
+  weekday and date (today marked, weekends and `nonWorkingDay` shaded as in the Week); an item
+  over several days is a card in each column it covers, and `renderCard`'s new `ctx.day` says
+  which (`{ day, index, of }`: "day 2 of 3"; `null` in the unplaced column). The columns are
+  `--udc-planner-day-column-width` (10rem) at least, wider while they fit, and scroll sideways
+  on the scroll frame with the row heads fixed. The title is the range
+  (`formatPlannerDayRange`: the i18n provider's `dateFormat` with the year once, else the
+  locale's range). ‹ › move by the range's length; *Today* goes back to one day; a day of the
+  Week's head opens the Day on that single day.
+- **Writes and keyboard in a range.** A drop on a day column targets that row and that day:
+  `canDrop` is asked `{ rowValue, day }` of the column, `beforeChange` hears the resulting
+  `day` / `lastDay`; a multi-day item dragged by one of its cards moves by the distance between
+  the two columns, keeping its length. "Move to…" offers the range's days. The grid's arrows
+  move between a row's day cells as well as between rows; PageUp / PageDown move by the range.
+  The unplaced column stays one column, listing the range's items once each.
+- **`planner.dayRange`** (`{ from, to }`, `PlannerDayRange`): the range from the host's own
+  filter; it wins over the URL, which the planner then does not write. **`onDayRangeChange`**
+  hears ‹ ›, *Today* and a day opened from the Week's head; with `dayRange` and no handler
+  those controls are disabled.
+- **`planner.hideEmptyRows`**: only the rows of the host's `rows` that hold an item in the
+  loaded window are drawn — Vivex's "Show free people" off. In the Week that is the window with
+  the weeks the strip has loaded at either end, in the Day its day or range of days; the data
+  view's filter and search count (a row whose items are all filtered out is empty). A group with
+  no row left is not drawn, head included, and its row count (`PLANNER_ROWS`) counts the rows
+  drawn. The no-value row and the unplaced column are not affected. An item of a hidden person
+  that arrives as the strip loads more weeks brings the row back in its place, the strip keeping
+  its days. During a drag the set of rows is frozen (a row does not vanish under the pointer when
+  its last bar is picked up, none appears) until the drop's write settles. "Move to…" still
+  offers every row — how an item gets to a free person while they are hidden. Folds are kept
+  while their group comes and goes. Without `rows` it does nothing. Not built: the handoff's
+  alternative `onItems(rows, window)` callback — one option that needs no host code is enough.
+  Headless: `plannerFilledRows(rows, placed, frozen?)` and `plannerPanels(rows, groups,
+  { hideEmptyGroups })`.
+- **`planner.renderCardActions(row, ctx)`**: real buttons on a card. A card's box is a
+  `<button>`, so `renderCard` could not hold one (Vivex drew a `span role="button"` no keyboard
+  reached). What it returns is drawn inside the card's frame but outside its button, under the
+  content and a divider (`data-testid="planner-card-actions"`, a `group` named by the card's
+  title); the frame then carries the card's border, tone and background. For the cards of the
+  Day preset and of the unplaced column (`ctx.placement`, `ctx.day`), not for the Week's bars.
+  A press there never starts the planner's drag and a click there never activates the item.
+  The grid keeps one tab stop: Tab from the focused card reaches its controls (only that card's
+  are in the tab order), then leaves the grid; Shift+Tab goes back to the card; arrows, Enter
+  and Space there are the host's, `M` and Shift+F10 the card's only. Called for a pending or
+  dragged card too; the drop preview draws none. Not built: the handoff's alternative of the
+  host's items in the item's ⋯ menu (`cardActions: [...]`) — the design asks for a visible
+  button on the card.
+- **`planner.unplaced: false`**: no unplaced column for this render — Vivex's technician, who
+  reads only their own row. The column is not drawn in any state (no folded strip, no toggle),
+  its undated query is not sent, it is no drop target and "Move to…" does not offer it. The
+  window's items with no row value are then **drawn nowhere** and not counted: they do **not**
+  fall back to the grid's no-value row, which is what the view's `unplaced.enabled: false` does
+  (for every reader). `undefined` keeps the view's setting; the type has no `true` (a host cannot
+  turn on a column the view does not configure).
+- **`planner_options.unplaced.side: start`** (core): the column is the layout's first child,
+  before the row heads (the right in a right-to-left document, the flex row following the
+  direction). Its fold arrow points to the edge it folds to (left, folded right), and the folded
+  strip stays on that side. The drag works both ways as on the end side, the strip's edge
+  auto-scroll included; the keyboard reaches the column in DOM order, before the grid. In a
+  right-to-left document the fold arrow of either side is mirrored (`[dir="rtl"]`), so it points
+  to its edge there too. Test ids: `planner-layout` (`data-unplaced-side`), `planner-unplaced`'s
+  `data-side`.
+- **The count** follows what is drawn: the window's items, less the no-value ones the host's
+  `unplaced: false` hides, plus the undated list's when the column has one. An item in both
+  lists (an undated list not yet listed again after a write) is counted once.
+- **`planner.focusRange`** (`{ from, to }`, `PlannerDayRange`): the Week's days from the host's
+  own filter (Vivex's "Planned day"). When it is set and whenever its days change, the strip
+  scrolls its first day to near its start (a day before it at the left edge; a range wider than
+  the strip shows its start). A range outside the loaded window first grows the window by the
+  whole weeks that hold it — the `extent` that scrolling to an end grows, so the listing stays
+  one query per window — then scrolls; the scroll stays pending while the content is too narrow,
+  until the person scrolls. The day heads (`planner-day`) and the rows' day cells of the range
+  carry `data-focus`: a cell per day under each row (`planner-focus-cell`, `data-day`,
+  `data-focus-start` / `data-focus-end` at the edges) and the keyboard's own cell
+  (`planner-cell`) when it is on one of them. Drawn with the new tokens
+  `--udc-planner-focus-bg` and `--udc-planner-focus-border` (a wash and the edges of the theme's
+  `--primary`, in both themes), over a weekend's or a `nonWorkingDay`'s shade and under today's
+  line. A marked day head's accessible name, and the keyboard cell's, say "in the selected
+  range" (`PLANNER_DAY_FOCUS`, en, sr, de, it). A change is a change of its days — an inline
+  object with the same days is none, so a person's own scrolling is not fought; `undefined`
+  again removes the marks and leaves the strip where it is. A range that starts more than
+  `PLANNER_FOCUS_MAX_WEEKS` (52) weeks before or after the window is not followed (nothing
+  scrolls, nothing loads) and a development build warns once per planner; `to` before `from` is
+  the single day `from`. The Day preset ignores it (`dayRange` is its days). Headless:
+  `plannerFocusDays`, `plannerFocusExtent`, `inFocus`, the type `PlannerFocusDays`.
+- **`TBL_<COLLECTION>.PLANNER_ROWS`**: a group head's row count ("2 people") asks the
+  collection's own section first and falls back to `APP.PLANNER_ROWS`, then the library's, as
+  the kanban's `KANBAN_LANE_COUNT_LABEL` does. A plural message works there as it does app-wide;
+  two planners in one app can count "people" and "machines".
+- Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
+  `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
+  Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).
+
 ## [0.16.0] - 2026-12-12
 
 ### Read first: what a host gains, and what stays
