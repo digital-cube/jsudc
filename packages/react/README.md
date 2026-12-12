@@ -779,6 +779,13 @@ planner_options:
   no-value row (`empty_label`) is last and drawn while an item is in it; an
   item whose value has no row of the host's goes there too. An item with
   several values is drawn in each of their rows.
+- **Only the rows with work.** `planner.hideEmptyRows: true` draws only the
+  host's rows that hold an item in the loaded window (the Week with what the
+  strip has loaded at its ends, the Day's day or days; the filter and search
+  count), and no group left without a row. The no-value row and the unplaced
+  column are not affected; the rows are frozen while a drag and its write last;
+  "Move to…" still offers every row. Without `planner.rows` it does nothing
+  (`plannerFilledRows`, `plannerPanels(…, { hideEmptyGroups })`).
 - **Days.** A `date` is a civil day no zone moves; a `datetime` is drawn on its
   day in the display zone and keeps its wall time when moved. The window is one
   `list` with a filter on the two fields — an item belongs when any of its days
@@ -1179,7 +1186,8 @@ URL state.
 - the planner's pure half (see [Planner](#planner)): `plannerWindow` /
   `plannerWindowFilter` (the window ↔ filter), `monthRuns` / `weekRuns` /
   `isoWeek` (the head's runs of days), `plannerRowsOf` / `placeItems` /
-  `plannerPanels` (rows from a field or the host, groups), `packBars` (bars on
+  `plannerPanels` / `plannerFilledRows` (rows from a field or the host, groups,
+  `hideEmptyRows`), `packBars` (bars on
   lines), `plannerPatch` / `draggedDays` / `plannerPlacePatch` (what a drop, a
   drop on the unplaced column or "Move to…" writes), `plannerDayWindow` /
   `dayCards` (the Day preset), `plannerDayRangeDays` / `windowCards` /

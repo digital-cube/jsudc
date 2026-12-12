@@ -1,5 +1,6 @@
 import { Code } from "@astrojs/starlight/components";
 import dayRangeTsx from "../../../../../snippets/planner/day-range.tsx?raw";
+import hideEmptyRowsTsx from "../../../../../snippets/planner/hide-empty-rows.tsx?raw";
 
 ## The Week planner
 
@@ -127,6 +128,7 @@ hold.
 | `planner.…` | What it is |
 | --- | --- |
 | `rows` | `[{ value, label, … }]`: exactly these rows, in this order, the empty ones too |
+| `hideEmptyRows` | only the rows of `rows` with an item in the loaded window ("show free people" off) |
 | `groups` | `[{ key, label, rows: [value…] }]`: panels that fold; a row in no group goes last |
 | `folded`, `onFoldedChange` | the folded groups, controlled (else kept per collection in `UdcStorage`) |
 | `canDrag(row)`, `canDrop(row, { rowValue, day })` | asked before a drag starts and over each target |
@@ -138,6 +140,22 @@ hold.
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 
+
+### Only the people with work
+
+`hideEmptyRows: true` draws only the rows of the host's `rows` that hold an item in the
+**loaded** window: in the Week, the weeks the strip has loaded at either end too; in the Day,
+its day or days. The data view's filter and search count, so a row whose items are all filtered
+out is empty. A group with no row left is not drawn, head included, and a group's row count is
+of the rows drawn. The no-value row and the unplaced column are not affected. When the strip
+loads more weeks and an item of a hidden person arrives, the row appears in its place, the
+strip keeping its days. During a drag the rows are frozen — a row does not vanish under the
+pointer when its last bar is picked up — until the drop's write settles. "Move to…" still offers
+every row: it is how an item gets to a free person while free people are hidden. Without `rows`
+the option does nothing (those rows come from the items and are never empty), and a fold
+survives its group going and coming back.
+
+<Code code={hideEmptyRowsTsx} lang="tsx" title="Schedule.tsx" />
 
 `beforeChange` answers as the calendar's does; `change` holds the row, the kind (`move` or
 `resize`), how it was asked for (`via`: `drag` or `move-to`), the patch the planner would send, the row it left and the row and

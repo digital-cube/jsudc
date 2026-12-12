@@ -103,6 +103,7 @@ import {
   plannerDayKinds,
   plannerDayRangeDays,
   plannerDayWindow,
+  plannerFilledRows,
   plannerNavMove,
   plannerPanels,
   plannerPlacePatch,
@@ -308,6 +309,10 @@ function Planner({
 
   // --- writes in flight: the row as it will be, drawn where it was dropped --------------------
   const [pending, setPending] = useState<ReadonlyMap<string, Row>>(new Map());
+  /** The ids of `pending` a drag's drop wrote (not "Move to…"): they keep the rows frozen. */
+  const dragWrites = useRef(new Set<string>());
+  /** A drag in progress (`beginDrag`). */
+  const [drag, setDrag] = useState<DragState | null>(null);
   // `q.rows` is a new `[]` on every render while nothing is loaded: one empty list instead, so
   // nothing keyed by it (the lookups) starts over each render.
   const listed = q.rows.length > 0 ? q.rows : NO_ROWS;
@@ -388,9 +393,26 @@ function Planner({
       },
     [plannerRows, unplacedOn, unplacedLabel, emptyLabel],
   );
+  // `hideEmptyRows`: of the host's rows, only those with an item in the loaded window (the Week
+  // with what the strip has loaded at its ends, the Day's day or days). The set is frozen while
+  // a drag and the write of its drop last: no row vanishes under the pointer, none appears.
+  const hideEmpty = planner?.hideEmptyRows === true && hostRows !== undefined;
+  const frozen = drag !== null || [...pending.keys()].some((id) => dragWrites.current.has(id));
+  const shownKeys = useRef<ReadonlySet<string> | null>(null);
+  const shownRows = useMemo(
+    () =>
+      hideEmpty ? plannerFilledRows(gridRows, placed, frozen ? shownKeys.current : null) : gridRows,
+    [hideEmpty, gridRows, placed, frozen],
+  );
+  if (!frozen) shownKeys.current = new Set(shownRows.map((r) => r.key));
   const panels = useMemo(
-    () => plannerPanels(gridRows, planner?.groups),
-    [gridRows, planner?.groups],
+    () => plannerPanels(shownRows, planner?.groups, { hideEmptyGroups: hideEmpty }),
+    [shownRows, planner?.groups, hideEmpty],
+  );
+  // "Move to…" offers every row, the hidden ones too: how an item gets to a free person.
+  const movePanels = useMemo(
+    () => (hideEmpty ? plannerPanels(gridRows, planner?.groups) : panels),
+    [hideEmpty, gridRows, planner?.groups, panels],
   );
   const folds = usePlannerFolds({
     collection,
@@ -587,6 +609,8 @@ function Planner({
     const first = args.first ?? item.first;
     const last = args.last ?? item.last ?? first;
     const id = item.id;
+    if (args.via === "drag") dragWrites.current.add(id);
+    else dragWrites.current.delete(id);
     setPending((m) => new Map(m).set(id, { ...item.row, ...patch } as Row));
     host
       .ask({
@@ -616,17 +640,17 @@ function Planner({
         });
       })
       .catch(fail)
-      .finally(() =>
+      .finally(() => {
+        dragWrites.current.delete(id);
         setPending((m) => {
           const n = new Map(m);
           n.delete(id);
           return n;
-        }),
-      );
+        });
+      });
   };
 
   // --- the drag ------------------------------------------------------------------------------
-  const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
   const suppressClick = useRef(false);
@@ -1414,7 +1438,7 @@ function Planner({
           : `${collection}\u0000${preset}`
       }
       aria-label={t("APP", "TAB_PLANNER")}
-      aria-rowcount={gridRows.length + (isDay ? 1 : 3)}
+      aria-rowcount={shownRows.length + (isDay ? 1 : 3)}
       data-testid="planner-frame"
       data-preset={preset}
       className="udc-planner-frame"
@@ -1618,7 +1642,7 @@ function Planner({
         )}
         <PlannerMoveToDialog
           request={moveReq}
-          panels={panels}
+          panels={movePanels}
           unplacedLabel={unplacedOn ? unplacedLabel : null}
           hasEnd={!!opts.end_field}
           defaultDay={isDay ? shownDay : today}

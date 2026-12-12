@@ -6,7 +6,7 @@ import type {
   PlannerHostOptions,
   PlannerRowSpec,
 } from "@jsudc/react/planner";
-import { DateRangePicker, Segmented } from "@jsudc/react/ui";
+import { Checkbox, DateRangePicker, Segmented } from "@jsudc/react/ui";
 import { FREE_TECHNICIAN, TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
 import { useMemo, useState } from "react";
 
@@ -24,6 +24,10 @@ import { useMemo, useState } from "react";
  * Day preset's `dayRange` — a column per day, an order over several days a card in each (its
  * "2/3" mark is `ctx.day`) — and the Day's ‹ › and "Today" come back through
  * `onDayRangeChange`. Cleared, the Day keeps its days in the URL (`?date=&to=`).
+ *
+ * "Show free people" is Vivex's check box of the same name: off, the planner's `hideEmptyRows`
+ * draws only the technicians with an order in the loaded weeks (or the Day's days), a team with
+ * nobody left not at all; "Move to…" still offers everyone.
  */
 
 type Writes = "jsudc" | "host";
@@ -55,11 +59,13 @@ export function WorkOrdersPlanner() {
   const [openedDay, setOpenedDay] = useState<string | null>(null);
   const [last, setLast] = useState<PlannerChange | null>(null);
   const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(null);
+  const [showFree, setShowFree] = useState(true);
 
   const planner = useMemo<PlannerHostOptions>(
     () => ({
       rows: ROWS,
       groups: GROUPS,
+      hideEmptyRows: !showFree,
       nonWorkingDay: isHoliday,
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
@@ -123,7 +129,7 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays],
+    [client, writes, plannedDays, showFree],
   );
 
   return (
@@ -143,6 +149,15 @@ export function WorkOrdersPlanner() {
             { value: "host", label: "host (handled)", testId: "planner-writes-host" },
           ]}
         />
+        <div className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            id="planner-show-free"
+            data-testid="planner-show-free"
+            checked={showFree}
+            onCheckedChange={(v) => setShowFree(v === true)}
+          />
+          <label htmlFor="planner-show-free">Show free people</label>
+        </div>
         <div className="w-56" data-testid="planner-planned-days">
           <DateRangePicker
             aria-label="Planned days"

@@ -122,6 +122,15 @@ export interface PlannerHostOptions {
    */
   rows?: readonly PlannerRowSpec[] | undefined;
   /**
+   * Draw only the rows of `rows` that hold an item in the loaded window ("Show free people"
+   * off): the Week with the weeks the strip has loaded at either end, the Day's day or days. The
+   * data view's filter and search count. A group with no row left is not drawn; the no-value row
+   * and the unplaced column are not affected. While a drag and its write last the rows do not
+   * change; "Move to…" still offers every row. Without `rows` it does nothing (those rows come
+   * from the items). Default `false`.
+   */
+  hideEmptyRows?: boolean | undefined;
+  /**
    * Groups of rows, each a panel with a head that folds (a person's team is not a field of the
    * work order). A row value in no group goes last, in a panel without a head.
    */

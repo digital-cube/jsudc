@@ -94,7 +94,11 @@ import {
   type PlannerCardDay,
   type PlannerDayRange,
   type PlannerHostOptions as PlannerEntryHostOptions,
+  type PlannerPanel,
+  type PlannerRow,
   plannerDayWindow,
+  plannerFilledRows,
+  plannerPanels,
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
@@ -465,3 +469,16 @@ export const rangeTitle: string = formatPlannerDayRange(
   { y: 2026, m: 12, d: 12 },
   "en",
 );
+// The planner's hideEmptyRows: the host's flag, the model's filter (frozen during a drag) and
+// the groups with no row left.
+export const hideHost: PlannerEntryHostOptions = {
+  rows: [{ value: 1, label: "Ana" }],
+  hideEmptyRows: true,
+};
+export const hideFlag: Equal<PlannerEntryHostOptions["hideEmptyRows"], boolean | undefined> = true;
+const someRows: PlannerRow[] = [{ key: "1", value: "1", raw: 1, label: "Ana" }];
+export const filledRows: PlannerRow[] = plannerFilledRows(someRows, new Map([["1", [1]]]));
+export const frozenRows: PlannerRow[] = plannerFilledRows(someRows, new Map(), new Set(["1"]));
+export const hiddenGroups: PlannerPanel[] = plannerPanels(filledRows, [], {
+  hideEmptyGroups: true,
+});

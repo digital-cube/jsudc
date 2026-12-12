@@ -783,3 +783,103 @@ describe("the planner's Day over a range of days on /planner", () => {
     cy.location("search").should("contain", "to=2026-12-01");
   });
 });
+
+describe('hideEmptyRows on /planner: "Show free people" off', () => {
+  const VESNA = "Vesna Jović";
+  /** A work order of Vesna's (she has none in the seed) on `day`. */
+  const vesnaOrder = (day: string) =>
+    cy.udc("mutate", {
+      collection: "work_orders",
+      op: "insert",
+      row: {
+        title: "Vesna's boiler",
+        customer_name: "Free person's order",
+        scheduled_for: day,
+        scheduled_to: day,
+        technicians: [VESNA],
+        status: "planned",
+      },
+    });
+  const open = () => {
+    cy.clock(SEED_NOW, ["Date"]);
+    cy.visit("/planner", {
+      onBeforeLoad: (w) => w.localStorage.setItem("udc:planner:unplaced-folded:work_orders", "1"),
+    });
+    cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
+    cy.get('[data-testid="planner-show-free"]').click(NO_SCROLL);
+    cy.get('[data-testid="planner-show-free"]').should("have.attr", "data-state", "unchecked");
+  };
+  beforeEach(() => {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+  });
+
+  it("only the people with an order in the weeks shown; her team counts its rows drawn; Move to… offers her", () => {
+    open();
+    cy.get(rowSel(VESNA)).should("not.exist");
+    cy.get('[data-testid="planner-row"]').should("have.length", 8);
+    cy.get('[data-testid="planner-group-toggle"][data-group="service"]')
+      .find('[data-testid="planner-group-count"]')
+      .should("have.text", "2 rows");
+    // "Move to…" lists every person, the hidden one too.
+    cy.get(`${rowSel("Aleksa Marković")} [data-testid="planner-bar"][data-draggable]`)
+      .first()
+      .focus();
+    cy.press("m");
+    cy.get('[data-testid="planner-move-to-dialog"]').should("be.visible");
+    cy.get('[data-testid="planner-move-to-row"] option').then(($o) => {
+      expect([...$o].map((o) => (o as HTMLOptionElement).value)).to.include(VESNA);
+    });
+    cy.get('[data-testid="planner-move-to-cancel"]').click();
+    // On again: everyone, as before.
+    cy.get('[data-testid="planner-show-free"]').click(NO_SCROLL);
+    cy.get(rowSel(VESNA)).should("exist");
+    cy.get('[data-testid="planner-row"]').should("have.length", 9);
+  });
+
+  it("an order of hers in the weeks the strip loads: her row appears, the strip keeps its days", () => {
+    // Before the opening window (2026-09-21 …): in the four weeks loaded at the left end.
+    vesnaOrder("2026-09-02");
+    open();
+    cy.get(rowSel(VESNA)).should("not.exist");
+    frame().then(($f) => {
+      ($f[0] as HTMLElement).scrollLeft = 0;
+    });
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-08-24");
+    cy.get(`${rowSel(VESNA)} [data-testid="planner-bar"]`).should("have.length", 1);
+    // In its place: the last of her team, the last row.
+    cy.get('[data-testid="planner-row"]').last().should("have.attr", "data-row", VESNA);
+    // The first day on screen is still 2026-09-21.
+    cy.document().should((doc) => {
+      const w = colWidth(doc);
+      const el = doc.querySelector('[data-testid="planner-frame"]') as HTMLElement;
+      expect(el.scrollLeft).to.be.closeTo(28 * w, 2);
+    });
+  });
+
+  it("picking up the only bar of a row keeps the row while dragging; it goes once the write settles", () => {
+    vesnaOrder("2026-10-28");
+    open();
+    cy.intercept("POST", "**/udc/mutate").as("mutate");
+    pickBar(VESNA, 0).then((bar) => {
+      rowY("Stefan Jovanović").then((y) => {
+        drag(bar.center, { x: bar.center.x, y }, { release: false });
+        cy.get('[data-testid="planner"]').should("have.attr", "data-dragging");
+        // Over Stefan's row with her only bar: her row is still there, the rows did not change.
+        cy.get(rowSel(VESNA)).should("exist");
+        cy.get('[data-testid="planner-row"]').should("have.length", 9);
+        shot("planner-hide-empty-rows-dragging");
+        mouse("mouseReleased", bar.center.x, y);
+      });
+      cy.wait("@mutate");
+      cy.get('[data-testid="planner-last-change"]').should(
+        "contain.text",
+        `move: ${VESNA} → Stefan Jovanović`,
+      );
+      cy.get(rowSel(VESNA)).should("not.exist");
+      cy.get(
+        `${rowSel("Stefan Jovanović")} [data-testid="planner-bar"][data-id="${bar.id}"]`,
+      ).should("exist");
+    });
+  });
+});

@@ -392,6 +392,23 @@ export function placeItems<I extends Pick<PlannerItem, "row">>(
   return out;
 }
 
+/**
+ * `planner.hideEmptyRows`: the rows that hold an item of the loaded window, in their order.
+ * `placed` is `placeItems` over the listed items, so the data view's filter and search count: a
+ * row whose items are all filtered out is empty. The no-value row is not this rule's (it is
+ * drawn when an item is in it). `frozen` — the keys drawn when a drag began — wins while the drag
+ * and its write last: no row vanishes under the pointer and none appears.
+ */
+export function plannerFilledRows<R extends Pick<PlannerRow, "key">>(
+  rows: readonly R[],
+  placed: ReadonlyMap<string, readonly unknown[]>,
+  frozen?: ReadonlySet<string> | null,
+): R[] {
+  return rows.filter(
+    (r) => r.key === NO_ROW || (frozen ? frozen.has(r.key) : (placed.get(r.key)?.length ?? 0) > 0),
+  );
+}
+
 // --- groups ---------------------------------------------------------------------------------
 
 /** One group of rows a host names (`planner.groups`): a team. */
@@ -411,11 +428,13 @@ export interface PlannerPanel {
 /**
  * The panels: one per host group, in its order, with its rows in the planner's row order; then
  * the rows in no group (and the no-value row) in a panel without a head. No groups: one panel.
- * A row named by two groups is drawn in the first.
+ * A row named by two groups is drawn in the first. `hideEmptyGroups` (`planner.hideEmptyRows`):
+ * a group with no row is left out, head included.
  */
 export function plannerPanels(
   rows: readonly PlannerRow[],
   groups: readonly PlannerGroupSpec[] | undefined,
+  opts: { hideEmptyGroups?: boolean } = {},
 ): PlannerPanel[] {
   if (!groups || groups.length === 0) return [{ group: null, rows: [...rows] }];
   const taken = new Set<string>();
@@ -424,6 +443,7 @@ export function plannerPanels(
     const wanted = new Set(group.rows.map(String));
     const own = rows.filter((r) => r.key !== NO_ROW && wanted.has(r.key) && !taken.has(r.key));
     for (const r of own) taken.add(r.key);
+    if (opts.hideEmptyGroups && own.length === 0) continue;
     panels.push({ group, rows: own });
   }
   const rest = rows.filter((r) => !taken.has(r.key));

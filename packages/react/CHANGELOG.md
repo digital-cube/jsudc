@@ -14,6 +14,9 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the Day is one day, ‹ › step a day, a drop in it changes only the row. `PlannerCardContext`
   has one more field, `day` (`{ day, index, of } | null`): a test that builds a
   `PlannerCardContext` literal needs it. Nothing to migrate.
+- **The planner's `hideEmptyRows`** (Vivex 2/5, TCKWXRURP5): off by default — a host that does
+  not set it sees every row of its `rows` as on 0.16.0. `plannerPanels` takes an optional third
+  argument; a call with two is unchanged. Nothing to migrate.
 
 ### Added
 
@@ -40,6 +43,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   filter; it wins over the URL, which the planner then does not write. **`onDayRangeChange`**
   hears ‹ ›, *Today* and a day opened from the Week's head; with `dayRange` and no handler
   those controls are disabled.
+- **`planner.hideEmptyRows`**: only the rows of the host's `rows` that hold an item in the
+  loaded window are drawn — Vivex's "Show free people" off. In the Week that is the window with
+  the weeks the strip has loaded at either end, in the Day its day or range of days; the data
+  view's filter and search count (a row whose items are all filtered out is empty). A group with
+  no row left is not drawn, head included, and its row count (`PLANNER_ROWS`) counts the rows
+  drawn. The no-value row and the unplaced column are not affected. An item of a hidden person
+  that arrives as the strip loads more weeks brings the row back in its place, the strip keeping
+  its days. During a drag the set of rows is frozen (a row does not vanish under the pointer when
+  its last bar is picked up, none appears) until the drop's write settles. "Move to…" still
+  offers every row — how an item gets to a free person while they are hidden. Folds are kept
+  while their group comes and goes. Without `rows` it does nothing. Not built: the handoff's
+  alternative `onItems(rows, window)` callback — one option that needs no host code is enough.
+  Headless: `plannerFilledRows(rows, placed, frozen?)` and `plannerPanels(rows, groups,
+  { hideEmptyGroups })`.
 - Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
   `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
   Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).

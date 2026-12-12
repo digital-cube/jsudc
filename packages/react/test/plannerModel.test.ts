@@ -10,6 +10,7 @@ import {
   openingColumn,
   packBars,
   placeItems,
+  plannerFilledRows,
   plannerPanels,
   plannerPatch,
   plannerRowsOf,
@@ -329,6 +330,88 @@ describe("rows", () => {
       [null, ["d"]],
     ]);
     expect(plannerPanels(rows, undefined)).toHaveLength(1);
+  });
+});
+
+describe("hideEmptyRows", () => {
+  const host = [
+    { value: "ana", label: "Ana" },
+    { value: "mila", label: "Mila" },
+    { value: "zoran", label: "Zoran" },
+    { value: "vesna", label: "Vesna" },
+  ];
+  const listed = [
+    row("1", { who: ["ana"], from: "2027-03-01" }),
+    row("2", { who: ["mila", "zoran"], from: "2027-03-02" }),
+    row("3", { who: [], from: "2027-03-03" }),
+  ];
+  const rowsOf = (items: Row[]) =>
+    plannerRowsOf({
+      field: "who",
+      kind: "string_array",
+      def: undefined,
+      rows: items,
+      host,
+      emptyLabel: "Unassigned",
+    });
+  const placedOf = (items: Row[]) =>
+    placeItems(toPlannerItems(items, OPTS, DATES, "UTC"), rowsOf(items), "who");
+
+  it("4 people, items for 3 of them: 3 rows, in the host's order; the no-value row is kept", () => {
+    const rows = plannerFilledRows(rowsOf(listed), placedOf(listed));
+    expect(rows.map((r) => r.key)).toEqual(["ana", "mila", "zoran", NO_ROW]);
+  });
+
+  it("an item of the 4th person arrives (more weeks loaded): 4 rows, in their place", () => {
+    const more = [...listed, row("4", { who: ["vesna"], from: "2027-04-20" })];
+    const rows = plannerFilledRows(rowsOf(more), placedOf(more));
+    expect(rows.map((r) => r.key)).toEqual(["ana", "mila", "zoran", "vesna", NO_ROW]);
+  });
+
+  it("a row whose items are filtered out of the listing is empty", () => {
+    const only = listed.filter((r) => r.__meta.id === "1");
+    expect(plannerFilledRows(rowsOf(only), placedOf(only)).map((r) => r.key)).toEqual(["ana"]);
+  });
+
+  it("frozen (a drag): exactly the keys it began with, whatever the items do meanwhile", () => {
+    // ana's only bar was picked up and dropped on vesna: neither row goes or comes.
+    const moved = [row("1", { who: ["vesna"], from: "2027-03-01" }), ...listed.slice(1)];
+    const frozen = new Set(["ana", "mila", "zoran"]);
+    expect(plannerFilledRows(rowsOf(moved), placedOf(moved), frozen).map((r) => r.key)).toEqual([
+      "ana",
+      "mila",
+      "zoran",
+      NO_ROW,
+    ]);
+    // Thawed: recomputed.
+    expect(plannerFilledRows(rowsOf(moved), placedOf(moved)).map((r) => r.key)).toEqual([
+      "mila",
+      "zoran",
+      "vesna",
+      NO_ROW,
+    ]);
+  });
+
+  it("a group with no row left is not drawn, head included; without the flag it is", () => {
+    const rows = plannerFilledRows(rowsOf(listed), placedOf(listed));
+    const groups = [
+      { key: "north", label: "North", rows: ["ana", "vesna"] },
+      { key: "south", label: "South", rows: ["vesna"] },
+      { key: "east", label: "East", rows: ["mila", "zoran"] },
+    ];
+    const keys = (ps: ReturnType<typeof plannerPanels>) =>
+      ps.map((p) => [p.group?.key ?? null, p.rows.map((r) => r.key)]);
+    expect(keys(plannerPanels(rows, groups, { hideEmptyGroups: true }))).toEqual([
+      ["north", ["ana"]],
+      ["east", ["mila", "zoran"]],
+      [null, [NO_ROW]],
+    ]);
+    expect(keys(plannerPanels(rows, groups))).toEqual([
+      ["north", ["ana"]],
+      ["south", []],
+      ["east", ["mila", "zoran"]],
+      [null, [NO_ROW]],
+    ]);
   });
 });
 
