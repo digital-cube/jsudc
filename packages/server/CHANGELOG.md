@@ -7,6 +7,13 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
+No change in `@jsudc/server`'s code; released with core, react and react-native. Through
+`@jsudc/core` 0.17.0 the registry now refuses a `planner_options.unplaced.side` other than
+`start` or `end` at startup, naming the `view.yaml` (TCKTWRXFT5; a new registry test and
+fixture cover it). A view that does not set `side` loads as on 0.16.0.
+
 ## [0.16.0] - 2026-12-12
 
 ### Added
@@ -688,7 +695,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0

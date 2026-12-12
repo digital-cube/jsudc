@@ -7,6 +7,8 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
 ### Read first: what a host gains, and what stays
 
 - **`planner_options.unplaced.side`** (Vivex 4/5, TCKTWRXFT5) puts the planner's unplaced column
@@ -14,6 +16,10 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   `"end"`, so a parsed `unplaced` block now always carries `side: "end"` (a test that `toEqual`s
   a parsed `planner_options` sees the key, and a hand-built `PlannerUnplaced` value needs it). A
   view that does not set it draws the column where 0.16.0 did. Nothing to migrate.
+- **The one visible change of 0.17.0 is in `@jsudc/react`** (TCKTWRXFT5): with the planner's
+  unplaced column on and `unplaced.undated: true`, the toolbar's count and `onCount` now
+  include the undated list's items in both `shown` and `total` (a Day with 1 dated order and 2
+  undated ones says 3, not 1). Nothing in core changes for it; see `@jsudc/react`'s CHANGELOG.
 
 ### Added
 
@@ -500,7 +506,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
