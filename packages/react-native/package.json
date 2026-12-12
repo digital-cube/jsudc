@@ -1,6 +1,6 @@
 {
   "name": "@jsudc/react-native",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": false,
   "type": "module",
   "description": "React Native components for UDC collections: the data view, its table, cards, kanban, calendar, tree, map (MapLibre) and chart renderers (one subpath each), the record sheet, the schema editor, expo-router links, theme, i18n and a native kit, over the same headless layer as @jsudc/react.",
@@ -100,8 +100,8 @@
     "marked": "^18.1.2"
   },
   "peerDependencies": {
-    "@jsudc/core": "^0.16.0",
-    "@jsudc/react": "^0.16.0",
+    "@jsudc/core": "^0.17.0",
+    "@jsudc/react": "^0.17.0",
     "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "^2.2.0 || ^3.1.1",
     "@react-native-community/datetimepicker": ">=9.2.1 <10",
@@ -147,8 +147,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
-    "@jsudc/core": "^0.16.0",
-    "@jsudc/react": "^0.16.0",
+    "@jsudc/core": "^0.17.0",
+    "@jsudc/react": "^0.17.0",
     "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",

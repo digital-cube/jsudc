@@ -14,8 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@jsudc/core": "^0.16.0",
-    "@jsudc/react": "^0.16.0",
+    "@jsudc/core": "^0.17.0",
+    "@jsudc/react": "^0.17.0",
     "zod": "^4.6.7"
   }
 }
