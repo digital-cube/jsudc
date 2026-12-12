@@ -850,7 +850,7 @@ describe("boards, search, detail, tabs", () => {
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("search-input"), "export");
     });
-    await screen.findByText("Showing 1 of 6", {}, { timeout: 2000 });
+    await screen.findByText("Showing 1 of 6");
     expect(screen.getAllByTestId(/^kanban-card:/)).toHaveLength(1);
     expect(cardIds("Backlog")).toEqual(["t2"]);
   });

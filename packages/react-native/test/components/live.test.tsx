@@ -83,7 +83,7 @@ describe("the live dot and the change feed", () => {
     // Another client renames the task; the server announces it.
     (data.tasks.rows[0] as Row).title = "Renamed by another client";
     await act(async () => server.emit("tasks"));
-    await screen.findByText("Renamed by another client", {}, { timeout: 3000 });
+    await screen.findByText("Renamed by another client");
     expect(lists()).toBe(before + 1);
     // A tap says what the dot means.
     await fireEvent.press(screen.getByTestId("feed-status"));
@@ -103,7 +103,7 @@ describe("the live dot and the change feed", () => {
     expect(screen.getByTestId("feed-status-reconnecting").props.children).toBe("reconnecting");
     (data.tasks.rows[1] as Row).title = "Changed while not streaming";
     // No event comes: the poll finds it within the interval.
-    await screen.findByText("Changed while not streaming", {}, { timeout: 2000 });
+    await screen.findByText("Changed while not streaming");
   });
 
   it("polls every 15 s by default on native", async () => {

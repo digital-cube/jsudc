@@ -143,7 +143,7 @@ async function openCompanies(server = companiesServer(), extra: Record<string, u
     server,
     { renderers: RENDERERS, ...extra },
   );
-  await screen.findByText(/on map of/, {}, { timeout: 3000 });
+  await screen.findByText(/on map of/);
   return r;
 }
 
@@ -316,7 +316,7 @@ describe("map: companies", () => {
   it("shows the empty state when nothing matches, and its Clear brings the markers back", async () => {
     await openCompanies();
     await fireEvent.changeText(screen.getByTestId("search-input"), "no such company anywhere");
-    await screen.findByTestId("empty-filtered", {}, { timeout: 3000 });
+    await screen.findByTestId("empty-filtered");
     expect(markersFc().features).toHaveLength(0);
     expect(summary()).toContain("0 markers");
     await fireEvent.press(screen.getByTestId("empty-clear-filters"));
@@ -650,7 +650,7 @@ describe("map: flights", () => {
     const moves = mapMock.moves.length;
 
     collections.flights.rows = recording(2);
-    await screen.findByText("5 on map of 5", {}, { timeout: 3000 });
+    await screen.findByText("5 on map of 5");
     const moved = markersFc().features.find((f) => f.id === "4b1805");
     expect(moved?.geometry.coordinates).toEqual([20.25, 44.15]);
     expect(moved?.properties.selected).toBe(true);
@@ -703,14 +703,14 @@ describe("map: flights", () => {
     const r = await renderServer(<UdcDataView collection="flights" />, server, {
       renderers: RENDERERS,
     });
-    await screen.findByText("300 on map of 300", {}, { timeout: 5000 });
+    await screen.findByText("300 on map of 300");
     expect(trailsFc().features).toHaveLength(300);
     await r.unmount();
     mapMock.reset();
 
     const { server: more } = flightsServer(many(301));
     await renderServer(<UdcDataView collection="flights" />, more, { renderers: RENDERERS });
-    await screen.findByText("301 on map of 301", {}, { timeout: 5000 });
+    await screen.findByText("301 on map of 301");
     expect(trailsFc().features).toHaveLength(0);
     await pressMarkers("p7");
     expect(trailsFc().features.map((f) => f.id)).toEqual(["p7"]);

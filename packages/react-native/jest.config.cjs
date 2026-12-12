@@ -6,6 +6,9 @@ module.exports = {
   rootDir: __dirname,
   testMatch: ["<rootDir>/test/components/**/*.test.tsx"],
   setupFiles: ["<rootDir>/test/components/setup.cjs", "@shopify/flash-list/jestSetup"],
+  // Well above RNTL's asyncUtilTimeout (setup.cjs): a test makes several waits, and a slow
+  // runner's first test of a file pays for the cold start on top of them.
+  testTimeout: 60_000,
   // The sources import `./x.js` (NodeNext); the file is `./x.ts(x)`.
   // lucide-react-native's `react-native` condition is an .mjs file Jest would not transform: its
   // CommonJS build instead.
