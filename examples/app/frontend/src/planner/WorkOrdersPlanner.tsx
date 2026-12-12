@@ -1,12 +1,24 @@
-import { UdcDataView, useUdcClient } from "@jsudc/react";
+import type { Row } from "@jsudc/core";
+import { UdcDataView, useUdcClient, useUdcMutate } from "@jsudc/react";
 import type {
+  PlannerCardContext,
   PlannerChange,
   PlannerDayRange,
   PlannerGroupSpec,
   PlannerHostOptions,
   PlannerRowSpec,
 } from "@jsudc/react/planner";
-import { Checkbox, DateRangePicker, Segmented } from "@jsudc/react/ui";
+import {
+  Button,
+  Checkbox,
+  DateRangePicker,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  Segmented,
+} from "@jsudc/react/ui";
 import { FREE_TECHNICIAN, TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
 import { useMemo, useState } from "react";
 
@@ -28,6 +40,10 @@ import { useMemo, useState } from "react";
  * "Show free people" is Vivex's check box of the same name: off, the planner's `hideEmptyRows`
  * draws only the technicians with an order in the loaded weeks (or the Day's days), a team with
  * nobody left not at all; "Move to…" still offers everyone.
+ *
+ * "Assign" is Vivex's ghost button across the bottom of a card (`renderCardActions`): on the
+ * unplaced column's cards, a real button outside the card's own — Tab reaches it after its card,
+ * a press on it drags nothing, a click on it opens a menu of the technicians, not the order.
  */
 
 type Writes = "jsudc" | "host";
@@ -53,6 +69,60 @@ const weekend = (day: string) => {
   return d === 0 || d === 6;
 };
 
+/** The unplaced card's "Assign": a technician picked writes `technicians` (the data view's mutate). */
+function AssignAction({
+  row,
+  ctx,
+  onAssigned,
+}: {
+  row: Row;
+  ctx: PlannerCardContext;
+  onAssigned: (text: string) => void;
+}) {
+  const mutate = useUdcMutate("work_orders");
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="planner-assign"
+          className="h-6 w-full justify-center px-2 text-xs"
+          disabled={ctx.pending || ctx.dragging || mutate.isPending}
+        >
+          Assign
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" data-testid="planner-assign-menu">
+        <DropdownMenuLabel>Assign {ctx.title} to</DropdownMenuLabel>
+        {ROWS.map((r) => (
+          <DropdownMenuItem
+            key={r.value}
+            data-testid="planner-assign-to"
+            // The card leaves the column (this button with it) before the write settles: the
+            // promise, not mutate's per-call callbacks, which an unmounted caller never hears.
+            onSelect={() =>
+              void mutate
+                .mutateAsync({
+                  op: "update",
+                  id: row.__meta.id,
+                  row: { technicians: [r.value] },
+                  expected_version: row.__meta.version,
+                })
+                .then(
+                  () => onAssigned(`${ctx.title} → ${r.label}`),
+                  (e: unknown) => onAssigned(`${ctx.title}: failed (${String(e)})`),
+                )
+            }
+          >
+            {r.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function WorkOrdersPlanner() {
   const client = useUdcClient();
   const [writes, setWrites] = useState<Writes>("jsudc");
@@ -60,6 +130,8 @@ export function WorkOrdersPlanner() {
   const [last, setLast] = useState<PlannerChange | null>(null);
   const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(null);
   const [showFree, setShowFree] = useState(true);
+  const [assigned, setAssigned] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
 
   const planner = useMemo<PlannerHostOptions>(
     () => ({
@@ -94,6 +166,11 @@ export function WorkOrdersPlanner() {
           ) : null}
         </>
       ),
+      // Vivex's "Assign" across the bottom of an unplaced card, under a divider.
+      renderCardActions: (row, ctx) =>
+        ctx.placement === "unplaced" ? (
+          <AssignAction row={row} ctx={ctx} onAssigned={setAssigned} />
+        ) : null,
       renderBar: (row, ctx) => (
         <>
           <span className="truncate">{ctx.title}</span>
@@ -170,6 +247,12 @@ export function WorkOrdersPlanner() {
         <span className="text-xs text-muted-foreground" data-testid="planner-opened-day">
           {openedDay ? `Opened ${openedDay}` : ""}
         </span>
+        <span className="text-xs text-muted-foreground" data-testid="planner-assigned">
+          {assigned ? `Assigned ${assigned}` : ""}
+        </span>
+        <span className="text-xs text-muted-foreground" data-testid="planner-opened">
+          {opened ? `Opened ${opened}` : ""}
+        </span>
         <span className="text-xs text-muted-foreground" data-testid="planner-last-change">
           {last
             ? `${last.kind}: ${last.fromRow ?? "—"} → ${last.toRow ?? "—"}, ${last.day}..${last.lastDay}`
@@ -177,7 +260,11 @@ export function WorkOrdersPlanner() {
         </span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <UdcDataView collection="work_orders" planner={planner} />
+        <UdcDataView
+          collection="work_orders"
+          planner={planner}
+          onRowActivate={(row) => setOpened(String(row.customer_name ?? row.__meta.id))}
+        />
       </div>
     </div>
   );

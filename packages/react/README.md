@@ -786,6 +786,12 @@ planner_options:
   column are not affected; the rows are frozen while a drag and its write last;
   "Move to…" still offers every row. Without `planner.rows` it does nothing
   (`plannerFilledRows`, `plannerPanels(…, { hideEmptyGroups })`).
+- **Buttons on a card.** `planner.renderCardActions(row, ctx)` draws the host's
+  controls ("Assign") inside a card's frame but outside its `<button>`, under
+  its content — the Day's cards and the unplaced column's, not the Week's bars.
+  A press there drags nothing, a click activates nothing; Tab from the focused
+  card reaches its controls, then leaves the grid (one tab stop kept); they are
+  a `group` named by the card's title. Nothing returned: the card as without it.
 - **Days.** A `date` is a civil day no zone moves; a `datetime` is drawn on its
   day in the display zone and keeps its wall time when moved. The window is one
   `list` with a filter on the two fields — an item belongs when any of its days
@@ -909,6 +915,7 @@ planner_options:
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
+    renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
   }}
 />
@@ -918,7 +925,8 @@ The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
 `gridcell`): a row head names the person, a day column head the full date, the
 focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-frame`, `planner-row` (`data-row`), `planner-bar` (`data-id`,
-`data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`),
+`data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`), `planner-card-frame` and
+`planner-card-actions` (`data-id`; only a card with `renderCardActions`),
 `planner-day` (`data-day`, `data-today`), `planner-day-cell` (in a range:
 `data-day`, one per day of a row), `planner-cell`,
 `planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,

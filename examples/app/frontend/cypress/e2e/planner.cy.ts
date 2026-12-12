@@ -883,3 +883,159 @@ describe('hideEmptyRows on /planner: "Show free people" off', () => {
     });
   });
 });
+
+// --- renderCardActions: the host's "Assign" under the unplaced column's cards ------------------
+
+describe("renderCardActions on /planner: Assign under the unplaced column's cards", () => {
+  const ASSIGN = '[data-testid="planner-assign"]';
+  const cardSel = (id: string) => `${UNPLACED} [data-testid="planner-card"][data-id="${id}"]`;
+  const assignSel = (id: string) =>
+    `${UNPLACED} [data-testid="planner-card-actions"][data-id="${id}"] ${ASSIGN}`;
+
+  beforeEach(() => {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+    localStorage.removeItem("udc:planner:unplaced-folded:work_orders");
+    cy.clock(SEED_NOW, ["Date"]);
+    cy.visit("/planner", {
+      onBeforeLoad: (w) => w.localStorage.removeItem("udc:planner:unplaced-folded:work_orders"),
+    });
+    cy.get('[data-testid="planner-bar"]').should("have.length.greaterThan", 20);
+    cy.get(`${UNPLACED} [data-testid="planner-unplaced-count"]`).should("have.text", "8");
+  });
+
+  it("each unplaced card has its Assign in its frame, outside its button; the grid's bars none", () => {
+    cy.get(`${UNPLACED} [data-testid="planner-card"]`).then(($cards) => {
+      cy.get(`${UNPLACED} [data-testid="planner-card-actions"]`).should(
+        "have.length",
+        $cards.length,
+      );
+      for (const card of $cards.toArray()) {
+        const frame = card.parentElement as HTMLElement;
+        expect(frame.dataset.testid).to.eq("planner-card-frame");
+        const actions = frame.querySelector('[data-testid="planner-card-actions"]') as HTMLElement;
+        expect(card.contains(actions)).to.eq(false);
+        expect(actions.getAttribute("role")).to.eq("group");
+        // Under the card's content, inside the frame's box.
+        const c = card.getBoundingClientRect();
+        const a = actions.getBoundingClientRect();
+        const f = frame.getBoundingClientRect();
+        expect(a.top).to.be.at.least(c.bottom - 1);
+        expect(a.bottom).to.be.at.most(f.bottom + 1);
+        expect(a.left).to.be.at.least(f.left - 1);
+      }
+    });
+    cy.get('[data-testid="planner-frame"] [data-testid="planner-card-actions"]').should(
+      "not.exist",
+    );
+    cy.get(UNPLACED).scrollIntoView();
+    shot("card-actions-unplaced-light");
+  });
+
+  it("a real press on Assign and a move drag nothing; its click opens the host's menu, not the order", () => {
+    showRow("Vesna Jović");
+    cy.get(`${UNPLACED} [data-testid="planner-unplaced-dated"] [data-testid="planner-card"]`)
+      .first()
+      .then(($c) => {
+        const id = ($c[0] as HTMLElement).dataset.id as string;
+        const title = ($c[0] as HTMLElement).getAttribute("aria-label")?.split(",")[0] ?? "";
+        cy.get(assignSel(id)).then(($a) => {
+          const from = centreOf($a[0] as Element);
+          cy.get('[data-testid="planner-day"][data-day="2026-10-28"]').then(($d) => {
+            const x = centreOf($d[0] as Element).x;
+            rowY("Vesna Jović").then((y) => drag(from, { x, y }, { steps: 6 }));
+          });
+        });
+        // No drag: nothing written, nothing dragged, the card where it was, the row empty.
+        cy.get('[data-testid="planner"]').should("not.have.attr", "data-dragging");
+        cy.get('[data-testid="planner-last-change"]').should("have.text", "");
+        cy.get(cardSel(id)).should("exist").and("not.have.attr", "data-drag-source");
+        cy.get(`${rowSel("Vesna Jović")} [data-testid="planner-bar"]`).should("not.exist");
+        // Radix opens its menu on the press: the host's handler ran.
+        cy.get('[data-testid="planner-assign-menu"]').should("be.visible");
+        cy.press(K.ESC);
+        cy.get('[data-testid="planner-assign-menu"]').should("not.exist");
+        // A click: the host's menu opens; the order is not opened (onRowActivate) nor active.
+        cy.get(assignSel(id)).then(($a) => {
+          const at = centreOf($a[0] as Element);
+          mouse("mouseMoved", at.x, at.y);
+          mouse("mousePressed", at.x, at.y);
+          mouse("mouseReleased", at.x, at.y);
+        });
+        cy.get('[data-testid="planner-assign-menu"]').should("be.visible");
+        cy.get('[data-testid="planner-opened"]').should("have.text", "");
+        cy.get(cardSel(id)).should("not.have.attr", "data-active");
+        cy.get('[data-testid="planner-assign-to"]').contains("Vesna Jović").click();
+        cy.get('[data-testid="planner-assigned"]').should(
+          "have.text",
+          `Assigned ${title} → Vesna Jović`,
+        );
+        cy.get(cardSel(id)).should("not.exist");
+        cy.get(`${rowSel("Vesna Jović")} [data-testid="planner-bar"][data-id="${id}"]`).should(
+          "exist",
+        );
+        cy.get('[data-testid="planner-opened"]').should("have.text", "");
+        // The card itself still opens its order.
+        cy.get(`${UNPLACED} [data-testid="planner-card"]`).first().click();
+        cy.get('[data-testid="planner-opened"]').should("not.have.text", "");
+      });
+  });
+
+  it("real Tab: the column's head, the card, its Assign, then out; Space and M on Assign are the host's", () => {
+    cy.get(`${UNPLACED} [data-testid="planner-card"][tabindex="0"]`).then(($c) => {
+      const id = ($c[0] as HTMLElement).dataset.id as string;
+      // Only the column's tab stop has its Assign in the tab order.
+      cy.get(`${UNPLACED} ${ASSIGN}`).then(($all) => {
+        const inOrder = $all
+          .toArray()
+          .filter((b) => b.getAttribute("tabindex") !== "-1")
+          .map(
+            (b) => (b.closest('[data-testid="planner-card-actions"]') as HTMLElement).dataset.id,
+          );
+        expect(inOrder).to.deep.eq([id]);
+      });
+      // The app's frame takes the browser's focus as a person's click gives it (on the page's
+      // heading, which does nothing), so each Tab below is the browser's own navigation.
+      cy.get('[data-testid="planner-page"] h1').then(($h) => {
+        const at = centreOf($h[0] as Element);
+        mouse("mouseMoved", at.x, at.y);
+        mouse("mousePressed", at.x, at.y);
+        mouse("mouseReleased", at.x, at.y);
+      });
+      // The tab order, one stop each: the column's head, its card, that card's Assign, out of
+      // the column (no other card's Assign on the way). Shift+Tab walks the same order back
+      // (`cy.press` has no Shift; the Vitest spec presses it).
+      cy.get('[data-testid="planner-unplaced-toggle"]').focus();
+      cy.press(K.TAB);
+      focused().should("match", cardSel(id));
+      cy.press(K.TAB);
+      focused().should("match", assignSel(id));
+      cy.press(K.TAB);
+      cy.document().should((doc) => {
+        // The column is the page's last stop: the focus leaves the app's document.
+        const inColumn = doc.hasFocus() && doc.activeElement?.closest(UNPLACED);
+        expect(inColumn ?? false, "the focus is still in the column").to.eq(false);
+      });
+      // M on Assign is nothing of the planner's; Space is the host's menu, not the order.
+      cy.get('[data-testid="planner-unplaced-toggle"]').focus();
+      cy.press(K.TAB);
+      cy.press(K.TAB);
+      focused().should("match", assignSel(id));
+      cy.press("m");
+      cy.get('[role="dialog"]').should("not.exist");
+      cy.press(K.SPACE);
+      cy.get('[data-testid="planner-assign-menu"]').should("be.visible");
+      cy.get('[data-testid="planner-opened"]').should("have.text", "");
+      cy.get(cardSel(id)).should("not.have.attr", "data-active");
+      cy.press(K.ESC);
+      cy.get('[data-testid="planner-assign-menu"]').should("not.exist");
+      focused().should("match", assignSel(id));
+      // On the card, M is "Move to…".
+      cy.get('[data-testid="planner-unplaced-toggle"]').focus();
+      cy.press(K.TAB);
+      focused().should("match", cardSel(id));
+      cy.press("m");
+      cy.get('[role="dialog"]').should("be.visible");
+    });
+  });
+});

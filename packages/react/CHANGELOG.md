@@ -17,6 +17,9 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - **The planner's `hideEmptyRows`** (Vivex 2/5, TCKWXRURP5): off by default — a host that does
   not set it sees every row of its `rows` as on 0.16.0. `plannerPanels` takes an optional third
   argument; a call with two is unchanged. Nothing to migrate.
+- **The planner's `renderCardActions`** (Vivex 3/5, TCKKPHRCTE): a host that does not set it,
+  and a card for which it returns `null` / `undefined` / `false`, get a card whose DOM and pixels
+  are 0.16.0's. Nothing to migrate.
 
 ### Added
 
@@ -57,6 +60,19 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   alternative `onItems(rows, window)` callback — one option that needs no host code is enough.
   Headless: `plannerFilledRows(rows, placed, frozen?)` and `plannerPanels(rows, groups,
   { hideEmptyGroups })`.
+- **`planner.renderCardActions(row, ctx)`**: real buttons on a card. A card's box is a
+  `<button>`, so `renderCard` could not hold one (Vivex drew a `span role="button"` no keyboard
+  reached). What it returns is drawn inside the card's frame but outside its button, under the
+  content and a divider (`data-testid="planner-card-actions"`, a `group` named by the card's
+  title); the frame then carries the card's border, tone and background. For the cards of the
+  Day preset and of the unplaced column (`ctx.placement`, `ctx.day`), not for the Week's bars.
+  A press there never starts the planner's drag and a click there never activates the item.
+  The grid keeps one tab stop: Tab from the focused card reaches its controls (only that card's
+  are in the tab order), then leaves the grid; Shift+Tab goes back to the card; arrows, Enter
+  and Space there are the host's, `M` and Shift+F10 the card's only. Called for a pending or
+  dragged card too; the drop preview draws none. Not built: the handoff's alternative of the
+  host's items in the item's ⋯ menu (`cardActions: [...]`) — the design asks for a visible
+  button on the card.
 - Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
   `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
   Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).

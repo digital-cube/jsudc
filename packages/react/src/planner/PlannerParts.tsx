@@ -4,7 +4,15 @@
 // parts carry the roving focus's tab stop and its `data-nav-*` marks.
 import type { ColumnColor, Row } from "@jsudc/core";
 import { ChevronDown, ChevronRight, MoreHorizontal, MoveRight } from "lucide-react";
-import { type CSSProperties, memo, type PointerEvent, type ReactNode, useMemo } from "react";
+import {
+  type CSSProperties,
+  memo,
+  type PointerEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { type CivilDay, dayKey, formatDay } from "../time/zoned.js";
@@ -542,6 +550,8 @@ export interface PlannerCardProps {
   onClick: () => void;
   renderCard?: PlannerHostOptions["renderCard"];
   renderBar?: PlannerHostOptions["renderBar"];
+  /** The host's controls under the card's content, outside its button (`renderCardActions`). */
+  renderCardActions?: PlannerHostOptions["renderCardActions"];
   menuOpen: boolean;
   onMenuChange?: ((open: boolean) => void) | undefined;
   onMoveTo?: (() => void) | undefined;
@@ -581,48 +591,81 @@ export function PlannerCard(props: PlannerCardProps) {
           clippedEnd: false,
         })
       : null;
+  // The host's own controls: not on the drop preview; nothing returned, no container.
+  const actions =
+    props.renderCardActions && !item.preview ? props.renderCardActions(item.row, ctx) : null;
+  const hasActions = actions !== null && actions !== undefined && actions !== false;
+  const button = (
+    <button
+      type="button"
+      data-testid={item.preview ? "planner-card-preview" : "planner-card"}
+      data-id={item.id}
+      data-row={props.plannerRow?.key}
+      data-first={first ?? undefined}
+      data-last={last ?? undefined}
+      data-undated={first === null || undefined}
+      data-tone={look.tone ?? undefined}
+      data-color={look.color}
+      data-active={props.active || undefined}
+      data-drag-source={props.dragSource || undefined}
+      data-pending={item.pending || undefined}
+      data-draggable={props.draggable || undefined}
+      aria-label={props.ariaLabel}
+      aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
+      tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
+      {...props.nav}
+      className={cn(
+        "udc-planner-bar udc-planner-card",
+        look.color !== undefined && "udc-lookup-chip",
+      )}
+      style={{ pointerEvents: item.preview ? "none" : "auto" }}
+      onPointerDown={props.draggable ? props.onPointerDown : undefined}
+      onClick={props.onClick}
+      onKeyDown={(e) => {
+        if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === "m" || e.key === "M") {
+          e.preventDefault();
+          props.onMoveTo();
+        } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          props.onMenuChange?.(true);
+        }
+      }}
+    >
+      <span className="udc-planner-bar-content">
+        {content ?? <span className="udc-planner-card-title">{title}</span>}
+      </span>
+    </button>
+  );
   return (
-    <div className="udc-planner-card-wrap udc-lanes-reveal-host">
-      <button
-        type="button"
-        data-testid={item.preview ? "planner-card-preview" : "planner-card"}
-        data-id={item.id}
-        data-row={props.plannerRow?.key}
-        data-first={first ?? undefined}
-        data-last={last ?? undefined}
-        data-undated={first === null || undefined}
-        data-tone={look.tone ?? undefined}
-        data-color={look.color}
-        data-active={props.active || undefined}
-        data-drag-source={props.dragSource || undefined}
-        data-pending={item.pending || undefined}
-        data-draggable={props.draggable || undefined}
-        aria-label={props.ariaLabel}
-        aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
-        tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
-        {...props.nav}
-        className={cn(
-          "udc-planner-bar udc-planner-card",
-          look.color !== undefined && "udc-lookup-chip",
-        )}
-        style={{ pointerEvents: item.preview ? "none" : "auto" }}
-        onPointerDown={props.draggable ? props.onPointerDown : undefined}
-        onClick={props.onClick}
-        onKeyDown={(e) => {
-          if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
-          if (e.key === "m" || e.key === "M") {
-            e.preventDefault();
-            props.onMoveTo();
-          } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-            e.preventDefault();
-            props.onMenuChange?.(true);
-          }
-        }}
-      >
-        <span className="udc-planner-bar-content">
-          {content ?? <span className="udc-planner-card-title">{title}</span>}
-        </span>
-      </button>
+    <div
+      className="udc-planner-card-wrap udc-lanes-reveal-host"
+      data-card-actions={hasActions || undefined}
+    >
+      {hasActions ? (
+        // The frame is the card's box (its tone, border, background), the button and the host's
+        // controls side by side in it: a `<button>` may not hold another.
+        <div
+          data-testid="planner-card-frame"
+          data-tone={look.tone ?? undefined}
+          data-color={look.color}
+          data-active={props.active || undefined}
+          data-drag-source={props.dragSource || undefined}
+          data-pending={item.pending || undefined}
+          data-undated={first === null || undefined}
+          className={cn(
+            "udc-planner-bar udc-planner-card-frame",
+            look.color !== undefined && "udc-lookup-chip",
+          )}
+        >
+          {button}
+          <PlannerCardActions id={item.id} label={title} tab={props.tab}>
+            {actions}
+          </PlannerCardActions>
+        </div>
+      ) : (
+        button
+      )}
       {props.onMoveTo && props.onMenuChange && !item.preview ? (
         <PlannerItemMenu
           name={title}
@@ -632,6 +675,81 @@ export function PlannerCard(props: PlannerCardProps) {
           className="udc-planner-card-menu"
         />
       ) : null}
+    </div>
+  );
+}
+
+/** What can take the focus inside a host's card actions. */
+const FOCUSABLE =
+  'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
+/** The `tabindex` a host's control had before the roving focus took it out of the tab order. */
+const HOST_TABINDEX = "data-udc-host-tabindex";
+
+/**
+ * In the tab order (`tab`) or not: every focusable element inside `el` gets `tabindex="-1"`,
+ * its own value kept aside to be given back. A host's later change of it is kept too.
+ */
+export function syncCardActionsTabOrder(el: HTMLElement, tab: boolean): void {
+  for (const node of el.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    const current = node.getAttribute("tabindex");
+    const kept = node.getAttribute(HOST_TABINDEX);
+    if (tab) {
+      if (kept === null) continue;
+      node.removeAttribute(HOST_TABINDEX);
+      if (kept === "") node.removeAttribute("tabindex");
+      else node.setAttribute("tabindex", kept);
+    } else if (current !== "-1") {
+      node.setAttribute(HOST_TABINDEX, current ?? "");
+      node.setAttribute("tabindex", "-1");
+    } else if (kept === null) {
+      node.setAttribute(HOST_TABINDEX, "-1");
+    }
+  }
+}
+
+/**
+ * A card's host controls: a `group` named by the card's title, outside the card's button. Only
+ * the card that is the roving focus's tab stop has them in the tab order (Tab from the card
+ * reaches them, then leaves the grid); the others' are taken out, as the host's tree changes too.
+ */
+function PlannerCardActions({
+  id,
+  label,
+  tab,
+  children,
+}: {
+  id: string;
+  label: string;
+  tab: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    syncCardActionsTabOrder(el, tab);
+    if (typeof MutationObserver === "undefined") return;
+    const watch = new MutationObserver(() => syncCardActionsTabOrder(el, tab));
+    watch.observe(el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["tabindex"],
+    });
+    return () => watch.disconnect();
+  }, [tab]);
+  return (
+    // A group inside the grid's cell, named by its card: no <fieldset> (a form's, styled as one).
+    // biome-ignore lint/a11y/useSemanticElements: see above
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      data-testid="planner-card-actions"
+      data-id={id}
+      className="udc-planner-card-actions"
+    >
+      {children}
     </div>
   );
 }

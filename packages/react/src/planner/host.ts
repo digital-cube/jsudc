@@ -180,6 +180,21 @@ export interface PlannerHostOptions {
    * item with no day), else its title.
    */
   renderCard?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /**
+   * A card's own controls — real buttons ("Assign", "Plan") under its content, inside the card's
+   * frame but outside its `<button>` (`data-testid="planner-card-actions"`, a `group` named by
+   * the card's title). For the cards of the Day preset and of the unplaced column (`ctx.placement`,
+   * `ctx.day`), not for the Week's bars. `null` / `undefined` / `false`: none for that card, which
+   * is then drawn as without the option.
+   *
+   * A press there never starts the planner's drag and a click there never activates the item;
+   * the host's handlers run as they are. From the keyboard they come after their card: Tab from
+   * the focused card reaches them (only that card's are in the tab order), then leaves the grid;
+   * Shift+Tab goes back to the card. Arrows, Enter and Space there are the host's; `M` and
+   * Shift+F10 work on the card only. Also called for a pending or dragged card (`ctx.pending`,
+   * `ctx.dragging`): disabling them then is the host's choice. The drop preview draws none.
+   */
+  renderCardActions?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
   /** The unplaced column folded, controlled; else kept through `UdcStorage` per collection. */
   unplacedFolded?: boolean | undefined;
   /** Hears every fold and unfold of the unplaced column, controlled or not. */

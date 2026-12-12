@@ -1190,7 +1190,12 @@ function Planner({
   });
 
   const onGridFocus = (e: ReactFocusEvent<HTMLElement>) => {
-    const node = (e.target as HTMLElement).closest?.("[data-nav-line]");
+    const target = e.target as HTMLElement;
+    // A card's host controls (`renderCardActions`): the cursor goes to (stays on) their card.
+    const actions = target.closest?.('[data-testid="planner-card-actions"]');
+    const node = actions
+      ? actions.parentElement?.querySelector('[data-testid="planner-card"][data-nav-line]')
+      : target.closest?.("[data-nav-line]");
     if (!node || !e.currentTarget.contains(node)) return;
     const line = node.getAttribute("data-nav-line") ?? "";
     const column = line.startsWith("group:")
@@ -1298,6 +1303,7 @@ function Planner({
         onClick={() => onItemClick(c.row)}
         renderCard={hostOpts?.renderCard}
         renderBar={hostOpts?.renderBar}
+        renderCardActions={hostOpts?.renderCardActions}
         menuOpen={menu === c.id}
         onMenuChange={moveTo && draggable ? (open) => onMenuChange(c, row, open) : undefined}
         onMoveTo={moveTo && draggable ? () => moveTo(item, from) : undefined}

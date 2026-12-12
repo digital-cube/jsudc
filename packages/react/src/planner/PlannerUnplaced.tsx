@@ -96,8 +96,13 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
           data-testid="planner-unplaced-body"
           onKeyDown={onKeyDown}
           onFocus={(e) => {
-            const id = (e.target as HTMLElement).getAttribute("data-id");
-            if (id && (e.target as HTMLElement).matches(CARD_SELECTOR)) setFocusId(id);
+            const target = e.target as HTMLElement;
+            // A card, or its host controls (`renderCardActions`): that card is the tab stop.
+            const at = target.matches(CARD_SELECTOR)
+              ? target
+              : target.closest('[data-testid="planner-card-actions"]');
+            const id = at?.getAttribute("data-id");
+            if (id) setFocusId(id);
           }}
         >
           <UnplacedList

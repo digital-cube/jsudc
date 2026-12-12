@@ -104,7 +104,7 @@ import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import { defaultUiKit, Toaster } from "@jsudc/react/ui";
 import { Inbox, type LucideIcon } from "lucide-react";
-import { type ComponentType, createElement } from "react";
+import { type ComponentType, createElement, type ReactNode } from "react";
 
 const registry = createRendererRegistry(tableRenderer, cardsRenderer);
 
@@ -482,3 +482,12 @@ export const frozenRows: PlannerRow[] = plannerFilledRows(someRows, new Map(), n
 export const hiddenGroups: PlannerPanel[] = plannerPanels(filledRows, [], {
   hideEmptyGroups: true,
 });
+// The planner's renderCardActions: the host's controls under a card, given the card's context.
+export const actionsHost: PlannerEntryHostOptions = {
+  renderCardActions: (_row: Row, ctx: PlannerCardContext) =>
+    ctx.placement === "unplaced" ? ctx.title : null,
+};
+export const actionsFn: Equal<
+  PlannerEntryHostOptions["renderCardActions"],
+  ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined
+> = true;
