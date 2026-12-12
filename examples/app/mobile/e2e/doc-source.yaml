@@ -55,7 +55,7 @@ tags: [doc, source]
     file: common/assert-checked.yaml
     env: { ID: tab-source, CHECKED: "true" }
 - assertVisible: { id: source-mtime, text: "Modified .*" }
-- assertVisible: { id: source-lines, text: "157 lines" }
+- assertVisible: { id: source-lines, text: "162 lines" }
 - assertNotVisible: { id: toolbar }
 - assertNotVisible: { id: source-error }
 - takeScreenshot: source-menu
