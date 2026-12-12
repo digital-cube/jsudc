@@ -1,10 +1,8 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useMemo } from "react";
+import { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 import { defaultUiKit } from "./default.js";
-import type { UiKit } from "./types.js";
-
-// Without a provider the renderers draw with the default kit, so a renderer
-// mounted on its own (a test, a host page without `UdcProvider`) still works.
-const UiKitContext = createContext<UiKit>(defaultUiKit);
+import { UiKitContext } from "./kitContext.js";
+import type { ResolvedUiKit, UiKit } from "./types.js";
 
 export interface UdcUiProviderProps {
   /** The primitives every renderer below draws with. Keep it stable (a module constant). */
@@ -12,12 +10,29 @@ export interface UdcUiProviderProps {
   children: ReactNode;
 }
 
-/** Sets the UI kit for everything below it. */
-export function UdcUiProvider({ kit, children }: UdcUiProviderProps) {
-  return <UiKitContext.Provider value={kit}>{children}</UiKitContext.Provider>;
+/**
+ * The kit with its optional slots filled: a kit written before the date pickers (0.16.0) gets
+ * the default ones, drawn with its own `Popover` and `Button`.
+ */
+export function resolveUiKit(kit: UiKit): ResolvedUiKit {
+  return {
+    ...kit,
+    DatePicker: kit.DatePicker ?? DatePicker,
+    DateRangePicker: kit.DateRangePicker ?? DateRangePicker,
+  };
 }
 
-/** The kit in effect: the nearest `UdcUiProvider`'s, else `defaultUiKit`. */
-export function useUiKit(): UiKit {
-  return useContext(UiKitContext);
+/** Sets the UI kit for everything below it. */
+export function UdcUiProvider({ kit, children }: UdcUiProviderProps) {
+  const value = useMemo(() => resolveUiKit(kit), [kit]);
+  return <UiKitContext.Provider value={value}>{children}</UiKitContext.Provider>;
+}
+
+/**
+ * The kit in effect: the nearest `UdcUiProvider`'s, else `defaultUiKit`. Without a provider the
+ * renderers draw with the default kit, so a renderer mounted on its own (a test, a host page
+ * without `UdcProvider`) still works.
+ */
+export function useUiKit(): ResolvedUiKit {
+  return useContext(UiKitContext) ?? defaultUiKit;
 }

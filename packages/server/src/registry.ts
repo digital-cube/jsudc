@@ -10,6 +10,7 @@ import {
   MENU_SCHEMA,
   mapOptionsProblems,
   menuSchemaProblems,
+  plannerOptionsProblems,
   type SchemaDoc,
   type SchemaDocInput,
   SchemaDocSchema,
@@ -175,6 +176,10 @@ export function readCollectionAssets(dir: string): CollectionAsset[] {
           mapOptionsProblems(view.map_options, withHistoryFields(schema, history)),
       ],
       ["chart_options", view.chart_options && chartOptionsProblems(view.chart_options, schema)],
+      [
+        "planner_options",
+        view.planner_options && plannerOptionsProblems(view.planner_options, schema),
+      ],
       ["default_sort", viewDefaultSortProblems(view, schema)],
     ] as const;
     for (const [block, problems] of blocks) {

@@ -181,6 +181,8 @@ describe("chrome", () => {
       filterBuilder: true,
       freshness: true,
       count: true,
+      toolbarPlacement: "inside",
+      pagingTogglePlacement: "above",
     });
     // The toolbar is not part of the frame: "embedded" keeps it unless told otherwise.
     expect(resolveChrome("embedded")).toEqual({
@@ -196,6 +198,8 @@ describe("chrome", () => {
       filterBuilder: true,
       freshness: true,
       count: true,
+      toolbarPlacement: "inside",
+      pagingTogglePlacement: "above",
     });
     expect(resolveChrome({ frame: false }).header).toBe(true);
     // Without the toolbar none of its controls is drawn, whatever their own flags say.

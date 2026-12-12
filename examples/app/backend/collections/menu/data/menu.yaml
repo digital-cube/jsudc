@@ -58,6 +58,11 @@
       translation_key: MENU_VIEW_APPOINTMENTS
       icon: lucide:calendar-days
       url: /udc/appointments?tab=calendar
+    # The planner renderer with the host's roster and teams (src/planner/WorkOrdersPlanner.tsx).
+    - code: WORK_ORDERS_PLANNER
+      translation_key: MENU_VIEW_WORK_ORDERS
+      icon: lucide:calendar-days
+      url: /planner
     - code: COMPANIES_MAP
       translation_key: MENU_VIEW_COMPANIES
       icon: lucide:map

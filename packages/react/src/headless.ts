@@ -26,6 +26,11 @@ export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
 export * from "./data-view/urlState.js";
 export * from "./data-view/useDataViewState.js";
+// The date picker's month model (J7): weeks, week start, min / max, keyboard moves, a range.
+export * from "./datepicker/model.js";
+// A card's tags (scalar or array, coloured by `tags_color: field`) and its body icon's warning.
+export * from "./kanban/cardIcon.js";
+export * from "./kanban/cardTags.js";
 // The kanban's host channel: `KanbanHostOptions` (the data view's `kanban` prop), `beforeMove`.
 export * from "./kanban/host.js";
 // The lanes board's model (lanes, cells, the drop in a cell, the multi-value rule).
@@ -43,6 +48,16 @@ export * from "./lookup/label.js";
 export * from "./lookup/options.js";
 export * from "./lookup/useUdcLookup.js";
 export * from "./map/model.js";
+// The planner renderer's pure half (J8b): the window and its filter, the runs of days by month
+// and ISO week, rows from a field or the host, groups, the packing of bars onto lines, the patch
+// a drop writes; and its host channel (`PlannerHostOptions`, `beforeChange`).
+export * from "./planner/host.js";
+export * from "./planner/model.js";
+// The scroll frame's controller (J8a): one sideways position for a head and panels of rows,
+// where it opens, a reset, mouse panning and the edge auto-scroll of a drag (the styled frame is
+// `@jsudc/react/planner`).
+export * from "./planner/scrollController.js";
+export * from "./planner/useScrollFrame.js";
 // Which renderer draws a tab (the registry holds components, but this module imports none). The
 // platform-neutral forms: generic in the renderer's props and icon, so no web type (no
 // lucide-react) is reached; the root entry has them typed with the web's `RendererDefinition`.
@@ -184,5 +199,12 @@ export * from "./table/editing.js";
 // The pager's page window; the sparkline's and the heading glyph's arithmetic.
 export * from "./table/pageWindow.js";
 export * from "./table/spark.js";
+// The table header's options (J3): the sort icon at rest, the column dividers.
+export {
+  DEFAULT_TABLE_HEADER,
+  resolveTableHeader,
+  type SortIndicatorMode,
+  type TableHeaderOptions,
+} from "./table/tableHeader.js";
 export * from "./tree/moves.js";
 export * from "./udc/busyMessage.js";

@@ -183,7 +183,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
       ) : (
         <Text
           testID="kanban-column-name"
-          numberOfLines={1}
+          numberOfLines={opts.buckets.name_overflow === "wrap" ? 2 : 1}
           style={[styles.name, { color: c.foreground, fontFamily: sans }]}
         >
           {bucket.label}

@@ -20,8 +20,15 @@ kanban_options:
   card:
     title_field: title
     body_field: body
+    # An icon before the body's first line: a bundled lucide name or one
+    # the host registered; drawn only when the body has text.
+    body_icon: file-text
     priority_field: priority
     tags_field: tags
+    # A tag takes the tone its value's badge has in the table: the `tags`
+    # column's render_options.map below (a lookup field would take its
+    # color_field). `none`, the default, is the grey tag.
+    tags_color: field
     due_field: due
     assignees_field: assignees
     footer_fields: [key]
@@ -36,6 +43,11 @@ kanban_options:
     show_count: true
     show_add_ticket_button: true
     min_width_px: 280
+    # The column header as the design draws it (J5): the count as muted
+    # text after the name ("In progress 6", no pill), and a long name on up
+    # to two lines ("Waiting for the client") instead of "Waiting for the…".
+    count_style: plain
+    name_overflow: wrap
   board:
     extendable_with_buckets: true
     buckets_sortable: true
@@ -45,6 +57,9 @@ kanban_options:
   # assignees in both lanes), each with a "no value" lane last.
   lanes:
     fields: [priority, assignees]
+    # Under a lane's name, "6 tickets": the noun is TBL_TICKETS's
+    # KANBAN_LANE_COUNT_LABEL in the frontend's messages (plural forms).
+    count_label: true
   permissions:
     read_only: false
 
@@ -52,7 +67,26 @@ columns:
   - {field: key, pin: left, width: 100}
   - {field: title, pin: left, editable: true, width: 300}
   - {field: priority, width: 100}
-  - {field: tags, width: 200}
+  # A badge per tag, toned by the map; the board's tags take the same tones
+  # (`tags_color: field`). A tag not in the map is muted.
+  - field: tags
+    width: 200
+    render: badge
+    render_options:
+      map:
+        bug: danger
+        security: danger
+        urgent-customer: danger
+        performance: warning
+        billing: warning
+        ux: accent
+        a11y: accent
+        api: info
+        data: info
+        infra: info
+        mobile: info
+        release: success
+        qa: success
   - {field: assignees, editable: true, width: 260}
   - {field: due, width: 120}
   - {field: body, width: 320}

@@ -55,16 +55,81 @@ Tailwind. For what a variable cannot reach, every structural element carries a s
 }
 ```
 
+### The toolbar's density
+
+Sizes are tokens too, for the data view's toolbar. Each is read with today's look as the
+fallback, so a host that sets none sees no change; one that sets them on `:root` (or on a
+wrapper around one view) restyles the search box, the filter chips, the Filter button, the
+pages / infinite toggle when it stands in the toolbar, and the row count:
+
+```css
+/* 28 px controls, 12 px text, a quiet search box and a muted count. */
+:root {
+  --udc-toolbar-control-height: 1.75rem; /* unset: 32 px search, 28 px chips */
+  --udc-toolbar-font-size: 0.75rem;      /* unset: 13 px search, 12 px chips */
+  --udc-toolbar-line-height: 1rem;
+  --udc-toolbar-gap: 0.5rem;             /* between the toolbar's groups */
+  --udc-search-bg: transparent;          /* unset: var(--surface) */
+  --udc-search-border: var(--border);    /* unset: var(--input) */
+  --udc-search-shadow: none;             /* unset: shadow-xs; the focus ring stays */
+  --udc-search-radius: 0.5rem;           /* unset: calc(var(--radius) * 0.75) */
+  --udc-search-inset: 1.875rem;          /* text start after the icon; unset: 2rem */
+  --udc-search-width: 18rem;
+  --udc-count-color: var(--muted-foreground);
+  --udc-count-font-size: 0.75rem;
+}
+```
+
+They are applied where the toolbar draws its controls, as `className` on the kit's `Input`,
+`Button` and `Segmented`, so they work with [your own kit](#2-the-ui-kit-your-own-components)
+when its components forward `className`. The full table with every default is in the
+`@jsudc/react` README, "Toolbar tokens".
+
+### The table header
+
+The table's header and its cell padding read tokens the same way, unset by default:
+
+```css
+/* A 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells. */
+:root {
+  --udc-table-header-height: 2.5rem;           /* unset: 2.25rem */
+  --udc-table-header-weight: 600;              /* unset: 500 */
+  --udc-table-header-bg: oklch(0.976 0.0025 256); /* unset: var(--muted) */
+  --udc-table-header-color: var(--muted-foreground);
+  --udc-table-header-line: 0 none;             /* unset: 1px solid var(--border) */
+  --udc-table-header-shadow: inset 0 -1px 0 var(--border); /* unset: none */
+  --udc-table-cell-px: 1rem;                   /* header and body; unset: 0.75rem */
+  --udc-table-sort-color: var(--link);         /* the sorted arrow; unset: var(--primary) */
+  --udc-table-sort-rest-opacity: 0.4;          /* with sort_indicator: always */
+  --udc-table-divider-color: var(--input);     /* with column_dividers: true */
+}
+```
+
+The ground reaches every header cell, pinned columns, the checkbox and row-actions columns and
+the column menu included. The body's row height does not change, and column widths do not depend
+on the padding. The last two tokens paint the header options `sort_indicator` and
+`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers)).
+The full table is in the `@jsudc/react` README, "Table tokens".
+
 ## 2. The UI kit: your own components
 
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI
 kit** in context (`useUiKit()`): `Button`, `Input`, `Checkbox`, `Select`, `Dialog`,
-`DropdownMenu`, `Popover`, `Tooltip`, `Toast`, `Segmented`, `Spinner`. The kit the package ships,
+`DropdownMenu`, `Popover`, `Tooltip`, `Toast`, `Segmented`, `Spinner`, `DatePicker`,
+`DateRangePicker`. The kit the package ships,
 Radix primitives styled with Tailwind in the shadcn pattern, is `defaultUiKit` from
 `@jsudc/react/ui`. Hand another one to the provider and the same data view draws with Material,
 Ant Design or your own shadcn components:
 
 <Code code={region(kitTsx, "provider")} lang="tsx" />
+
+The kit also has two optional date slots, `DatePicker` and `DateRangePicker`. jsudc's own date
+fields draw with them: the table's inline `date` / `datetime` editors, the filter builder's dates
+and the chart's custom window. A kit without them gets the default ones, drawn with the kit's own
+`Popover` and `Button`; a kit that has them replaces every date field of the view at once. The
+default ones show the value in a `date_format` pattern (`format="DD/MM/YYYY"`) or the UI locale's
+medium date, never in the browser's own format, and their values are ISO `YYYY-MM-DD` strings. The
+props and the keyboard are in the `@jsudc/react` README, "Date pickers".
 
 Kits for MUI and Ant Design are planned as `@jsudc/ui-mui` and `@jsudc/ui-antd` (phase 2).
 

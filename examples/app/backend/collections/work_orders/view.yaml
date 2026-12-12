@@ -1,0 +1,63 @@
+# The planner example (J8b): field service work orders, ~150 rows around the
+# day the database was seeded (no seed.json: `npm run seed` generates them,
+# see backend/scripts/generate-work-orders.ts). The planner draws a row per
+# technician (`technicians`, a string array: an order with two technicians is
+# drawn in both rows), the days across, a bar per order from `scheduled_for`
+# to `scheduled_to`. Drag a bar to another technician or day. The /planner
+# page draws the same collection with the host's roster and teams. J8c: a
+# Day preset, and the column of orders with nobody or no day.
+default_renderer: planner
+available_renderers: [planner, table]
+pagination: infinite
+page_size_default: 50
+
+planner_options:
+  start_field: scheduled_for
+  end_field: scheduled_to
+  row_field: technicians
+  title_field: customer_name
+  # The tone of the status badge below.
+  color_field: status
+  default_preset: weeks
+  # J8c: the Day preset beside the Week (a toolbar control), kept in ?preset=&date=.
+  presets: [weeks, day]
+  weeks: 16
+  weeks_before: 5
+  today_offset_days: 2
+  week_starts_on: 1
+  day_width: 3.5rem
+  empty_label: Unassigned
+  # J8c: the orders with nobody (and, `undated`, those with no day: open ones only) in a
+  # column beside the grid, a source and a target of the drag.
+  unplaced:
+    enabled: true
+    undated: true
+    undated_filter: {field: status, op: neq, value: done}
+
+columns:
+  - {field: scheduled_for, pin: left, width: 130}
+  - {field: scheduled_to, width: 130}
+  - {field: customer_name, pin: left, editable: true, width: 200}
+  - {field: title, editable: true, width: 260}
+  - {field: technicians, width: 260}
+  - field: status
+    width: 120
+    editable: true
+    render: badge
+    render_options:
+      map: {planned: info, in_progress: accent, done: success, late: danger}
+  - {field: notes, editable: true, width: 280}
+
+search:
+  fields: [customer_name, title]
+  placeholder: Search customer or job
+  case_insensitive: true
+
+filters:
+  - field: status
+    kind: select
+    label: Status
+    options: [planned, in_progress, done, late]
+
+filterable:
+  fields: [customer_name, title, status, scheduled_for, scheduled_to]

@@ -1,7 +1,9 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { SEARCH_INPUT, SEARCH_WRAPPER } from "./toolbarTokens.js";
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -46,7 +48,10 @@ export function SearchBox({
   };
 
   return (
-    <div className="udc-search udc:relative udc:w-72 udc:shrink-0">
+    // The toolbar tokens (J2, toolbarTokens.ts) are read here, around and on the kit's `Input`,
+    // so a host's kit follows them too. `flex`: the wrapper is exactly the input's box, which
+    // its shadow is drawn around.
+    <div className={cn("udc-search udc:relative udc:flex udc:shrink-0", SEARCH_WRAPPER)}>
       <Search className="udc:pointer-events-none udc:absolute udc:top-1/2 udc:left-2.5 udc:size-4 udc:-translate-y-1/2 udc:text-muted-foreground" />
       <Input
         ref={inputRef}
@@ -62,7 +67,7 @@ export function SearchBox({
             clear();
           }
         }}
-        className="udc:pr-8 udc:pl-8 udc:[&::-webkit-search-cancel-button]:hidden"
+        className={cn("udc:pr-8 udc:[&::-webkit-search-cancel-button]:hidden", SEARCH_INPUT)}
       />
       {text ? (
         <button

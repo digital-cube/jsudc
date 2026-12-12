@@ -254,7 +254,7 @@ function Card({
 }) {
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t, locale, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   const { schema } = describe;
   const section = `TBL_${collection.toUpperCase()}`;
@@ -283,6 +283,7 @@ function Card({
       locale,
       intlLocale,
       timeZone,
+      datePatterns,
     );
   };
   const title = text(slots.title);

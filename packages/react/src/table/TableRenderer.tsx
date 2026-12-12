@@ -63,7 +63,7 @@ import {
   fromEditorValue,
   sameValue,
 } from "./CellEditor.js";
-import { ColumnResizeHandle } from "./ColumnResizeHandle.js";
+import { ColumnDivider, ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { CellValue } from "./cells.js";
 import {
   type ColumnSizing,
@@ -86,6 +86,17 @@ import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
 import { EmptyState, ErrorState } from "./states.js";
 import { BG_COLOR, resolveRowColor, TEXT_COLOR } from "./style.js";
+import {
+  CELL_PX,
+  HEADER_BG,
+  HEADER_CELL,
+  HEADER_TEXT,
+  resolveTableHeader,
+  SORT_COLOR,
+  type SortIndicatorMode,
+  sortRestClass,
+} from "./tableHeader.js";
+import { datePatternOf } from "./transforms.js";
 import { useInfiniteSentinel } from "./useInfiniteSentinel.js";
 import {
   bodySlices,
@@ -103,6 +114,8 @@ interface ColMeta {
 const meta = (c: Column<Row, unknown>) => c.columnDef.meta as ColMeta;
 
 const SKELETON_ROWS = 12;
+/** The line under a body cell (the header's is `--udc-table-header-line`). */
+const BODY_LINE = "udc:border-b udc:border-border";
 const DEFAULT_ROW_HEIGHT = 40;
 /** The trailing `+` header cell that adds a column at the end. */
 const ADD_COLUMN_WIDTH = 44;
@@ -146,6 +159,16 @@ export interface TableRendererProps extends RowActivationProps {
    * word wins. `false`: no column has a handle, whatever the view or a column says.
    */
   columnResize?: ColumnResizeProp | undefined;
+  /**
+   * The sort icon of a sortable column that is not sorted (J3), laid over the view's
+   * `sort_indicator`: `always` keeps a dimmed ↕ at rest, `sorted` shows it on hover only.
+   */
+  sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * A short line at the right edge of each header cell but the last (J3), laid over the
+   * view's `column_dividers`.
+   */
+  columnDividers?: boolean | undefined;
 }
 
 type EditTarget = { rowId: string; colId: string };
@@ -251,6 +274,11 @@ export function TableRenderer(props: TableRendererProps) {
     return out;
   }, [live, resize, resizeProp]);
   const columnWidths = useColumnWidths(collection, resize.persist);
+  // The header's drawing options (J3): the view's, under the host's props.
+  const headerOptions = resolveTableHeader(view as object, {
+    sortIndicator: props.sortIndicator,
+    columnDividers: props.columnDividers,
+  });
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
   const manualWidths = useMemo(
     () =>
@@ -539,6 +567,8 @@ export function TableRenderer(props: TableRendererProps) {
     const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown;
     const menu = schemaEdit && def !== undefined && props.onSchemaAction;
     const bounds = resizeBounds[c.id];
+    // A divider at the right edge of every view column's header but the last one (J3).
+    const divider = headerOptions.columnDividers && c.id !== ordered[ordered.length - 1]?.id;
     const text = (
       <span className="udc:flex udc:min-w-0 udc:items-baseline udc:gap-0.5">
         <span className="udc:truncate">{label}</span>
@@ -559,10 +589,13 @@ export function TableRenderer(props: TableRendererProps) {
         data-testid={`th-${config.field}`}
         data-required={def?.required || undefined}
         data-resized={manualWidths[c.id] !== undefined || undefined}
+        data-divider={divider || undefined}
         aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
         style={pinStyle(c)}
         className={cn(
-          "udc:group/th udc:relative udc:h-9 udc:border-b udc:border-border udc:bg-muted udc:p-0 udc:text-left udc:text-xs udc:font-medium udc:text-muted-foreground",
+          "udc:group/th udc:relative udc:p-0 udc:text-left",
+          HEADER_CELL,
+          HEADER_TEXT,
           pinClass(c),
           c.getIsPinned() ? "udc:z-[15]" : "",
         )}
@@ -574,23 +607,26 @@ export function TableRenderer(props: TableRendererProps) {
             onClick={(e) => props.onSort(config.field, e.shiftKey)}
             title={dir ? t("APP", dir === "asc" ? "SORT_ASC" : "SORT_DESC") : undefined}
             className={cn(
-              "udc:flex udc:h-full udc:w-full udc:items-center udc:gap-1 udc:px-3 udc:outline-none udc:transition-colors udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:ring-inset",
+              "udc:flex udc:h-full udc:w-full udc:items-center udc:gap-1 udc:outline-none udc:transition-colors udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:ring-inset",
+              CELL_PX,
               alignClass(c),
               dir && "udc:text-foreground",
             )}
           >
             {text}
             <Icon
+              aria-hidden
+              data-testid={`sort-icon-${config.field}`}
               className={cn(
                 "udc:size-3.5 udc:shrink-0 udc:transition-opacity",
                 dir
-                  ? "udc:text-primary udc:opacity-100"
-                  : "udc:opacity-0 udc:group-hover/th:opacity-60",
+                  ? cn(SORT_COLOR, "udc:opacity-100")
+                  : sortRestClass(headerOptions.sortIndicator),
               )}
             />
           </button>
         ) : (
-          <div className={cn("udc:flex udc:h-full udc:items-center udc:px-3", alignClass(c))}>
+          <div className={cn("udc:flex udc:h-full udc:items-center", CELL_PX, alignClass(c))}>
             {text}
           </div>
         )}
@@ -600,7 +636,9 @@ export function TableRenderer(props: TableRendererProps) {
             label={label}
             onAction={menu}
             className={cn(
-              "udc:absolute udc:top-1/2 udc:-translate-y-1/2 udc:bg-muted udc:shadow-[-10px_0_8px_-2px_var(--muted)]",
+              "udc:absolute udc:top-1/2 udc:-translate-y-1/2",
+              HEADER_BG,
+              "udc:shadow-[-10px_0_8px_-2px_var(--udc-table-header-bg,var(--muted))]",
               // Clear of the resize handle on the edge.
               bounds?.resizable ? "udc:right-2.5" : "udc:right-1.5",
             )}
@@ -618,7 +656,10 @@ export function TableRenderer(props: TableRendererProps) {
             onDraft={(width) => setResizeDraft(width === null ? null : { id: c.id, width })}
             onCommit={(width) => columnWidths.setWidth(c.id, width)}
             onReset={() => columnWidths.setWidth(c.id, null)}
+            divider={divider}
           />
+        ) : divider ? (
+          <ColumnDivider field={config.field} />
         ) : null}
       </th>
     );
@@ -628,7 +669,7 @@ export function TableRenderer(props: TableRendererProps) {
     <th
       key="__add"
       scope="col"
-      className="udc:h-9 udc:border-r udc:border-b udc:border-border udc:bg-muted udc:p-0"
+      className={cn("udc:border-r udc:border-r-border udc:p-0", HEADER_CELL)}
       style={{ width: ADD_COLUMN_WIDTH }}
     >
       <button
@@ -658,7 +699,7 @@ export function TableRenderer(props: TableRendererProps) {
 
   // The checkbox column: pinned at the start, before any column pinned left.
   const selectClass = cn(
-    "udc:sticky udc:left-0 udc:z-[5] udc:border-b udc:border-border udc:p-0",
+    "udc:sticky udc:left-0 udc:z-[5] udc:p-0",
     left.length === 0 &&
       "udc:after:pointer-events-none udc:after:absolute udc:after:inset-y-0 udc:after:-right-3 udc:after:w-3 udc:after:bg-gradient-to-r udc:after:from-[var(--shadow-pin)] udc:after:to-transparent udc:after:opacity-0 udc:after:transition-opacity",
     left.length === 0 && edges.left && "udc:after:opacity-100",
@@ -670,7 +711,7 @@ export function TableRenderer(props: TableRendererProps) {
       scope="col"
       data-testid="th-select"
       style={{ width: SELECT_COLUMN_WIDTH }}
-      className={cn(selectClass, "udc:z-[15] udc:h-9 udc:bg-muted")}
+      className={cn(selectClass, "udc:z-[15]", HEADER_CELL)}
     >
       <SelectCheckbox
         data-testid="select-page"
@@ -688,7 +729,7 @@ export function TableRenderer(props: TableRendererProps) {
         key="__select"
         data-testid="cell-select"
         style={{ width: SELECT_COLUMN_WIDTH }}
-        className={cn(selectClass, className)}
+        className={cn(selectClass, BODY_LINE, className)}
       >
         <SelectCheckbox
           data-testid="select-row"
@@ -701,7 +742,7 @@ export function TableRenderer(props: TableRendererProps) {
 
   // The row actions column: pinned at the end, its shadow when rows scroll under it.
   const actionsClass = cn(
-    "udc:sticky udc:right-0 udc:z-[5] udc:border-b udc:border-border udc:p-0",
+    "udc:sticky udc:right-0 udc:z-[5] udc:p-0",
     right.length === 0 &&
       "udc:before:pointer-events-none udc:before:absolute udc:before:inset-y-0 udc:before:-left-3 udc:before:w-3 udc:before:bg-gradient-to-l udc:before:from-[var(--shadow-pin)] udc:before:to-transparent udc:before:opacity-0 udc:before:transition-opacity",
     right.length === 0 && edges.right && "udc:before:opacity-100",
@@ -714,7 +755,7 @@ export function TableRenderer(props: TableRendererProps) {
       scope="col"
       data-testid="th-actions"
       style={{ width: actionsWidth }}
-      className={cn(actionsClass, "udc:z-[15] udc:h-9 udc:bg-muted")}
+      className={cn(actionsClass, "udc:z-[15]", HEADER_CELL)}
     >
       <span className="udc:sr-only">{t("APP", "ROW_ACTIONS")}</span>
     </th>
@@ -746,7 +787,7 @@ export function TableRenderer(props: TableRendererProps) {
         key="__actions"
         data-testid="cell-actions"
         style={{ width: actionsWidth }}
-        className={cn(actionsClass, "udc:px-1.5", className)}
+        className={cn(actionsClass, BODY_LINE, "udc:px-1.5", className)}
       >
         <RowActionsControls
           row={row}
@@ -797,7 +838,8 @@ export function TableRenderer(props: TableRendererProps) {
           style={pinStyle(c)}
           className={cn(
             "udc-cell",
-            "udc:relative udc:border-b udc:border-border udc:px-3 udc:align-middle udc:outline-none",
+            "udc:relative udc:border-b udc:border-border udc:align-middle udc:outline-none",
+            CELL_PX,
             active || checked
               ? "udc:bg-selected"
               : bg && bg !== "default"
@@ -849,6 +891,7 @@ export function TableRenderer(props: TableRendererProps) {
               errorSeq={editError?.seq ?? 0}
               align={config.align}
               timeZone={timeZone}
+              dateFormat={datePatternOf(config.transform)}
               onCommit={(raw, reason) => void commit(row, c, raw, reason)}
               onCancel={() => {
                 setEdit(null);
@@ -1007,7 +1050,7 @@ export function TableRenderer(props: TableRendererProps) {
               {selectHeader}
               {[...left, ...center].map(header)}
               {addColumnHeader}
-              <th aria-hidden className="udc:border-b udc:border-border udc:bg-muted udc:p-0" />
+              <th aria-hidden className={cn("udc:p-0", HEADER_CELL)} />
               {right.map(header)}
               {actionsHeader}
             </tr>
@@ -1036,7 +1079,7 @@ export function TableRenderer(props: TableRendererProps) {
                         <td
                           aria-hidden
                           style={{ width: SELECT_COLUMN_WIDTH }}
-                          className={cn(selectClass, "udc:bg-surface")}
+                          className={cn(selectClass, BODY_LINE, "udc:bg-surface")}
                         />
                       ) : null}
                       {[...left, ...center].map((c, j) => (
@@ -1044,7 +1087,8 @@ export function TableRenderer(props: TableRendererProps) {
                           key={c.id}
                           style={pinStyle(c)}
                           className={cn(
-                            "udc:border-b udc:border-border udc:bg-surface udc:px-3",
+                            "udc:border-b udc:border-border udc:bg-surface",
+                            CELL_PX,
                             pinClass(c),
                           )}
                         >
@@ -1061,7 +1105,8 @@ export function TableRenderer(props: TableRendererProps) {
                           key={c.id}
                           style={pinStyle(c)}
                           className={cn(
-                            "udc:border-b udc:border-border udc:bg-surface udc:px-3",
+                            "udc:border-b udc:border-border udc:bg-surface",
+                            CELL_PX,
                             pinClass(c),
                           )}
                         >
@@ -1074,7 +1119,7 @@ export function TableRenderer(props: TableRendererProps) {
                         <td
                           aria-hidden
                           style={{ width: actionsWidth }}
-                          className={cn(actionsClass, "udc:bg-surface")}
+                          className={cn(actionsClass, BODY_LINE, "udc:bg-surface")}
                         />
                       ) : null}
                     </tr>

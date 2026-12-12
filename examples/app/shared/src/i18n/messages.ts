@@ -45,6 +45,7 @@ export const EXAMPLE_MESSAGES: Messages = {
     TASK_BOARDS: { en: "Task boards (SQLite)", sr: "Table zadataka (SQLite)" },
     TASK_COLUMNS: { en: "Task columns (SQLite)", sr: "Kolone zadataka (SQLite)" },
     APPOINTMENTS: { en: "Appointments", sr: "Termini" },
+    WORK_ORDERS: { en: "Work orders", sr: "Radni nalozi" },
     COMMENTS: { en: "Comments", sr: "Komentari" },
     ORG: { en: "Organisation", sr: "Organizacija" },
     FILES: { en: "Files", sr: "Fajlovi" },
@@ -156,6 +157,59 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: '`/mail` je napisan u primeru: lista foldera i okno za čitanje oko `<UdcDataView collection="mail_messages">`, ugrađenog sa otvorenim folderom kao `filter`, `chrome="embedded"`, dugmetom u `toolbarStart`, URL stanjem pod `urlPrefix="list."`, a `onRowActivate` / `activeRowId` vode okno (j / k i strelice idu kroz listu). Redovi dolaze iz dve relacione tabele (`postgres_table`), a server ih ograničava na demo korisnika izabranog u zaglavlju (`context` i `rowScope`); svaka izmena poruke upisuje red traga u svojoj transakciji (`onMutate`).',
     },
     MAIL_LINK: { en: "Open the mailbox", sr: "Otvori sanduče" },
+    LAYOUT_TITLE: {
+      en: "4. The toolbar outside the frame",
+      sr: "4. Traka sa alatima van okvira",
+    },
+    LAYOUT_BODY: {
+      en: '`/layout/<collection>` mounts the same view with `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`: the toolbar is a row of its own on the page, the bordered frame under it holds only the header row, the rows and the footer, and the pages / infinite toggle sits in the toolbar after the count. Filter pills and the bulk bar stand between the two.',
+      sr: '`/layout/<kolekcija>` postavlja isti prikaz sa `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`: traka sa alatima je zaseban red na stranici, uokvireni deo ispod nje drži samo red zaglavlja, redove i podnožje, a prekidač stranice / beskonačno stoji u traci posle broja redova. Pilule filtera i traka grupnih akcija stoje između njih.',
+    },
+    LAYOUT_LINK_TABLE: { en: "Companies, toolbar outside", sr: "Preduzeća, traka van okvira" },
+    LAYOUT_LINK_KANBAN: {
+      en: "Tickets board, toolbar outside",
+      sr: "Tabla tiketa, traka van okvira",
+    },
+    DENSITY_TITLE: {
+      en: "5. A denser toolbar, from CSS tokens",
+      sr: "5. Gušća traka sa alatima, iz CSS tokena",
+    },
+    DENSITY_BODY: {
+      en: "`/density/<collection>` is the same view inside a wrapper that sets the toolbar's tokens (`--udc-toolbar-control-height: 1.75rem`, `--udc-toolbar-font-size: 0.75rem`, `--udc-search-bg: transparent`, `--udc-search-shadow: none`, …): 28 px controls, 12 px text, a quiet search box and a muted count. Unset, every token keeps the look of the other pages.",
+      sr: "`/density/<kolekcija>` je isti prikaz u omotaču koji postavlja tokene trake sa alatima (`--udc-toolbar-control-height: 1.75rem`, `--udc-toolbar-font-size: 0.75rem`, `--udc-search-bg: transparent`, `--udc-search-shadow: none`, …): kontrole od 28 px, tekst od 12 px, nenametljivo polje pretrage i prigušen broj redova. Bez tokena sve izgleda kao na ostalim stranicama.",
+    },
+    DENSITY_LINK_TABLE: { en: "Companies, dense toolbar", sr: "Preduzeća, gušća traka" },
+    HEADER_TITLE: {
+      en: "6. A table header from CSS tokens, sort icons and dividers",
+      sr: "6. Zaglavlje tabele iz CSS tokena, ikonice sortiranja i razdelnici",
+    },
+    HEADER_BODY: {
+      en: '`/header/<collection>` is the plain view inside a wrapper that sets the table\'s tokens (`--udc-table-header-height: 2.5rem`, `--udc-table-header-weight: 600`, `--udc-table-cell-px: 1rem`, `--udc-table-sort-color`, …) and passes `sortIndicator="always"` and `columnDividers`: a 40 px header, the ↕ of every sortable column visible at rest, and a short line between the columns, which turns into the resize handle on hover. Unset, the table keeps the look of the other pages.',
+      sr: '`/header/<kolekcija>` je običan prikaz u omotaču koji postavlja tokene tabele (`--udc-table-header-height: 2.5rem`, `--udc-table-header-weight: 600`, `--udc-table-cell-px: 1rem`, `--udc-table-sort-color`, …) i prosleđuje `sortIndicator="always"` i `columnDividers`: zaglavlje od 40 px, ↕ svake kolone koja se sortira vidljiv i u mirovanju, i kratka linija između kolona, koja na hover postaje ručica za promenu širine. Bez tokena tabela izgleda kao na ostalim stranicama.',
+    },
+    HEADER_LINK_COMPANIES: {
+      en: "Companies, design header",
+      sr: "Preduzeća, zaglavlje po dizajnu",
+    },
+    HEADER_LINK_BOARDS: { en: "Boards, design header", sr: "Table, zaglavlje po dizajnu" },
+    FRAME_TITLE: {
+      en: "7. A planner's scroll frame",
+      sr: "7. Okvir za skrolovanje planera",
+    },
+    FRAME_BODY: {
+      en: "`/scroll-frame` draws `ScrollFrame` from `@jsudc/react/planner` with static content: a head of three lines (months, weeks, days), three teams as floating panels and 40 people. The head and every panel are on one sideways position whatever scrolls them; drag an empty part of the grid to pan, and drag the chip to an edge to see the edge auto-scroll.",
+      sr: "`/scroll-frame` crta `ScrollFrame` iz `@jsudc/react/planner` sa statičnim sadržajem: zaglavlje u tri reda (meseci, nedelje, dani), tri tima kao plutajući paneli i 40 osoba. Zaglavlje i svi paneli su uvek na istom bočnom položaju, šta god da ih pomera; prevucite prazan deo mreže da ga pomerite, a čip do ivice da vidite automatsko skrolovanje.",
+    },
+    FRAME_LINK: { en: "Open the scroll frame", sr: "Otvori okvir za skrolovanje" },
+    PLANNER_TITLE: {
+      en: "8. The planner renderer",
+      sr: "8. Planer kao prikaz",
+    },
+    PLANNER_BODY: {
+      en: "`/planner` draws the `work_orders` collection with the `planner` renderer and the host's `planner` prop: the technicians' roster as `rows` (Vesna has no work order: her row is the free one), their teams as `groups` that fold, a holiday as `nonWorkingDay`, a click on a day as `onDayOpen`. Drag a bar to another technician or day; switch *Writes* to *host* and the drop goes through `beforeChange`, answered `\"handled\"`.",
+      sr: '`/planner` crta kolekciju `work_orders` prikazom `planner` i svojstvom `planner` domaćina: spisak tehničara kao `rows` (Vesna nema nalog: njen red je slobodan), njihovi timovi kao `groups` koji se skupljaju, praznik kao `nonWorkingDay`, klik na dan kao `onDayOpen`. Prevucite traku do drugog tehničara ili dana; prebacite *Upis* na *domaćin* i spuštanje ide kroz `beforeChange`, uz odgovor `"handled"`.',
+    },
+    PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {
@@ -167,6 +221,7 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     VIEWS: { en: "Views", sr: "Prikazi" },
     VIEW_TICKETS: { en: "Tickets board", sr: "Tabla tiketa" },
     VIEW_APPOINTMENTS: { en: "Appointments calendar", sr: "Kalendar termina" },
+    VIEW_WORK_ORDERS: { en: "Work orders planner", sr: "Planer radnih naloga" },
     VIEW_COMPANIES: { en: "Companies map", sr: "Mapa preduzeća" },
     VIEW_ORG: { en: "Organisation tree", sr: "Stablo organizacije" },
     VIEW_METRICS: { en: "Metrics chart", sr: "Grafikon metrika" },
@@ -497,6 +552,20 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     STATUS: { en: "Status", sr: "Status" },
     NOTES: { en: "Notes", sr: "Beleške" },
   },
+  TBL_WORK_ORDERS: {
+    __DESCRIPTION: {
+      en: "Field service work orders by technician: drag a bar to another person or day",
+      sr: "Radni nalozi po tehničaru: prevuci traku drugom tehničaru ili na drugi dan",
+    },
+    SEARCH_PLACEHOLDER: { en: "Search customer or job", sr: "Pretraga po klijentu ili poslu" },
+    TITLE: { en: "Job", sr: "Posao" },
+    CUSTOMER_NAME: { en: "Customer", sr: "Klijent" },
+    SCHEDULED_FOR: { en: "From", sr: "Od" },
+    SCHEDULED_TO: { en: "To", sr: "Do" },
+    TECHNICIANS: { en: "Technicians", sr: "Tehničari" },
+    STATUS: { en: "Status", sr: "Status" },
+    NOTES: { en: "Notes", sr: "Beleške" },
+  },
   TBL_TICKETS: {
     __DESCRIPTION: {
       en: "Three boards of invented tickets: drag, add, rename",
@@ -518,6 +587,12 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     ASSIGNEES: { en: "Assignees", sr: "Zaduženi" },
     STARTS_AT: { en: "Starts", sr: "Početak" },
     ENDS_AT: { en: "Ends", sr: "Kraj" },
+    // The board's noun for its cards (`lanes.count_label`): "6 tickets", "6 tiketa". A plural
+    // message: Serbian has a form for 1, 2–4 and the rest.
+    KANBAN_LANE_COUNT_LABEL: {
+      en: { one: "{n} ticket", other: "{n} tickets" },
+      sr: { one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" },
+    },
   },
   TBL_BOARDS: {
     __DESCRIPTION: { en: "The boards of the tickets kanban", sr: "Table kanbana sa tiketima" },

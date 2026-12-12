@@ -3,7 +3,11 @@ import { Table2 } from "lucide-react";
 import type { RendererDefinition } from "../renderers/types.js";
 import { TableRenderer } from "./TableRenderer.js";
 
-export { ColumnResizeHandle, type ColumnResizeHandleProps } from "./ColumnResizeHandle.js";
+export {
+  ColumnDivider,
+  ColumnResizeHandle,
+  type ColumnResizeHandleProps,
+} from "./ColumnResizeHandle.js";
 export { CellValue, displayText, renderKind } from "./cells.js";
 export {
   type ColumnSizing,
@@ -32,6 +36,12 @@ export {
 } from "./columnResize.js";
 export { Pager } from "./Pager.js";
 export { TableRenderer, type TableRendererProps } from "./TableRenderer.js";
+export {
+  DEFAULT_TABLE_HEADER,
+  resolveTableHeader,
+  type SortIndicatorMode,
+  type TableHeaderOptions,
+} from "./tableHeader.js";
 export type { TableVirtualization, TableVirtualizeProp } from "./useRowWindow.js";
 
 /** `createRendererRegistry(tableRenderer, …)`: the `table` tab, paged, with the schema editor. */

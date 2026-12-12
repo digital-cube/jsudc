@@ -13,6 +13,8 @@ import {
 } from "@jsudc/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Translate } from "../lib/translate.js";
+import type { DatePatterns } from "../table/format.js";
+import { formatPatternParts, parseIsoParts } from "../table/transforms.js";
 import {
   type DraftCondition,
   type DraftNode,
@@ -98,19 +100,42 @@ export interface FilterWordsOptions {
   top: boolean;
   /** Every condition, finished or not (a pill: an applied filter may name a field not listed). */
   all?: boolean | undefined;
+  /**
+   * The app's date patterns (`useDatePatterns()`): a date field's operand in `date` (a day,
+   * `13/04/2022`), one with a time in `dateTime`. Without them an operand is written as it is
+   * stored (`2022-04-13`).
+   */
+  dates?: DatePatterns | undefined;
 }
 
-/** A condition's value as words: Yes / No, the options, “text”, a formatted number. */
+/**
+ * A date field's operand in the app's pattern, read as written (an operand is a civil day the
+ * user picked, not an instant to move), or `null` when no pattern covers it.
+ */
+function dateOperand(raw: unknown, dates: DatePatterns | undefined, intlLocale: string) {
+  if (typeof raw !== "string") return null;
+  const timed = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(raw);
+  const pattern = timed ? dates?.dateTime : dates?.date;
+  const parts = pattern ? parseIsoParts(raw) : null;
+  return pattern && parts ? formatPatternParts(parts, pattern, intlLocale) : null;
+}
+
+/** A condition's value as words: Yes / No, the options, “text”, a formatted number, a date. */
 function valueWords(
   d: DraftCondition,
   words: FilterWords,
   t: Translate,
   intlLocale: string,
+  dates: DatePatterns | undefined,
 ): Pick<FilterWordToken, "text" | "lookup"> | null {
   const f = words.fields.find((x) => x.field === d.field);
   const def = words.schema?.fields[d.field];
   if (NULLARY_OPS.includes(d.op)) return null;
   const one = (raw: unknown) => {
+    if (f?.widget === "date") {
+      const text = dateOperand(raw, dates, intlLocale);
+      if (text !== null) return text;
+    }
     if (f?.widget === "number" && typeof raw === "string" && raw.trim() !== "") {
       const n = Number(raw);
       if (Number.isFinite(n)) return new Intl.NumberFormat(intlLocale).format(n);
@@ -137,7 +162,7 @@ function valueWords(
  * the root, has more than one member; members are joined by the group's AND / OR.
  */
 export function filterWordTokens(node: DraftNode, opts: FilterWordsOptions): FilterWordToken[] {
-  const { words, t, intlLocale, all } = opts;
+  const { words, t, intlLocale, all, dates } = opts;
   const out: FilterWordToken[] = [];
   let space = false;
   const push = (tok: Omit<FilterWordToken, "space">) => {
@@ -158,7 +183,7 @@ export function filterWordTokens(node: DraftNode, opts: FilterWordsOptions): Fil
       groups,
       condition: d.id,
     });
-    const value = valueWords(d, words, t, intlLocale);
+    const value = valueWords(d, words, t, intlLocale, dates);
     if (value) {
       space = true;
       push({ kind: "value", ...value, group, groups, condition: d.id });

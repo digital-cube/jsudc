@@ -4,14 +4,32 @@ export type BuiltinLocale = (typeof LOCALES)[number];
 /** A locale tag: `en`, `sr`, `de` or `it`, or any other a host supplies strings for. */
 export type Locale = BuiltinLocale | (string & {});
 
+/** A plural category of `Intl.PluralRules`: `one`, `few`, `other`… */
+export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
+
 /**
- * One term: `en` and `sr`, plus any other locale a host adds. The library's
- * own terms carry every built-in locale (`TRANSLATIONS` is checked for it).
+ * A message with one form per plural category of its locale, `other` required:
+ * `{ one: "{n} ticket", other: "{n} tickets" }`, Serbian
+ * `{ one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" }`. `t()` picks the form
+ * `Intl.PluralRules` gives for the number in its `n` variable (a category the message lacks
+ * falls back to `other`) and fills `{n}` formatted in the locale.
  */
-export type Term = Record<"en" | "sr", string> & Partial<Record<string, string>>;
+export type PluralMessage = Partial<Record<Exclude<PluralCategory, "other">, string>> & {
+  other: string;
+};
+
+/** One locale's text of a term: a string, or a plural message. */
+export type Message = string | PluralMessage;
+
+/**
+ * One term: `en` and `sr`, plus any other locale a host adds; each a string or a
+ * plural message. The library's own terms carry every built-in locale
+ * (`TRANSLATIONS` is checked for it).
+ */
+export type Term = Record<"en" | "sr", Message> & Partial<Record<string, Message>>;
 export type Translations = Record<string, Record<string, Term>>;
 /** A term of the library's own dictionary: every locale in `LOCALES`. */
-type BuiltinTerm = Record<BuiltinLocale, string>;
+type BuiltinTerm = Record<BuiltinLocale, Message>;
 
 /**
  * The library's dictionary, `{SECTION: {TERM: {en, sr, de, it}}}`. `APP` is the
@@ -26,6 +44,234 @@ export const TRANSLATIONS: Translations = {
     TAB_CARDS: { en: "Cards", sr: "Kartice", de: "Karten", it: "Schede" },
     TAB_KANBAN: { en: "Board", sr: "Tabla", de: "Board", it: "Bacheca" },
     TAB_CALENDAR: { en: "Calendar", sr: "Kalendar", de: "Kalender", it: "Calendario" },
+    TAB_PLANNER: { en: "Planner", sr: "Planer", de: "Planer", it: "Pianificatore" },
+    PLANNER_NO_OPTIONS: {
+      en: "This view has no planner_options.",
+      sr: "Ovaj prikaz nema planner_options.",
+      de: "Diese Ansicht hat keine planner_options.",
+      it: "Questa vista non ha planner_options.",
+    },
+    PLANNER_BAD_ROW_FIELD: {
+      en: "The planner cannot draw rows by {field}.",
+      sr: "Planer ne može da pravi redove po polju {field}.",
+      de: "Der Planer kann keine Zeilen nach {field} bilden.",
+      it: "Il pianificatore non può creare righe per {field}.",
+    },
+    PLANNER_EMPTY_ROW: {
+      en: "Unassigned",
+      sr: "Nedodeljeno",
+      de: "Nicht zugewiesen",
+      it: "Non assegnato",
+    },
+    PLANNER_TODAY: { en: "Today", sr: "Danas", de: "Heute", it: "Oggi" },
+    PLANNER_GO_TODAY: {
+      en: "Scroll to today",
+      sr: "Idi na danas",
+      de: "Zu heute scrollen",
+      it: "Vai a oggi",
+    },
+    // A week of the head: its ISO number.
+    PLANNER_WEEK: { en: "W{n}", sr: "N{n}", de: "KW {n}", it: "S{n}" },
+    PLANNER_WEEK_LABEL: {
+      en: "Week {n}",
+      sr: "Nedelja {n}",
+      de: "Kalenderwoche {n}",
+      it: "Settimana {n}",
+    },
+    PLANNER_ROWS: {
+      en: { one: "{n} row", other: "{n} rows" },
+      sr: { one: "{n} red", few: "{n} reda", other: "{n} redova" },
+      de: { one: "{n} Zeile", other: "{n} Zeilen" },
+      it: { one: "{n} riga", other: "{n} righe" },
+    },
+    PLANNER_FOLD: {
+      en: "Collapse {name}",
+      sr: "Skupi {name}",
+      de: "{name} einklappen",
+      it: "Comprimi {name}",
+    },
+    PLANNER_UNFOLD: {
+      en: "Expand {name}",
+      sr: "Raširi {name}",
+      de: "{name} ausklappen",
+      it: "Espandi {name}",
+    },
+    PLANNER_FOLD_ALL: {
+      en: "Collapse every group",
+      sr: "Skupi sve grupe",
+      de: "Alle Gruppen einklappen",
+      it: "Comprimi tutti i gruppi",
+    },
+    PLANNER_UNFOLD_ALL: {
+      en: "Expand every group",
+      sr: "Raširi sve grupe",
+      de: "Alle Gruppen ausklappen",
+      it: "Espandi tutti i gruppi",
+    },
+    // A bar's accessible name.
+    PLANNER_BAR_RANGE: {
+      en: "{title}, from {from} to {to}",
+      sr: "{title}, od {from} do {to}",
+      de: "{title}, vom {from} bis {to}",
+      it: "{title}, dal {from} al {to}",
+    },
+    PLANNER_BAR_DAY: {
+      en: "{title}, on {day}",
+      sr: "{title}, {day}",
+      de: "{title}, am {day}",
+      it: "{title}, il {day}",
+    },
+    PLANNER_MOVE_FAILED: {
+      en: "Could not move the item",
+      sr: "Stavka nije pomerena",
+      de: "Der Eintrag konnte nicht verschoben werden",
+      it: "Impossibile spostare l'elemento",
+    },
+    PLANNER_CONFLICT_TITLE: {
+      en: "Changed by someone else",
+      sr: "Neko drugi je izmenio",
+      de: "Von jemand anderem geändert",
+      it: "Modificato da qualcun altro",
+    },
+    PLANNER_CONFLICT_BODY: {
+      en: "The item was changed in the meantime; the planner shows it as it is now.",
+      sr: "Stavka je u međuvremenu izmenjena; planer je prikazuje kakva je sada.",
+      de: "Der Eintrag wurde inzwischen geändert; der Planer zeigt ihn, wie er jetzt ist.",
+      it: "L'elemento è stato modificato nel frattempo; il pianificatore lo mostra com'è ora.",
+    },
+    // J8c: the Day preset, the unplaced column, "Move to…", the grid's keyboard.
+    PLANNER_PRESETS: {
+      en: "Planner view",
+      sr: "Prikaz planera",
+      de: "Planeransicht",
+      it: "Vista del pianificatore",
+    },
+    PLANNER_PRESET_WEEKS: {
+      en: "Weeks",
+      sr: "Nedelje",
+      de: "Wochen",
+      it: "Settimane",
+    },
+    PLANNER_PRESET_DAY: {
+      en: "Day",
+      sr: "Dan",
+      de: "Tag",
+      it: "Giorno",
+    },
+    PLANNER_PREV_DAY: {
+      en: "Previous day",
+      sr: "Prethodni dan",
+      de: "Vorheriger Tag",
+      it: "Giorno precedente",
+    },
+    PLANNER_NEXT_DAY: {
+      en: "Next day",
+      sr: "Sledeći dan",
+      de: "Nächster Tag",
+      it: "Giorno successivo",
+    },
+    PLANNER_CARD_UNDATED: {
+      en: "{title}, no date",
+      sr: "{title}, bez datuma",
+      de: "{title}, ohne Datum",
+      it: "{title}, senza data",
+    },
+    PLANNER_CELL: {
+      en: "{row}, {day}",
+      sr: "{row}, {day}",
+      de: "{row}, {day}",
+      it: "{row}, {day}",
+    },
+    PLANNER_UNPLACED_DATED: {
+      en: "Scheduled",
+      sr: "Zakazano",
+      de: "Terminiert",
+      it: "Programmati",
+    },
+    PLANNER_UNPLACED_UNDATED: {
+      en: "No date",
+      sr: "Bez datuma",
+      de: "Ohne Datum",
+      it: "Senza data",
+    },
+    PLANNER_UNPLACED_EMPTY: {
+      en: "Nothing here",
+      sr: "Ovde nema ničega",
+      de: "Hier ist nichts",
+      it: "Niente qui",
+    },
+    PLANNER_UNPLACED_DROP: {
+      en: "Drop here to take everyone off",
+      sr: "Spusti ovde da skineš sve dodele",
+      de: "Hier ablegen, um alle Zuweisungen zu entfernen",
+      it: "Rilascia qui per togliere tutte le assegnazioni",
+    },
+    PLANNER_RETRY: {
+      en: "Try again",
+      sr: "Pokušaj ponovo",
+      de: "Erneut versuchen",
+      it: "Riprova",
+    },
+    PLANNER_ITEM_MENU: {
+      en: "Actions for {name}",
+      sr: "Radnje za {name}",
+      de: "Aktionen für {name}",
+      it: "Azioni per {name}",
+    },
+    PLANNER_MOVE_TO: {
+      en: "Move to…",
+      sr: "Premesti u…",
+      de: "Verschieben nach…",
+      it: "Sposta in…",
+    },
+    PLANNER_MOVE_TO_TITLE: {
+      en: "Move {name}",
+      sr: "Premesti {name}",
+      de: "{name} verschieben",
+      it: "Sposta {name}",
+    },
+    PLANNER_MOVE_ROW: {
+      en: "Assign to",
+      sr: "Dodeli",
+      de: "Zuweisen an",
+      it: "Assegna a",
+    },
+    PLANNER_MOVE_DAY: {
+      en: "Day",
+      sr: "Dan",
+      de: "Tag",
+      it: "Giorno",
+    },
+    PLANNER_MOVE_FROM: {
+      en: "From",
+      sr: "Od",
+      de: "Von",
+      it: "Dal",
+    },
+    PLANNER_MOVE_UNTIL: {
+      en: "Until",
+      sr: "Do",
+      de: "Bis",
+      it: "Al",
+    },
+    PLANNER_MOVE_REFUSED: {
+      en: "It cannot go there.",
+      sr: "Ne može tamo.",
+      de: "Dorthin geht es nicht.",
+      it: "Non può andare lì.",
+    },
+    PLANNER_MOVE_CANCEL: {
+      en: "Cancel",
+      sr: "Otkaži",
+      de: "Abbrechen",
+      it: "Annulla",
+    },
+    PLANNER_MOVE_CONFIRM: {
+      en: "Move",
+      sr: "Premesti",
+      de: "Verschieben",
+      it: "Sposta",
+    },
     TAB_TREE: { en: "Tree", sr: "Stablo", de: "Baum", it: "Albero" },
     TAB_MAP: { en: "Map", sr: "Mapa", de: "Karte", it: "Mappa" },
     TAB_CHART: { en: "Chart", sr: "Grafikon", de: "Diagramm", it: "Grafico" },
@@ -579,6 +825,14 @@ export const TRANSLATIONS: Translations = {
       de: "{n} in dieser Bahn",
       it: "{n} in questa corsia",
     },
+    // The lane's count with the cards' noun (`lanes.count_label`). A collection names its own
+    // noun with this term in its `TBL_<COLLECTION>` section.
+    KANBAN_LANE_COUNT_LABEL: {
+      en: { one: "{n} card", other: "{n} cards" },
+      sr: { one: "{n} kartica", few: "{n} kartice", other: "{n} kartica" },
+      de: { one: "{n} Karte", other: "{n} Karten" },
+      it: { one: "{n} scheda", other: "{n} schede" },
+    },
     KANBAN_FOLD: {
       en: "Collapse {name}",
       sr: "Skupi {name}",
@@ -784,6 +1038,58 @@ export const TRANSLATIONS: Translations = {
     YES: { en: "Yes", sr: "Da", de: "Ja", it: "Sì" },
     NO: { en: "No", sr: "Ne", de: "Nein", it: "No" },
     CLEAR: { en: "Clear", sr: "Obriši", de: "Löschen", it: "Cancella" },
+    // The date picker (J7). Navigation labels follow the design system's.
+    DATE_PICK: { en: "Pick a day", sr: "Izaberi dan", de: "Tag wählen", it: "Scegli un giorno" },
+    DATE_PICK_RANGE: {
+      en: "Pick a range",
+      sr: "Izaberi period",
+      de: "Zeitraum wählen",
+      it: "Scegli un periodo",
+    },
+    DATE_DIALOG: {
+      en: "Choose a date",
+      sr: "Izbor datuma",
+      de: "Datum auswählen",
+      it: "Scegli una data",
+    },
+    DATE_PREV_MONTH: {
+      en: "Go to the previous month",
+      sr: "Prethodni mesec",
+      de: "Zum vorherigen Monat",
+      it: "Vai al mese precedente",
+    },
+    DATE_NEXT_MONTH: {
+      en: "Go to the next month",
+      sr: "Sledeći mesec",
+      de: "Zum nächsten Monat",
+      it: "Vai al mese successivo",
+    },
+    DATE_PREV_YEAR: {
+      en: "Go to the previous year",
+      sr: "Prethodna godina",
+      de: "Zum vorherigen Jahr",
+      it: "Vai all'anno precedente",
+    },
+    DATE_NEXT_YEAR: {
+      en: "Go to the next year",
+      sr: "Sledeća godina",
+      de: "Zum nächsten Jahr",
+      it: "Vai all'anno successivo",
+    },
+    DATE_CLEAR: { en: "Clear", sr: "Obriši", de: "Löschen", it: "Cancella" },
+    DATE_TODAY: {
+      en: "{date}, today",
+      sr: "{date}, danas",
+      de: "{date}, heute",
+      it: "{date}, oggi",
+    },
+    DATE_SELECTED: {
+      en: "{date}, selected",
+      sr: "{date}, izabrano",
+      de: "{date}, ausgewählt",
+      it: "{date}, selezionato",
+    },
+    DATE_TIME: { en: "Time", sr: "Vreme", de: "Uhrzeit", it: "Ora" },
     APPLY: { en: "Apply", sr: "Primeni", de: "Anwenden", it: "Applica" },
     MIN: { en: "Min", sr: "Od", de: "Min.", it: "Min" },
     MAX: { en: "Max", sr: "Do", de: "Max.", it: "Max" },

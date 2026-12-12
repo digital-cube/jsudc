@@ -26,6 +26,9 @@ What is in the package:
 - **`UdcDataView`** and **`createRendererRegistry`**; each renderer is a subpath of its own
   (`@jsudc/react-native/table`, `/cards`, `/kanban`, `/calendar`, `/tree`, `/map`, `/chart`), so
   an app bundles, and installs the peers of, only the renderers it registers; `/all` has them all;
+  there is no planner (the web's `@jsudc/react/planner`): a view that lists `planner` draws its
+  tab disabled, as for any renderer not registered, and opens on its `default_renderer` or the
+  first tab it lists that is registered;
 - the **record sheet** (`RecordSheet`, `RecordFields`, `FieldEditor`, `LookupPicker`), the
   **filter builder** (`FilterBuilderScreen`, `FilterPills`), `CellValue`, and the
   **schema editor** (`@jsudc/react-native/schema-editor`);
@@ -140,7 +143,7 @@ is a whole Expo app over the backend of the live example, every renderer in it.
 | `storage` | Default `createAsyncStorageUdcStorage()`: every `udc*` key read into memory once, writes going through. The provider renders `fallback` until that read resolves, then calls `setUdcStorage`. Any synchronous `{ get, set }` (MMKV) is used as it is. See [Storage](#storage). |
 | `theme` | One theme, or `{ light, dark }`. Default: the package's pair, generated from `@jsudc/react/tokens.css`. See [Theming](#theming). |
 | `scheme` | `light`, `dark` or `system` (default) until the user picks one with `useUdcScheme().setScheme`, which is stored under the web's key `udc-theme`. |
-| `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`); `false` when the host mounts its own. See [i18n](#i18n). |
+| `i18n` | `UdcI18nProvider`'s props (`locale`, `onLocaleChange`, `messages`, `locales`, `intlLocales`, `dateFormat`, `dateTimeFormat`); `false` when the host mounts its own. See [i18n](#i18n). |
 | `queryClient` | Mounts a `QueryClientProvider`; leave it out when the host has one. `createUdcQueryClient({ onUnauthenticated })` of headless is the web's, the signed-out hook included. |
 | `now` | The host's clock, epoch milliseconds (`() => clock.now().epochMilliseconds`). Mounts headless's `UdcClockProvider`: the calendar's today and now line, the freshness pill, overdue cards, the date an empty picker opens on and a new reply's timestamp follow it. Default `Date.now()`. See the web README's "Host clock". |
 | `zone` | The display zone, owned by the host (a preference of the user's account): headless's `TimezoneProvider zone`. Nothing is read from or written to `udc-tz`, a new value re-renders without a remount, an invalid zone is the device's. Default: the user's pick under `udc-tz`, the device's zone until there is one. See the web README's "Host time zone". |
@@ -331,6 +334,11 @@ sortable header cycles asc → desc → none (the arrow and, with several keys, 
 the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
+The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
+header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
+header keeps its own look, the ↕ of an unsorted sortable column dimmed at rest (a phone has no
+hover) and no dividers, in the theme's colours.
+
 A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows loaded),
 a `lookup_array` as chips toned by `lookup.color_field`; with `links` a value opens its target
 filtered by the key (see [Navigation](#navigation-and-expo-router)). A lookup `select` chip lists
@@ -421,7 +429,16 @@ The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/h
 `false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
 dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
 and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
-replaces the read-only detail on a tap and on "Details".
+replaces the read-only detail on a tap and on "Details". `renderCardBody` is web only: the native
+card always draws its own body.
+
+The card reads the web's look options (J4): a scalar `card.tags_field` (a string, an enum, a lookup
+key) is one tag, a lookup's tags read as their labels; `card.tags_color: field` fills a tag as the
+native badge of the view column's `render_options.map` draws it, or as the lookup chip of its
+`color_field` (a tone, else `theme.chips[name]`, else the default chip), without the grey tag's
+border; `card.body_icon` draws a 14 px icon in `mutedForeground` left of the body's first line,
+hidden from a screen reader, and nothing for an empty body or an unknown name (`UdcProvider icons`
+names count). Tags are `kanban-card-tag:<value>`, the icon `kanban-card-body-icon`.
 
 Lanes (`kanban_options.lanes`, the data view's `kanbanLanes`) are web only: React Native ignores
 them and draws the plain board. A view with `lanes` parses and opens as it did before, with no
@@ -704,9 +721,17 @@ The dictionary is the web's (`@jsudc/react/i18n`: `UdcI18nProvider`, `useI18n`, 
 `NATIVE` section: en, sr, de and it built in. `UdcProvider i18n` takes the provider's props —
 `messages` (your sections and overrides, e.g. `APP.TAB_MESSAGES` for a host renderer, or
 `TBL_<COLLECTION>.EMPTY_TITLE` for one collection's empty state), `locale` / `onLocaleChange`,
-`locales`, `intlLocales` — or `false` when the host mounts its own provider. The chosen locale is
-kept through the storage seam (`udc-locale`). There is no `<html lang>` to write (`htmlLang` does
-not apply).
+`locales`, `intlLocales`, `dateFormat` / `dateTimeFormat` — or `false` when the host mounts its
+own provider. The chosen locale is kept through the storage seam (`udc-locale`). There is no
+`<html lang>` to write (`htmlLang` does not apply).
+
+`dateFormat` and `dateTimeFormat` mean what they mean on the web: one pattern for every `date`
+(`"DD/MM/YYYY"` → `13/04/2022`, never moved by the zone) and every `datetime` (`"DD/MM/YYYY,
+HH:mm"`, on the display zone's clock), in the `date_format` transform's tokens. A column's own
+`date_format` wins; without them `Intl`'s medium format as before. Cells, cards, the record
+sheet, kanban cards (due date, footer), the calendar's event rows, chart and map values, the
+filter pills' date operands and the kit's `DatePicker` text follow them; the freshness text and
+the calendar's and the chart's headings do not.
 
 ## Platform
 
@@ -808,9 +833,9 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Data view | Empty, loading and error states | done (the empty state's words are read from `TBL_<COLLECTION>` before `APP`, in every renderer, as on the web) |
 | Data view | Freshness, stale, polling | differs: "updated … ago" and the stale pill sit in the chips row; a tap opens a sheet with what the web's tooltip says (fetched when, in the chosen zone; the upstream credential; the server's cache; why a copy is stale). `refresh_interval_ms` polls as on the web |
 | Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting"; `liveIndicator={false}` hides it; with `chrome.header` off the dot moves to the tabs row |
-| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
+| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it), and so are `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (accepted and resolved by the shared `resolveChrome`, not drawn: the native toolbar and toggle stay where they are); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
 | Data view | Sessions (signed-out state) | done (the signed-out state; `onUnauthenticated` through headless' `createUdcQueryClient`, passed as `UdcProvider queryClient`) |
-| Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
+| Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`, `dateFormat` / `dateTimeFormat`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
 | Data view | Time zones | done (`UdcProvider` mounts `TimezoneProvider`, kept under `udc-tz` through the storage seam; every date and time in the chosen zone. The picker is the host's: the example's Settings lists the device's zone, the common zones, then all, with offsets; on Hermes without `Intl.supportedValuesOf` the shipped IANA list) |
 | Data view | Custom cells | done (`createCellRegistry` with native components, `UdcProvider cells`, `UdcDataView cells`) |
 | Data view | Theming, light and dark | differs: a theme object generated from `tokens.css` (`lightTheme`, `darkTheme`), not a stylesheet; a brand's CSS overrides become a theme pair (`themesFromCss`, `gen-theme.mjs`); `scheme` adds `system`, stored under the web's `udc-theme`; no scoped sheet and no stable classes (no CSS) |
@@ -856,7 +881,9 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: `permissions.read_only` (and a source without `mutate`) | done (no add, no column menu, no drag, no "Move to…"; the card menu keeps "Details") |
 | Renderers | Kanban: `card.title_field`, `card.body_field`, `cards.title_lines`, `cards.body_lines` | done (`numberOfLines`) |
 | Renderers | Kanban: `card.priority_field`, `cards.show_priority_left_border` | differs: the tone is the left border and a pill with the value (the web draws a dot before the title) |
-| Renderers | Kanban: `card.tags_field`, `cards.tags_max_visible` | done (then "+N") |
+| Renderers | Kanban: `card.tags_field`, `cards.tags_max_visible` | done (then "+N"; a scalar field is one tag) |
+| Renderers | Kanban: `card.tags_color`, `card.body_icon` | done (the badge's / lookup chip's fill; `theme.chips` for a lookup's other colours) |
+| Renderers | Kanban: `UdcDataView kanban` `renderCardBody` | not done (web only): the native card draws its own body |
 | Renderers | Kanban: `card.due_field` and overdue | differs: overdue is the danger tone and part of the accessibility label (no tooltip) |
 | Renderers | Kanban: `card.assignees_field` | differs: up to three initials then "+N"; the names are the accessibility label (no tooltip) |
 | Renderers | Kanban: `card.footer_fields`, `cards.density` | done |

@@ -4,6 +4,7 @@
 process.env.TZ = "America/New_York";
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   CellEditor,
@@ -12,6 +13,7 @@ import {
   toEditorValue,
 } from "../src/table/CellEditor";
 import { TimezoneProvider } from "../src/time/timezone";
+import { pickDate } from "./datePick";
 
 const BG = "Europe/Belgrade";
 const DT = { type: "datetime" } as const;
@@ -71,7 +73,8 @@ describe("datetime editor in the display zone (browser in New York, display zone
     });
   });
 
-  it("the cell editor opens in the provider's zone", () => {
+  it("the cell editor opens in the provider's zone", async () => {
+    const user = userEvent.setup();
     const onCommit = vi.fn<(raw: EditorRaw) => void>();
     render(
       <TimezoneProvider zone={BG}>
@@ -85,11 +88,16 @@ describe("datetime editor in the display zone (browser in New York, display zone
         />
       </TimezoneProvider>,
     );
-    const input = screen.getByDisplayValue("2027-03-28T01:30") as HTMLInputElement;
-    expect(input.type).toBe("datetime-local");
-    fireEvent.change(input, { target: { value: "2027-10-31T02:30" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    // J7: the kit's DatePicker for the day and a plain time field, no datetime-local.
+    expect(screen.getByTestId("cell-date").textContent).toContain("Mar 28, 2027");
+    const time = screen.getByTestId("cell-time") as HTMLInputElement;
+    expect(time.value).toBe("01:30");
+    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    await pickDate(user, "cell-date", "2027-10-31");
+    fireEvent.change(time, { target: { value: "02:30" } });
+    fireEvent.keyDown(time, { key: "Enter" });
     const raw = onCommit.mock.calls[0]?.[0] as EditorRaw;
+    expect(raw).toBe("2027-10-31T02:30");
     expect(fromEditorValue(raw, "datetime", DT, BG)).toEqual({
       value: "2027-10-31T00:30:00.000Z",
     });
@@ -109,6 +117,7 @@ describe("datetime editor in the display zone (browser in New York, display zone
         />
       </TimezoneProvider>,
     );
-    expect(screen.getByDisplayValue("2027-03-28T09:30")).toBeTruthy();
+    expect((screen.getByTestId("cell-time") as HTMLInputElement).value).toBe("09:30");
+    expect(screen.getByTestId("cell-date").textContent).toContain("Mar 28, 2027");
   });
 });

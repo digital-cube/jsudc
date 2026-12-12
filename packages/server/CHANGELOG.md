@@ -7,6 +7,14 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
+### Added
+
+- The registry checks a view's `planner_options` against its schema (J8b, TCK23T73UN): a day
+  field that is not a `date` or `datetime`, a `row_field` a planner cannot draw rows of, or a
+  field the schema does not have is reported at startup, as for the other renderers' blocks.
+
 ## [0.15.0] - 2026-12-10
 
 No change in `@jsudc/server`; released with core, react and react-native.
@@ -680,7 +688,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0

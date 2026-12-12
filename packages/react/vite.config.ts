@@ -26,6 +26,7 @@ const ENTRIES: Record<string, string> = {
   tree: "tree/index",
   map: "map/index",
   chart: "chart/index",
+  planner: "planner/index",
   "schema-editor": "schema-editor/index",
   ui: "ui-kit/ui",
   "react-router": "react-router/index",

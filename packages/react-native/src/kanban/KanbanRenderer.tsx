@@ -59,7 +59,7 @@ import { useToast } from "../kit/feedback.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { useUdcTheme } from "../theme/theme.js";
-import { cardTone, KanbanCardBody, useCardShell } from "./KanbanCard.js";
+import { cardTone, KanbanCardBody, KanbanCardColumnsProvider, useCardShell } from "./KanbanCard.js";
 import { AddBucketSlot, KanbanColumn, type PendingAdd } from "./KanbanColumn.js";
 import {
   BOARD_PAD,
@@ -628,218 +628,220 @@ function Board({
 
   return (
     <LookupBatchContext.Provider value={lookups}>
-      <View testID="kanban" style={styles.root} onLayout={onBoardLayout}>
-        <AllRowsStatus result={cardsQ} />
-        {noMatches ? (
-          <View style={styles.noMatches}>
-            <EmptyState collection={collection} filtered onClear={onClearFilters} />
-          </View>
-        ) : null}
-        <View
-          ref={boardRef}
-          testID="kanban-board"
-          style={styles.board}
-          onMoveShouldSetResponderCapture={() => dragRef.current !== null}
-          onResponderGrant={(e) => {
-            granted.current = true;
-            latest.current.follow(e.nativeEvent.pageX, e.nativeEvent.pageY);
-            // Blocks the native scroll views under the finger while the drag lasts.
-            return true;
-          }}
-          onResponderMove={(e) => latest.current.follow(e.nativeEvent.pageX, e.nativeEvent.pageY)}
-          onResponderRelease={drop}
-          onResponderTerminate={endDrag}
-          onResponderTerminationRequest={() => false}
-        >
-          <ScrollView
-            ref={boardScroll}
-            testID="kanban-scroll"
-            horizontal
-            style={styles.flex}
-            contentContainerStyle={[
-              styles.columns,
-              { padding: BOARD_PAD, gap: layout.step - layout.columnWidth },
-            ]}
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={layout.step}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            disableIntervalMomentum
-            scrollEnabled={drag === null}
-            scrollEventThrottle={32}
-            onScroll={(e) => {
-              const x = e.nativeEvent.contentOffset.x;
-              scrollX.current = x;
-              const p = pageOf(x, layout.step, pages);
-              if (p !== page) setPage(p);
-            }}
-          >
-            {loading
-              ? [0, 1].map((i) => (
-                  <View
-                    key={i}
-                    testID="kanban-skeleton-column"
-                    style={[
-                      styles.skeleton,
-                      {
-                        width: layout.columnWidth,
-                        backgroundColor: c.muted,
-                        borderRadius: theme.radius * 1.75,
-                      },
-                    ]}
-                  >
-                    <Skeleton height={14} width="40%" />
-                    {["a", "b", "c"].slice(0, 3 - i).map((k) => (
-                      <Skeleton key={k} height={72} radius={theme.radius} />
-                    ))}
-                  </View>
-                ))
-              : buckets.map((bucket, index) => {
-                  const o = over?.kind === "card" && over.bucket === bucket.id ? over : null;
-                  const liftedId = drag?.kind === "card" ? drag.id : null;
-                  return (
-                    <KanbanColumn
-                      key={bucket.id}
-                      bucket={bucket}
-                      index={index}
-                      count={buckets.length}
-                      width={layout.columnWidth}
-                      ids={ids[bucket.id] ?? []}
-                      rowById={rowById}
-                      opts={opts}
-                      schema={schema}
-                      readOnly={readOnly}
-                      pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
-                      liftedId={liftedId}
-                      lifted={drag?.kind === "bucket" && drag.id === bucket.id}
-                      dropRefused={drag?.kind === "card" && dropRefused.has(bucket.id)}
-                      slotY={o ? slotY(o.slot, framesOf(bucket.id, liftedId)) : null}
-                      dragging={drag !== null}
-                      onScrollY={(y) => colScroll.current.set(bucket.id, y)}
-                      onCardsLayout={(y) => cardsTop.current.set(bucket.id, y)}
-                      onCardLayout={(id, frame) => {
-                        const m = frames.current.get(bucket.id) ?? new Map<string, CardFrame>();
-                        m.set(id, frame);
-                        frames.current.set(bucket.id, m);
-                      }}
-                      onOpen={openCard}
-                      onCardMenu={(row) => setMenuId(row.__meta.id)}
-                      onMoveTo={(row) => openMoveTo(row.__meta.id)}
-                      onLiftCard={(row, e) => {
-                        const from = bucketOfCard(ids, row.__meta.id);
-                        if (!from) return;
-                        refuseDrops(refusedFor(row.__meta.id));
-                        lift({ kind: "card", id: row.__meta.id, bucket: from }, e);
-                      }}
-                      onLiftColumn={(e) => lift({ kind: "bucket", id: bucket.id }, e)}
-                      onPressOut={pressOut}
-                      onQuickAdd={(title) => void quickAdd(bucket.id, title)}
-                      onRename={(name) => renameBucket(bucket.id, name)}
-                      onDelete={() => void deleteBucket(bucket.id)}
-                      onMoveColumn={(to) => void moveBucket(bucket.id, to)}
-                      onEditing={() => showColumn(index)}
-                    />
-                  );
-                })}
-            {!loading && extendable ? (
-              <AddBucketSlot
-                width={layout.columnWidth}
-                onAdd={addBucket}
-                onEditing={() => showColumn(buckets.length)}
-              />
-            ) : null}
-          </ScrollView>
-
-          {over?.kind === "bucket" ? (
-            <View
-              testID="kanban-column-slot"
-              pointerEvents="none"
-              style={[
-                styles.columnSlot,
-                {
-                  left: BOARD_PAD + over.column * layout.step - scrollX.current - 4,
-                  backgroundColor: c.primary,
-                },
-              ]}
-            />
+      <KanbanCardColumnsProvider value={describe.view.columns}>
+        <View testID="kanban" style={styles.root} onLayout={onBoardLayout}>
+          <AllRowsStatus result={cardsQ} />
+          {noMatches ? (
+            <View style={styles.noMatches}>
+              <EmptyState collection={collection} filtered onClear={onClearFilters} />
+            </View>
           ) : null}
-          {liftedRow ? (
-            <LiftedCard
-              row={liftedRow}
-              opts={opts}
-              schema={schema}
-              width={layout.columnWidth - 16}
-              at={lifted}
-            />
-          ) : null}
-        </View>
-
-        {pages > 1 ? (
           <View
-            testID="kanban-pages"
-            accessibilityLabel={kt("KANBAN_PAGE", { n: page + 1, count: pages })}
-            style={styles.pages}
+            ref={boardRef}
+            testID="kanban-board"
+            style={styles.board}
+            onMoveShouldSetResponderCapture={() => dragRef.current !== null}
+            onResponderGrant={(e) => {
+              granted.current = true;
+              latest.current.follow(e.nativeEvent.pageX, e.nativeEvent.pageY);
+              // Blocks the native scroll views under the finger while the drag lasts.
+              return true;
+            }}
+            onResponderMove={(e) => latest.current.follow(e.nativeEvent.pageX, e.nativeEvent.pageY)}
+            onResponderRelease={drop}
+            onResponderTerminate={endDrag}
+            onResponderTerminationRequest={() => false}
           >
-            {Array.from({ length: pages }, (_, i) => (
+            <ScrollView
+              ref={boardScroll}
+              testID="kanban-scroll"
+              horizontal
+              style={styles.flex}
+              contentContainerStyle={[
+                styles.columns,
+                { padding: BOARD_PAD, gap: layout.step - layout.columnWidth },
+              ]}
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={layout.step}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              disableIntervalMomentum
+              scrollEnabled={drag === null}
+              scrollEventThrottle={32}
+              onScroll={(e) => {
+                const x = e.nativeEvent.contentOffset.x;
+                scrollX.current = x;
+                const p = pageOf(x, layout.step, pages);
+                if (p !== page) setPage(p);
+              }}
+            >
+              {loading
+                ? [0, 1].map((i) => (
+                    <View
+                      key={i}
+                      testID="kanban-skeleton-column"
+                      style={[
+                        styles.skeleton,
+                        {
+                          width: layout.columnWidth,
+                          backgroundColor: c.muted,
+                          borderRadius: theme.radius * 1.75,
+                        },
+                      ]}
+                    >
+                      <Skeleton height={14} width="40%" />
+                      {["a", "b", "c"].slice(0, 3 - i).map((k) => (
+                        <Skeleton key={k} height={72} radius={theme.radius} />
+                      ))}
+                    </View>
+                  ))
+                : buckets.map((bucket, index) => {
+                    const o = over?.kind === "card" && over.bucket === bucket.id ? over : null;
+                    const liftedId = drag?.kind === "card" ? drag.id : null;
+                    return (
+                      <KanbanColumn
+                        key={bucket.id}
+                        bucket={bucket}
+                        index={index}
+                        count={buckets.length}
+                        width={layout.columnWidth}
+                        ids={ids[bucket.id] ?? []}
+                        rowById={rowById}
+                        opts={opts}
+                        schema={schema}
+                        readOnly={readOnly}
+                        pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
+                        liftedId={liftedId}
+                        lifted={drag?.kind === "bucket" && drag.id === bucket.id}
+                        dropRefused={drag?.kind === "card" && dropRefused.has(bucket.id)}
+                        slotY={o ? slotY(o.slot, framesOf(bucket.id, liftedId)) : null}
+                        dragging={drag !== null}
+                        onScrollY={(y) => colScroll.current.set(bucket.id, y)}
+                        onCardsLayout={(y) => cardsTop.current.set(bucket.id, y)}
+                        onCardLayout={(id, frame) => {
+                          const m = frames.current.get(bucket.id) ?? new Map<string, CardFrame>();
+                          m.set(id, frame);
+                          frames.current.set(bucket.id, m);
+                        }}
+                        onOpen={openCard}
+                        onCardMenu={(row) => setMenuId(row.__meta.id)}
+                        onMoveTo={(row) => openMoveTo(row.__meta.id)}
+                        onLiftCard={(row, e) => {
+                          const from = bucketOfCard(ids, row.__meta.id);
+                          if (!from) return;
+                          refuseDrops(refusedFor(row.__meta.id));
+                          lift({ kind: "card", id: row.__meta.id, bucket: from }, e);
+                        }}
+                        onLiftColumn={(e) => lift({ kind: "bucket", id: bucket.id }, e)}
+                        onPressOut={pressOut}
+                        onQuickAdd={(title) => void quickAdd(bucket.id, title)}
+                        onRename={(name) => renameBucket(bucket.id, name)}
+                        onDelete={() => void deleteBucket(bucket.id)}
+                        onMoveColumn={(to) => void moveBucket(bucket.id, to)}
+                        onEditing={() => showColumn(index)}
+                      />
+                    );
+                  })}
+              {!loading && extendable ? (
+                <AddBucketSlot
+                  width={layout.columnWidth}
+                  onAdd={addBucket}
+                  onEditing={() => showColumn(buckets.length)}
+                />
+              ) : null}
+            </ScrollView>
+
+            {over?.kind === "bucket" ? (
               <View
-                // biome-ignore lint/suspicious/noArrayIndexKey: one dot per page
-                key={i}
-                testID={i === page ? "kanban-page-dot-active" : "kanban-page-dot"}
+                testID="kanban-column-slot"
+                pointerEvents="none"
                 style={[
-                  styles.dot,
-                  { backgroundColor: i === page ? c.primary : c.borderStrong },
-                  i === page ? styles.dotActive : null,
+                  styles.columnSlot,
+                  {
+                    left: BOARD_PAD + over.column * layout.step - scrollX.current - 4,
+                    backgroundColor: c.primary,
+                  },
                 ]}
               />
-            ))}
+            ) : null}
+            {liftedRow ? (
+              <LiftedCard
+                row={liftedRow}
+                opts={opts}
+                schema={schema}
+                width={layout.columnWidth - 16}
+                at={lifted}
+              />
+            ) : null}
           </View>
-        ) : null}
 
-        <Menu
-          testID="kanban-card-actions"
-          open={menuRow !== undefined}
-          onClose={() => setMenuId(null)}
-          {...(menuRow ? { title: String(menuRow[opts.card.title_field] ?? "") } : {})}
-          items={[
-            {
-              key: "details",
-              label: kt("DETAILS"),
-              icon: InfoIcon,
-              onPress: () => {
-                const row = menuId ? rowById.get(menuId) : undefined;
-                if (row) openCard(row);
+          {pages > 1 ? (
+            <View
+              testID="kanban-pages"
+              accessibilityLabel={kt("KANBAN_PAGE", { n: page + 1, count: pages })}
+              style={styles.pages}
+            >
+              {Array.from({ length: pages }, (_, i) => (
+                <View
+                  // biome-ignore lint/suspicious/noArrayIndexKey: one dot per page
+                  key={i}
+                  testID={i === page ? "kanban-page-dot-active" : "kanban-page-dot"}
+                  style={[
+                    styles.dot,
+                    { backgroundColor: i === page ? c.primary : c.borderStrong },
+                    i === page ? styles.dotActive : null,
+                  ]}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          <Menu
+            testID="kanban-card-actions"
+            open={menuRow !== undefined}
+            onClose={() => setMenuId(null)}
+            {...(menuRow ? { title: String(menuRow[opts.card.title_field] ?? "") } : {})}
+            items={[
+              {
+                key: "details",
+                label: kt("DETAILS"),
+                icon: InfoIcon,
+                onPress: () => {
+                  const row = menuId ? rowById.get(menuId) : undefined;
+                  if (row) openCard(row);
+                },
               },
-            },
-            ...(readOnly
-              ? []
-              : [
-                  {
-                    key: "move",
-                    label: kt("MOVE_TO"),
-                    icon: MoveIcon,
-                    onPress: () => menuId && openMoveTo(menuId),
-                  },
-                ]),
-          ]}
-        />
-        <MoveToSheet
-          row={moveId ? rowById.get(moveId) : undefined}
-          buckets={buckets}
-          refused={moveRefused}
-          ids={ids}
-          rowById={rowById}
-          opts={opts}
-          onClose={() => setMoveId(null)}
-          onMove={moveTo}
-        />
-        <CardDetailSheet
-          row={detailId ? rowById.get(detailId) : undefined}
-          describe={describe}
-          collection={collection}
-          labels={labels}
-          onClose={() => setDetailId(null)}
-        />
-      </View>
+              ...(readOnly
+                ? []
+                : [
+                    {
+                      key: "move",
+                      label: kt("MOVE_TO"),
+                      icon: MoveIcon,
+                      onPress: () => menuId && openMoveTo(menuId),
+                    },
+                  ]),
+            ]}
+          />
+          <MoveToSheet
+            row={moveId ? rowById.get(moveId) : undefined}
+            buckets={buckets}
+            refused={moveRefused}
+            ids={ids}
+            rowById={rowById}
+            opts={opts}
+            onClose={() => setMoveId(null)}
+            onMove={moveTo}
+          />
+          <CardDetailSheet
+            row={detailId ? rowById.get(detailId) : undefined}
+            describe={describe}
+            collection={collection}
+            labels={labels}
+            onClose={() => setDetailId(null)}
+          />
+        </View>
+      </KanbanCardColumnsProvider>
     </LookupBatchContext.Provider>
   );
 }

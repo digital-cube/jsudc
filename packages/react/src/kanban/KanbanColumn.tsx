@@ -8,7 +8,14 @@ import {
   type SchemaDoc,
 } from "@jsudc/core";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -18,6 +25,93 @@ import type { AddWhere, Bucket } from "./model.js";
 export const bucketDndId = (id: string) => `bucket:${id}`;
 /** The id of a column's card list (dnd-kit's sortable container). */
 export const cardsContainerId = (id: string) => `cards:${id}`;
+
+/** The CSS variable the board sets to its tallest column header (`name_overflow: wrap`). */
+const HEAD_HEIGHT_VAR = "--udc-kanban-head-h";
+
+/**
+ * A column header's height: one fixed line (`h-11`) by default; with `name_overflow: wrap` at
+ * least that, growing with a two-line name to the board's tallest header (`useEqualHeadHeights`).
+ */
+export function headHeight(opts: KanbanOptions): { className: string; style?: CSSProperties } {
+  return opts.buckets.name_overflow === "wrap"
+    ? {
+        className: "udc:min-h-11 udc:py-1.5",
+        style: { minHeight: `var(${HEAD_HEIGHT_VAR}, 2.75rem)` },
+      }
+    : { className: "udc:h-11" };
+}
+
+/**
+ * Every column header under `ref` as tall as the tallest one (`name_overflow: wrap`), so the
+ * columns' cards start on one line however their names wrap: measures the headers' own heights
+ * and sets `--udc-kanban-head-h` on `ref`. The lanes board's header row is a grid row that does
+ * this by itself; its phone layout (a column per lane) needs it as the plain board does. Headers
+ * that appear later are found by a MutationObserver; `key` re-runs it all when the board's
+ * columns or its loading state change.
+ */
+export function useEqualHeadHeights(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  key: string,
+): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` re-runs it for new headers.
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    if (!enabled) {
+      root.style.removeProperty(HEAD_HEIGHT_VAR);
+      return;
+    }
+    const measure = () => {
+      const heads = root.querySelectorAll<HTMLElement>('[data-testid="kanban-column-header"]');
+      // Their own heights first: without the variable each header is as tall as its name.
+      root.style.removeProperty(HEAD_HEIGHT_VAR);
+      let max = 0;
+      for (const h of heads) max = Math.max(max, h.offsetHeight);
+      if (max > 0) root.style.setProperty(HEAD_HEIGHT_VAR, `${max}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // Names wrap anew when a column's width or a name changes; the observer sees them grow or
+    // shrink. Setting the same height again reports no change, so this settles.
+    const ro = new ResizeObserver(measure);
+    const seen = new WeakSet<Element>();
+    /** Observe the names not observed yet; `true` when there was one. */
+    const observeNew = () => {
+      let found = false;
+      for (const n of root.querySelectorAll('[data-testid="kanban-column-name"]')) {
+        if (seen.has(n)) continue;
+        seen.add(n);
+        ro.observe(n);
+        found = true;
+      }
+      return found;
+    };
+    observeNew();
+    // Columns that appear later (the cards loaded after the skeleton, a column added, a name
+    // back from renaming) are measured and observed too; other changes cost one query.
+    const mo =
+      typeof MutationObserver === "undefined"
+        ? null
+        : new MutationObserver(() => {
+            if (observeNew()) measure();
+          });
+    mo?.observe(root, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo?.disconnect();
+    };
+  }, [ref, enabled, key]);
+}
+
+/** A name of two lines at most, then "…" (`name_overflow: wrap`). */
+const TWO_LINES: CSSProperties = {
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: 2,
+  overflow: "hidden",
+};
 
 export interface PendingAdd {
   key: number;
@@ -140,6 +234,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const bottom = props.pending.filter((p) => p.where === "bottom");
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
   const addVisibility = addTicketVisibility(opts.buckets, false);
+  const head = headHeight(opts);
 
   return (
     <section
@@ -167,8 +262,10 @@ export function KanbanColumn(props: KanbanColumnProps) {
         ref={setActivatorNodeRef}
         {...(sortable ? { ...attributes, ...listeners } : {})}
         data-testid="kanban-column-header"
+        style={head.style}
         className={cn(
-          "udc:flex udc:h-11 udc:shrink-0 udc:items-center udc:gap-2 udc:rounded-t-xl udc:pr-1.5 udc:pl-3 udc:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring",
+          "udc:flex udc:shrink-0 udc:items-center udc:gap-2 udc:rounded-t-xl udc:pr-1.5 udc:pl-3 udc:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring",
+          head.className,
           sortable && "udc:cursor-grab udc:active:cursor-grabbing",
         )}
       >
@@ -328,6 +425,8 @@ export function BucketHeadParts({
   } = useUiKit();
   const { t, intlLocale } = useI18n();
   const [renaming, setRenaming] = useState(false);
+  const wrap = opts.buckets.name_overflow === "wrap";
+  const plain = opts.buckets.count_style === "plain";
   // Rename and delete; with neither there is nothing in the column menu.
   const editable = opts.board.buckets_editable !== false && !readOnly;
   const onRenameKey = useTextEntry(
@@ -360,7 +459,12 @@ export function BucketHeadParts({
         <h3
           id={nameId}
           data-testid="kanban-column-name"
-          className="udc:min-w-0 udc:truncate udc:text-[13px] udc:font-semibold udc:tracking-tight"
+          data-overflow={wrap ? "wrap" : "ellipsis"}
+          className={cn(
+            "udc:min-w-0 udc:text-[13px] udc:font-semibold udc:tracking-tight",
+            wrap ? "udc:leading-[1.125rem] udc:break-words" : "udc:truncate",
+          )}
+          style={wrap ? TWO_LINES : undefined}
           title={bucket.label}
           onDoubleClick={editable ? () => setRenaming(true) : undefined}
         >
@@ -370,7 +474,12 @@ export function BucketHeadParts({
       {opts.buckets.show_count && !renaming ? (
         <span
           data-testid="kanban-column-count"
-          className="udc:rounded-full udc:bg-surface udc:px-1.5 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:tabular-nums udc:ring-1 udc:ring-border"
+          data-count-style={plain ? "plain" : "pill"}
+          className={
+            plain
+              ? "udc:shrink-0 udc:text-[13px] udc:font-normal udc:text-muted-foreground udc:tabular-nums"
+              : "udc:rounded-full udc:bg-surface udc:px-1.5 udc:text-[11px] udc:font-medium udc:text-muted-foreground udc:tabular-nums udc:ring-1 udc:ring-border"
+          }
         >
           {new Intl.NumberFormat(intlLocale).format(count)}
         </span>

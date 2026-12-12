@@ -18,3 +18,49 @@
     height: 100%;
   }
 }
+
+/*
+ * `/density/<collection>` (J2): the toolbar density a host sets beside its colour tokens —
+ * Vivex CRM's design, `data-size="sm"` inputs: 28 px controls, 12 px / 16 px text, a quiet
+ * search box (no ground, the `--border` line, no shadow, 8 px corners, the text 30 px after
+ * the icon) and a muted 12 px count. Set on a wrapper, so only the views inside follow it.
+ */
+.toolbar-density {
+  --udc-toolbar-control-height: 1.75rem;
+  --udc-toolbar-font-size: 0.75rem;
+  --udc-toolbar-line-height: 1rem;
+  --udc-toolbar-gap: 0.5rem;
+  --udc-search-bg: transparent;
+  --udc-search-border: var(--border);
+  --udc-search-shadow: none;
+  --udc-search-radius: 0.5rem;
+  --udc-search-inset: 1.875rem;
+  --udc-search-width: 18rem;
+  --udc-count-color: var(--muted-foreground);
+  --udc-count-font-size: 0.75rem;
+}
+
+/*
+ * `/header/<collection>` (J3): the table header and cells of Vivex CRM's design — a 40 px header
+ * row, 12 px / 600 labels in `--muted-foreground`, a ground lighter than `--muted` with a 1 px
+ * inset line at the bottom, 16 px cell padding, sort arrows in `--link`, `--input` dividers.
+ * `--link` is Vivex's own token, set here for the example. Set on a wrapper, so only the views
+ * inside follow it.
+ */
+.table-header-design {
+  --link: oklch(0.546 0.245 262.881);
+  --udc-table-header-height: 2.5rem;
+  --udc-table-header-weight: 600;
+  --udc-table-header-bg: oklch(0.976 0.0025 256);
+  --udc-table-header-color: var(--muted-foreground);
+  --udc-table-header-line: 0 none;
+  --udc-table-header-shadow: inset 0 -1px 0 var(--border);
+  --udc-table-cell-px: 1rem;
+  --udc-table-sort-color: var(--link);
+  --udc-table-sort-rest-opacity: 0.4;
+  --udc-table-divider-color: var(--input);
+}
+.dark .table-header-design {
+  --link: oklch(0.707 0.165 254.624);
+  --udc-table-header-bg: color-mix(in oklch, var(--muted) 60%, var(--surface));
+}

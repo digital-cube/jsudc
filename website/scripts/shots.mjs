@@ -97,6 +97,8 @@ const SHOTS = [
     path: "/udc/companies?tab=table&brand=acme",
   },
   { name: "examples-page", dir: "examples", window: true, path: "/examples?brand=default" },
+  // The scroll frame (J8a): static content, no collection; the <main> of /scroll-frame.
+  { name: "scroll-frame", dir: "examples", path: "/scroll-frame", settle: 500 },
   // Lookups and drill-down (0.3.0): the tickets table with its lookup cells, the
   // Board chip listing boards by name, and the boards table every row of which
   // drills down into tickets.

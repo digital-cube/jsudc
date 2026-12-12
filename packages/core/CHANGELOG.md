@@ -7,14 +7,70 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
 ### Read first: what a host gains, and what stays
+
+- **`planner_options.presets`**, **`default_preset: day`** and **`planner_options.unplaced`**
+  (J8c, TCKXFHXM9R) add the planner's Day preset and its column of unplaced items. `unplaced`
+  defaults to `{ enabled: false, undated: false }`, so a parsed `planner_options` now always
+  carries it (a test that `toEqual`s a parsed block sees the key); `presets` stays absent unless
+  set. A block that sets none draws J8b's Week planner. Nothing to migrate.
+- **`planner`** is a renderer name and **`view.planner_options`** its block (J8b, TCK23T73UN).
+  `RENDERER_NAMES` has one more entry; a view that lists `planner` in `available_renderers` must
+  carry `planner_options` (a parse error otherwise). A view that does not list it parses as on
+  0.15.0. Nothing to migrate.
 
 - **`view.column_resize`** and a column's **`resizable`** (TCK6Y3UJTW) configure resizing a
   table's columns by hand. Both are optional and stay absent from a parsed view that does not set
   them; `@jsudc/react` then treats the table as resizable with the defaults (see its CHANGELOG).
   A `view.yaml` that sets neither parses exactly as on 0.15.0. Nothing to migrate.
+- **`view.sort_indicator`** and **`view.column_dividers`** (J3, TCKUWD5Q3U) draw the table's
+  header. Both optional and absent from a parsed view that does not set them, which keeps
+  0.15.0's header. Nothing to migrate.
+- **`kanban_options.card.tags_color`** and **`card.body_icon`** (J4, TCKUMW3YPU) colour a kanban
+  card's tags and put an icon before its body. `tags_color` defaults to `"none"`, so a parsed
+  `card` block now always carries `tags_color: "none"` (a test that `toEqual`s a parsed
+  `kanban_options` sees the key); `body_icon` stays absent unless set. The look of a board that
+  sets neither is 0.15.0's. Nothing to migrate.
+- **`kanban_options.buckets.count_style`**, **`buckets.name_overflow`** and
+  **`lanes.count_label`** (J5, TCKQJ9C35E) draw the kanban's headers. They default to `"pill"`,
+  `"ellipsis"` and `false`, so a parsed `buckets` block now always carries `count_style` and
+  `name_overflow`, and a parsed `lanes` block `count_label` (a test that `toEqual`s them sees the
+  keys). A board that sets none looks as on 0.15.0. Nothing to migrate.
 
 ### Added
+
+- `planner_options` J8c (TCKXFHXM9R): `PLANNER_PRESETS` is `["weeks", "day"]`;
+  `default_preset: day`; `presets` (the presets a person may switch between; must hold
+  `default_preset`; `plannerPresets(opts)` resolves its default, `[default_preset]`);
+  `unplaced: { enabled (false), label, undated (false), undated_filter }`
+  (`PlannerUnplacedSchema`, `PlannerUnplaced`); `isPlannerPreset`. `plannerOptionsProblems`
+  also checks the fields `unplaced.undated_filter` names.
+
+- `view.planner_options` (J8b, TCK23T73UN): `start_field`, `end_field`, `row_field`,
+  `title_field`, `color_field`, `default_preset` (`"weeks"`), `weeks` (16), `weeks_before` (5),
+  `today_offset_days` (2), `week_starts_on` (1; a number 0–6 or a weekday name), `day_width`
+  (`"3.5rem"`), `empty_label`, `label_days` (3), `load_weeks` (4). `PlannerOptionsSchema`,
+  `PlannerOptions`, `PLANNER_PRESETS`, `PLANNER_DAY_FIELD_TYPES`, `PLANNER_ROW_FIELD_TYPES`, and
+  `plannerOptionsProblems(opts, schema)`, which `@jsudc/server`'s registry runs: the day fields
+  must be `date` or `datetime`, the row field one a planner can draw rows of.
+
+- `kanban_options.buckets.count_style` (`"pill"` | `"plain"`, default `"pill"`),
+  `buckets.name_overflow` (`"ellipsis"` | `"wrap"`, default `"ellipsis"`) and
+  `lanes.count_label` (boolean, default `false`) (J5, TCKQJ9C35E): the column count as muted text
+  after the name, a long column name on two lines, "6 tickets" under a lane's name;
+  `KanbanCountStyle`, `KanbanNameOverflow`.
+
+- `kanban_options.card.tags_color` (`"none"` | `"field"`, default `"none"`) and
+  `card.body_icon` (an icon name) (J4, TCKUMW3YPU); `KanbanTagsColor`. `card.tags_field` is
+  documented to take a scalar field (a string, an enum, a lookup key) as one tag as well as an
+  array.
+
+- `view.sort_indicator` (`"always"` | `"sorted"`) and `view.column_dividers` (boolean) (J3,
+  TCKUWD5Q3U): the ↕ of a sortable column visible at rest, and a short line between the header
+  cells. `resolveTableHeader(view)` fills in `TABLE_HEADER_DEFAULTS` (`"sorted"`, `false`);
+  `SORT_INDICATOR_MODES`, `SortIndicatorSchema`, `SortIndicator`, `TableHeaderSettings`.
 
 - `view.column_resize` (TCK6Y3UJTW): `{ enabled, min_width, max_width, persist, keyboard_step,
   reset_on_double_click }`, every key with a default (`COLUMN_RESIZE_DEFAULTS`: `true`, 60, 800,
@@ -25,6 +81,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 - Column `resizable: boolean` (TCK6Y3UJTW): wins over the table's `enabled` both ways.
 - `resolveColumnResize(view, column?)`: the effective settings of a table or of one column (its
   `resizable`, its `min_width` as the floor, a ceiling never under the floor).
+
+### Changed
+
+- The JSDoc of a column's `transform` (J6, TCKXEY7M9N) links the tokens of `date_format:PATTERN`
+  and says that it wins over the app's `dateFormat` / `dateTimeFormat`. Documentation only.
 
 ## [0.15.0] - 2026-12-10
 
@@ -425,7 +486,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0

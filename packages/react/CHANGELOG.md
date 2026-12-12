@@ -7,7 +7,41 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
 ### Read first: what a host gains, and what stays
+
+- **The planner's Day preset, unplaced column and keyboard** (J8c, TCKXFHXM9R): a view whose
+  `planner_options` sets none of `presets`, `default_preset: day` or `unplaced` draws J8b's
+  Week planner as before, with two differences a host may see. (1) The grid has one tab stop
+  (a roving focus the arrows move) instead of a tab stop per bar, and the frame itself
+  (`role="grid"`) is no longer one (`tabIndex=-1`). (2) `PlannerChange` has a new field `via`
+  (`"drag"` | `"move-to"`): a test that builds a `PlannerChange` literal needs it. A one-day
+  item without an end whose START is dragged earlier now gets its end written (it collapsed to
+  its new first day before). The day of `PlannerChange` is `""` for an item that still has no
+  day. Nothing to migrate.
+
+- **The planner renderer** (J8b, TCK23T73UN): a new renderer, `planner`, in
+  `@jsudc/react/planner` next to the scroll frame. A host that does not register it, and a view
+  that does not list it, see nothing new. `RENDERERS` of `@jsudc/react/all` now holds eight, so a
+  view listing `planner` gets a working tab there. `UdcDataView` takes one more optional prop,
+  `planner` (web only). The `/planner` subpath now reaches the data layer (as every renderer's
+  subpath does); the frame's own module still does not.
+
+- **App-wide date patterns** (J6, TCKXEY7M9N): without `dateFormat` / `dateTimeFormat` on
+  `UdcI18nProvider` every date and datetime reads byte for byte as on 0.15.0. The headless
+  formatters keep their signatures; each takes one more optional argument at the end.
+
+- **A kanban card whose `tags_field` is a scalar now draws it as one tag** (J4, TCKUMW3YPU). A
+  string, an enum or a lookup key drew nothing before (only an array of strings did); a board that
+  pointed `tags_field` at one now shows that tag, in today's grey. A board whose `tags_field` is an
+  array of strings looks exactly as on 0.15.0.
+- **A lookup's tags read as their labels** (J4): a `lookup` / `lookup_array` `tags_field` drew
+  the raw keys (ids) before; it now draws the target's `label_field`, the key until it arrives.
+- Without `card.tags_color` / `card.body_icon` / `renderCardBody` every card renders as on 0.15.0:
+  grey tags, a text-only body. Each tag is now a `data-testid="kanban-card-tag"` element with
+  `data-tag` (and `data-tone` / `data-color` when coloured), its text in an inner span that
+  truncates; the "+N" is `kanban-card-tags-more`.
 
 - **Every table column gets a resize handle with no option set** (TCK6Y3UJTW): an 8 px area on
   the right edge of each view column's header (`data-testid="col-resize-<field>"`,
@@ -19,9 +53,236 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   To keep 0.15.0's table: `column_resize: false` in the view, or `columnResize={false}` on
   `UdcDataView` / `TableRenderer`.
 - The column menu's `⋮` button sits 4 px further left on a column with a handle, clear of it.
+- **A host's own UI kit gets the toolbar's sizes as classes** (J2, TCKFEJ7FN5): the data view
+  now passes the toolbar tokens below as `className` to the kit's search `Input`, the Filter
+  `Button` and the toolbar's `Segmented`, each with the default look's value as the fallback. With
+  the default kit nothing changes. A kit that forwards `className` sees its search box take 32 px /
+  13 px, `--surface`, `--input` and `rounded-md` unless the tokens are set; set them to the kit's
+  own values to keep its look.
+- The search box's shadow is drawn by its `udc-search` wrapper (now `display: flex`, exactly the
+  input's box) instead of the input; the input carries `udc:shadow-none`. Same pixels; a test that
+  reads the input's computed `box-shadow` sees the change.
+
+- **The table header's cells read CSS tokens** (J3, TCKUWD5Q3U), each with 0.15.0's value as the
+  fallback, so the pixels are the same. A test that reads class names sees the change: the header
+  cells no longer carry `udc:h-9`, `udc:bg-muted`, `udc:font-medium`, `udc:border-b`; the header
+  labels and body cells no longer `udc:px-3`. Every header cell now has an explicit
+  `box-shadow: var(--udc-table-header-shadow, none)`, which overrides a host rule that put a
+  box shadow on `.udc-table th` with lower specificity. The sort icon is `aria-hidden`.
+
+- **jsudc's own date fields are the kit's new `DatePicker` / `DateRangePicker`** (J7,
+  TCKCNPD7TT), not the browser's `<input type="date">` / `datetime-local`: the table's inline
+  `date` and `datetime` editors, the filter builder's date values and the chart's custom window.
+  The value shown no longer follows the browser's locale (an en-US browser showed `12/11/2026` for
+  11 December): the inline editor shows the column's `date_format` pattern, elsewhere the UI
+  locale's medium date (`Dec 11, 2026`). The values written are the same: a `date` is ISO
+  `YYYY-MM-DD`, a `datetime` is the same instant for the same wall time and display zone as on
+  0.15.0. A host Cypress test that typed into those inputs (`cy.get('[data-testid="cell-editor"]
+  input').type("2026-12-11")`, `fb-value-N` / `fb-value2-N` of a date, `chart-from` / `chart-to`)
+  has to pick in the calendar now (see "Changed").
+
+- **Kanban headers** (J5, TCKQJ9C35E): without `buckets.count_style`, `buckets.name_overflow`
+  and `lanes.count_label` a board looks as on 0.15.0 (a pill count, a name on one cut line, the
+  bare lane number) and every string reads as before. The column count now carries
+  `data-count-style`, the name `data-overflow`. The lanes board's corner over the lane heads is
+  `min-h-11` instead of `h-11` (same 44 px unless a column name wraps).
+- **`Term`'s locales may hold a plural message** (J5): `Term`, `Translations` and `Messages`
+  take `string | PluralMessage` per locale. A host that only writes dictionaries is unaffected;
+  one that reads `TRANSLATIONS.APP.X.en` as a `string` narrows it first (`typeof … ===
+  "string"`), and `KANBAN_LANE_COUNT_LABEL` is a plural message. `lookup()` still answers a
+  string.
 
 ### Added
 
+- **The planner's Day preset** (J8c, TCKXFHXM9R): `default_preset: day` / `presets: [weeks, day]`
+  (a Weeks / Day control). One day; each row's items as cards side by side, wrapping; rows,
+  groups, folds, search and counts as the Week's. Previous / next / today; the preset and the
+  day in `?preset=&date=` through the data view's URL state (`usePlannerUrl`), as the calendar's.
+  A day of the Week's head opens the Day on it when the host has no `onDayOpen`.
+  `planner.renderCard(row, ctx)` (`PlannerCardContext`), else `renderBar`, else the title.
+- **The unplaced column** (J8c): `unplaced.enabled` — the window's items with no row value and
+  (`undated`) the items with no day, read with their own query (`undated_filter`); folds to a
+  strip with its count (`UdcStorage`, or `planner.unplacedFolded` / `onUnplacedFoldedChange`);
+  a source and a target of the drag (a drop on it: `canDrop` `{ rowValue: null, unplaced: true }`,
+  `beforeChange` `toRow: null`, the row field emptied). `"handled"` lists both again.
+- `usePlannerDraggable`, `usePlannerDropTarget` and `usePlannerDrag` in `@jsudc/react/planner`
+  (J8c): a host's own elements as a source and a target of the planner's drag.
+- **"Move to…"** (J8c): `M` on a focused bar or card, or the item's ⋯ menu (Shift+F10 from the
+  keyboard; shown on touch): a row or the unplaced column and the days, through `canDrag`,
+  `canDrop` and `beforeChange` (`via: "move-to"`).
+- **The planner grid's keyboard** (J8c): one tab stop; arrows between day cells and bars, Home /
+  End, Ctrl+Home / Ctrl+End, PageUp / PageDown (a week; the Day: a day), the strip scrolled to
+  keep the focus in view; a focused empty day cell is a `gridcell` named "person, date"; row
+  heads take the focus. `ScrollFrameRow` takes `headProps` (its `rowheader`'s attributes).
+- The ui kit's `DialogContent` takes an optional `onCloseAutoFocus` (J8c), as
+  `DropdownMenuContent` does: "Move to…" gives the focus to the moved bar there. A host kit that
+  does not pass it on still works; the planner then moves the focus a moment after the close.
+- In `@jsudc/react/headless` (J8c): `plannerDayWindow`, `dayCards`, `plannerUndatedFilter`,
+  `looseItemOf`, `plannerPlacePatch`, `dayFieldValue`, `plannerNavMove`, `plannerCursorAt` and
+  their types. Strings in en / sr / de / it; the column, cards and menu on the `--udc-planner-*`
+  and theme tokens, light and dark.
+
+- **The planner renderer** (J8b, TCK23T73UN): `plannerRenderer` / `PlannerRenderer` in
+  `@jsudc/react/planner`, read from the view's `planner_options` — a row per value of
+  `row_field` (or exactly the host's rows, the empty ones too), the host's groups as panels that
+  fold (the corner folds or opens all; kept per collection in `UdcStorage` unless controlled), a
+  head of months, ISO weeks and days, today marked with a line two days in, weekends and the
+  host's non-working days shaded, bars packed onto lines with `label_days` of room for their
+  title, toned by `color_field`. Whole days: a `date` is a civil day, a `datetime` is drawn on its
+  day in the display zone; one `list` per window with the calendar's overlap filter; scrolled to
+  an end, the strip loads `load_weeks` more without moving. A drag (a real pointer drag, no
+  dnd-kit) to another row and / or day, or of a bar's end, asks `canDrag`, `canDrop`, then
+  `beforeChange` (a patch, `false`, or `"handled"`), else writes the row field (the dragged-from
+  value replaced) and the moved day fields; the strip scrolls near its edges. A bar is a
+  focusable button with a label; a click is `onRowActivate`; `onCount` counts items. Strings in
+  en / sr / de / it, tokens `--udc-planner-*` in both themes.
+- `UdcDataView planner={{ rows, groups, folded, onFoldedChange, canDrag, canDrop,
+  beforeChange, onDayOpen, nonWorkingDay, renderBar, renderRowHead }}` (`PlannerHostOptions`).
+- In `@jsudc/react/headless`: the planner's model — `plannerWindow`, `plannerWindowFilter`,
+  `monthRuns`, `weekRuns`, `isoWeek`, `plannerWeekStart`, `plannerRowsOf`, `placeItems`,
+  `plannerPanels`, `packBars`, `plannerPatch`, `draggedDays`, `dayOfValue`, `shiftDayValue` —
+  and the host channel (`askPlannerChange`, `PlannerChange`, `PlannerChangeAnswer`).
+- The scroll frame writes `--udc-frame-visible-width` a frame after a resize, and only when it
+  changed (J8c): content sized by it (the planner's Day column) no longer raises "ResizeObserver
+  loop completed with undelivered notifications" when the window is resized.
+- The scroll frame no longer spins when its column width measures 0 (a hidden container, jsdom)
+  with an `initialColumn` pending: the length probe it appends and removes started its own
+  mutation observer again, forever (J8a, not released).
+
+- **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
+  `<UdcI18nProvider dateFormat="DD/MM/YYYY" dateTimeFormat="DD/MM/YYYY, HH:mm">`, in the
+  `date_format` transform's tokens. A column's own `date_format` wins, then the provider's
+  pattern, then `Intl`'s medium format. A `date` never moves; a `datetime` is read on the display
+  zone's clock, its `datetime_offset` suffix after the pattern. Applies to table cells, the cards
+  renderer, kanban cards (the due date; a `date` / `datetime` field of `footer_fields`, which
+  printed the raw value), the card detail dialog, the calendar's event detail, map popups, chart
+  tooltips, the filter pills' date operands (which printed the stored `2022-04-13`), a source's
+  modified time, and `DatePicker` / `DateRangePicker` without `format`. Not the calendar's and the
+  chart's headings and axes, nor the freshness text. New: `useI18n().dateFormat` /
+  `.dateTimeFormat` / `.datePatterns`, `useDatePatterns()` and the type `I18nDatePatterns` (root
+  and `@jsudc/react/i18n`); `useDateFormat()` → `{ date, dateTime, patterns }` (root); in
+  headless, the type `DatePatterns`, `formatPatternParts` (a pattern filled from parts already
+  read) and `fieldValueText` (a footer's value); a trailing optional `pattern` on `formatDate` /
+  `formatDateTime`, `patterns` on `displayText` and `dates` on `filterWordTokens`'s options.
+- **Kanban headers** (J5, TCKQJ9C35E): `buckets.count_style: plain` draws a column's count as
+  muted text after its name (plain board and lanes board column heads; a folded cell keeps its
+  pill); `buckets.name_overflow: wrap` gives a long name two lines, then "…", and makes every
+  column head of the row as tall as the tallest (the lanes board's grid row does it by itself;
+  the plain board and the lanes board on a phone set `--udc-kanban-head-h` on `kanban-scroll`
+  from the heads' measured heights), the rename input unchanged; `lanes.count_label` shows
+  "6 cards" under a lane's name (a folded lane: on its one line), the count's `title` still
+  "6 in this lane". The noun is the plural message `KANBAN_LANE_COUNT_LABEL` from
+  `TBL_<COLLECTION>`, else `APP` ("{n} card(s)", "{n} kartica / kartice", "{n} Karte(n)",
+  "{n} scheda / schede").
+- **Plural messages in the i18n layer** (J5): a term's text in a locale may be
+  `{ zero?, one?, two?, few?, many?, other }` (`PluralMessage`); `t()` / `tMaybe()` pick the form
+  `Intl.PluralRules(intlLocale)` gives for the number `vars.n` (falling back to `other`) and fill
+  `{n}` with it formatted in the locale. Plain strings are filled as before. New exports (root and
+  `@jsudc/react/i18n`): `formatMessage`, `pluralCategory`, `lookupMessage`, and the types
+  `Message`, `PluralMessage`, `PluralCategory`; `makeT` takes an optional `intlLocale`, `lookup`
+  an optional `n`.
+
+### Added
+
+- **The scroll frame, `@jsudc/react/planner`** (J8a, TCKJHMW22M): `ScrollFrame`,
+  `ScrollFrameHeadLine`, `ScrollFrameHeadCell`, `ScrollFramePanel`, `ScrollFrameRow` and
+  `ScrollFrameCell` — a head and panels of rows over columns of equal width on ONE sideways
+  scroll (one scroll container, so the head and every panel cannot be at two positions, however
+  late the rows come). Sticky head, row heads, panel heads and span labels; `initialColumn` (once
+  per mount, also when the content arrives later), `resetKey`, mouse panning on an empty part of
+  the grid (`data-no-pan` opts out), an edge auto-scroll for a drag, floating rounded panels with
+  a transparent gap, an ARIA `grid`. Tokens `--udc-frame-*` (README, "Scroll frame"). No data
+  layer, no optional peer. A new subpath only: nothing existing changes.
+- In `@jsudc/react/headless`: `useScrollFrame`, `useScrollFrameColumn`, `ScrollFrameController`,
+  `createEdgeAutoScroll`, `resolveLength`, `NO_PAN_SELECTOR`, `PAN_THRESHOLD`, `VISIBLE_WIDTH_VAR`.
+- `DatePicker` and `DateRangePicker` (J7, TCKCNPD7TT), exported from `@jsudc/react` and
+  `@jsudc/react/ui`, and two new **optional** slots of `UiKit` (`DatePicker?`,
+  `DateRangePicker?`): a kit that does not define them gets the default ones, drawn with that
+  kit's `Popover` and `Button`, so an existing custom kit keeps compiling and working.
+  `useUiKit()` returns `ResolvedUiKit` (the kit with both filled); `resolveUiKit(kit)` does the
+  same for a host. Props: `value` (ISO `YYYY-MM-DD` or `null`; `{ from, to }` for the range),
+  `onChange`, `placeholder`, `weekStartsOn` (0–6; default the locale's first day where `Intl`
+  tells it, else Monday), `format` (the `date_format` transform's tokens; default the locale's
+  medium date), `min`, `max`, `clearable`, `disabled`, `aria-label`, `aria-invalid`,
+  `defaultOpen`, `autoFocus`, `onOpenChange`, `className`, `data-testid` (`<id>-calendar` is the
+  popover, `<id>-clear` the clear control). An outline trigger (32 px, a calendar icon, the
+  placeholder when empty), a month grid in the kit's popover — today and the selected day marked,
+  month and year buttons ("Go to the previous month" …), two months side by side and the span
+  shaded for a range (a second click completes it, one before the start moves the start). Keys:
+  arrows by a day / a week, PageUp / PageDown by a month (Shift: a year), Home / End to the
+  week's ends, Enter / Space pick, Esc closes and gives the focus back to the trigger; ArrowDown
+  on the trigger opens it. The grid is `role="grid"` labelled by the month's live heading
+  (`aria-live="polite"`), each day labelled with its full date in the UI locale (", today",
+  ", selected"). No new dependency: the grid is drawn by hand.
+- Headless (J7): the picker's month model in `@jsudc/react/headless` — `monthWeeks`,
+  `startOfWeek`, `weekdayOrder`, `weekdayNames`, `daysInMonth`, `addMonthsTo`, `moveDay`,
+  `clampDay`, `isOutOfBounds`, `canShowMonth`, `pickRange`, `rangeMark`, `localeWeekStart`,
+  `formatPickerDate`, `formatPickerRange`, `dayLabel`, `monthLabel`, `parseIsoDay`, `isoDay`,
+  `splitWall`, `joinWall` and the types `DateRange`, `Weekday`, `YearMonth`; `datePatternOf`
+  (the date part of a column's `date_format`).
+- `CellEditor dateFormat`: the pattern a date editor shows its day in; the table passes its
+  column's `date_format`. `UiPopoverContentProps["aria-label"]` (optional).
+- Terms (en / sr / de / it): `APP.DATE_PICK`, `DATE_PICK_RANGE`, `DATE_DIALOG`,
+  `DATE_PREV_MONTH`, `DATE_NEXT_MONTH`, `DATE_PREV_YEAR`, `DATE_NEXT_YEAR`, `DATE_CLEAR`,
+  `DATE_TODAY`, `DATE_SELECTED`, `DATE_TIME`.
+
+- `kanban_options.card.tags_color: field` (J4, TCKUMW3YPU): a kanban tag takes the colour its
+  value has elsewhere in jsudc — a `lookup` / `lookup_array` field's `color_field` (drawn as the
+  lookup chip: a tone as its badge, another name with `data-color` and the host's `--udc-chip-bg` /
+  `--udc-chip-fg`, class `udc-lookup-chip`), else the `render_options.map` of the view's column
+  for the field (the badge's `BADGE_TONE`; a hidden column works too), else today's grey. A
+  coloured tag has no border.
+- `kanban_options.card.body_icon` (J4): an icon name (a bundled lucide name such as `building-2`,
+  with or without `lucide:`, or a name registered with `UdcProvider icons`) drawn before the
+  body's first line, 14 px, `--muted-foreground`, `aria-hidden` (`kanban-card-body-icon`). Not
+  drawn when the body is empty; an unknown name draws nothing and warns once per name in
+  development.
+- `KanbanHostOptions.renderCardBody(row, { opts, schema })` (J4, web only): the host's content
+  inside the card, in its column, in the drag overlay and on the lanes board; the frame, drag, the
+  keyboard move, the focus ring and open stay the kanban's. `undefined` draws the kanban's own
+  body for that card. `KanbanCardBodyContext`.
+- `--udc-chip-height` (J4, default `1.25rem`): the height of a kanban tag, of its "+N" and of a
+  lookup chip. With `--udc-chip-font-size` (now also read by the tags, default `11px`) a host
+  reaches `22px` / `12px` without touching markup.
+- Headless (J4): `useCardTags`, `cardTagValues`, `tagColumnOptions`, `CardTag`,
+  `warnUnknownCardIcon`; web: `cardBodyIcon`, `KanbanCardLookProvider`.
+
+- Table tokens and header options (J3, TCKUWD5Q3U): `--udc-table-header-height`,
+  `--udc-table-header-weight`, `--udc-table-header-bg` (every header cell, pinned, checkbox,
+  row-actions, add-column and filler cells, the column menu's fade), `--udc-table-header-color`,
+  `--udc-table-header-line`, `--udc-table-header-shadow`, `--udc-table-cell-px` (header and body
+  alike), `--udc-table-sort-color`, `--udc-table-sort-rest-opacity`,
+  `--udc-table-divider-color`; README "Table tokens", `tokens.css`. The view's `sort_indicator`
+  and `column_dividers` with the props `sortIndicator` (`"always"` | `"sorted"`) and
+  `columnDividers` on `UdcDataView` / `TableRenderer` (and `RendererProps`), laid over them:
+  the ↕ of an unsorted sortable column at rest (14 px, 0.4), and a 1 px × 16 px divider at the
+  right edge of each header but the last — on a resizable column the resize handle's line at
+  rest, which turns into the full-height `--primary` line on hover, focus and drag; a
+  `ColumnDivider` without a handle elsewhere. `resolveTableHeader`, `DEFAULT_TABLE_HEADER`,
+  `SortIndicatorMode`, `TableHeaderOptions`. The example app has `/header/companies` and
+  `/header/boards`, linked from `/examples`.
+- Toolbar density tokens (J2, TCKFEJ7FN5): CSS variables for the data view's toolbar, read with
+  today's values as fallbacks so nothing changes until a host sets one —
+  `--udc-toolbar-control-height` (search box, Filter button, filter chips, the paging toggle in
+  the toolbar), `--udc-toolbar-font-size`, `--udc-toolbar-line-height`, `--udc-toolbar-gap`,
+  `--udc-search-bg`, `--udc-search-border`, `--udc-search-shadow` (`none` keeps the focus ring),
+  `--udc-search-radius`, `--udc-search-inset`, `--udc-search-width`, `--udc-count-color`,
+  `--udc-count-font-size`. Listed with defaults in `tokens.css` and the README ("Toolbar
+  tokens"). The example app has `/density/companies`, linked from `/examples`.
+- `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (J1, TCKXN5KN6K): where the data
+  view's toolbar and its pages / infinite toggle stand. `toolbarPlacement: "outside"` draws the
+  toolbar as a row of its own on the page, the sibling before `data-view-frame`, with no border or
+  background, the frame's side inset and an 8 px gap (`--udc-data-view-toolbar-gap`); the frame
+  then encloses only the renderer, and the filter pills, folder bar and bulk bar are rows between
+  the two. `pagingTogglePlacement: "toolbar"` draws the toggle in the toolbar after the row count
+  and before `toolbarEnd`; the row above is not rendered when it is left with neither title nor
+  tabs. `toolbar: false` with the toggle in the toolbar draws no toggle. Both default to today's
+  placement (`"inside"`, `"above"`) in either preset, so the markup and classes of a view that
+  does not set them are unchanged; `resolveChrome` returns the two new keys (a test that compares
+  its whole result with `toEqual` needs them). New types `UdcDataViewToolbarPlacement` and
+  `UdcDataViewPagingTogglePlacement`. `BulkBar` and `FolderBar` take an optional `className`.
+  The example app has `/layout/<collection>` with both set (`/layout/companies`,
+  `/layout/tickets`), linked from `/examples`.
 - Resizing table columns by hand (TCK6Y3UJTW): drag the handle (pointer events with pointer
   capture, mouse and touch; the column follows live, clamped to the floor and the ceiling;
   Escape puts the width back), or focus it and press Left / Right (`keyboard_step`), Home (the
@@ -45,6 +306,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `appliedColumnWidths`, `loadColumnWidths`, `saveColumnWidths`, `columnWidthsStorageKey`,
   `useColumnWidths` from `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle`
   from `@jsudc/react/table`.
+
+### Changed
+
+- jsudc's date editors use the kit's pickers (J7, TCKCNPD7TT); this replaces the native inputs
+  by design and is the one visible change. The table's inline `date` editor opens with its
+  calendar out, the focus on the value's day: a pick commits, Esc cancels, Tab commits and moves
+  on, Enter on the trigger commits, leaving the editor commits (as before). The `datetime` editor
+  is the picker and a plain time field (`cell-date`, `cell-time`), still the wall time in the
+  display zone (TCKYRE3WMJ): Tab goes from the day to the time, Shift+Tab back, Esc in its
+  calendar closes the calendar only. The filter builder's date value is a `DatePicker`
+  (`fb-value-N`), its `between` one `DateRangePicker` (`fb-value-N`; there is no `fb-value2-N`
+  for a date any more); a list operator (`in`) keeps its text field. The chart's custom window is
+  a picker and a time field per end (`chart-from`, `chart-from-time`, `chart-to`,
+  `chart-to-time`). `useUiKit()`'s return type is `ResolvedUiKit`, a subtype of `UiKit`.
 
 ## [0.15.0] - 2026-12-10
 
@@ -1521,7 +1796,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0

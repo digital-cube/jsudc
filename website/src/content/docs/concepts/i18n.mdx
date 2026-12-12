@@ -1,0 +1,111 @@
+---
+title: Translations and plurals
+description: UdcI18nProvider's dictionary in en, sr, de and it, a host's messages over it, a collection's own strings in TBL_<COLLECTION>, the Intl tag per locale, one date and datetime pattern for the whole app, and plural messages chosen with Intl.PluralRules.
+sidebar:
+  order: 23
+---
+
+import { Code } from "@astrojs/starlight/components";
+import datePatternsTsx from "../../../../snippets/i18n/date-patterns.tsx?raw";
+
+Every word jsudc draws comes from one dictionary, `UdcI18nProvider`'s. The library ships its
+own strings (section `APP`) in English, Serbian (Latin), German and Italian; a host lays its
+`messages` over them, and the field labels of a collection's schema over those. `t(section,
+term)` looks in that order, in the current locale and then in English; a term found nowhere is
+humanised (`revenue_eur` → `Revenue eur`). `@jsudc/react-native` uses the same provider and the
+same dictionary (`@jsudc/react/i18n`).
+
+## Sections
+
+| Section | Holds |
+| --- | --- |
+| `APP` | The library's strings: the toolbar, the pager, the renderers, the kanban. Override one term, in one locale, by naming it in your `messages`. |
+| `COLLECTIONS` | A collection's title, term = its name upper-cased. |
+| `TBL_<COLLECTION>` | One collection's own strings: its field labels (term = the field upper-cased), `__DESCRIPTION`, `SEARCH_PLACEHOLDER`, its empty state (`EMPTY_TITLE`, `EMPTY_PLAIN`, `EMPTY_BODY`) and its kanban's lane count noun (`KANBAN_LANE_COUNT_LABEL`). A term left out comes from `APP`. |
+
+Another locale is only strings in it: a term with an `fr` text puts `fr` on offer, and what it
+lacks falls back to English. Numbers and dates are formatted with the locale's `Intl` tag
+(`en` → `en-US`, `sr` → `sr-Latn-RS`, `de` → `de-DE`, `it` → `it-IT`), which `intlLocales`
+changes per provider.
+
+## Date and datetime patterns
+
+By default a `date` reads as the locale's medium date (`Apr 13, 2022`) and a `datetime` as its
+medium date and short time (`Dec 7, 2026, 1:23 AM`). An app whose design writes them one way
+everywhere says so once, on the provider:
+
+<Code code={datePatternsTsx} lang="tsx" title="I18n.tsx" />
+
+Both take the tokens of a column's `date_format` transform:
+
+| Token | Prints | Example |
+| --- | --- | --- |
+| `YYYY` | the year, four digits | `2022` |
+| `MMM` | the month's short name in the locale's `Intl` tag | `Apr`, `apr`, `Apr.` |
+| `MM` | the month, two digits | `04` |
+| `DD` | the day of the month, two digits | `13` |
+| `HH` | the hour, 00–23 | `01` |
+| `mm` | the minute | `23` |
+| `ss` | the second | `05` |
+
+Anything else in the pattern is printed as it is (`DD.MM.YYYY`, `DD/MM/YYYY, HH:mm`,
+`YYYY-MM-DD HH:mm:ss`).
+
+- **Precedence**: a column's own `date_format` transform wins; then the provider's pattern; then
+  the `Intl` format above. Without the two props nothing changes.
+- **Zone**: a `date` is a civil day and never moves (`13/04/2022` in every zone). A `datetime` is
+  read on the display zone's clock (`TimezoneProvider`), and a column's `datetime_offset` suffix
+  still follows it (`31/10/2027, 02:30 UTC+2`).
+- **Where**: table cells, the cards renderer, kanban cards (the due date and a date field of the
+  footer), the card detail dialog and React Native's record sheet, the calendar's event detail, a
+  map's popups, the chart's tooltips, the filter pills' date operands, a source file's modified
+  time, and the date pickers' default `format`. Not the calendar's and the chart's own headings
+  and axes, which are layouts rather than values, nor the "Updated 2 min ago" freshness text.
+- **React Native**: the same provider, so `<UdcProvider i18n={{ dateFormat, dateTimeFormat }}>`
+  means the same there; the kit's date picker shows its value in them too.
+
+A host's own component reads them with `useI18n().dateFormat` / `.dateTimeFormat`, as the
+object the headless formatters take (`useDatePatterns()`, passed to `displayText`, or one of
+them to `formatDate` / `formatDateTime`), or, on the web, as ready formatters:
+`useDateFormat()` gives `{ date(v), dateTime(v, zone?, offset?) }`.
+
+## Plural messages
+
+A term's text in a locale is a string, or — where the words change with a number — an object
+with one form per plural category of that locale. `other` is required; `zero`, `one`, `two`,
+`few` and `many` are there when the language uses them:
+
+```json
+{
+  "TBL_TICKETS": {
+    "KANBAN_LANE_COUNT_LABEL": {
+      "en": { "one": "{n} ticket", "other": "{n} tickets" },
+      "sr": { "one": "{n} tiket", "few": "{n} tiketa", "other": "{n} tiketa" }
+    }
+  }
+}
+```
+
+`t(section, term, { n })` asks `Intl.PluralRules` of the locale's `Intl` tag for the category of
+the number `n`, takes that form (`other` when the message has none for it) and fills `{n}` with
+the number formatted in the locale:
+
+| `n` | English | Serbian | Serbian category |
+| --- | --- | --- | --- |
+| 1 | 1 ticket | 1 tiket | `one` |
+| 2, 4 | 2 tickets | 2 tiketa | `few` |
+| 5, 11 | 5 tickets | 5 tiketa | `other` |
+| 21 | 21 tickets | 21 tiket | `one` |
+| 22 | 22 tickets | 22 tiketa | `few` |
+| 1234 | 1,234 tickets | 1.234 tiketa | `other` |
+
+`n` has to be a number; without one the `other` form is used as it is. A plain string is filled
+exactly as before — a number among its variables is not reformatted — so every existing message
+keeps its text. `formatMessage(message, vars, intlLocale)` and `pluralCategory(n, intlLocale)`
+are exported for a host's own components.
+
+The library's first plural message is the kanban's lane count, `KANBAN_LANE_COUNT_LABEL`
+([`lanes.count_label`](/reference/renderers/kanban/#headers-a-plain-count-the-whole-name-6-tickets)):
+"1 card / 2 cards" in English, "1 kartica / 2 kartice / 5 kartica" in Serbian. A collection
+names its own noun in its `TBL_<COLLECTION>` section, as above; naming it in `APP` renames the
+noun of every board.

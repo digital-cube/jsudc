@@ -127,6 +127,21 @@ has what to click):
 - **A long list.** Each user's *Newsletters* folder holds 5,000 messages;
   the list is infinite and windowed (`virtualize`): a few dozen rows in the
   page however far it scrolls.
+- **A planner.** `/planner` draws the `work_orders` collection (generated
+  around today by `backend/scripts/generate-work-orders.ts`) with the
+  `planner` renderer: technicians down, days across, a bar per work order.
+  The page passes the roster and the teams (`planner={{ rows, groups }}`:
+  Vesna, with no work order, still has her row), shades 11 November, refuses
+  a drop on a weekend, keeps done orders in place, marks late ones, and can
+  write a move itself (`beforeChange` answering `"handled"`, the *Writes:
+  host* switch). A *Weeks / Day* control switches to the Day preset (one day,
+  each technician's orders as cards; `?preset=day&date=…`), and the
+  *Unassigned* column beside the grid holds the orders with nobody and the
+  four open ones with no day yet: drag a card onto a technician's day, or a
+  bar back onto the column. `M` (or a bar's ⋯ menu) is "Move to…"; the arrows
+  move through the grid. `/udc/work_orders` is the same collection with rows
+  from the field. `frontend/cypress/e2e/planner.cy.ts` drags with a real
+  pointer and walks the keyboard-only path.
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a
@@ -217,9 +232,9 @@ Tailwind, `@jsudc/react/tokens.css`; it does not scan the package.
 `frontend/src/App.tsx` mounts `UdcReactRouterUrlState` from
 `@jsudc/react/react-router` under the router, with `collectionPath`
 (`/udc/<collection>`) so that lookup links and `row_link`s become routes, and `frontend/src/renderers.ts`
-registers the seven renderers explicitly (`createRendererRegistry` with
+registers the eight renderers explicitly (`createRendererRegistry` with
 `@jsudc/react/table`, `/cards`, `/kanban`, `/calendar`, `/tree`, `/map`,
-`/chart`). The primitives the shell uses (`Button`, `Segmented`, …) come from
+`/chart`, `/planner`). The primitives the shell uses (`Button`, `Segmented`, …) come from
 `@jsudc/react/ui`.
 
 Since 0.4.0, `App.tsx` also builds the `UdcClient` with a `headers` function

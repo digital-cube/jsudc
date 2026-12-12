@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { Toaster } from "../src/components/ui/toast";
 import { TooltipProvider } from "../src/components/ui/tooltip";
-import { UdcI18nProvider } from "../src/i18n/i18n";
+import { type Messages, UdcI18nProvider } from "../src/i18n/i18n";
 import type {
   KanbanHostOptions,
   KanbanLanesProp,
@@ -85,6 +85,8 @@ interface Setup {
   buckets?: Record<string, unknown>;
   kanban?: KanbanHostOptions;
   kanbanLanes?: KanbanLanesProp;
+  locale?: string;
+  messages?: Messages;
 }
 
 function renderBoard(setup: Setup = {}) {
@@ -153,7 +155,10 @@ function renderBoard(setup: Setup = {}) {
     ...(kanbanLanes ? { kanbanLanes } : {}),
   });
   const tree = (kanbanLanes: KanbanLanesProp | undefined): ReactElement => (
-    <UdcI18nProvider>
+    <UdcI18nProvider
+      {...(setup.locale ? { locale: setup.locale } : {})}
+      {...(setup.messages ? { messages: setup.messages } : {})}
+    >
       <UdcProvider client={client} renderers={RENDERERS}>
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
@@ -272,6 +277,23 @@ describe("KanbanRenderer: lanes", () => {
     expect(screen.queryByTestId("kanban-priority-dot")).toBeNull();
     // A quick-add per cell.
     expect(within(cell("b1", "medium")).getByTestId("kanban-add-bottom")).toBeInTheDocument();
+  });
+
+  it("renderCardBody draws the lanes board's cards too, and a drop still moves them", async () => {
+    const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
+    const { mutations } = renderBoard({
+      lanes: { field: "priority" },
+      kanban: {
+        beforeMove,
+        renderCardBody: (r) => <span data-testid="mine">custom {r.__meta.id}</span>,
+      },
+    });
+    await screen.findByText("custom c1");
+    expect(screen.getAllByTestId("mine")).toHaveLength(3);
+    expect(screen.queryByTestId("kanban-card-title")).toBeNull();
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
   });
 
   it("a drop in another bucket and lane asks beforeMove once and sends one update", async () => {
@@ -932,5 +954,133 @@ describe("KanbanRenderer: add_ticket_visibility (TCK59FPQC5)", () => {
     expect(screen.getByTestId("kanban")).toHaveAttribute("data-dragging", "card");
     await act(async () => dnd.props?.onDragCancel?.({ active: a } as never));
     expect(screen.getByTestId("kanban")).not.toHaveAttribute("data-dragging");
+  });
+});
+
+describe("KanbanRenderer: header looks (J5)", () => {
+  const TICKETS: Messages = {
+    TBL_TICKETS: {
+      KANBAN_LANE_COUNT_LABEL: {
+        en: { one: "{n} ticket", other: "{n} tickets" },
+        sr: { one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" },
+      },
+    },
+  };
+  const countStyles = () =>
+    screen.getAllByTestId("kanban-column-count").map((c) => c.getAttribute("data-count-style"));
+  const names = () => screen.getAllByTestId("kanban-column-name");
+
+  it("defaults keep today's look: a pill count, one cut line, the bare lane number", async () => {
+    renderBoard({ lanes: { field: "type" } });
+    await screen.findByText("c1");
+    expect(countStyles()).toEqual(["pill", "pill"]);
+    for (const c of screen.getAllByTestId("kanban-column-count"))
+      expect(c.className).toContain("udc:rounded-full");
+    for (const n of names()) {
+      expect(n.getAttribute("data-overflow")).toBe("ellipsis");
+      expect(n.className).toContain("udc:truncate");
+    }
+    for (const h of screen.getAllByTestId("kanban-column-header"))
+      expect(h.className).toContain("udc:h-11");
+    const lane = screen.getAllByTestId("kanban-lane-count");
+    expect(lane.map((c) => c.textContent)).toEqual(["2", "1", "0"]);
+    expect(lane[0]?.getAttribute("title")).toBe("2 in this lane");
+    expect(lane[0]?.hasAttribute("data-count-label")).toBe(false);
+  });
+
+  it("count_style: plain draws the count as muted text, on the plain board and the lanes board", async () => {
+    renderBoard({ buckets: { count_style: "plain" } });
+    await screen.findByText("c1");
+    expect(countStyles()).toEqual(["plain", "plain"]);
+    const first = screen.getAllByTestId("kanban-column-count")[0] as HTMLElement;
+    expect(first.textContent).toBe("2");
+    expect(first.className).not.toContain("udc:rounded-full");
+    expect(first.className).toContain("udc:text-muted-foreground");
+    cleanup();
+    renderBoard({ buckets: { count_style: "plain" }, lanes: { field: "type" } });
+    await screen.findByText("c1");
+    expect(countStyles()).toEqual(["plain", "plain"]);
+    // A folded cell keeps its pill: it stands for the cell's cards, not a header's count.
+  });
+
+  it("name_overflow: wrap clamps the name to two lines; the header grows; rename still works", async () => {
+    renderBoard({ buckets: { name_overflow: "wrap" } });
+    await screen.findByText("c1");
+    const name = names()[1] as HTMLElement;
+    expect(name.getAttribute("data-overflow")).toBe("wrap");
+    expect(name.className).not.toContain("udc:truncate");
+    expect(name.style.webkitLineClamp).toBe("2");
+    const header = screen.getAllByTestId("kanban-column-header")[1] as HTMLElement;
+    expect(header.className).toContain("udc:min-h-11");
+    expect(header.className).not.toContain("udc:h-11 ");
+    expect(header.style.minHeight).toBe("var(--udc-kanban-head-h, 2.75rem)");
+    fireEvent.doubleClick(name);
+    const input = (await screen.findByTestId("kanban-rename-input")) as HTMLInputElement;
+    expect(input.value).toBe("In progress");
+  });
+
+  it("name_overflow: wrap gives every header the tallest one's height", async () => {
+    const tall = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute("data-testid") !== "kanban-column-header") return 0;
+        return this.closest('[data-bucket-name="In progress"]') ? 62 : 44;
+      });
+    try {
+      renderBoard({ buckets: { name_overflow: "wrap" } });
+      await screen.findByText("c1");
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("kanban-scroll").style.getPropertyValue("--udc-kanban-head-h"),
+        ).toBe("62px"),
+      );
+    } finally {
+      tall.mockRestore();
+    }
+    cleanup();
+    // Off: no variable.
+    renderBoard();
+    await screen.findByText("c1");
+    expect(screen.getByTestId("kanban-scroll").style.getPropertyValue("--udc-kanban-head-h")).toBe(
+      "",
+    );
+  });
+
+  it("lanes.count_label: the library's neutral noun, plural by the locale", async () => {
+    renderBoard({ lanes: { field: "type", count_label: true }, locale: "sr" });
+    await screen.findByText("c1");
+    const lane = screen.getAllByTestId("kanban-lane-count");
+    expect(lane.map((c) => c.textContent)).toEqual(["2 kartice", "1 kartica", "0 kartica"]);
+    // The full label for a screen reader stays.
+    expect(lane[0]?.getAttribute("title")).toBe("2 u ovoj traci");
+    expect(lane[0]?.getAttribute("data-count-label")).toBe("true");
+  });
+
+  it("lanes.count_label: a collection's own noun from TBL_<COLLECTION>, en and sr", async () => {
+    renderBoard({ lanes: { field: "type", count_label: true }, messages: TICKETS, locale: "en" });
+    await screen.findByText("c1");
+    expect(screen.getAllByTestId("kanban-lane-count").map((c) => c.textContent)).toEqual([
+      "2 tickets",
+      "1 ticket",
+      "0 tickets",
+    ]);
+    cleanup();
+    renderBoard({ lanes: { field: "type", count_label: true }, messages: TICKETS, locale: "sr" });
+    await screen.findByText("c1");
+    expect(screen.getAllByTestId("kanban-lane-count").map((c) => c.textContent)).toEqual([
+      "2 tiketa",
+      "1 tiket",
+      "0 tiketa",
+    ]);
+  });
+
+  it("lanes.count_label: a folded lane keeps the label on its one line", async () => {
+    renderBoard({ lanes: { field: "type", count_label: true }, messages: TICKETS, locale: "en" });
+    await screen.findByText("c1");
+    const fold = screen.getAllByTestId("kanban-lane-fold")[0] as HTMLElement;
+    fireEvent.click(fold);
+    const head = (await screen.findAllByTestId("kanban-lane-header"))[0] as HTMLElement;
+    await waitFor(() => expect(head.getAttribute("data-folded")).toBe("true"));
+    expect(within(head).getByTestId("kanban-lane-count").textContent).toBe("2 tickets");
   });
 });

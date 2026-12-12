@@ -10,6 +10,7 @@ import inboxPaneTsx from "../../../../snippets/embedding/inbox-pane.tsx?raw";
 import mailTsx from "../../../../snippets/embedding/mail.tsx?raw";
 import messageListTsx from "../../../../snippets/embedding/message-list.tsx?raw";
 import rowsOnlyTsx from "../../../../snippets/embedding/rows-only.tsx?raw";
+import toolbarOutsideTsx from "../../../../snippets/embedding/toolbar-outside.tsx?raw";
 
 Until 0.3 a `UdcDataView` was a page: a title, tabs, a toolbar, the rows in a card, and the query
 string to itself. From `@jsudc/react` 0.4.0 it can be one pane of a host's screen: the message
@@ -72,6 +73,21 @@ true }}` adds the tabs back, as in the example. The parts keep their stable clas
 
 `toolbarStart` and `toolbarEnd` take any React node: a Compose button before the search, a Sync
 button after the count.
+
+**The toolbar outside the frame.** Two flags move a part rather than draw it, and keep the earlier
+markup when left out:
+
+| Flag | Values | The move |
+|---|---|---|
+| `toolbarPlacement` | `"inside"` (default) \| `"outside"` | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border or background; its side inset is the frame's (none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` above the next row. The frame holds only the renderer (header row, rows, footer). The filter pills, the folder bar and the bulk bar are rows of their own between the toolbar and the frame. |
+| `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"` | `toolbar`: the pages / infinite toggle is in the toolbar after the row count, before `toolbarEnd`. The row above is not rendered when it is left with no title and no tabs. `pagingToggle: false` still removes it; with `toolbar: false` no toggle is drawn. |
+
+<Code code={toolbarOutsideTsx} lang="tsx" title="Teams.tsx" />
+
+The two are independent (the toggle can go into an inside toolbar), every `data-testid` stays the
+same, and they work for every renderer, in a split view (`chrome={{ preset: "embedded", frame:
+true, toolbarPlacement: "outside" }}`) and on the Doc / Source page. The example app shows both at
+`/layout/companies` and `/layout/tickets`. React Native accepts and ignores them.
 
 **The rows alone** (0.6.0). A host whose screen has a toolbar of its own (a mail client's search
 field, its own filters) turns the data view's off: `chrome={{ preset: "embedded", toolbar: false

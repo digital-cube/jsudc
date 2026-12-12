@@ -50,6 +50,32 @@ kanban the fields of its columns and cards. The server validates the block at lo
 schema, so `available_renderers: [map]` without `map_options` stops the server with the reason,
 and so does a block that names a field the schema does not have.
 
+## The kanban card
+
+`kanban_options.card` names what a card shows: the title, a body line, the priority, tags, a due
+date, assignees and footer fields. Two keys colour and mark it; without them a card is grey tags
+and a text-only body.
+
+```yaml
+kanban_options:
+  card:
+    title_field: title
+    tags_field: type # a scalar is one tag, an array one per value
+    tags_color: field # none (default) | field
+    body_field: client_short
+    body_icon: building-2 # a lucide name, or one the host registered
+columns:
+  - { field: type, hidden: true, render: badge, render_options: { map: { fault: danger, request: info } } }
+```
+
+With `tags_color: field` a tag takes the colour its value has elsewhere: a lookup's
+`color_field` (drawn as that lookup's chip, so any colour the host maps), else the
+`render_options.map` of the view's column for the field (one of the seven badge tones, the same
+as in the table), else grey. `body_icon` is drawn before the body's first line, and not at all
+when the body is empty. On the web the data view's `kanban` prop can also take over what is drawn
+inside a card (`renderCardBody`), while the kanban keeps drag, the keyboard and opening. Every key:
+[`kanban_options`](/reference/renderers/kanban/).
+
 ## The keys every renderer shares
 
 - `search`: the fields the search box looks in;

@@ -70,6 +70,9 @@ export {
   type UdcCellsProviderProps,
   useCellRegistry,
 } from "./cells/registry.js";
+// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
+// `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
+export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
 export { LiveIndicator } from "./data-view/LiveIndicator.js";
 // Which headers offer a sort (0.6.0): `describe.sortable` and a column's `sortable: false`.
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";
@@ -79,25 +82,33 @@ export {
   UdcDataView,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewPagingTogglePlacement,
   type UdcDataViewProps,
+  type UdcDataViewToolbarPlacement,
 } from "./data-view/UdcDataView.js";
+export type { DateRange, Weekday } from "./datepicker/model.js";
 // Strings: the provider, the library dictionary and the helpers over it.
 export {
+  formatMessage,
+  type I18nDatePatterns,
   INTL_LOCALE,
   type IntlLocales,
   intlLocaleOf,
   isLocale,
   LOCALE_STORAGE_KEY,
   lookup,
+  lookupMessage,
   type Messages,
   makeT,
   mergeMessages,
   messageLocales,
   type Overlay,
+  pluralCategory,
   schemaLabelTerms,
   tableSection,
   UdcI18nProvider,
   type UdcI18nProviderProps,
+  useDatePatterns,
   useI18n,
   type Vars,
 } from "./i18n/i18n.js";
@@ -105,10 +116,14 @@ export {
   type BuiltinLocale,
   LOCALES,
   type Locale,
+  type Message,
+  type PluralCategory,
+  type PluralMessage,
   type Term,
   TRANSLATIONS,
   type Translations,
 } from "./i18n/translations.js";
+export { type DateFormat, useDateFormat } from "./i18n/useDateFormat.js";
 // Icons, theme, helpers, renderer registry and types, the time zone.
 export { LUCIDE_ICONS } from "./icons/lucide.generated.js";
 // The host's icons (`UdcProvider icons`): names `resolveIcon` and the action buttons know first.
@@ -235,6 +250,13 @@ export {
   resolveTableResize,
 } from "./table/columnResize.js";
 export { EmptyState, ErrorState, NoRendererState } from "./table/states.js";
+// The table header's options (J3): `UdcDataView`'s `sortIndicator` / `columnDividers`.
+export {
+  DEFAULT_TABLE_HEADER,
+  resolveTableHeader,
+  type SortIndicatorMode,
+  type TableHeaderOptions,
+} from "./table/tableHeader.js";
 // Long lists (0.5.0): the table's row window, its options (also in `@jsudc/react/headless`).
 export {
   DEFAULT_VIRTUAL_OVERSCAN,
@@ -319,6 +341,8 @@ export {
   type ButtonSize,
   type ButtonVariant,
   type PreventableEvent,
+  type ResolvedUiKit,
+  resolveUiKit,
   type SegmentedOption,
   type SelectOption,
   type ToastInput,
@@ -328,6 +352,9 @@ export {
   type UiBlockProps,
   type UiButtonProps,
   type UiCheckboxProps,
+  type UiDatePickerBaseProps,
+  type UiDatePickerProps,
+  type UiDateRangePickerProps,
   type UiDialogContentProps,
   type UiDialogProps,
   type UiDropdownMenuContentProps,

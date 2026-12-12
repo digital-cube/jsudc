@@ -2,8 +2,8 @@
 // data view's `kanban` prop, on the web and on React Native — the calendar's channel
 // (`calendar/host.ts`) for the board. Everything declarative stays in `view.yaml`
 // (`kanban_options`); this holds only what a YAML file cannot: code.
-import type { ColumnColor, Row } from "@jsudc/core";
-import { useMemo, useRef } from "react";
+import type { ColumnColor, KanbanOptions, Row, SchemaDoc } from "@jsudc/core";
+import { type ReactNode, useMemo, useRef } from "react";
 
 /** One card drop the kanban is about to write, as `beforeMove` is asked about it. */
 export interface KanbanMove {
@@ -113,6 +113,25 @@ export interface KanbanHostOptions {
    * opening the kanban's own read-only card detail.
    */
   onCardOpen?: ((row: Row) => void) | undefined;
+  /**
+   * Web only. Draws what is inside a card in place of the kanban's own body (title, body line,
+   * tags, due date, assignees, footer): in its column, under the pointer while it is dragged
+   * and on the lanes board. The card around it stays the kanban's — its frame and priority
+   * border, drag, the keyboard move, the focus ring, a click or Enter opening it. `undefined`
+   * draws the kanban's own body for that card (so a host may take over some cards only); `null`
+   * draws an empty card. A render function, called as the card draws: a host that needs hooks
+   * returns a component of its own (`(row) => <MyCard row={row} />`). A control inside that must
+   * not open the card stops the click's propagation.
+   */
+  renderCardBody?: ((row: Row, ctx: KanbanCardBodyContext) => ReactNode) | undefined;
+}
+
+/** What `renderCardBody` is handed besides the row. */
+export interface KanbanCardBodyContext {
+  /** The board's `kanban_options`, parsed. */
+  opts: KanbanOptions;
+  /** The collection's schema. */
+  schema: SchemaDoc;
 }
 
 /** What the kanban does after asking: send a patch, or send nothing (`cancel`, `handled`). */

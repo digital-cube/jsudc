@@ -24,6 +24,7 @@ import {
   useIconRegistry,
 } from "../icons/registry.js";
 import { FALLBACK_ICON, resolveIcon } from "../icons/resolve.js";
+import { cn } from "../lib/utils.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import { useUiKit } from "../ui-kit/context.js";
 import type { ButtonVariant } from "../ui-kit/types.js";
@@ -50,6 +51,8 @@ export interface BulkBarProps {
    * name the same set. Default `true`.
    */
   allMatching?: boolean | undefined;
+  /** Classes laid over the bar's own (the data view's outside toolbar draws it as a card). */
+  className?: string | undefined;
 }
 
 const VARIANT: Record<NonNullable<ActionDef["variant"]>, ButtonVariant> = {
@@ -104,6 +107,7 @@ export function BulkBar({
   total,
   handlers,
   allMatching = true,
+  className,
 }: BulkBarProps) {
   const { Button, Spinner, useToast } = useUiKit();
   const { toast } = useToast();
@@ -145,7 +149,10 @@ export function BulkBar({
         aria-label={t("APP", "BULK_ACTIONS")}
         data-testid="bulk-bar"
         data-mode={mode}
-        className="udc-bulk-bar udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:bg-selected udc:px-3 udc:py-1.5 udc:text-[13px]"
+        className={cn(
+          "udc-bulk-bar udc:flex udc:flex-wrap udc:items-center udc:gap-2 udc:border-b udc:border-border udc:bg-selected udc:px-3 udc:py-1.5 udc:text-[13px]",
+          className,
+        )}
       >
         <span
           data-testid="bulk-count"

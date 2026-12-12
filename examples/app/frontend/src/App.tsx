@@ -21,6 +21,8 @@ import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";
 import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
+import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
+import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
 import { EXAMPLE_RENDERERS } from "./renderers";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
@@ -62,6 +64,84 @@ function CollectionRoute() {
     </>
   ) : (
     <UdcDataView key={collection} collection={collection} />
+  );
+}
+
+/**
+ * `/layout/:collection` (J1): the same view with the toolbar as a row of its own on the page,
+ * before the bordered frame that holds only the renderer, and the pages / infinite toggle in
+ * that toolbar: `chrome={{ toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" }}`.
+ */
+const SPLIT_CHROME = { toolbarPlacement: "outside", pagingTogglePlacement: "toolbar" } as const;
+
+function LayoutRoute() {
+  const { collection = "" } = useParams();
+  const tickets = useTicketsKanban();
+  return collection === "tickets" ? (
+    <>
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        chrome={SPLIT_CHROME}
+        kanban={tickets.kanban}
+      />
+      {tickets.dialog}
+    </>
+  ) : (
+    <UdcDataView key={collection} collection={collection} chrome={SPLIT_CHROME} />
+  );
+}
+
+/**
+ * `/density/:collection` (J2): the `/layout` view inside a wrapper that sets the toolbar's
+ * density tokens (`.toolbar-density` in index.css): 28 px controls, 12 px text, a quiet
+ * search box and a muted count. `display: contents`, so the wrapper adds no box of its own.
+ */
+function DensityRoute() {
+  return (
+    <div className="toolbar-density contents" data-testid="toolbar-density">
+      <LayoutRoute />
+    </div>
+  );
+}
+
+/**
+ * `/header/:collection` (J3): the plain view inside a wrapper that sets the table's header and
+ * cell tokens (`.table-header-design` in index.css: a 40 px header, 600 weight, a lighter
+ * ground with an inset line, 16 px cell padding, `--link` arrows, `--input` dividers), with
+ * the sort icon visible at rest and column dividers on. `display: contents`, no box of its own.
+ */
+function HeaderRoute() {
+  const { collection = "" } = useParams();
+  return (
+    <div className="table-header-design contents" data-testid="table-header-design">
+      <UdcDataView key={collection} collection={collection} sortIndicator="always" columnDividers />
+    </div>
+  );
+}
+
+/**
+ * `/dates/:collection` (J6): the plain view under an i18n provider with one date and one
+ * datetime pattern for the whole app, as a design that writes `13/04/2022` and
+ * `07/12/2026, 01:23` everywhere asks: every table cell, kanban card, detail dialog and filter
+ * pill shows them, without a `date_format` transform on each column. A column with its own
+ * (`companies.founded`: `DD.MM.YYYY`) keeps it. The inner provider follows the outer's locale,
+ * so the header's language switch still applies.
+ */
+function DatesRoute() {
+  const { locale, setLocale } = useI18n();
+  return (
+    <UdcI18nProvider
+      locale={locale}
+      onLocaleChange={setLocale}
+      messages={EXAMPLE_MESSAGES}
+      dateFormat="DD/MM/YYYY"
+      dateTimeFormat="DD/MM/YYYY, HH:mm"
+    >
+      <div className="contents" data-testid="date-patterns">
+        <CollectionRoute />
+      </div>
+    </UdcI18nProvider>
   );
 }
 
@@ -117,8 +197,14 @@ export function App() {
                           <Route element={<AppShell />}>
                             <Route index element={<FirstCollection />} />
                             <Route path="udc/:collection" element={<CollectionRoute />} />
+                            <Route path="layout/:collection" element={<LayoutRoute />} />
+                            <Route path="density/:collection" element={<DensityRoute />} />
+                            <Route path="header/:collection" element={<HeaderRoute />} />
+                            <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
+                            <Route path="scroll-frame" element={<ScrollFrameDemo />} />
+                            <Route path="planner" element={<WorkOrdersPlanner />} />
                             <Route path="about" element={<AboutPage />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                           </Route>

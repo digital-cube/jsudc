@@ -7,6 +7,46 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-12
+
+### Added
+
+- **One date and one datetime pattern for the whole app** (J6, TCKXEY7M9N):
+  `<UdcProvider i18n={{ dateFormat: "DD/MM/YYYY", dateTimeFormat: "DD/MM/YYYY, HH:mm" }}>`, the
+  web's provider props with the same meaning: cells, the cards renderer, the record sheet, kanban
+  cards (due date and a date field of the footer), the calendar's event rows, the chart's and the
+  map's values, the filter pills' date operands, a source's modified time and the kit's
+  `DatePicker` text (`dateFormat` in `date` mode, `dateTimeFormat` in `datetime`). Without them
+  everything reads as on 0.15.0. The freshness text and the calendar's and the chart's headings
+  keep `Intl`'s format.
+- `kanban_options.buckets.name_overflow: wrap` (J5, TCKQJ9C35E): a column name takes up to two
+  lines (`numberOfLines={2}`), else one as before. `buckets.count_style` is read by the web
+  only: the phone's count is muted text already. `lanes.count_label` has no native counterpart
+  (no lanes). The i18n layer is the web's (`@jsudc/react/i18n`), so plural messages work in the
+  native kit's `t()` as well.
+
+- The kanban card reads J4's options as the web does (TCKUMW3YPU): a scalar `card.tags_field`
+  is one tag (it drew nothing before; a lookup's tags read as their labels), `card.tags_color:
+  field` fills a tag as the native badge (the view column's `render_options.map`) or the lookup
+  chip (`color_field`: a tone, else `theme.chips[name]`) draws it, and `card.body_icon` draws a
+  14 px muted icon before the body (hidden from a screen reader; none for an empty body or an
+  unknown name, which warns once in development). Tags are `kanban-card-tag:<value>`. Without the
+  options every card looks as on 0.15.0. The web's `renderCardBody` has no native counterpart.
+
+### Changed
+
+- Nothing in the code: the view's `sort_indicator` and `column_dividers` (J3, TCKUWD5Q3U, the web
+  table's header) parse and are ignored here; the native header keeps its dimmed ↕ at rest and
+  draws no dividers. README "The table" says so.
+- Nothing in the code: `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (J1,
+  TCKXN5KN6K, the web's data view layout) are accepted and resolved by the shared
+  `resolveChrome`, and not drawn; the native toolbar and paging toggle stay where they are.
+  README "Embedding" says so.
+- Nothing in the code: there is no planner here (J8b, TCK23T73UN, the web's
+  `@jsudc/react/planner`). A view that lists `planner` draws its tab disabled, as for any
+  renderer not registered, and opens on its `default_renderer` or the first registered tab. The
+  README says so.
+
 ## [0.15.0] - 2026-12-10
 
 ### Changed
@@ -609,7 +649,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/digital-cube/jsudc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/digital-cube/jsudc/compare/v0.12.0...v0.13.0

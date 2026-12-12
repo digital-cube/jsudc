@@ -7,6 +7,7 @@ import {
   type CalendarHostOptions,
   type CellProps,
   type CellRegistry,
+  type ColumnResizeProp,
   createCellRegistry,
   createMemoryUrlStateAdapter,
   createRendererRegistry,
@@ -22,6 +23,7 @@ import {
   RowActionsControls,
   type RowActivationProps,
   type RowSelection,
+  type SortIndicatorMode,
   type TableVirtualizeProp,
   type UdcCollectionResult,
   UdcDataView,
@@ -54,6 +56,7 @@ import {
   iconNameOf,
   isRowMenuKey,
   layoutColumnWidths,
+  type PlannerHostOptions,
   pageWindow,
   type RendererDefinitionBase,
   type RendererPropsBase,
@@ -135,6 +138,10 @@ export const rendererContract: Equal<
     kanban?: KanbanHostOptions | undefined;
     kanbanLanes?: KanbanLanesProp | undefined;
     virtualize?: TableVirtualizeProp | undefined;
+    columnResize?: ColumnResizeProp | undefined;
+    sortIndicator?: SortIndicatorMode | undefined;
+    columnDividers?: boolean | undefined;
+    planner?: PlannerHostOptions | undefined;
   }
 > = true;
 
@@ -368,7 +375,15 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-export const webProps: Equal<Omit<RendererProps, "virtualize">, RendererPropsBase> = true;
+// The web-only props: the table's virtualize, columnResize, sortIndicator and columnDividers, and
+// the planner's host channel.
+export const webProps: Equal<
+  Omit<
+    RendererProps,
+    "virtualize" | "columnResize" | "sortIndicator" | "columnDividers" | "planner"
+  >,
+  RendererPropsBase
+> = true;
 const nativeRenderer: RendererDefinitionBase<RendererPropsBase, { glyph: string }> = {
   name: "cards",
   component: () => null,

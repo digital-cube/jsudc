@@ -241,7 +241,7 @@ function Card({
   rowActions?: RowActions | undefined;
   rowMenu: RowMenuState;
 }) {
-  const { t, locale, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   const cells = useCellRegistry();
   const { schema } = describe;
@@ -249,7 +249,7 @@ function Card({
     const v = row[col.field];
     if (isBlank(v)) return "";
     const kind = renderKind(col, schema.fields[col.field]);
-    return displayText(v, col, kind, locale, intlLocale, timeZone);
+    return displayText(v, col, kind, locale, intlLocale, timeZone, datePatterns);
   };
   const title = text(slots.title);
   const subtitle = slots.subtitle ? text(slots.subtitle) : "";

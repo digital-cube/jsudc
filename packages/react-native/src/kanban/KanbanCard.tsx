@@ -3,9 +3,12 @@
 // border (`show_priority_left_border`) and a pill, the tags up to `tags_max_visible` then "+N", the
 // due date (red once overdue), the assignees' initials (a `lookup_array` reads as its labels),
 // the footer fields, `density`. A tap opens the detail; a long-press lifts it for a drag; the "⋮"
-// in the corner opens the card menu ("Details", "Move to…").
+// in the corner opens the card menu ("Details", "Move to…"). As on the web (TCKUMW3YPU) a scalar
+// `tags_field` is one tag, `tags_color: field` colours a tag as its badge / lookup chip, and
+// `body_icon` draws before the body; the web's `renderCardBody` has no native counterpart.
 import {
   type ColumnColor,
+  type ColumnConfig,
   type KanbanOptions,
   type LookupDef,
   lookupOf,
@@ -14,17 +17,25 @@ import {
 } from "@jsudc/core";
 import {
   avatarTone,
+  bareIconName,
+  type CardTag,
+  fieldValueText,
   formatDate,
   initials,
   isOverdue,
+  LEGACY_ICON_NAMES,
   lookupLabel,
   priorityTone,
+  registeredByName,
+  useCardTags,
   useLookupRows,
+  useTimezone,
   useUdcClock,
+  warnUnknownCardIcon,
 } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import { CalendarDaysIcon, EllipsisVerticalIcon } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -35,13 +46,53 @@ import {
 } from "react-native";
 import { toneFill } from "../cells/tone.js";
 import { useKitT } from "../i18n/useKitT.js";
+import { LEGACY_ICONS, LUCIDE_ICONS } from "../icons/lucide.js";
+import { type NativeIconRegistry, useIconRegistry } from "../icons/registry.js";
 import { useNativeUiKit } from "../kit/context.js";
+import type { NativeIcon } from "../kit/types.js";
+import type { UdcTheme } from "../theme/css.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
 
 const MAX_AVATARS = 3;
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
+
+/** The view's columns (`describe.view.columns`): where `tags_color: field` finds a badge's map. */
+const CardColumnsContext = createContext<readonly ColumnConfig[] | undefined>(undefined);
+export const KanbanCardColumnsProvider = CardColumnsContext.Provider;
+
+/**
+ * A tag's fill: grey (no colour) as the tag always was; a tone as the native badge draws it (muted
+ * is the muted fill, as the web's `BADGE_TONE`); a lookup's other colour as its chip (`theme.chips`,
+ * else the default chip).
+ */
+function tagFill(theme: UdcTheme, tag: CardTag): { fg: string; bg: string; border: boolean } {
+  const c = theme.colors;
+  if (tag.tone === "muted") return { fg: c.mutedForeground, bg: c.muted, border: false };
+  if (tag.tone) return { ...toneFill(theme, tag.tone), border: false };
+  if (tag.color !== undefined) {
+    return { ...(theme.chips?.[tag.color] ?? toneFill(theme, "default")), border: false };
+  }
+  return { fg: c.mutedForeground, bg: c.muted, border: true };
+}
+
+/**
+ * The component `card.body_icon` names: the host's registered icon, else the bundled lucide icon
+ * of that name (`building-2` and `lucide:building-2` alike; a legacy bare name as its lucide one),
+ * else `null` — an unknown name draws nothing, not `resolveIcon`'s fallback circle.
+ */
+export function cardBodyIcon(
+  name: string,
+  icons: NativeIconRegistry | undefined,
+): NativeIcon | null {
+  const own = registeredByName(icons, name);
+  if (own) return own;
+  const bare = bareIconName(name);
+  if (Object.hasOwn(LUCIDE_ICONS, bare)) return LUCIDE_ICONS[bare] ?? null;
+  const legacy = LEGACY_ICON_NAMES[bare];
+  return legacy && Object.hasOwn(LEGACY_ICON_NAMES, bare) ? (LEGACY_ICONS[legacy] ?? null) : null;
+}
 
 /** The card's priority tone, from its place in the field's enum (headless' `priorityTone`). */
 export function cardTone(row: Row, opts: KanbanOptions, schema: SchemaDoc): ColumnColor | null {
@@ -61,7 +112,8 @@ export interface KanbanCardBodyProps {
 export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProps) {
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
+  const { timeZone } = useTimezone();
   const { card, cards } = opts;
   const sans = fontFamilyOf(theme, "sans");
   const mono = fontFamilyOf(theme, "mono");
@@ -69,7 +121,16 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
   const body = card.body_field ? row[card.body_field] : null;
   const priority = card.priority_field ? row[card.priority_field] : null;
   const tone = cardTone(row, opts, schema);
-  const tags = card.tags_field ? strings(row[card.tags_field]) : [];
+  const columns = useContext(CardColumnsContext);
+  const icons = useIconRegistry();
+  const tags = useCardTags(
+    card.tags_field ? row[card.tags_field] : undefined,
+    opts,
+    schema,
+    columns,
+  );
+  const BodyIcon = card.body_icon ? cardBodyIcon(card.body_icon, icons) : null;
+  if (card.body_icon && !BodyIcon) warnUnknownCardIcon(card.body_icon);
   const shownTags = tags.slice(0, cards.tags_max_visible);
   const due = card.due_field ? row[card.due_field] : null;
   // Against the host's clock (`UdcProvider now`), read as the card draws.
@@ -90,9 +151,20 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
           .map((k) => lookupLabel(assignees.row(k), assignees.lookup as LookupDef))
           .filter((l): l is string => l !== undefined)
       : strings(row[card.assignees_field]);
+  // A date field of the footer in the app's pattern (`dateFormat` / `dateTimeFormat`), when set.
   const footer = (card.footer_fields ?? [])
-    .map((f) => row[f])
-    .filter((v) => v !== null && v !== undefined && v !== "");
+    .filter((f) => row[f] !== null && row[f] !== undefined && row[f] !== "")
+    .map((f) =>
+      fieldValueText(
+        row[f],
+        schema.fields[f],
+        columns?.find((c) => c.field === f),
+        locale,
+        intlLocale,
+        timeZone,
+        datePatterns,
+      ),
+    );
   const compact = cards.density === "compact";
   const pill = tone ? toneFill(theme, tone) : null;
 
@@ -110,24 +182,53 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
         {title || "—"}
       </Text>
       {typeof body === "string" && body && cards.body_lines > 0 ? (
-        <Text
-          testID="kanban-card-body"
-          numberOfLines={cards.body_lines}
-          style={[styles.text, { color: c.mutedForeground, fontFamily: sans }]}
-        >
-          {body}
-        </Text>
+        <View style={BodyIcon ? styles.bodyLine : null}>
+          {BodyIcon ? (
+            <View
+              testID="kanban-card-body-icon"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.bodyIcon}
+            >
+              <BodyIcon size={14} color={c.mutedForeground} />
+            </View>
+          ) : null}
+          <Text
+            testID="kanban-card-body"
+            numberOfLines={cards.body_lines}
+            style={[
+              styles.text,
+              BodyIcon ? styles.flex : null,
+              { color: c.mutedForeground, fontFamily: sans },
+            ]}
+          >
+            {body}
+          </Text>
+        </View>
       ) : null}
       {shownTags.length ? (
         <View testID="kanban-card-tags" style={styles.wrap}>
-          {shownTags.map((tag) => (
-            <View
-              key={tag}
-              style={[styles.tag, { borderColor: c.border, backgroundColor: c.muted }]}
-            >
-              <Text style={[styles.small, { color: c.mutedForeground }]}>{tag}</Text>
-            </View>
-          ))}
+          {shownTags.map((tag) => {
+            const fill = tagFill(theme, tag);
+            return (
+              <View
+                key={tag.key}
+                testID={`kanban-card-tag:${tag.key}`}
+                accessibilityLabel={tag.label}
+                {...{ dataSet: { tone: tag.tone ?? undefined, color: tag.color } }}
+                style={[
+                  styles.tag,
+                  fill.border
+                    ? { borderColor: c.border, backgroundColor: fill.bg }
+                    : { borderWidth: 0, backgroundColor: fill.bg },
+                ]}
+              >
+                <Text numberOfLines={1} style={[styles.small, { color: fill.fg }]}>
+                  {tag.label}
+                </Text>
+              </View>
+            );
+          })}
           {tags.length > shownTags.length ? (
             <Text
               testID="kanban-card-tags-more"
@@ -154,7 +255,7 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
               numberOfLines={1}
               style={[styles.small, styles.footer, { color: c.mutedForeground, fontFamily: mono }]}
             >
-              {footer.map(String).join(" · ")}
+              {footer.join(" · ")}
             </Text>
           ) : null}
           {typeof due === "string" && due ? (
@@ -162,8 +263,8 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
               testID={overdue ? "kanban-card-due-overdue" : "kanban-card-due"}
               accessibilityLabel={
                 overdue
-                  ? `${formatDate(due, intlLocale)}, ${t("APP", "KANBAN_OVERDUE")}`
-                  : formatDate(due, intlLocale)
+                  ? `${formatDate(due, intlLocale, datePatterns.date)}, ${t("APP", "KANBAN_OVERDUE")}`
+                  : formatDate(due, intlLocale, datePatterns.date)
               }
               style={styles.due}
             >
@@ -175,7 +276,7 @@ export function KanbanCardBody({ row, opts, schema, corner }: KanbanCardBodyProp
                   overdue ? styles.strong : null,
                 ]}
               >
-                {formatDate(due, intlLocale)}
+                {formatDate(due, intlLocale, datePatterns.date)}
               </Text>
             </View>
           ) : null}
@@ -334,6 +435,9 @@ const styles = StyleSheet.create({
   titleCorner: { paddingRight: 32 },
   text: { fontSize: 12.5, lineHeight: 18 },
   small: { fontSize: 11.5 },
+  bodyLine: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
+  // 14 px on the first line of an 18 px line height.
+  bodyIcon: { paddingTop: 2 },
   strong: { fontWeight: "600" },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 },
   tag: {

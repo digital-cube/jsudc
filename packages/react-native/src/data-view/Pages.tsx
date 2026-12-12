@@ -42,7 +42,7 @@ export function SourceTab({ collection }: { collection: string }) {
   const theme = useUdcTheme();
   const c = theme.colors;
   const mono = fontFamilyOf(theme, "mono");
-  const { t, intlLocale } = useI18n();
+  const { t, intlLocale, dateTimeFormat } = useI18n();
   const { timeZone } = useTimezone();
   const source = useUdcSource(collection);
 
@@ -74,7 +74,7 @@ export function SourceTab({ collection }: { collection: string }) {
           <View style={styles.metaRow}>
             <Text testID="source-mtime" style={[styles.small, { color: c.mutedForeground }]}>
               {t("APP", "SOURCE_MODIFIED", {
-                when: formatDateTime(data.mtime, intlLocale, timeZone),
+                when: formatDateTime(data.mtime, intlLocale, timeZone, "ambiguous", dateTimeFormat),
               })}
             </Text>
             <Text

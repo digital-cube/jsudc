@@ -24,6 +24,7 @@ describe("KanbanOptions", () => {
   it("fills every default from a minimal block", () => {
     expect(KanbanOptionsSchema.parse(minimal)).toEqual({
       ...minimal,
+      card: { title_field: "title", tags_color: "none" },
       bucket_order_field: "order",
       bucket_label_field: "name",
       ticket_order_field: "order",
@@ -39,6 +40,8 @@ describe("KanbanOptions", () => {
         show_count: true,
         show_add_ticket_button: true,
         min_width_px: 280,
+        count_style: "pill",
+        name_overflow: "ellipsis",
       },
       board: { extendable_with_buckets: true, buckets_sortable: true, buckets_editable: true },
       permissions: { read_only: false },
@@ -103,11 +106,28 @@ describe("KanbanOptions", () => {
       fields: ["priority", "type"],
       empty_label: "None",
       hide_empty: false,
+      count_label: false,
     });
     expect(KanbanOptionsSchema.parse({ ...minimal, lanes: {} }).lanes).toEqual({
       hide_empty: false,
+      count_label: false,
     });
     expect(KanbanOptionsSchema.safeParse({ ...minimal, lanes: { field: "" } }).success).toBe(false);
+  });
+
+  it("takes the header looks: count_style, name_overflow, lanes.count_label", () => {
+    const opts = KanbanOptionsSchema.parse({
+      ...minimal,
+      buckets: { count_style: "plain", name_overflow: "wrap" },
+      lanes: { field: "priority", count_label: true },
+    });
+    expect(opts.buckets).toMatchObject({ count_style: "plain", name_overflow: "wrap" });
+    expect(opts.lanes?.count_label).toBe(true);
+    for (const bad of [{ count_style: "badge" }, { name_overflow: "clip" }])
+      expect(KanbanOptionsSchema.safeParse({ ...minimal, buckets: bad }).success).toBe(false);
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, lanes: { count_label: "yes" } }).success,
+    ).toBe(false);
   });
 
   it("knows which fields can be lane fields", () => {
@@ -125,6 +145,36 @@ describe("KanbanOptions", () => {
     expect(laneFieldType(def({ type: "integer" }))).toBeNull();
     expect(laneFieldType(def({ type: "enum", values: ["a"], deleted: true }))).toBeNull();
     expect(laneFieldType(undefined)).toBeNull();
+  });
+
+  it("reads the card's tag colour and body icon", () => {
+    const opts = KanbanOptionsSchema.parse({
+      ...minimal,
+      card: {
+        title_field: "title",
+        tags_field: "type",
+        tags_color: "field",
+        body_icon: "building-2",
+      },
+    });
+    expect(opts.card).toMatchObject({
+      tags_field: "type",
+      tags_color: "field",
+      body_icon: "building-2",
+    });
+    expect(KanbanOptionsSchema.parse(minimal).card.body_icon).toBeUndefined();
+  });
+
+  it.each([
+    [{ tags_color: "rainbow" }],
+    [{ tags_color: true }],
+    [{ body_icon: "" }],
+    [{ body_icon: 3 }],
+  ])("rejects a bad card option %j", (extra) => {
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, card: { title_field: "title", ...extra } })
+        .success,
+    ).toBe(false);
   });
 
   it("rejects a bad density", () => {
@@ -153,7 +203,7 @@ describe("KanbanOptions", () => {
 });
 
 describe("renderer names", () => {
-  it("knows the seven", () => {
+  it("knows the eight", () => {
     expect(RENDERER_NAMES).toEqual([
       "table",
       "cards",
@@ -162,6 +212,7 @@ describe("renderer names", () => {
       "tree",
       "map",
       "chart",
+      "planner",
     ]);
     expect(isRendererName("kanban")).toBe(true);
     expect(isRendererName("gantt")).toBe(false);

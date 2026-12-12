@@ -774,6 +774,7 @@ const RENDERER_SCHEMAS = {
   tree: ["TreeOptionsSchema"],
   map: ["MapOptionsSchema"],
   chart: ["ChartOptionsSchema"],
+  planner: ["PlannerOptionsSchema"],
 };
 
 const VIEW_SHAPE = unwrap(core.ViewConfigSchema, core.ViewConfigSchema).schema._zod.def.shape;

@@ -93,7 +93,7 @@ function LookupLink({
       // that truncates, inside a box at most `--udc-chip-max-width` wide that may
       // shrink to `--udc-chip-min-width` (default 2.5rem, "K…") but keeps its rounded ends.
       chip &&
-        "udc-lookup-chip udc:inline-flex udc:h-5 udc:justify-center udc:max-w-[var(--udc-chip-max-width,12em)] udc:min-w-[min(var(--udc-chip-min-width,2.5rem),var(--udc-chip-max-width,12em))] udc:items-center udc:rounded-full udc:px-2 udc:text-[length:var(--udc-chip-font-size,11px)] udc:font-[number:var(--udc-chip-font-weight,500)]",
+        "udc-lookup-chip udc:inline-flex udc:h-[var(--udc-chip-height,1.25rem)] udc:justify-center udc:max-w-[var(--udc-chip-max-width,12em)] udc:min-w-[min(var(--udc-chip-min-width,2.5rem),var(--udc-chip-max-width,12em))] udc:items-center udc:rounded-full udc:px-2 udc:text-[length:var(--udc-chip-font-size,11px)] udc:font-[number:var(--udc-chip-font-weight,500)]",
       chip && href !== null && "udc:hover:no-underline",
       chip && color === undefined && "udc:bg-muted",
       chip && color === undefined && href !== null && "udc:hover:bg-primary/12",

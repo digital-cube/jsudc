@@ -444,6 +444,24 @@ columns:
   - { field: key, width: 90, resizable: false } # never a handle, whatever the table says
 ```
 
+Two more view keys draw the **table header** (J3, 0.16.0), both optional and
+absent from a parsed view that does not set them; `resolveTableHeader(view)`
+fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:
+
+```yaml
+sort_indicator: always  # always | sorted (default): a sortable column's ↕ at rest, or on hover only
+column_dividers: true   # default false: a short line at the right edge of each header but the last
+```
+
+With `sort_indicator: always` the ↕ of every sortable column that is not sorted
+stays visible beside the label, dimmed; `sorted` shows it only on hover of the
+header (the sorted column always shows its ↑ / ↓). With `column_dividers: true`
+the header draws a 1 px × 16 px line between the columns; on a resizable column
+it is the resize handle's line at rest. They sit beside `column_resize`, not in
+a `table_options` block: the view has none, and the table's options stay in one
+place. Native tables ignore both. The sizes and colours of the header are CSS
+tokens of `@jsudc/react` ("Table tokens" in its README).
+
 A view's **default sort** (0.6.0) is the order its rows come in until the user
 picks one: `default_sort`, a list of sort keys (`dir` defaults to `asc`).
 `@jsudc/react` sends it as the list's `sort` while the URL state has none,
@@ -510,7 +528,7 @@ options:
   version_column: version
 ```
 
-### Kanban options: `board`, `buckets.add_ticket_visibility` and `lanes`
+### Kanban options: `board`, `buckets` and `lanes`
 
 `KanbanOptionsSchema` parses a view's `kanban_options`. These are switches a
 host flips in YAML (`@jsudc/react`'s README has the board itself):
@@ -518,6 +536,8 @@ host flips in YAML (`@jsudc/react`'s README has the board itself):
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `buckets.add_ticket_visibility` (0.15.0) | `"always"` \| `"hover"` | not set | When a column's (a lanes cell's) "+ Add ticket" row shows: `always`, or `hover` — only while the pointer or the keyboard focus is in that column (cell), always on touch. Not set: `always` on the plain board, `hover` on the lanes board. It never adds a row `show_add_ticket_button: false` or read-only takes away. |
+| `buckets.count_style` (J5) | `"pill"` \| `"plain"` | `"pill"` | How a column header's count (`show_count`) is drawn: the number in a small badge, or muted text after the name ("In progress 6"). The plain board's and the lanes board's column heads alike; a folded lanes cell keeps its pill. |
+| `buckets.name_overflow` (J5) | `"ellipsis"` \| `"wrap"` | `"ellipsis"` | A column name longer than its header: one line cut with "…", or up to two lines and then "…". With `wrap` every header of the row takes the tallest one's height. |
 | `board.extendable_with_buckets` | boolean | `true` | The "+ Add bucket" slot after the last column. |
 | `board.buckets_sortable` | boolean | `true` | Columns reorder by dragging their heads. |
 | `board.buckets_editable` (0.14.0) | boolean | `true` | Columns can be renamed and deleted; `false` keeps them as the data has them while cards still move. Adding and reordering are their own switches. |
@@ -526,6 +546,7 @@ host flips in YAML (`@jsudc/react`'s README has the board itself):
 | `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
 | `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |
 | `lanes.hide_empty` | boolean | `false` | A lane with no card is not drawn. |
+| `lanes.count_label` (J5) | boolean | `false` | Under a lane's name, its count with the cards' noun ("6 tickets"; a folded lane, on its one line) instead of the bare number. The words are the i18n message `KANBAN_LANE_COUNT_LABEL`: a collection's own in `TBL_<COLLECTION>`, else the library's neutral "6 cards". |
 
 `add_ticket_visibility` has no schema default on purpose, so a renderer can
 tell "not set" from a choice: `addTicketVisibility(opts.buckets, lanes)`
@@ -543,8 +564,96 @@ kanban_options:
     buckets_editable: false
   buckets:
     add_ticket_visibility: always # keep every cell's "+ Add ticket" on screen
+    count_style: plain            # "In progress 6", no pill
+    name_overflow: wrap           # "Waiting for the client" whole, on two lines
   lanes:
     fields: [priority, assignees] # no `field`: the board opens plain
+    count_label: true             # "6 tickets" under the lane's name
+```
+
+React Native's kanban has columns and no lanes: it reads `name_overflow`
+(a column name on two lines with `wrap`) and ignores `count_style` (its count
+is muted text already) and `lanes`.
+
+### Kanban card: `tags_field`, `tags_color` and `body_icon`
+
+What a card shows is `kanban_options.card`: field names, plus two switches
+for its look (J4):
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `card.tags_field` | field | absent | The card's tags: an array field (`string_array`, `lookup_array`) is one tag per value, a scalar one (a string, an `enum`, a `lookup` key) is one tag. A lookup's tags read as their labels. `cards.tags_max_visible` caps them, then "+N". |
+| `card.tags_color` | `"none"` \| `"field"` | `"none"` | `none`: every tag grey, as always. `field`: a tag takes the colour its value has elsewhere — (1) a `lookup` / `lookup_array` field's `color_field`, drawn as its chip; (2) else the view's column for the field with `render_options.map`, drawn as that badge (the column may be `hidden: true`); (3) else grey. |
+| `card.body_icon` | icon name | absent | An icon before the body's first line: a bundled lucide name (`building-2`, `lucide:building-2`) or one the host registered. Not drawn when the body is empty; an unknown name draws nothing. |
+
+**Which colours.** A badge's `render_options.map` names one of the seven
+tones (`default`, `accent`, `success`, `warning`, `danger`, `info`,
+`muted`). A design with more hues (Vivex's chip has 13) takes them from a
+lookup instead: its `color_field` holds any name (`teal`, `violet`, …),
+which the host maps to a colour pair (`@jsudc/react`'s README, "Lookups").
+
+```yaml
+# collections/tickets/view.yaml
+kanban_options:
+  card:
+    title_field: title
+    tags_field: type # an enum: one tag
+    tags_color: field # the tone of `type`'s badge below
+    body_field: client_short
+    body_icon: building-2
+columns:
+  - field: type
+    hidden: true # only here for the card's colours
+    render: badge
+    render_options: { map: { fault: danger, request: info, question: muted } }
+```
+
+React Native reads the same three keys.
+
+### Planner options: `planner_options`
+
+The `planner` renderer (web only, `@jsudc/react/planner`) draws a row per value
+of a field and a bar per item over the days it covers. A view that lists
+`planner` in `available_renderers` must carry `planner_options`; the server's
+registry checks the fields against the schema at startup.
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `start_field` | field | required | The first day: a `date` (a civil day) or a `datetime` (its day in the display zone). |
+| `end_field` | field | absent | The last day, same types; empty means one day. Without it every item is one day. |
+| `row_field` | field | required | The rows: an `enum`, `lookup`, `lookup_array`, `relation` or `string_array`. An item with two values is in two rows. |
+| `title_field` | field | absent | A bar's title (else the item's id). |
+| `color_field` | field | absent | A bar's tone: a lookup's `color_field`, else the view column's badge `map`, else the accent. |
+| `default_preset` | `"weeks"` or `"day"` | `"weeks"` | The preset the planner opens with: the Week strip, or one day with each row's items as cards side by side (0.16.0). |
+| `presets` | list of presets | `[default_preset]` | The presets a person may switch between; two draw a control above the grid. Must hold `default_preset`. `plannerPresets(opts)` resolves the default. |
+| `weeks` | 1–104 | 16 | Weeks the strip opens with. |
+| `weeks_before` | 0–103 | 5 | Of those, the weeks before today's week (less than `weeks`). |
+| `today_offset_days` | 0–60 | 2 | Today's column, counted from the left edge when the strip opens. |
+| `week_starts_on` | 0–6 or a weekday | 1 | The first day of a week (0 Sunday, 1 Monday, … or `monday`, `sunday`…). |
+| `day_width` | CSS length or px | `"3.5rem"` | A day column's width. |
+| `empty_label` | string | absent | The name of the row of items with no value (else "Unassigned", translated). |
+| `label_days` | 0–30 | 3 | Days kept free after a bar on its line, for its title. |
+| `load_weeks` | 0–52 | 4 | Weeks added when the strip is scrolled to an end; `0` keeps the window fixed. |
+| `unplaced.enabled` | boolean | `false` | A column of unplaced items beside the grid: the window's items with no value in `row_field` (they leave the grid's no-value row). A source and a target of the drag (0.16.0). |
+| `unplaced.label` | string | absent | The column's title (else `empty_label`, else "Unassigned"). |
+| `unplaced.undated` | boolean | `false` | A second list in the column: the items with no value in `start_field`, read with their own query. |
+| `unplaced.undated_filter` | filter | absent | A filter for that list only (open orders, say); its fields must exist (`plannerOptionsProblems`). |
+
+```yaml
+# collections/work_orders/view.yaml (the example app)
+available_renderers: [planner, table]
+planner_options:
+  start_field: scheduled_for
+  end_field: scheduled_to
+  row_field: technicians
+  title_field: customer_name
+  color_field: status
+  empty_label: Unassigned
+  presets: [weeks, day]           # 0.16.0: a Weeks / Day control
+  unplaced:                       # 0.16.0: the column of unplaced items
+    enabled: true
+    undated: true
+    undated_filter: {field: status, op: neq, value: done}
 ```
 
 ## Lookups and drill-down

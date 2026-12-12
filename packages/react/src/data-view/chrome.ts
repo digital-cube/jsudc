@@ -8,10 +8,27 @@
 export type UdcDataViewChromePreset = "full" | "embedded";
 
 /**
+ * Where the toolbar stands. `inside` (default): the first row inside the frame, with a line
+ * under it. `outside`: a row of its own on the page, before the frame, with no border or
+ * background; the frame then holds only the renderer (header row, rows, footer), and the
+ * filter pills, folder bar and bulk bar are rows between the toolbar and the frame.
+ */
+export type UdcDataViewToolbarPlacement = "inside" | "outside";
+
+/**
+ * Where the pages / infinite toggle stands. `above` (default): in the row above the toolbar,
+ * beside the renderer tabs. `toolbar`: in the toolbar, after the row count and before
+ * `toolbarEnd`; with no toolbar (`toolbar: false`) it is then not drawn at all.
+ */
+export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
+
+/**
  * The view's frame, part by part: `true` draws the part. A frame flag left out takes
  * the preset's value (`full`: all `true`; `embedded`: all `false`). The toolbar flags
  * (`toolbar`, `search`, `chips`, `filterBuilder`, `freshness`, `count`) are `true` in
- * either preset, and every control is off when `toolbar` is.
+ * either preset, and every control is off when `toolbar` is. The two placements
+ * (`toolbarPlacement`, `pagingTogglePlacement`) move a part rather than draw it, and keep
+ * today's look when left out.
  */
 export interface UdcDataViewChrome {
   preset?: UdcDataViewChromePreset;
@@ -48,6 +65,17 @@ export interface UdcDataViewChrome {
   freshness?: boolean;
   /** The row count ("Showing 1–50 of 1,234"). */
   count?: boolean;
+  /**
+   * `inside` (default) or `outside` the frame: see `UdcDataViewToolbarPlacement`. Either preset
+   * defaults to `inside`. The web view only; a native view accepts and ignores it.
+   */
+  toolbarPlacement?: UdcDataViewToolbarPlacement;
+  /**
+   * `above` (default) or in the `toolbar`: see `UdcDataViewPagingTogglePlacement`. Either preset
+   * defaults to `above`. `pagingToggle: false` still removes the toggle wherever it would stand.
+   * The web view only; a native view accepts and ignores it.
+   */
+  pagingTogglePlacement?: UdcDataViewPagingTogglePlacement;
 }
 
 /** Every flag of `chrome` resolved against its preset. */
@@ -70,5 +98,7 @@ export function resolveChrome(
     filterBuilder: toolbar && (flags.filterBuilder ?? true),
     freshness: toolbar && (flags.freshness ?? true),
     count: toolbar && (flags.count ?? true),
+    toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
+    pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
   };
 }

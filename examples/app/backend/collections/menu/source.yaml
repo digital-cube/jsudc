@@ -11,6 +11,7 @@ options:
   collection_icons:
     companies: lucide:building-2
     appointments: lucide:calendar-days
+    work_orders: lucide:calendar-days
     tickets: lucide:kanban
     boards: lucide:layout-dashboard
     buckets: lucide:columns-3

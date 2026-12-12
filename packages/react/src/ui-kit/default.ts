@@ -1,5 +1,6 @@
 import { Button } from "../components/ui/button.js";
 import { Checkbox } from "../components/ui/checkbox.js";
+import { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "../components/ui/dialog.js";
 import {
   DropdownMenu,
@@ -21,10 +22,10 @@ import { Segmented } from "../components/ui/segmented.js";
 import { Select } from "../components/ui/select.js";
 import { Toaster, useToast } from "../components/ui/toast.js";
 import { Tip, TooltipProvider } from "../components/ui/tooltip.js";
-import type { UiKit } from "./types.js";
+import type { ResolvedUiKit } from "./types.js";
 
 /** The kit the package ships: Radix primitives styled with Tailwind (`components/ui`). */
-export const defaultUiKit: UiKit = {
+export const defaultUiKit: ResolvedUiKit = {
   Button,
   Input,
   NativeSelect,
@@ -52,4 +53,6 @@ export const defaultUiKit: UiKit = {
   Tip,
   Toaster,
   useToast,
+  DatePicker,
+  DateRangePicker,
 };

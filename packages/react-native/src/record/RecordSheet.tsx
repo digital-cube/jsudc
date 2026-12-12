@@ -275,7 +275,7 @@ export function useRecordTitle(
   row: Row,
   fields: readonly RecordField[],
 ): string {
-  const { locale, intlLocale } = useI18n();
+  const { locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   const kt = useKitT();
   const name =
@@ -285,6 +285,14 @@ export function useRecordTitle(
   const def = name ? describe.schema.fields[name] : undefined;
   const v = name ? row[name] : undefined;
   if ((typeof v !== "string" && typeof v !== "number") || lookupOf(def)) return kt("RECORD");
-  const text = displayText(v, config, renderKind(config, def), locale, intlLocale, timeZone);
+  const text = displayText(
+    v,
+    config,
+    renderKind(config, def),
+    locale,
+    intlLocale,
+    timeZone,
+    datePatterns,
+  );
   return text || kt("RECORD");
 }

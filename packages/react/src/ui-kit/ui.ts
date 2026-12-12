@@ -5,6 +5,7 @@
 
 export { Button, type ButtonProps } from "../components/ui/button.js";
 export { Checkbox } from "../components/ui/checkbox.js";
+export { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 export {
   Dialog,
   DialogBody,

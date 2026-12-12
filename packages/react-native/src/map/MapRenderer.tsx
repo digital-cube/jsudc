@@ -471,7 +471,7 @@ function MarkerCard({
   const { IconButton } = useNativeUiKit();
   const theme = useUdcTheme();
   const c = theme.colors;
-  const { t, locale, intlLocale } = useI18n();
+  const { t, locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   const kt = useKitT();
   const { view, schema } = describe;
@@ -482,7 +482,15 @@ function MarkerCard({
     const v = row[field];
     if (v === null || v === undefined || v === "") return "—";
     const col = column(field);
-    return displayText(v, col, renderKind(col, schema.fields[field]), locale, intlLocale, timeZone);
+    return displayText(
+      v,
+      col,
+      renderKind(col, schema.fields[field]),
+      locale,
+      intlLocale,
+      timeZone,
+      datePatterns,
+    );
   };
   const section = tableSection(collection);
   const fields = (opts.popup_fields ?? view.columns.slice(0, 4).map((col) => col.field)).filter(

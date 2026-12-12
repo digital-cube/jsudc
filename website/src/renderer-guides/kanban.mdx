@@ -57,3 +57,40 @@ kanban_options:
 The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#kanban-lanes-swimlanes)
 has the whole contract; the example app's tickets board and its Cypress spec
 `kanban-lanes.cy.ts` show every case.
+
+## Headers: a plain count, the whole name, "6 tickets"
+
+Three switches give the column and lane heads the look of a design that wants
+the count as plain text and the names whole. Without them a board keeps its
+look: a pill count, a name on one cut line, the bare number under a lane.
+
+```yaml
+# collections/tickets/view.yaml (the example app)
+kanban_options:
+  buckets:
+    count_style: plain   # pill (default) | plain — "In progress 6", muted, no pill
+    name_overflow: wrap  # ellipsis (default) | wrap — two lines at most, then "…"
+  lanes:
+    count_label: true    # default false — "6 tickets" under the lane's name
+```
+
+- **`count_style: plain`** applies to the plain board's columns and to the
+  lanes board's column heads (folded ones too). A folded cell keeps its count
+  pill: it stands for the cell's cards.
+- **`name_overflow: wrap`**: a long name ("Waiting for the client") takes two
+  lines, then "…"; its `title` is the whole name, and a double click still
+  renames. Every head of a row is as tall as the tallest, so the columns' cards
+  start on one line and the lanes board's header row stays on top as it
+  scrolls.
+- **`lanes.count_label`**: "1 card", "2 cards" under the lane's name (a folded
+  lane: on its one line), the number in the locale's format; the count's
+  tooltip keeps "6 in this lane". The words are the
+  [plural message](/concepts/i18n/#plural-messages) `KANBAN_LANE_COUNT_LABEL`;
+  a collection names its own noun in its `TBL_<COLLECTION>` section — the
+  example's tickets read "1 ticket / 2 tickets", "1 tiket / 2 tiketa / 5
+  tiketa".
+
+React Native draws columns without lanes: it reads `name_overflow` (two lines
+with `wrap`) and ignores `count_style` (its count is plain text already). The
+example's Cypress spec `kanban-headers.cy.ts` checks all three in `en` and
+`sr`.

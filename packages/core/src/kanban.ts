@@ -11,7 +11,22 @@ export const KanbanCardFieldsSchema = z.looseObject({
   title_field: Field,
   body_field: Field.optional(),
   priority_field: Field.optional(),
+  /**
+   * The card's tags: a `string_array` / `lookup_array` (one tag per value), or a scalar — a
+   * string, an enum, a lookup key — as one tag. A lookup's tags read as their labels.
+   */
   tags_field: Field.optional(),
+  /**
+   * How a tag is coloured. `none` (default): grey, as tags always were. `field`: the colour its
+   * value has elsewhere — a lookup's `color_field` (as its chip), else the `render_options.map`
+   * of the view's column for `tags_field` (as its badge), else grey.
+   */
+  tags_color: z.enum(["none", "field"]).default("none"),
+  /**
+   * An icon name (`building-2`, `lucide:building-2`, or a name the host registered) drawn before
+   * the body's first line; nothing when the body is empty or the name is unknown.
+   */
+  body_icon: Field.optional(),
   due_field: Field.optional(),
   /** A `string_array` of names, or a `lookup_array` (the labels are shown); the card shows their initials. */
   assignees_field: Field.optional(),
@@ -40,6 +55,17 @@ export const KanbanBucketsSchema = z.looseObject({
    */
   add_ticket_visibility: z.enum(["always", "hover"]).optional(),
   min_width_px: z.number().int().min(160).default(280),
+  /**
+   * How a column header's count is drawn (with `show_count`): `pill` (default) — the number in
+   * a small rounded badge; `plain` — muted text after the name ("In progress 6"). On the plain
+   * board and on the lanes board's column heads alike.
+   */
+  count_style: z.enum(["pill", "plain"]).default("pill"),
+  /**
+   * A column name longer than its header: `ellipsis` (default) — one line, cut with "…";
+   * `wrap` — up to two lines, then "…". The headers of one row take the tallest one's height.
+   */
+  name_overflow: z.enum(["ellipsis", "wrap"]).default("ellipsis"),
 });
 
 export const KanbanBoardSchema = z.looseObject({
@@ -82,6 +108,12 @@ export const KanbanLanesSchema = z.looseObject({
   empty_label: z.string().optional(),
   /** A lane with no card is not drawn. */
   hide_empty: z.boolean().default(false),
+  /**
+   * Under a lane's name, its count with the cards' noun ("6 tickets"; folded, on its one line)
+   * instead of the bare number. The noun is the i18n message `KANBAN_LANE_COUNT_LABEL` — the
+   * library's neutral "{n} cards", or the cards' collection's own in `TBL_<COLLECTION>`.
+   */
+  count_label: z.boolean().default(false),
 });
 
 /** The field types a lane field may have. */
@@ -132,3 +164,6 @@ export const KanbanOptionsSchema = z.looseObject({
 export type KanbanOptionsInput = z.input<typeof KanbanOptionsSchema>;
 export type KanbanOptions = z.output<typeof KanbanOptionsSchema>;
 export type KanbanLanesOptions = z.output<typeof KanbanLanesSchema>;
+export type KanbanTagsColor = KanbanOptions["card"]["tags_color"];
+export type KanbanCountStyle = KanbanOptions["buckets"]["count_style"];
+export type KanbanNameOverflow = KanbanOptions["buckets"]["name_overflow"];

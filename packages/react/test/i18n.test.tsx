@@ -1,11 +1,16 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  formatMessage,
   INTL_LOCALE,
   intlLocaleOf,
   LOCALE_STORAGE_KEY,
+  lookup,
+  makeT,
   mergeMessages,
   messageLocales,
+  pluralCategory,
+  tableSection,
   UdcI18nProvider,
   useI18n,
 } from "../src/i18n/i18n";
@@ -24,6 +29,16 @@ function Probe({ section = "APP", term = "RETRY" }: { section?: string; term?: s
 }
 
 const out = () => screen.getByTestId("out").textContent;
+
+/** The tickets' lane count noun for `n`, from their collection's section. */
+function Noun({ n }: { n: number }) {
+  api = useI18n();
+  return (
+    <span data-testid="out">
+      {api.tMaybe(tableSection("tickets"), "KANBAN_LANE_COUNT_LABEL", { n })}
+    </span>
+  );
+}
 
 /** A date and a datetime cell, formatted with the context's `intlLocale`. */
 function DateCell() {
@@ -55,12 +70,21 @@ describe("the library's dictionary", () => {
     const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     const missing: string[] = [];
     const placeholders: string[] = [];
+    // A plural message's every form has the placeholders of en's `other`.
+    const forms = (m: unknown): string[] =>
+      typeof m === "string" ? [m] : m && typeof m === "object" ? Object.values(m) : [];
     for (const [section, terms] of Object.entries(TRANSLATIONS)) {
       for (const [term, entry] of Object.entries(terms)) {
+        const en = forms(entry.en)[0] ?? "";
+        const enOther = typeof entry.en === "string" ? entry.en : entry.en.other;
         for (const l of LOCALES) {
-          const s = entry[l];
-          if (typeof s !== "string" || !s.trim()) missing.push(`${section}.${term}.${l}`);
-          else if (vars(s).join() !== vars(entry.en).join())
+          const all = forms(entry[l]);
+          const plural = typeof entry[l] === "object";
+          if (!all.length || all.some((s) => typeof s !== "string" || !s.trim()))
+            missing.push(`${section}.${term}.${l}`);
+          else if (plural && typeof (entry[l] as { other?: unknown }).other !== "string")
+            missing.push(`${section}.${term}.${l}.other`);
+          else if (all.some((s) => vars(s).join() !== vars(enOther ?? en).join()))
             placeholders.push(`${section}.${term}.${l}`);
         }
       }
@@ -71,6 +95,115 @@ describe("the library's dictionary", () => {
 
   it("maps every built-in locale to an Intl tag", () => {
     for (const l of LOCALES) expect(INTL_LOCALE[l]).toMatch(new RegExp(`^${l}-`));
+  });
+});
+
+describe("plural messages", () => {
+  const cards = TRANSLATIONS.APP?.KANBAN_LANE_COUNT_LABEL;
+  const tickets = {
+    en: { one: "{n} ticket", other: "{n} tickets" },
+    sr: { one: "{n} tiket", few: "{n} tiketa", other: "{n} tiketa" },
+  };
+
+  it("chooses the category with Intl.PluralRules: Serbian one / few / other", () => {
+    const sr = (n: number) => pluralCategory(n, "sr-Latn-RS");
+    expect([1, 2, 4, 5, 11, 21, 22, 25].map(sr)).toEqual([
+      "one",
+      "few",
+      "few",
+      "other",
+      "other",
+      "one",
+      "few",
+      "other",
+    ]);
+    expect([1, 2, 5].map((n) => pluralCategory(n, "en-US"))).toEqual(["one", "other", "other"]);
+    // A tag Intl does not know falls back to its language.
+    expect(pluralCategory(2, "sr-made-up-tag-xx")).toBe("few");
+  });
+
+  it("fills the form of the number, formatted in the locale", () => {
+    const sr = [1, 2, 4, 5, 11, 21, 22, 25].map((n) =>
+      formatMessage(tickets.sr, { n }, "sr-Latn-RS"),
+    );
+    expect(sr).toEqual([
+      "1 tiket",
+      "2 tiketa",
+      "4 tiketa",
+      "5 tiketa",
+      "11 tiketa",
+      "21 tiket",
+      "22 tiketa",
+      "25 tiketa",
+    ]);
+    expect([1, 2, 1234].map((n) => formatMessage(tickets.en, { n }, "en-US"))).toEqual([
+      "1 ticket",
+      "2 tickets",
+      "1,234 tickets",
+    ]);
+    expect(formatMessage(tickets.sr, { n: 1234 }, "sr-Latn-RS")).toBe("1.234 tiketa");
+    // Without a number in `n`, the `other` form, filled as it is.
+    expect(formatMessage(tickets.en, { n: "7" }, "en-US")).toBe("7 tickets");
+    // A category the message lacks falls back to `other`.
+    expect(formatMessage({ other: "{n} x" }, { n: 1 }, "en-US")).toBe("1 x");
+  });
+
+  it("ships KANBAN_LANE_COUNT_LABEL with a neutral noun in en, sr, de and it", () => {
+    const say = (l: string, n: number) => makeT(l)("APP", "KANBAN_LANE_COUNT_LABEL", { n });
+    expect([1, 2].map((n) => say("en", n))).toEqual(["1 card", "2 cards"]);
+    expect([1, 2, 4, 5, 11, 21, 22, 25].map((n) => say("sr", n))).toEqual([
+      "1 kartica",
+      "2 kartice",
+      "4 kartice",
+      "5 kartica",
+      "11 kartica",
+      "21 kartica",
+      "22 kartice",
+      "25 kartica",
+    ]);
+    expect([1, 2, 1000].map((n) => say("de", n))).toEqual(["1 Karte", "2 Karten", "1.000 Karten"]);
+    expect([1, 2].map((n) => say("it", n))).toEqual(["1 scheda", "2 schede"]);
+    expect(cards).toBeDefined();
+  });
+
+  it("keeps plain strings as they were, number variables unformatted", () => {
+    const t = makeT("en");
+    expect(t("APP", "RETRY")).toBe("Try again");
+    expect(t("APP", "KANBAN_LANE_COUNT", { n: 1234 })).toBe("1234 in this lane");
+    expect(makeT("sr")("APP", "KANBAN_LANE_COUNT", { n: "5" })).toBe("5 u ovoj traci");
+    // `lookup` gives a plural message's form for `n`, its `other` without one.
+    expect(lookup(TRANSLATIONS, "sr", "APP", "KANBAN_LANE_COUNT_LABEL", undefined, 2)).toBe(
+      "{n} kartice",
+    );
+    expect(lookup(TRANSLATIONS, "sr", "APP", "KANBAN_LANE_COUNT_LABEL")).toBe("{n} kartica");
+  });
+
+  it("takes a host's plural noun in a collection's section through messages", () => {
+    const messages = { [tableSection("tickets")]: { KANBAN_LANE_COUNT_LABEL: tickets } };
+    const { rerender } = render(
+      <UdcI18nProvider messages={messages} locale="sr">
+        <Noun n={1} />
+      </UdcI18nProvider>,
+    );
+    expect(out()).toBe("1 tiket");
+    for (const [n, want] of [
+      [2, "2 tiketa"],
+      [5, "5 tiketa"],
+      [21, "21 tiket"],
+    ] as const) {
+      rerender(
+        <UdcI18nProvider messages={messages} locale="sr">
+          <Noun n={n} />
+        </UdcI18nProvider>,
+      );
+      expect(out()).toBe(want);
+    }
+    rerender(
+      <UdcI18nProvider messages={messages} locale="en">
+        <Noun n={2} />
+      </UdcI18nProvider>,
+    );
+    expect(out()).toBe("2 tickets");
   });
 });
 

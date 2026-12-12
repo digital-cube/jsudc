@@ -26,6 +26,7 @@ const ENTRIES: Record<string, { src: string; peers: string[] }> = {
   "./tree": { src: "tree/index.ts", peers: ["@dnd-kit/core"] },
   "./map": { src: "map/index.ts", peers: ["leaflet"] },
   "./chart": { src: "chart/index.ts", peers: ["recharts"] },
+  "./planner": { src: "planner/index.ts", peers: [] },
   "./schema-editor": { src: "schema-editor/index.ts", peers: [] },
   "./all": { src: "all.ts", peers: RENDERER_PEERS },
 };
@@ -127,5 +128,22 @@ describe("the platform-neutral entries: headless and i18n", () => {
       expect(pkg.peerDependencies).toHaveProperty([peer]);
       expect(pkg.peerDependenciesMeta).toHaveProperty([peer, "optional"], true);
     }
+  });
+});
+
+// The scroll frame (J8a): a frame with no data layer. The subpath also carries the planner
+// renderer (J8b), which reads a collection as every renderer's subpath does; the frame's own
+// module stays free of it.
+describe("@jsudc/react/planner", () => {
+  it("the frame reaches no collection, query or data view, and no optional peer", () => {
+    const g = moduleGraph("planner/ScrollFrame.tsx");
+    expect(
+      g.modules.filter((m) => /^(data-view|udc|lookup|renderers|table|kanban)\//.test(m)),
+    ).toEqual([]);
+    expect([...g.packages.keys()].sort()).toEqual(["clsx", "react", "tailwind-merge"]);
+  });
+
+  it("its controller (also in ./headless) needs nothing but react", () => {
+    expect([...moduleGraph("planner/useScrollFrame.ts").packages.keys()]).toEqual(["react"]);
   });
 });

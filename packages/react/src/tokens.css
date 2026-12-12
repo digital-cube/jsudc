@@ -11,6 +11,87 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * Toolbar tokens (J2). The data view's toolbar reads these with today's look as the
+ * fallback, so they are deliberately NOT set here: an unset variable is what keeps the
+ * default. A host sets them (on :root, .dark or any wrapper around a view) beside the
+ * colour tokens below. The values in brackets are what the toolbar uses while unset.
+ *
+ *   --udc-toolbar-control-height  search box, Filter button, filter chips, and the
+ *                                 pages / infinite toggle when it stands in the toolbar
+ *                                 [search and toggle 2rem (its segments 0.25rem less),
+ *                                 chips and Filter button 1.75rem]
+ *   --udc-toolbar-font-size       their text [search 13px, the others 0.75rem]
+ *   --udc-toolbar-line-height     their line height [search inherited, the others 1rem]
+ *   --udc-toolbar-gap             the gap between the toolbar's groups [0.5rem]
+ *   --udc-search-bg               the search box's ground [var(--surface)]
+ *   --udc-search-border           its border colour [var(--input)]
+ *   --udc-search-shadow           its shadow, any box-shadow or none; drawn by the
+ *                                 .udc-search wrapper, so the focus ring (--ring) stays
+ *                                 [0 1px 2px 0 #0000000d]
+ *   --udc-search-radius           its corners [calc(var(--radius) * 0.75), rounded-md]
+ *   --udc-search-inset            where its text starts, after the icon [2rem]
+ *   --udc-search-width            its width [18rem]
+ *   --udc-count-color             the row count's colour [var(--muted-foreground)]
+ *   --udc-count-font-size         the row count's size [0.75rem]
+ *
+ * e.g. 28 px controls with 12 px text and a quiet search box:
+ *   :root { --udc-toolbar-control-height: 1.75rem; --udc-toolbar-font-size: 0.75rem;
+ *           --udc-toolbar-line-height: 1rem; --udc-search-bg: transparent;
+ *           --udc-search-border: var(--border); --udc-search-shadow: none;
+ *           --udc-search-radius: 0.5rem; --udc-search-inset: 1.875rem; }
+ */
+
+/*
+ * Table tokens (J3). The table reads these with today's look as the fallback; like the
+ * toolbar tokens above they are NOT set here. The values in brackets are used while unset.
+ *
+ *   --udc-table-header-height      the header row's height [2.25rem]
+ *   --udc-table-header-weight      the header labels' weight [500]
+ *   --udc-table-header-bg          every header cell's ground, pinned ones, the checkbox,
+ *                                  row-actions, add-column and filler cells, and the column
+ *                                  menu's fade [var(--muted)]
+ *   --udc-table-header-color       the header labels' colour [var(--muted-foreground)]
+ *   --udc-table-header-line        the line under the header, a border-bottom value
+ *                                  [1px solid var(--border)]
+ *   --udc-table-header-shadow      a box-shadow on every header cell, e.g. the line as an
+ *                                  inset shadow [none]
+ *   --udc-table-cell-px            left / right padding of header labels and body cells
+ *                                  [0.75rem]
+ *   --udc-table-sort-color         the sorted column's arrow [var(--primary)]
+ *   --udc-table-sort-rest-opacity  an unsorted column's arrows at rest, with
+ *                                  sort_indicator: always [0.4]
+ *   --udc-table-divider-color      the column dividers at rest, with column_dividers
+ *                                  [var(--input)]
+ *
+ * e.g. a 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells:
+ *   :root { --udc-table-header-height: 2.5rem; --udc-table-header-weight: 600;
+ *           --udc-table-header-bg: oklch(0.976 0.0025 256);
+ *           --udc-table-header-line: 0 none;
+ *           --udc-table-header-shadow: inset 0 -1px 0 var(--border);
+ *           --udc-table-cell-px: 1rem; --udc-table-sort-color: var(--link); }
+ */
+
+/*
+ * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
+ * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
+ * first four on the frame itself. The values in brackets are used while unset.
+ *
+ *   --udc-frame-col-width         a column's width [3.5rem]
+ *   --udc-frame-row-head-width    the row heads' width, the sticky column at the left [12rem]
+ *   --udc-frame-row-height        a row's line height (a row grows a line per line its cells
+ *                                 use) [2.5rem]
+ *   --udc-frame-gap               the transparent space between the head and the panels, and
+ *                                 between panels [0.5rem]
+ *   --udc-frame-radius            the panels' corners [calc(var(--radius) * 1.5)]
+ *   --udc-frame-panel-bg          a panel's ground, and its row heads' [var(--surface)]
+ *   --udc-frame-head-bg           the head's ground [var(--udc-frame-panel-bg)]
+ *   --udc-frame-panel-border      a panel's border colour [var(--border)]
+ *   --udc-frame-line              the lines between rows and columns [var(--border)] at 60%
+ *   --udc-frame-backdrop          the gap under the sticky head: set it to the page's ground
+ *                                 to hide what scrolls up under the head [transparent]
+ */
+
+/*
  * Design tokens. Every colour, radius and font the components use is one of
  * these, so the light and dark themes differ only here.
  */
@@ -371,6 +452,577 @@
     );
     background-size: 200% 100%;
     animation: --theme(--animate-shimmer);
+  }
+  /*
+   * The scroll frame (J8a): the look of its floating panels. The layout the scroll contract
+   * rests on (one scroll container, sticky head, row heads and labels) is inline in the
+   * components; these are colours, lines and type only.
+   */
+  .udc-scroll-frame {
+    --udc-frame-line-color: var(
+      --udc-frame-line,
+      color-mix(in oklch, var(--border) 60%, transparent)
+    );
+    color: var(--foreground);
+    outline: none;
+  }
+  .udc-scroll-frame:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+  .udc-scroll-frame[data-panning] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .udc-scroll-frame-head-wrap {
+    background: var(--udc-frame-backdrop, transparent);
+  }
+  .udc-scroll-frame-ground {
+    background: var(--udc-frame-panel-bg, var(--surface));
+  }
+  .udc-scroll-frame-head-ground {
+    background: var(--udc-frame-head-bg, var(--udc-frame-panel-bg, var(--surface)));
+  }
+  .udc-scroll-frame-border {
+    border: 1px solid var(--udc-frame-panel-border, var(--border));
+  }
+  .udc-scroll-frame-corner {
+    display: flex;
+    align-items: flex-end;
+    padding: 0.375rem 0.75rem;
+    border-right: 1px solid var(--udc-frame-line-color);
+    background: var(--udc-frame-head-bg, var(--udc-frame-panel-bg, var(--surface)));
+    border-top-left-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
+    border-bottom-left-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .udc-scroll-frame-head-line + .udc-scroll-frame-head-line {
+    border-top: 1px solid var(--udc-frame-line-color);
+  }
+  .udc-scroll-frame-head-cell {
+    display: flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 0.375rem;
+    border-left: 1px solid var(--udc-frame-line-color);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    overflow: clip;
+    color: var(--muted-foreground);
+  }
+  .udc-scroll-frame-sticky-label {
+    padding-left: 0.125rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .udc-scroll-frame-panel-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .udc-scroll-frame-row-head {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 0.75rem;
+    border-top: 1px solid var(--udc-frame-line-color);
+    border-right: 1px solid var(--udc-frame-line-color);
+    background: var(--udc-frame-panel-bg, var(--surface));
+    font-size: 0.8125rem;
+    overflow: hidden;
+  }
+  .udc-scroll-frame-row-body {
+    border-top: 1px solid var(--udc-frame-line-color);
+    /* A line at the start of each column. */
+    background-image: linear-gradient(to right, var(--udc-frame-line-color) 1px, transparent 1px);
+    background-size: var(--udc-frame-col-width, 3.5rem) 100%;
+  }
+  /* The first row under a panel's head: no line, the head's own space separates them. */
+  .udc-scroll-frame-panel-head + .udc-scroll-frame-row > * {
+    border-top-color: transparent;
+  }
+  .udc-scroll-frame-cell {
+    display: flex;
+    align-items: center;
+    padding: 0.25rem;
+  }
+  /*
+   * The planner renderer (J8b): its head's days, the shading under the rows, the line down
+   * today, the bars and their tones, a group's head. Layout the scroll contract rests on is the
+   * frame's (inline); these are colours, lines and type. Every colour is a token, so light and
+   * dark both hold; a host retunes them with the `--udc-planner-*` variables.
+   */
+  .udc-planner-frame {
+    --udc-planner-shade-color: var(
+      --udc-planner-shade,
+      color-mix(in oklch, var(--muted) 70%, transparent)
+    );
+    --udc-planner-today-color: var(--udc-planner-today, var(--sem-danger));
+  }
+  .udc-planner-frame[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .udc-planner-corner {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+  }
+  .udc-planner-corner-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.5rem;
+    padding: 0 0.375rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .udc-planner-corner-button:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .udc-planner-corner-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-corner-button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .udc-planner-today-button {
+    margin-left: auto;
+  }
+  .udc-planner-day {
+    justify-content: center;
+    padding: 0;
+  }
+  .udc-planner-day[data-weekend],
+  .udc-planner-day[data-off] {
+    background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-day[data-today] {
+    color: var(--udc-planner-today-color);
+    font-weight: 700;
+  }
+  .udc-planner-day-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0.125rem 0;
+    color: inherit;
+  }
+  .udc-planner-day-button:hover {
+    background: var(--muted);
+  }
+  .udc-planner-day-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-day:not(:has(button)) {
+    flex-direction: column;
+    padding: 0.125rem 0;
+  }
+  .udc-planner-weekday {
+    font-size: 0.625rem;
+    line-height: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .udc-planner-daynum {
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-shade {
+    background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-today-line {
+    justify-self: center;
+    width: 2px;
+    background: var(--udc-planner-today-color);
+    opacity: 0.7;
+  }
+  .udc-planner-row-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    width: 100%;
+  }
+  .udc-planner-row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-row-count {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-refused] > .udc-planner-row-body {
+    background-color: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
+  }
+  .udc-planner-bar-cell {
+    padding: 0.1875rem 0.125rem;
+  }
+  .udc-planner-bar {
+    --udc-planner-bar-fg: var(--sem-accent);
+    --udc-planner-bar-bg: var(--sem-accent-bg);
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    min-width: 0.75rem;
+    padding: 0 0.5rem;
+    border-radius: calc(var(--radius) * 0.75);
+    border-left: 3px solid var(--udc-planner-bar-fg);
+    background: var(--udc-planner-bar-bg);
+    color: var(--udc-planner-bar-fg);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .udc-planner-bar[data-draggable] {
+    cursor: grab;
+  }
+  .udc-planner-bar:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-bar[data-active] {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-planner-bar[data-tone="success"] {
+    --udc-planner-bar-fg: var(--sem-success);
+    --udc-planner-bar-bg: var(--sem-success-bg);
+  }
+  .udc-planner-bar[data-tone="warning"] {
+    --udc-planner-bar-fg: var(--sem-warning);
+    --udc-planner-bar-bg: var(--sem-warning-bg);
+  }
+  .udc-planner-bar[data-tone="danger"] {
+    --udc-planner-bar-fg: var(--sem-danger);
+    --udc-planner-bar-bg: var(--sem-danger-bg);
+  }
+  .udc-planner-bar[data-tone="info"] {
+    --udc-planner-bar-fg: var(--sem-info);
+    --udc-planner-bar-bg: var(--sem-info-bg);
+  }
+  .udc-planner-bar[data-tone="default"] {
+    --udc-planner-bar-fg: var(--foreground);
+    --udc-planner-bar-bg: var(--muted);
+  }
+  .udc-planner-bar[data-tone="muted"] {
+    --udc-planner-bar-fg: var(--muted-foreground);
+    --udc-planner-bar-bg: var(--muted);
+  }
+  /* A lookup colour that is no tone: the lookup chip's variables, as its chip. */
+  .udc-planner-bar[data-color] {
+    --udc-planner-bar-fg: var(--udc-chip-fg, var(--foreground));
+    --udc-planner-bar-bg: var(--udc-chip-bg, var(--muted));
+  }
+  .udc-planner-bar[data-drag-source] {
+    opacity: 0.35;
+  }
+  .udc-planner-bar[data-pending] {
+    opacity: 0.7;
+  }
+  [data-testid="planner-bar-preview"].udc-planner-bar {
+    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline-offset: 1px;
+    opacity: 0.85;
+  }
+  .udc-planner-bar[data-clipped-start] {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .udc-planner-bar[data-clipped-end] {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  /* The title runs on past a short bar, over the days kept free for it. */
+  .udc-planner-bar-content {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow: visible;
+  }
+  .udc-planner-bar-title {
+    overflow: visible;
+  }
+  .udc-planner-bar-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0.375rem;
+    cursor: ew-resize;
+  }
+  .udc-planner-bar-edge-start {
+    left: -3px;
+  }
+  .udc-planner-bar-edge-end {
+    right: 0;
+  }
+  .udc-planner-group-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    height: 1.75rem;
+    padding: 0 0.375rem;
+    margin-left: -0.375rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: inherit;
+    font: inherit;
+  }
+  .udc-planner-group-head:hover {
+    background: var(--muted);
+  }
+  .udc-planner-group-head:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .udc-planner-group-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .udc-planner-group-count {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  /* J8c: the presets' toolbar, the Day preset's cards, an item's menu, the cursor cell, the
+   * unplaced column. Colours from the tokens only, so light and dark follow them. */
+  .udc-planner-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .udc-planner-toolbar-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-day-whole {
+    justify-content: flex-start;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .udc-planner-day-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+    min-height: var(--udc-frame-row-height, 2.25rem);
+  }
+  .udc-planner-day-cards:focus-visible,
+  .udc-planner-cell-cursor:focus-visible,
+  .udc-scroll-frame-row-head:focus-visible,
+  .udc-planner-day:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-cell-cursor {
+    position: relative;
+    pointer-events: none;
+    border-radius: calc(var(--radius) * 0.5);
+  }
+  .udc-planner-cell-cursor:focus {
+    background: color-mix(in oklch, var(--ring) 12%, transparent);
+  }
+  .udc-planner-card-wrap {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .udc-planner-card {
+    height: auto;
+    min-height: 1.75rem;
+    max-width: 18rem;
+    padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+    white-space: normal;
+  }
+  .udc-planner-card .udc-planner-bar-content {
+    overflow: hidden;
+  }
+  .udc-planner-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-card[data-undated] {
+    border-left-style: dashed;
+  }
+  [data-testid="planner-card-preview"].udc-planner-card {
+    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline-offset: 1px;
+    opacity: 0.85;
+  }
+  .udc-planner-item-menu {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: calc(var(--radius) * 0.5);
+    background: color-mix(in oklch, var(--surface, var(--background)) 85%, transparent);
+    color: var(--muted-foreground);
+    pointer-events: auto;
+  }
+  .udc-planner-item-menu:hover {
+    color: var(--foreground);
+    background: var(--muted);
+  }
+  .udc-planner-item-menu svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .udc-planner-card-menu {
+    right: 0.25rem;
+  }
+  .udc-planner-bar-cell:hover .udc-lanes-reveal,
+  .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
+    opacity: 1;
+  }
+  .udc-planner-unplaced {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--udc-planner-unplaced-width, 16rem);
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--udc-frame-panel-bg, var(--surface, var(--background)));
+    overflow: hidden;
+  }
+  .udc-planner-unplaced[data-folded] {
+    width: 2.5rem;
+  }
+  .udc-planner-unplaced[data-dragging] {
+    border-style: dashed;
+  }
+  .udc-planner-unplaced[data-drop-over] {
+    border-color: var(--ring);
+    background: color-mix(in oklch, var(--ring) 8%, var(--surface, var(--background)));
+  }
+  .udc-planner-unplaced[data-drop-refused] {
+    background: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
+  }
+  .udc-planner-unplaced-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.5rem;
+    padding: 0 0.625rem;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: left;
+  }
+  .udc-planner-unplaced-toggle:hover {
+    background: var(--muted);
+  }
+  .udc-planner-unplaced-toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 0.625rem 0;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    writing-mode: vertical-rl;
+  }
+  .udc-planner-unplaced-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    flex: none;
+  }
+  .udc-planner-unplaced-count {
+    flex: none;
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: calc(var(--radius) * 2);
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.125rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-planner-unplaced-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+  }
+  .udc-planner-unplaced-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.375rem;
+    color: var(--muted-foreground);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .udc-planner-unplaced-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .udc-planner-unplaced-cards .udc-planner-card {
+    width: 100%;
+    max-width: none;
+  }
+  .udc-planner-unplaced-empty,
+  .udc-planner-unplaced-hint {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
   }
   /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,

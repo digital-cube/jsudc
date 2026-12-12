@@ -48,6 +48,7 @@ import {
   saysSomething,
   useFilterMatchCount,
 } from "./filterWords.js";
+import { TOOLBAR_CONTROL } from "./toolbarTokens.js";
 
 export {
   conditionToDraft,
@@ -303,7 +304,7 @@ function ValueCell({
   onChange: (d: DraftCondition) => void;
   wide: boolean;
 }) {
-  const { Input, Segmented } = useUiKit();
+  const { Input, Segmented, DatePicker, DateRangePicker } = useUiKit();
   const { t } = useI18n();
   const cell = cn("udc-fb-value udc:min-w-0", wide && "udc-fb-span2");
   if (NULLARY_OPS.includes(d.op)) return <div className={cell} data-empty="" />;
@@ -355,7 +356,42 @@ function ValueCell({
     );
   }
   const list = LIST_OPS.includes(d.op);
-  const type = list ? "text" : widget === "number" ? "number" : widget === "date" ? "date" : "text";
+  if (widget === "date" && !list) {
+    // The kit's date pickers (J7): a civil date, ISO `YYYY-MM-DD`, whatever the browser's locale.
+    const missing = (v: string) => v.trim() === "";
+    const pickerCls = (empty: boolean) =>
+      cn(
+        "udc:w-full udc:max-w-none",
+        empty && "udc:[&>button]:border-dashed udc:[&>button]:border-sem-warning",
+      );
+    if (d.op === "between") {
+      return (
+        <div className={cell}>
+          <DateRangePicker
+            aria-label={t("APP", "FILTER_VALUE")}
+            aria-invalid={missing(d.value) || missing(d.value2) ? true : undefined}
+            data-testid={`fb-value-${n}`}
+            className={pickerCls(missing(d.value) || missing(d.value2))}
+            value={d.value || d.value2 ? { from: d.value || null, to: d.value2 || null } : null}
+            onChange={(r) => onChange({ ...d, value: r?.from ?? "", value2: r?.to ?? "" })}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className={cell}>
+        <DatePicker
+          aria-label={t("APP", "FILTER_VALUE")}
+          aria-invalid={missing(d.value) ? true : undefined}
+          data-testid={`fb-value-${n}`}
+          className={pickerCls(missing(d.value))}
+          value={d.value || null}
+          onChange={(v) => onChange({ ...d, value: v ?? "" })}
+        />
+      </div>
+    );
+  }
+  const type = list ? "text" : widget === "number" ? "number" : "text";
   const input = (key: "value" | "value2", testId: string, label: string, placeholder: string) => (
     <Input
       type={type}
@@ -614,7 +650,7 @@ export function FilterBuilder({
           size="sm"
           variant="outline"
           data-testid="fb-open"
-          className="udc:h-7 udc:rounded-full"
+          className={cn("udc:rounded-full", TOOLBAR_CONTROL)}
         >
           <ListFilter className="udc:size-3.5!" />
           {t("APP", "FILTER")}

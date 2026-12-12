@@ -44,13 +44,14 @@ import { useUdcClient } from "../udc/provider.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { CardDetailDialog } from "./CardDetailDialog.js";
 import { useKanbanHost } from "./host.js";
-import { cardShellClass, KanbanCardBody } from "./KanbanCard.js";
+import { cardShellClass, KanbanCardBody, KanbanCardLookProvider } from "./KanbanCard.js";
 import {
   AddBucketSlot,
   bucketDndId,
   cardsContainerId,
   KanbanColumn,
   type PendingAdd,
+  useEqualHeadHeights,
 } from "./KanbanColumn.js";
 import { LanesSelect } from "./lanes/LaneParts.js";
 import { type LaneMove, LanesBoard } from "./lanes/LanesBoard.js";
@@ -560,6 +561,16 @@ function Board({
 
   // The cards' lookup fields (assignees, the detail's fields): one batch for the board.
   const lookups = useLookupBatch(cardsQ.rows, schema);
+  // `name_overflow: wrap`: every column header as tall as the tallest (the plain board, and the
+  // lanes board's phone layout); the key names what changes the headers.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEqualHeadHeights(
+    scrollRef,
+    opts.buckets.name_overflow === "wrap",
+    `${laneField ?? ""}|${board.isLoading || bucketsQ.isLoading || cardsQ.isLoading}|${buckets
+      .map((b) => `${b.id}:${b.label}`)
+      .join("|")}`,
+  );
 
   // --- render ----------------------------------------------------------------------
   const error = cardsQ.error ?? bucketsQ.error;
@@ -603,149 +614,159 @@ function Board({
 
   return (
     <UdcLookupBatch value={lookups}>
-      <div
-        className="udc-kanban udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
-        data-testid="kanban"
-        data-board-id={boardId ?? undefined}
-        data-dragging={active?.type}
+      <KanbanCardLookProvider
+        columns={describe.view.columns}
+        renderCardBody={kanban?.renderCardBody}
       >
-        <AllRowsStatus result={cardsQ} />
-        {laneChoices.length > 0 ? (
-          <LanesSelect fields={laneChoices} value={laneField} onChange={setLaneField} />
-        ) : null}
-        {noMatches ? (
-          <div className="udc:border-b udc:border-border">
-            <EmptyState collection={collection} filtered onClear={onClearFilters} />
-          </div>
-        ) : null}
-        {/*
+        <div
+          className="udc-kanban udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+          data-testid="kanban"
+          data-board-id={boardId ?? undefined}
+          data-dragging={active?.type}
+        >
+          <AllRowsStatus result={cardsQ} />
+          {laneChoices.length > 0 ? (
+            <LanesSelect fields={laneChoices} value={laneField} onChange={setLaneField} />
+          ) : null}
+          {noMatches ? (
+            <div className="udc:border-b udc:border-border">
+              <EmptyState collection={collection} filtered onClear={onClearFilters} />
+            </div>
+          ) : null}
+          {/*
           Lanes: no scroll anchoring. A card hovering a cell is drawn there, which may grow its
           lane; scrolled down, the browser would shift the board to keep what is on screen still,
           put the pointer over the next lane, move the card there, shrink the lane back, shift
           again — a loop React stops with "Maximum update depth exceeded" (TCKPFXRCM6).
         */}
-        <div
-          data-testid="kanban-scroll"
-          className={
-            lanesOn
-              ? "udc-scroll-thin udc:min-h-0 udc:min-w-0 udc:flex-1 udc:overflow-auto udc:overscroll-contain udc:bg-background udc:[overflow-anchor:none]"
-              : "udc-scroll-thin udc:flex udc:min-h-0 udc:flex-1 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overflow-y-hidden udc:bg-background/60 udc:p-4"
-          }
-        >
-          {badLaneField ? (
-            <div
-              className="udc:flex-1 udc:p-8 udc:text-center udc:text-sm udc:text-muted-foreground"
-              data-testid="kanban-lanes-invalid"
-            >
-              {t("APP", "KANBAN_LANES_INVALID", { field: badLaneField })}
-            </div>
-          ) : loading ? (
-            SKELETON_COLUMNS.map((key, i) => (
+          <div
+            ref={scrollRef}
+            data-testid="kanban-scroll"
+            className={
+              lanesOn
+                ? "udc-scroll-thin udc:min-h-0 udc:min-w-0 udc:flex-1 udc:overflow-auto udc:overscroll-contain udc:bg-background udc:[overflow-anchor:none]"
+                : "udc-scroll-thin udc:flex udc:min-h-0 udc:flex-1 udc:items-start udc:gap-3 udc:overflow-x-auto udc:overflow-y-hidden udc:bg-background/60 udc:p-4"
+            }
+          >
+            {badLaneField ? (
               <div
-                key={key}
-                className="udc:flex udc:w-72 udc:shrink-0 udc:flex-col udc:gap-2 udc:rounded-xl udc:border udc:border-border udc:bg-muted/40 udc:p-3"
+                className="udc:flex-1 udc:p-8 udc:text-center udc:text-sm udc:text-muted-foreground"
+                data-testid="kanban-lanes-invalid"
               >
-                <Skeleton className="udc:h-4 udc:w-24" />
-                {SKELETON_COLUMNS.slice(0, 3 - (i % 2)).map((card) => (
-                  <Skeleton key={card} className="udc:h-20 udc:rounded-lg" />
-                ))}
+                {t("APP", "KANBAN_LANES_INVALID", { field: badLaneField })}
               </div>
-            ))
-          ) : lanesOn && boardId && laneField && laneKind ? (
-            <LanesBoard
-              collection={collection}
-              boardId={boardId}
-              field={laneField}
-              kind={laneKind}
-              opts={opts}
-              schema={schema}
-              readOnly={readOnly}
-              cards={cardsQ.rows}
-              buckets={buckets}
-              pendingMoves={pendingMoves}
-              pendingAdds={pendingAdds}
-              lanesProp={kanbanLanes}
-              lookups={lookups}
-              host={host}
-              onMove={(plan, lane) => void moveCard(plan, lane)}
-              onMoveBucket={(id, to) => void moveBucket(id, to)}
-              onQuickAdd={(bucketId, title, lane) =>
-                void quickAdd(bucketId, "bottom", title, { field: laneField, kind: laneKind, lane })
-              }
-              onRename={renameBucket}
-              onDelete={(id) => void deleteBucket(id)}
-              onAddBucket={addBucket}
-              onOpen={onOpen}
-            />
-          ) : (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={collisionDetection}
-              onDragStart={onDragStart}
-              onDragOver={onDragOver}
-              onDragEnd={onDragEnd}
-              onDragCancel={() => {
-                setActive(null);
-                setDragIds(null);
-                if (refusedRef.current.size > 0) refuse(NO_BUCKETS);
-              }}
-            >
-              <SortableContext
-                items={buckets.map((b) => bucketDndId(b.id))}
-                strategy={horizontalListSortingStrategy}
+            ) : loading ? (
+              SKELETON_COLUMNS.map((key, i) => (
+                <div
+                  key={key}
+                  className="udc:flex udc:w-72 udc:shrink-0 udc:flex-col udc:gap-2 udc:rounded-xl udc:border udc:border-border udc:bg-muted/40 udc:p-3"
+                >
+                  <Skeleton className="udc:h-4 udc:w-24" />
+                  {SKELETON_COLUMNS.slice(0, 3 - (i % 2)).map((card) => (
+                    <Skeleton key={card} className="udc:h-20 udc:rounded-lg" />
+                  ))}
+                </div>
+              ))
+            ) : lanesOn && boardId && laneField && laneKind ? (
+              <LanesBoard
+                collection={collection}
+                boardId={boardId}
+                field={laneField}
+                kind={laneKind}
+                opts={opts}
+                schema={schema}
+                readOnly={readOnly}
+                cards={cardsQ.rows}
+                buckets={buckets}
+                pendingMoves={pendingMoves}
+                pendingAdds={pendingAdds}
+                lanesProp={kanbanLanes}
+                lookups={lookups}
+                host={host}
+                onMove={(plan, lane) => void moveCard(plan, lane)}
+                onMoveBucket={(id, to) => void moveBucket(id, to)}
+                onQuickAdd={(bucketId, title, lane) =>
+                  void quickAdd(bucketId, "bottom", title, {
+                    field: laneField,
+                    kind: laneKind,
+                    lane,
+                  })
+                }
+                onRename={renameBucket}
+                onDelete={(id) => void deleteBucket(id)}
+                onAddBucket={addBucket}
+                onOpen={onOpen}
+              />
+            ) : (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={collisionDetection}
+                onDragStart={onDragStart}
+                onDragOver={onDragOver}
+                onDragEnd={onDragEnd}
+                onDragCancel={() => {
+                  setActive(null);
+                  setDragIds(null);
+                  if (refusedRef.current.size > 0) refuse(NO_BUCKETS);
+                }}
               >
-                {buckets.map((bucket) => (
-                  <KanbanColumn
-                    key={bucket.id}
-                    bucket={bucket}
-                    ids={ids[bucket.id] ?? []}
-                    rowById={rowById}
-                    opts={opts}
-                    schema={schema}
-                    readOnly={readOnly}
-                    dropRefused={refused.has(bucket.id)}
-                    pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
-                    onOpen={(row: Row) => {
-                      if (!host.openCard(row)) setDetailId(row.__meta.id);
-                    }}
-                    onQuickAdd={(where, title) => void quickAdd(bucket.id, where, title)}
-                    onRename={(name) => renameBucket(bucket.id, name)}
-                    onDelete={() => void deleteBucket(bucket.id)}
-                  />
-                ))}
-              </SortableContext>
-              {opts.board.extendable_with_buckets && !readOnly ? (
-                <AddBucketSlot onAdd={addBucket} />
-              ) : null}
-              <DragOverlay>
-                {activeRow ? (
-                  <div
-                    className={`${cardShellClass(
-                      opts.card.priority_field
-                        ? priorityTone(
-                            activeRow[opts.card.priority_field],
-                            schema.fields[opts.card.priority_field],
-                          )
-                        : null,
-                      opts,
-                    )} udc:rotate-2 udc:cursor-grabbing udc:shadow-xl udc:shadow-black/15`}
-                    style={{ width: opts.buckets.min_width_px - 16 }}
-                  >
-                    <KanbanCardBody row={activeRow} opts={opts} schema={schema} />
-                  </div>
+                <SortableContext
+                  items={buckets.map((b) => bucketDndId(b.id))}
+                  strategy={horizontalListSortingStrategy}
+                >
+                  {buckets.map((bucket) => (
+                    <KanbanColumn
+                      key={bucket.id}
+                      bucket={bucket}
+                      ids={ids[bucket.id] ?? []}
+                      rowById={rowById}
+                      opts={opts}
+                      schema={schema}
+                      readOnly={readOnly}
+                      dropRefused={refused.has(bucket.id)}
+                      pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
+                      onOpen={(row: Row) => {
+                        if (!host.openCard(row)) setDetailId(row.__meta.id);
+                      }}
+                      onQuickAdd={(where, title) => void quickAdd(bucket.id, where, title)}
+                      onRename={(name) => renameBucket(bucket.id, name)}
+                      onDelete={() => void deleteBucket(bucket.id)}
+                    />
+                  ))}
+                </SortableContext>
+                {opts.board.extendable_with_buckets && !readOnly ? (
+                  <AddBucketSlot onAdd={addBucket} />
                 ) : null}
-              </DragOverlay>
-            </DndContext>
-          )}
+                <DragOverlay>
+                  {activeRow ? (
+                    <div
+                      className={`${cardShellClass(
+                        opts.card.priority_field
+                          ? priorityTone(
+                              activeRow[opts.card.priority_field],
+                              schema.fields[opts.card.priority_field],
+                            )
+                          : null,
+                        opts,
+                      )} udc:rotate-2 udc:cursor-grabbing udc:shadow-xl udc:shadow-black/15`}
+                      style={{ width: opts.buckets.min_width_px - 16 }}
+                    >
+                      <KanbanCardBody row={activeRow} opts={opts} schema={schema} />
+                    </div>
+                  ) : null}
+                </DragOverlay>
+              </DndContext>
+            )}
+          </div>
+          <CardDetailDialog
+            row={detail}
+            describe={describe}
+            collection={collection}
+            labels={labels}
+            onClose={() => setDetailId(null)}
+          />
         </div>
-        <CardDetailDialog
-          row={detail}
-          describe={describe}
-          collection={collection}
-          labels={labels}
-          onClose={() => setDetailId(null)}
-        />
-      </div>
+      </KanbanCardLookProvider>
     </UdcLookupBatch>
   );
 }

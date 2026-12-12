@@ -34,6 +34,7 @@ const COLLECTION_ICONS: Record<string, LucideIcon> = {
   mail_audit: History,
   companies: Building2,
   appointments: CalendarDays,
+  work_orders: CalendarDays,
   tickets: Kanban,
   quakes: Activity,
   flights: Plane,

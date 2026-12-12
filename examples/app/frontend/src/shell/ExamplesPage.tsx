@@ -77,6 +77,128 @@ export function ExamplesPage() {
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         </section>
+        <section
+          data-testid="examples-layout"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "LAYOUT_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "LAYOUT_BODY"), { async: false }),
+            }}
+          />
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+            {(
+              [
+                ["companies", "LAYOUT_LINK_TABLE"],
+                ["tickets", "LAYOUT_LINK_KANBAN"],
+              ] as const
+            ).map(([collection, label]) => (
+              <Link
+                key={collection}
+                to={`/layout/${collection}`}
+                data-testid={`examples-link-layout-${collection}`}
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+              >
+                {t("EXAMPLES", label)}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section
+          data-testid="examples-density"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "DENSITY_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "DENSITY_BODY"), { async: false }),
+            }}
+          />
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+            <Link
+              to="/density/companies"
+              data-testid="examples-link-density-companies"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+            >
+              {t("EXAMPLES", "DENSITY_LINK_TABLE")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+        </section>
+        <section
+          data-testid="examples-header"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "HEADER_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "HEADER_BODY"), { async: false }),
+            }}
+          />
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+            {(["companies", "boards"] as const).map((c) => (
+              <Link
+                key={c}
+                to={`/header/${c}`}
+                data-testid={`examples-link-header-${c}`}
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+              >
+                {t("EXAMPLES", c === "companies" ? "HEADER_LINK_COMPANIES" : "HEADER_LINK_BOARDS")}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section
+          data-testid="examples-scroll-frame"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "FRAME_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "FRAME_BODY"), { async: false }),
+            }}
+          />
+          <Link
+            to="/scroll-frame"
+            data-testid="examples-link-scroll-frame"
+            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+          >
+            {t("EXAMPLES", "FRAME_LINK")}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </section>
+        <section
+          data-testid="examples-planner"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "PLANNER_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "PLANNER_BODY"), { async: false }),
+            }}
+          />
+          <Link
+            to="/planner"
+            data-testid="examples-link-planner"
+            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+          >
+            {t("EXAMPLES", "PLANNER_LINK")}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </section>
       </div>
     </div>
   );

@@ -256,15 +256,23 @@ function useFieldLabel(collection: string) {
 
 /** A value as plain text, formatted as its column (the summary, a row's accessible label). */
 function usePlain(describe: DescribeResponse) {
-  const { locale, intlLocale } = useI18n();
+  const { locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
   return useCallback(
     (field: string, value: unknown) => {
       const col = columnOf(describe, field);
       const def = describe.schema.fields[field];
-      return displayText(value, col, renderKind(col, def), locale, intlLocale, timeZone);
+      return displayText(
+        value,
+        col,
+        renderKind(col, def),
+        locale,
+        intlLocale,
+        timeZone,
+        datePatterns,
+      );
     },
-    [describe, locale, intlLocale, timeZone],
+    [describe, locale, intlLocale, timeZone, datePatterns],
   );
 }
 

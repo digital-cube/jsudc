@@ -56,6 +56,25 @@ export function formatDatePattern(
 ): unknown {
   const p = patternParts(v, timeZone);
   if (!p) return v;
+  return formatPatternParts(p, pattern, locale);
+}
+
+/** The calendar and clock parts a date pattern prints (`zonedParts`, `parseIsoParts`). */
+export interface PatternParts {
+  y: number;
+  m: number;
+  d: number;
+  hh: number;
+  mm: number;
+  ss: number;
+}
+
+/**
+ * `pattern` (the `date_format` transform's tokens: `YYYY MMM MM DD HH mm ss`) filled from
+ * parts already read: what a column's transform and the i18n provider's `dateFormat` /
+ * `dateTimeFormat` both print with. `MMM` is the month's short name in `locale`.
+ */
+export function formatPatternParts(p: PatternParts, pattern: string, locale = "en"): string {
   return pattern.replace(/YYYY|MMM|MM|DD|HH|mm|ss/g, (tok) => {
     switch (tok) {
       case "YYYY":
@@ -120,6 +139,24 @@ export function applyTransforms(
   if (spec === undefined) return value;
   const steps = typeof spec === "string" ? [spec] : spec;
   return steps.reduce((v, s) => applyOne(v, s, locale, timeZone), value);
+}
+
+/**
+ * The date part of the last `date_format:` step of a column's transforms (`DD.MM.YYYY HH:mm` →
+ * `DD.MM.YYYY`): the pattern a date editor shows its day in, so it reads like the cell.
+ */
+export function datePatternOf(spec: TransformSpec): string | undefined {
+  if (spec === undefined) return undefined;
+  const steps = typeof spec === "string" ? [spec] : spec;
+  let pattern: string | undefined;
+  for (const step of steps) {
+    const m = /^\s*date_format:(.+)$/.exec(step);
+    if (m?.[1]) pattern = m[1];
+  }
+  if (!pattern) return undefined;
+  const time = pattern.search(/HH|mm|ss/);
+  const date = (time < 0 ? pattern : pattern.slice(0, time)).replace(/[\s,T@|-]+$/, "");
+  return /YYYY|MMM|MM|DD/.test(date) ? date : undefined;
 }
 
 export function hasTransforms(spec: TransformSpec): boolean {

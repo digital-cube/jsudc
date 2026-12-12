@@ -4,6 +4,7 @@ import { ChartOptionsSchema } from "./chart.js";
 import { FilterNodeSchema, FilterOpSchema } from "./filter.js";
 import { KanbanOptionsSchema } from "./kanban.js";
 import { MapOptionsSchema } from "./map.js";
+import { PlannerOptionsSchema } from "./planner.js";
 import { SortKeySchema } from "./query.js";
 import { FieldNameSchema, type SchemaDoc } from "./schema.js";
 import { TreeOptionsSchema } from "./tree.js";
@@ -23,6 +24,7 @@ export const RENDERER_NAMES = [
   "tree",
   "map",
   "chart",
+  "planner",
 ] as const;
 export type RendererName = (typeof RENDERER_NAMES)[number];
 
@@ -93,7 +95,9 @@ export const ColumnConfigSchema = z
     render: z.string().optional(),
     render_options: z.record(z.string(), z.unknown()).optional(),
     align: z.enum(["left", "right", "center"]).optional(),
-    /** Open: `titlecase`, `truncate:N`, `date_format:PATTERN`, or a pipeline of them. */
+    /**
+     * Open: `titlecase`, `truncate:N`, `date_format:PATTERN` ([the tokens](/concepts/i18n/#date-and-datetime-patterns); it wins over the app's `dateFormat` / `dateTimeFormat`), or a pipeline of them.
+     */
     transform: z.union([z.string(), z.array(z.string())]).optional(),
     color: ColumnColorSchema.optional(),
     bg: ColumnColorSchema.optional(),
@@ -254,6 +258,42 @@ export function resolveColumnResize(
     enabled: column.resizable ?? table.enabled,
     min_width: min,
     max_width: table.max_width === null ? null : Math.max(table.max_width, min),
+  };
+}
+
+/**
+ * When the table's header shows the sort icon of a sortable column that is not
+ * sorted (J3, 0.16.0). `sorted` (the default): only on hover of the header
+ * cell, and always on the sorted column. `always`: the ↕ icon stays visible at
+ * rest, dimmed.
+ */
+export const SORT_INDICATOR_MODES = ["always", "sorted"] as const;
+export const SortIndicatorSchema = z.enum(SORT_INDICATOR_MODES);
+export type SortIndicator = z.infer<typeof SortIndicatorSchema>;
+
+/**
+ * The table header's two drawing options with their value when the view
+ * leaves them out (J3, 0.16.0): today's look, no icon at rest and no dividers.
+ */
+export const TABLE_HEADER_DEFAULTS = {
+  sort_indicator: "sorted",
+  column_dividers: false,
+} as const satisfies { sort_indicator: SortIndicator; column_dividers: boolean };
+
+/** The table header's drawing options of a view, every key filled: `resolveTableHeader`. */
+export interface TableHeaderSettings {
+  sort_indicator: SortIndicator;
+  column_dividers: boolean;
+}
+
+/** The view's `sort_indicator` and `column_dividers` over `TABLE_HEADER_DEFAULTS` (J3, 0.16.0). */
+export function resolveTableHeader(view: {
+  sort_indicator?: SortIndicator | undefined;
+  column_dividers?: boolean | undefined;
+}): TableHeaderSettings {
+  return {
+    sort_indicator: view.sort_indicator ?? TABLE_HEADER_DEFAULTS.sort_indicator,
+    column_dividers: view.column_dividers ?? TABLE_HEADER_DEFAULTS.column_dividers,
   };
 }
 
@@ -449,6 +489,18 @@ export const ViewConfigSchema = z
      * column's `resizable` wins over `enabled`. See `resolveColumnResize`.
      */
     column_resize: ColumnResizeConfigSchema.optional(),
+    /**
+     * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
+     * `sorted` (absent) shows it on hover of the header only, `always` keeps
+     * a dimmed ↕ beside the label at rest. See `resolveTableHeader`.
+     */
+    sort_indicator: SortIndicatorSchema.optional(),
+    /**
+     * A short line at the right edge of each header cell but the last (J3,
+     * 0.16.0); on a resizable column it is the resize handle's line at rest.
+     * Absent: `false`, no dividers. See `resolveTableHeader`.
+     */
+    column_dividers: z.boolean().optional(),
     search: SearchConfigSchema.optional(),
     /**
      * The order the rows come in when the user has picked none (0.6.0): the
@@ -468,6 +520,8 @@ export const ViewConfigSchema = z
     tree_options: TreeOptionsSchema.optional(),
     map_options: MapOptionsSchema.optional(),
     chart_options: ChartOptionsSchema.optional(),
+    /** The planner (J8b): a row per value of a field, the days across, a bar per item. */
+    planner_options: PlannerOptionsSchema.optional(),
     folder_options: FolderOptionsSchema.optional(),
     row_color: RowColorConfigSchema.optional(),
     row_link: RowLinkSchema.optional(),
@@ -513,6 +567,15 @@ export const ViewConfigSchema = z
         code: "custom",
         path: ["chart_options"],
         message: "available_renderers lists chart, so chart_options is required",
+      });
+    }
+    // Nor the planner: it knows neither the days nor the rows without its block.
+    if (v.available_renderers.includes("planner") && !v.planner_options) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["planner_options"],
+        message:
+          "available_renderers lists planner, so planner_options (start_field, row_field) is required",
       });
     }
   });
