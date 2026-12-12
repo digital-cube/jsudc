@@ -5,6 +5,9 @@ sidebar:
   order: 23
 ---
 
+import { Code } from "@astrojs/starlight/components";
+import datePatternsTsx from "../../../../snippets/i18n/date-patterns.tsx?raw";
+
 Every word jsudc draws comes from one dictionary, `UdcI18nProvider`'s. The library ships its
 own strings (section `APP`) in English, Serbian (Latin), German and Italian; a host lays its
 `messages` over them, and the field labels of a collection's schema over those. `t(section,
@@ -31,11 +34,7 @@ By default a `date` reads as the locale's medium date (`Apr 13, 2022`) and a `da
 medium date and short time (`Dec 7, 2026, 1:23 AM`). An app whose design writes them one way
 everywhere says so once, on the provider:
 
-```tsx
-<UdcI18nProvider locale="en" dateFormat="DD/MM/YYYY" dateTimeFormat="DD/MM/YYYY, HH:mm">
-  …
-</UdcI18nProvider>
-```
+<Code code={datePatternsTsx} lang="tsx" title="I18n.tsx" />
 
 Both take the tokens of a column's `date_format` transform:
 
