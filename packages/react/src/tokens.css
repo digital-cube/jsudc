@@ -563,6 +563,16 @@
       color-mix(in oklch, var(--muted) 70%, transparent)
     );
     --udc-planner-today-color: var(--udc-planner-today, var(--sem-danger));
+    /* The focus range (`focusRange`): a wash of the primary colour over the shading, and its
+       edges; neither today's red line nor the weekend's grey. */
+    --udc-planner-focus-bg-color: var(
+      --udc-planner-focus-bg,
+      color-mix(in oklch, var(--primary) 14%, transparent)
+    );
+    --udc-planner-focus-border-color: var(
+      --udc-planner-focus-border,
+      color-mix(in oklch, var(--primary) 60%, transparent)
+    );
   }
   .udc-planner-frame[data-dragging] {
     cursor: grabbing;
@@ -608,6 +618,14 @@
   .udc-planner-day[data-off] {
     background: var(--udc-planner-shade-color);
   }
+  /* Over the shading of a non-working day: a layer on top of its colour, not in place of it. */
+  .udc-planner-day[data-focus] {
+    background-image: linear-gradient(
+      var(--udc-planner-focus-bg-color),
+      var(--udc-planner-focus-bg-color)
+    );
+    box-shadow: inset 0 -2px 0 var(--udc-planner-focus-border-color);
+  }
   .udc-planner-day[data-today] {
     color: var(--udc-planner-today-color);
     font-weight: 700;
@@ -645,6 +663,20 @@
   }
   .udc-planner-shade {
     background: var(--udc-planner-shade-color);
+  }
+  .udc-planner-focus-cell {
+    background: var(--udc-planner-focus-bg-color);
+  }
+  .udc-planner-focus-cell[data-focus-start] {
+    box-shadow: inset 1px 0 0 var(--udc-planner-focus-border-color);
+  }
+  .udc-planner-focus-cell[data-focus-end] {
+    box-shadow: inset -1px 0 0 var(--udc-planner-focus-border-color);
+  }
+  .udc-planner-focus-cell[data-focus-start][data-focus-end] {
+    box-shadow:
+      inset 1px 0 0 var(--udc-planner-focus-border-color),
+      inset -1px 0 0 var(--udc-planner-focus-border-color);
   }
   .udc-planner-today-line {
     justify-self: center;

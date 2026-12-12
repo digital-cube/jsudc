@@ -27,6 +27,12 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   view without the undated list counts as on 0.16.0. Everything else is opt-in: a view that does
   not set `unplaced.side` and a host that does not set `planner.unplaced` draw the column where
   and as 0.16.0 did. Nothing to migrate.
+- **The planner's `focusRange`** (Vivex 5/5, TCKNT7X6NX): a host that does not set it sees the
+  Week as on 0.16.0 — it opens at today, nothing is marked, the window grows only as the strip
+  is scrolled to an end. Nothing to migrate.
+- **The row count's noun per collection** (Vivex 5/5, TCKNT7X6NX): an app without
+  `TBL_<COLLECTION>.PLANNER_ROWS` counts a group's rows with its `APP.PLANNER_ROWS` or the
+  library's as on 0.16.0. Nothing to migrate.
 
 ### Added
 
@@ -98,6 +104,30 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - **The count** follows what is drawn: the window's items, less the no-value ones the host's
   `unplaced: false` hides, plus the undated list's when the column has one. An item in both
   lists (an undated list not yet listed again after a write) is counted once.
+- **`planner.focusRange`** (`{ from, to }`, `PlannerDayRange`): the Week's days from the host's
+  own filter (Vivex's "Planned day"). When it is set and whenever its days change, the strip
+  scrolls its first day to near its start (a day before it at the left edge; a range wider than
+  the strip shows its start). A range outside the loaded window first grows the window by the
+  whole weeks that hold it — the `extent` that scrolling to an end grows, so the listing stays
+  one query per window — then scrolls; the scroll stays pending while the content is too narrow,
+  until the person scrolls. The day heads (`planner-day`) and the rows' day cells of the range
+  carry `data-focus`: a cell per day under each row (`planner-focus-cell`, `data-day`,
+  `data-focus-start` / `data-focus-end` at the edges) and the keyboard's own cell
+  (`planner-cell`) when it is on one of them. Drawn with the new tokens
+  `--udc-planner-focus-bg` and `--udc-planner-focus-border` (a wash and the edges of the theme's
+  `--primary`, in both themes), over a weekend's or a `nonWorkingDay`'s shade and under today's
+  line. A marked day head's accessible name, and the keyboard cell's, say "in the selected
+  range" (`PLANNER_DAY_FOCUS`, en, sr, de, it). A change is a change of its days — an inline
+  object with the same days is none, so a person's own scrolling is not fought; `undefined`
+  again removes the marks and leaves the strip where it is. A range that starts more than
+  `PLANNER_FOCUS_MAX_WEEKS` (52) weeks before or after the window is not followed (nothing
+  scrolls, nothing loads) and a development build warns once per planner; `to` before `from` is
+  the single day `from`. The Day preset ignores it (`dayRange` is its days). Headless:
+  `plannerFocusDays`, `plannerFocusExtent`, `inFocus`, the type `PlannerFocusDays`.
+- **`TBL_<COLLECTION>.PLANNER_ROWS`**: a group head's row count ("2 people") asks the
+  collection's own section first and falls back to `APP.PLANNER_ROWS`, then the library's, as
+  the kanban's `KANBAN_LANE_COUNT_LABEL` does. A plural message works there as it does app-wide;
+  two planners in one app can count "people" and "machines".
 - Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
   `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
   Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).

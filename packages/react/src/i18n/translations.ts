@@ -194,6 +194,13 @@ export const TRANSLATIONS: Translations = {
       de: "{row}, {day}",
       it: "{row}, {day}",
     },
+    // A day of the Week's focus range (`focusRange`, the host's day filter): its head's name.
+    PLANNER_DAY_FOCUS: {
+      en: "{day}, in the selected range",
+      sr: "{day}, u izabranom opsegu",
+      de: "{day}, im gewählten Zeitraum",
+      it: "{day}, nell'intervallo selezionato",
+    },
     PLANNER_UNPLACED_DATED: {
       en: "Scheduled",
       sr: "Zakazano",

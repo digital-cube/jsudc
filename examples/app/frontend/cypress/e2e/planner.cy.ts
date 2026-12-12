@@ -820,7 +820,8 @@ describe('hideEmptyRows on /planner: "Show free people" off', () => {
     cy.get('[data-testid="planner-row"]').should("have.length", 8);
     cy.get('[data-testid="planner-group-toggle"][data-group="service"]')
       .find('[data-testid="planner-group-count"]')
-      .should("have.text", "2 rows");
+      // The count's noun is this collection's (`TBL_WORK_ORDERS.PLANNER_ROWS`), not "rows".
+      .should("have.text", "2 technicians");
     // "Move to…" lists every person, the hidden one too.
     cy.get(`${rowSel("Aleksa Marković")} [data-testid="planner-bar"][data-draggable]`)
       .first()
@@ -1150,5 +1151,66 @@ describe("the unplaced column on /planner: the host's switch, the start side, th
       "have.class",
       "lucide-chevron-right",
     );
+  });
+});
+
+describe("focusRange on /planner: the page's Planned days in the Week", () => {
+  // The window opens 2026-09-21 … 2027-01-10 (16 weeks); this range is 3 weeks after it.
+  const FROM = "2027-02-01";
+  const DAYS = ["2027-02-01", "2027-02-02", "2027-02-03"];
+  beforeEach(() => {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+    cy.clock(SEED_NOW, ["Date"]);
+  });
+
+  it("a range 3 weeks after the window: the weeks are loaded, the strip scrolls there, its days are marked", () => {
+    cy.visit(`/planner?planned=${FROM}..2027-02-03`, {
+      onBeforeLoad: (w) => w.localStorage.setItem("udc:planner:unplaced-folded:work_orders", "1"),
+    });
+    // The window grew by whole weeks at its end to hold the range; its start stayed.
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-09-21");
+    cy.get('[data-testid="planner"]')
+      .invoke("attr", "data-days")
+      .then(Number)
+      .should("be.gte", 140);
+    cy.get('[data-testid="planner-day"][data-focus]').then(($d) => {
+      expect([...$d].map((d) => (d as HTMLElement).dataset.day)).to.deep.eq(DAYS);
+    });
+    cy.get(`${rowSel("Aleksa Marković")} [data-testid="planner-focus-cell"][data-focus]`).then(
+      ($c) => {
+        expect([...$c].map((c) => (c as HTMLElement).dataset.day)).to.deep.eq(DAYS);
+      },
+    );
+    // Its first day near the strip's start: one day before it at the left edge.
+    cy.document().should((doc) => {
+      const w = colWidth(doc);
+      const el = doc.querySelector('[data-testid="planner-frame"]') as HTMLElement;
+      const col = (Date.UTC(2027, 1, 1) - Date.UTC(2026, 8, 21)) / 86_400_000;
+      expect(el.scrollLeft).to.be.closeTo((col - 1) * w, 2);
+    });
+    // On screen, with its name for a screen reader.
+    cy.get(`[data-testid="planner-day"][data-day="${FROM}"]`)
+      .should("be.visible")
+      .and("have.attr", "aria-label")
+      .and("match", /in the selected range$/);
+    // A weekend of the range would keep its shade; a marked day is not today's line.
+    cy.get('[data-testid="planner-day"][data-focus][data-today]').should("not.exist");
+    shot("focus-range-light");
+    cy.get('[data-testid="theme-toggle"]').click();
+    cy.get('[data-testid="theme-toggle"]').should("have.attr", "data-theme", "dark");
+    shot("focus-range-dark");
+    cy.get('[data-testid="theme-toggle"]').click();
+    // The person's own scroll afterwards is theirs: re-renders do not pull the strip back.
+    frame().then(($f) => {
+      ($f[0] as HTMLElement).scrollLeft -= 300;
+    });
+    cy.wait(300);
+    scrollLeft().then((left) => {
+      cy.get('[data-testid="planner-show-free"]').click();
+      cy.get('[data-testid="planner-show-free"]').click();
+      cy.wait(500);
+      scrollLeft().should("be.closeTo", left, 2);
+    });
   });
 });

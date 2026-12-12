@@ -3,6 +3,8 @@ import dayRangeTsx from "../../../../../snippets/planner/day-range.tsx?raw";
 import hideEmptyRowsTsx from "../../../../../snippets/planner/hide-empty-rows.tsx?raw";
 import cardActionsTsx from "../../../../../snippets/planner/card-actions.tsx?raw";
 import unplacedOffTsx from "../../../../../snippets/planner/unplaced-off.tsx?raw";
+import focusRangeTsx from "../../../../../snippets/planner/focus-range.tsx?raw";
+import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?raw";
 
 ## The Week planner
 
@@ -165,6 +167,7 @@ hold.
 | `beforeChange(change)` | a patch, `false` (snap back) or `"handled"` (nothing sent, the window listed again) |
 | `onDayOpen(day)` | a click on a day of the head |
 | `dayRange`, `onDayRangeChange(range)` | the Day's days from the host's own filter (`{ from, to }`), and the navigation it hears |
+| `focusRange` | the Week's days from the host's own filter (`{ from, to }`): scrolled to and marked |
 | `nonWorkingDay(day)` | shaded like a weekend |
 | `renderBar(row, ctx)`, `renderRowHead(row, { count })` | the host draws a bar's content, a row's head |
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
@@ -209,6 +212,36 @@ container for that card, which then looks exactly as without the option.
   buttons then is the host's choice.
 
 <Code code={cardActionsTsx} lang="tsx" title="Dispatch.tsx" />
+
+### The host's days in the Week
+
+When a page filters by a planned day or a range of them, `focusRange: { from, to }` moves the
+Week there and marks those days. When it is set, and whenever its days change, the strip
+scrolls so that its first day is near the start of what is visible (a range wider than the
+strip shows its start). A range outside the loaded window first loads the whole weeks that hold
+it — the same growth as scrolling to an end, so the listing stays one query per window — and
+then scrolls. The day heads and the rows' day cells of the range carry `data-focus`
+(`planner-day`, `planner-focus-cell`), drawn with `--udc-planner-focus-bg` and
+`--udc-planner-focus-border` over the weekend's shade and apart from today's line, and a marked
+day head's name says "in the selected range" (en, sr, de, it).
+
+- **A change is a change of its days.** An inline object with the same days is none, so a
+  person's own scrolling afterwards is not fought.
+- **`undefined` again** takes the marks away; the strip stays where it is.
+- **Too far:** a range that starts more than 52 weeks (`PLANNER_FOCUS_MAX_WEEKS`) before or
+  after the window is not followed — nothing scrolls, and a development build warns once.
+- `to` before `from` is the single day `from`. The Day preset ignores it: `dayRange` is its days.
+
+<Code code={focusRangeTsx} lang="tsx" title="WorkOrdersWeek.tsx" />
+
+### The row count's noun
+
+A group's head counts its rows ("2 rows"). The planner asks the collection's own section first —
+`TBL_<COLLECTION>.PLANNER_ROWS` — then the app-wide `APP.PLANNER_ROWS`, then the library's, as
+the kanban's lane count does with `KANBAN_LANE_COUNT_LABEL`. A plural message works in both
+places. Without either key nothing changes.
+
+<Code code={rowCountLabelTs} lang="ts" title="messages.ts" />
 
 `beforeChange` answers as the calendar's does; `change` holds the row, the kind (`move` or
 `resize`), how it was asked for (`via`: `drag` or `move-to`), the patch the planner would send, the row it left and the row and

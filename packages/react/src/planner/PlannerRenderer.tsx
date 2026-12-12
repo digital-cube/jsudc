@@ -59,6 +59,7 @@ import {
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { isPlannerDevelopment } from "./devWarn.js";
 import {
   PLANNER_DROP_ATTR,
   PLANNER_DROP_COLLECTION_ATTR,
@@ -82,11 +83,13 @@ import {
   dayOfValue,
   draggedDays,
   formatPlannerDayRange,
+  inFocus,
   isWeekend,
   looseItemOf,
   monthRuns,
   NO_ROW,
   openingColumn,
+  PLANNER_FOCUS_MAX_WEEKS,
   type PlannerCursor,
   type PlannerDayRange,
   type PlannerDragKind,
@@ -104,6 +107,8 @@ import {
   plannerDayRangeDays,
   plannerDayWindow,
   plannerFilledRows,
+  plannerFocusDays,
+  plannerFocusExtent,
   plannerNavMove,
   plannerPanels,
   plannerPlacePatch,
@@ -146,6 +151,8 @@ const MAX_WEEKS = 156;
 const NEAR_END = 3;
 const NO_ROWS: readonly Row[] = [];
 const NO_DRAWN: readonly DrawnItem[] = [];
+/** Days shown before a focus range's first day when the strip scrolls to it. */
+const FOCUS_LEAD = 1;
 /** How far (px) the pointer moves before a press on a bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
 /** The Day preset's one column: the visible width after the row heads (at least 16rem). */
@@ -261,6 +268,16 @@ function Planner({
   /** The Day over more than one day: a column per day. */
   const isRange = isDay && dayWin.days > 1;
   const weekFirstKey = dayKey(weekWin.first);
+  // The Week's focus range (the host's own day filter): its days, marked and scrolled to. Its
+  // key is what "a change" is: an inline object with the same days is none.
+  const focusFrom = planner?.focusRange?.from;
+  const focusTo = planner?.focusRange?.to;
+  const focus = useMemo(
+    () =>
+      isDay ? null : plannerFocusDays(focusFrom ? { from: focusFrom, to: focusTo ?? "" } : null),
+    [isDay, focusFrom, focusTo],
+  );
+  const focusKey = focus ? `${dayKey(focus.first)}/${dayKey(focus.last)}` : null;
   const kinds = useMemo(() => plannerDayKinds(opts, schema), [opts, schema]);
   const listFilter = plannerWindowFilter(filter, opts, kinds, win, timeZone);
   const q = useUdcAllRows({
@@ -518,12 +535,13 @@ function Planner({
           weekend: isWeekend(day),
           off: nonWorkingDay ? nonWorkingDay(key) === true : false,
           today: i === win.todayIndex,
+          focus: inFocus(focus, day),
         };
       }),
-    [win, nonWorkingDay],
+    [win, nonWorkingDay, focus],
   );
   // The backdrop is the same element for every row; rebuilt only when what it shades changes.
-  const shadeKey = dayInfos.map((d) => (d.weekend || d.off ? "1" : "0")).join("");
+  const shadeKey = dayInfos.map((d) => (d.weekend || d.off ? "1" : "0")).join("") + focusKey;
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by what it draws
   const backdrop = useMemo(
     () => <PlannerBackdrop days={dayInfos} columns={win.days} />,
@@ -539,7 +557,15 @@ function Planner({
   const wantFocus = useRef(false);
   /** The bar a pending focus waits for (after "Move to…"), and until when. */
   const focusBar = useRef<{ id: string; until: number } | null>(null);
-  const initialColumn = isDay ? 0 : openingColumn(weekWin, opts.today_offset_days);
+  // Where the strip opens (and goes back to on a reset): the focus range when the window holds
+  // it, else today.
+  const focusColumn = focus ? daysBetween(weekWin.first, focus.first) : -1;
+  const focusShown = focusColumn >= 0 && focusColumn < weekWin.days;
+  const initialColumn = isDay
+    ? 0
+    : focusShown
+      ? Math.max(0, focusColumn - FOCUS_LEAD)
+      : openingColumn(weekWin, opts.today_offset_days);
   // Weeks added at the left: the strip moves right by as many columns, so what was on screen
   // stays there (before the paint).
   const lastFirst = useRef(weekWin.first);
@@ -554,6 +580,44 @@ function Planner({
     if (!el) return;
     el.scrollLeft += added * (frame.current?.controller.columnWidthPx() ?? 0);
   }, [weekFirstKey]);
+
+  // The focus range: on a change of its days (not on every render), the weeks that hold it are
+  // loaded — the same `extent` scrolling to an end grows, so the listing stays one query per
+  // window — and then the strip scrolls to it. After that the strip is the person's.
+  const focusSeen = useRef<string | null>(null);
+  /** The focus range waiting to be scrolled to (its key), once the window holds it. */
+  const focusWanted = useRef<string | null>(null);
+  const focusWarned = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on a change of the range's days
+  useLayoutEffect(() => {
+    if (focusKey === focusSeen.current) return;
+    focusSeen.current = focusKey;
+    focusWanted.current = null;
+    if (!focus) return;
+    const need = plannerFocusExtent(weekWin, focus);
+    if (need === "far") {
+      if (!focusWarned.current && isPlannerDevelopment()) {
+        focusWarned.current = true;
+        console.warn(
+          `[jsudc] planner.focusRange ${focusKey} starts more than ${PLANNER_FOCUS_MAX_WEEKS} weeks outside the loaded window (${dayKey(weekWin.first)} – ${dayKey(windowLast(weekWin))}): the Week does not follow it.`,
+        );
+      }
+      return;
+    }
+    focusWanted.current = focusKey;
+    if (need.before > 0 || need.after > 0) {
+      setExtent((e) => ({ before: e.before + need.before, after: e.after + need.after }));
+    }
+  }, [focusKey]);
+  // Declared after the left end's shift above, so the scroll to the range comes last.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the window or the range changes
+  useLayoutEffect(() => {
+    if (focusKey === null || focusWanted.current !== focusKey || !focusShown) return;
+    focusWanted.current = null;
+    // Kept pending while the content is too narrow to put it at the start, until the person
+    // scrolls (the controller's rule for where the strip opens).
+    frame.current?.controller.reset(Math.max(0, focusColumn - FOCUS_LEAD));
+  }, [focusKey, weekFirstKey, weekWin.days]);
 
   const growing = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the strip has its new days
@@ -1276,11 +1340,16 @@ function Planner({
     setCursor(res.cursor);
   };
 
-  const cellLabel = (row: PlannerRow) => (column: number) =>
-    t("APP", "PLANNER_CELL", {
-      row: row.label,
-      day: formatDay(addDays(win.first, Math.max(0, column)), intlLocale, { dateStyle: "full" }),
+  const cellLabel = (row: PlannerRow) => (column: number) => {
+    const day = formatDay(addDays(win.first, Math.max(0, column)), intlLocale, {
+      dateStyle: "full",
     });
+    return t("APP", "PLANNER_CELL", {
+      row: row.label,
+      day: dayInfos[column]?.focus ? t("APP", "PLANNER_DAY_FOCUS", { day }) : day,
+    });
+  };
+  const focusAt = useCallback((column: number) => dayInfos[column]?.focus === true, [dayInfos]);
 
   // --- a card (the Day's, the column's) -------------------------------------------------------
   const renderCard = (
@@ -1519,6 +1588,7 @@ function Planner({
                   label={panel.group.label}
                   rows={panel.rows.length}
                   folded={folded}
+                  collection={collection}
                   tab={effCursor.line === `group:${panel.group.key}`}
                   onToggle={() => folds.set(panel.group?.key ?? "", !folded)}
                 />
@@ -1619,6 +1689,7 @@ function Planner({
                   navLine={navLine}
                   cursor={rowCursor}
                   cellLabel={rowCursor ? cellLabel(r) : undefined}
+                  focusAt={focusKey ? focusAt : undefined}
                   menuId={menu}
                   onMenuChange={onMenuChange}
                   onMoveTo={moveTo}

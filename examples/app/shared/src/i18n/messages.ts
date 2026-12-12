@@ -563,6 +563,11 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     SCHEDULED_FOR: { en: "From", sr: "Od" },
     SCHEDULED_TO: { en: "To", sr: "Do" },
     TECHNICIANS: { en: "Technicians", sr: "Tehničari" },
+    // The planner's count of a team's rows: this collection's rows are technicians.
+    PLANNER_ROWS: {
+      en: { one: "{n} technician", other: "{n} technicians" },
+      sr: { one: "{n} tehničar", few: "{n} tehničara", other: "{n} tehničara" },
+    },
     STATUS: { en: "Status", sr: "Status" },
     NOTES: { en: "Notes", sr: "Beleške" },
   },

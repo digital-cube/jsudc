@@ -965,3 +965,51 @@ export function plannerNavMove(
       return null;
   }
 }
+
+// --- the Week's focus range (`focusRange`) --------------------------------------------------
+
+/** How many whole weeks the Week's window is extended by, at most, to hold a `focusRange`. */
+export const PLANNER_FOCUS_MAX_WEEKS = 52;
+
+/** A `focusRange` read: its first and last day (`to` before `from`: the one day `from`). */
+export interface PlannerFocusDays {
+  first: CivilDay;
+  last: CivilDay;
+}
+
+/** The days of a host's `focusRange`; `null` when it is absent or its `from` is not a day. */
+export function plannerFocusDays(
+  range: { from: PlannerDay; to: PlannerDay } | null | undefined,
+): PlannerFocusDays | null {
+  const first = range ? parseDayKey(range.from) : null;
+  if (!first) return null;
+  const to = parseDayKey(range?.to ?? null);
+  return { first, last: to && daysBetween(first, to) > 0 ? to : first };
+}
+
+/** Is this day one of the focus range's? */
+export const inFocus = (focus: PlannerFocusDays | null, day: CivilDay): boolean =>
+  focus !== null && daysBetween(focus.first, day) >= 0 && daysBetween(day, focus.last) >= 0;
+
+/**
+ * The weeks the Week's window needs at either end to hold a focus range — its days, and at
+ * least a week from its first day, so the strip can put that day at its start — or `"far"` when
+ * that is more than `PLANNER_FOCUS_MAX_WEEKS` weeks at an end (the range is then not followed).
+ * `{ before: 0, after: 0 }`: the window holds it already.
+ */
+export function plannerFocusExtent(
+  win: Pick<PlannerWindow, "first" | "days">,
+  focus: PlannerFocusDays,
+  maxWeeks = PLANNER_FOCUS_MAX_WEEKS,
+): PlannerExtent | "far" {
+  const last = windowLast(win);
+  const before = Math.max(0, Math.ceil(daysBetween(focus.first, win.first) / 7));
+  const end = addDays(focus.first, 6);
+  const through = daysBetween(end, focus.last) > 0 ? focus.last : end;
+  const after = Math.max(0, Math.ceil(daysBetween(last, through) / 7));
+  // Measured to the range's first day: a range that starts that far away is not followed.
+  const away = Math.max(0, Math.ceil(daysBetween(last, focus.first) / 7));
+  if (before > maxWeeks || away > maxWeeks) return "far";
+  // A long range is held as far as an end may grow; the strip shows its start.
+  return { before, after: Math.min(after, maxWeeks + 1) };
+}

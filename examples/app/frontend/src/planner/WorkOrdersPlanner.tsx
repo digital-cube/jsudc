@@ -35,7 +35,10 @@ import { useMemo, useState } from "react";
  * "Planned days" is the page's own filter, as Vivex's "Planned day": a range set there is the
  * Day preset's `dayRange` — a column per day, an order over several days a card in each (its
  * "2/3" mark is `ctx.day`) — and the Day's ‹ › and "Today" come back through
- * `onDayRangeChange`. Cleared, the Day keeps its days in the URL (`?date=&to=`).
+ * `onDayRangeChange`. Cleared, the Day keeps its days in the URL (`?date=&to=`). The same range
+ * is the Week's `focusRange`: the strip scrolls to it (loading the weeks that hold it) and marks
+ * its days; cleared, the marks go and the strip stays. A link may carry it
+ * (`/planner?planned=2027-02-01..2027-02-03`), as a CRM's saved filter would.
  *
  * "Show free people" is Vivex's check box of the same name: off, the planner's `hideEmptyRows`
  * draws only the technicians with an order in the loaded weeks (or the Day's days), a team with
@@ -67,6 +70,14 @@ const GROUPS: PlannerGroupSpec[] = WORK_ORDER_TEAMS.map((team) => ({
 
 /** Armistice Day, a public holiday in Serbia: shaded as a day off. */
 const isHoliday = (day: string) => day.endsWith("-11-11");
+
+/** The page's "Planned days" from a link (`?planned=YYYY-MM-DD..YYYY-MM-DD`), else none. */
+function plannedFromUrl(): PlannerDayRange | null {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?$/.exec(
+    new URLSearchParams(window.location.search).get("planned") ?? "",
+  );
+  return m?.[1] ? { from: m[1], to: m[2] ?? m[1] } : null;
+}
 
 /** Saturday or Sunday, of a `YYYY-MM-DD`. */
 const weekend = (day: string) => {
@@ -133,7 +144,7 @@ export function WorkOrdersPlanner() {
   const [writes, setWrites] = useState<Writes>("jsudc");
   const [openedDay, setOpenedDay] = useState<string | null>(null);
   const [last, setLast] = useState<PlannerChange | null>(null);
-  const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(null);
+  const [plannedDays, setPlannedDays] = useState<PlannerDayRange | null>(plannedFromUrl);
   const [showFree, setShowFree] = useState(true);
   const [unplaced, setUnplaced] = useState(true);
   const [assigned, setAssigned] = useState<string | null>(null);
@@ -149,7 +160,10 @@ export function WorkOrdersPlanner() {
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
       canDrop: (_row, target) => !weekend(target.day),
-      ...(plannedDays ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays } : {}),
+      // The page's filter: the Day's days, and the Week's range to scroll to and mark.
+      ...(plannedDays
+        ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays, focusRange: plannedDays }
+        : {}),
       // A card (the Day, the unplaced column): the bar's content, and which of the order's
       // days the card is when it has several.
       renderCard: (row, ctx) => (

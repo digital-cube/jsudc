@@ -168,6 +168,19 @@ export interface PlannerHostOptions {
    * disabled); without, the planner writes the URL and tells this too.
    */
   onDayRangeChange?: ((range: PlannerDayRange) => void) | undefined;
+  /**
+   * The Week's days to show and mark, from the host's own filter (a "planned day" or a range of
+   * them): when it is set and whenever its days change, the strip scrolls its first day to near
+   * its start (a range wider than the strip shows its start), loading the whole weeks that hold
+   * it first when it is outside the loaded window. Its day heads and day cells carry
+   * `data-focus`, and a day head's name says it is marked. Not followed when it starts more than
+   * `PLANNER_FOCUS_MAX_WEEKS` (52) weeks before or after the window (a development build warns
+   * once). `to` before `from` is the one day `from`. A change is a change of its days (an inline
+   * object with the same days is none), so a person's own scrolling afterwards stays;
+   * `undefined` again takes the marks away and leaves the strip where it is. The Day preset
+   * ignores it (`dayRange` is its days).
+   */
+  focusRange?: PlannerDayRange | undefined;
   /** Shade this day as not worked (weekends are shaded anyway). Called while drawing: keep it cheap. */
   nonWorkingDay?: ((day: PlannerDay) => boolean) | undefined;
   /** The bar's content (marks such as "late", "double booked"); the bar's box stays jsudc's. */

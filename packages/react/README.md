@@ -859,6 +859,24 @@ planner_options:
   the planner then does not write; **`onDayRangeChange(range)`** hears ‹ ›,
   *Today* and a day opened from the Week's head (with `dayRange` and no handler
   those controls are disabled).
+- **The host's days in the Week** (`planner.focusRange`, `{ from, to }`): a
+  page that filters by a planned day or a range moves the Week there. When it
+  is set and whenever its days change, the strip scrolls its first day to near
+  its start (a range wider than the strip shows its start); a range outside the
+  loaded window first loads the whole weeks that hold it (one query per window,
+  as scrolling to an end), then scrolls. Its day heads and the rows' day cells
+  carry `data-focus` (`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+  over a weekend's shade), and a marked day head's name says "in the selected
+  range". A change is a change of its days: an inline object with the same days
+  is none, and a person's own scrolling is not fought; `undefined` again removes
+  the marks and leaves the strip where it is. A range that starts more than 52
+  weeks (`PLANNER_FOCUS_MAX_WEEKS`) from the window is not followed (a
+  development build warns once); `to` before `from` is the day `from`. The Day
+  preset ignores it.
+- **The row count's noun** of a group's head ("2 rows") is
+  `TBL_<COLLECTION>.PLANNER_ROWS` first, then `APP.PLANNER_ROWS`, then the
+  library's — as the kanban's `KANBAN_LANE_COUNT_LABEL` — so one planner counts
+  "people" and another "machines".
 - **The unplaced column** (0.16.0). `unplaced.enabled` puts a column beside
   the grid, outside the strip's sideways scroll: the window's items with no
   value in `row_field` (they leave the grid's no-value row) and, with
@@ -924,6 +942,7 @@ planner_options:
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
     dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
     onDayRangeChange: ({ from, to }) => setPlannedDays({ from, to }),
+    focusRange: plannedDays, // the Week scrolls to these days and marks them
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
@@ -941,8 +960,10 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-frame`, `planner-row` (`data-row`), `planner-bar` (`data-id`,
 `data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`), `planner-card-frame` and
 `planner-card-actions` (`data-id`; only a card with `renderCardActions`),
-`planner-day` (`data-day`, `data-today`), `planner-day-cell` (in a range:
-`data-day`, one per day of a row), `planner-cell`,
+`planner-day` (`data-day`, `data-today`, `data-focus`), `planner-day-cell` (in a range:
+`data-day`, one per day of a row), `planner-cell` (`data-day`, `data-focus`),
+`planner-focus-cell` (`data-day`, `data-focus-start` / `-end`; one per day of
+the `focusRange` under each row),
 `planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
 / `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
@@ -951,6 +972,7 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
 `--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
+`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
 `--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
 a day column of a Day range at least). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.

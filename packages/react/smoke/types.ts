@@ -95,16 +95,21 @@ import {
 } from "@jsudc/react/i18n";
 import {
   formatPlannerDayRange,
+  inFocus,
   PLANNER_DAY_RANGE_MAX,
+  PLANNER_FOCUS_MAX_WEEKS,
   PLANNER_TO_PARAM,
   type PlannerCardContext,
   type PlannerCardDay,
   type PlannerDayRange,
   type PlannerHostOptions as PlannerEntryHostOptions,
+  type PlannerFocusDays,
   type PlannerPanel,
   type PlannerRow,
   plannerDayWindow,
   plannerFilledRows,
+  plannerFocusDays,
+  plannerFocusExtent,
   plannerPanels,
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
@@ -504,3 +509,17 @@ export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };
 export const unplacedFlag: Equal<PlannerEntryHostOptions["unplaced"], false | undefined> = true;
 export const unplacedSide: Equal<PlannerUnplacedSide, "start" | "end"> = true;
 export const unplacedParsedSide: Equal<PlannerUnplaced["side"], PlannerUnplacedSide> = true;
+// The Week's focus range (the host's day filter): a `PlannerDayRange`, and its headless pieces.
+export const focusHost: PlannerEntryHostOptions = { focusRange: dayRange };
+export const focusRangeType: Equal<
+  PlannerEntryHostOptions["focusRange"],
+  PlannerDayRange | undefined
+> = true;
+export const focusDays: PlannerFocusDays | null = plannerFocusDays(dayRange);
+export const focusMax: number = PLANNER_FOCUS_MAX_WEEKS;
+export const focusGrow = focusDays
+  ? plannerFocusExtent({ first: focusDays.first, days: 28 }, focusDays)
+  : "far";
+export const focusGrowType: Equal<typeof focusGrow, { before: number; after: number } | "far"> =
+  true;
+export const focusHas: boolean = focusDays ? inFocus(focusDays, focusDays.first) : false;

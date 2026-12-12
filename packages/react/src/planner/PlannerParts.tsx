@@ -13,9 +13,9 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { useI18n } from "../i18n/i18n.js";
+import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
-import { type CivilDay, dayKey, formatDay } from "../time/zoned.js";
+import { addDays, type CivilDay, dayKey, formatDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
 import type {
   PlannerBarContext,
@@ -52,6 +52,8 @@ export interface PlannerDayInfo {
   /** The host's `nonWorkingDay`. */
   off: boolean;
   today: boolean;
+  /** One of the Week's focus range (`focusRange`); always `false` in the Day preset. */
+  focus?: boolean | undefined;
 }
 
 // --- head -----------------------------------------------------------------------------------
@@ -111,7 +113,8 @@ export function PlannerHead({
       </ScrollFrameHeadLine>
       <ScrollFrameHeadLine data-testid="planner-days" className="udc-planner-head-days">
         {days.map((d, i) => {
-          const label = formatDay(d.day, intlLocale, { dateStyle: "full" });
+          const full = formatDay(d.day, intlLocale, { dateStyle: "full" });
+          const label = d.focus ? t("APP", "PLANNER_DAY_FOCUS", { day: full }) : full;
           const inner = (
             <>
               <span className="udc-planner-weekday">
@@ -130,6 +133,7 @@ export function PlannerHead({
               data-today={d.today || undefined}
               data-weekend={d.weekend || undefined}
               data-off={d.off || undefined}
+              data-focus={d.focus || undefined}
               aria-label={label}
               aria-current={d.today ? "date" : undefined}
               className="udc-planner-day"
@@ -178,6 +182,11 @@ export function PlannerBackdrop({
     else runs.push({ from: i, span: 1 });
   });
   const today = days.findIndex((d) => d.today);
+  // The focus range: a cell per day (over the shading, under the line down today).
+  const focused: number[] = [];
+  days.forEach((d, i) => {
+    if (d.focus) focused.push(i);
+  });
   return (
     <div
       aria-hidden
@@ -196,6 +205,18 @@ export function PlannerBackdrop({
           className="udc-planner-shade"
           data-testid="planner-shade"
           style={{ gridColumn: `${r.from + 1} / span ${r.span}`, gridRow: 1 }}
+        />
+      ))}
+      {focused.map((i) => (
+        <div
+          key={`focus:${i}`}
+          className="udc-planner-focus-cell"
+          data-testid="planner-focus-cell"
+          data-day={days[i]?.key}
+          data-focus=""
+          data-focus-start={days[i - 1]?.focus ? undefined : ""}
+          data-focus-end={days[i + 1]?.focus ? undefined : ""}
+          style={{ gridColumn: `${i + 1} / span 1`, gridRow: 1 }}
         />
       ))}
       {today >= 0 ? (
@@ -255,6 +276,8 @@ export interface PlannerRowViewProps {
   cursor?: { column: number; bar: string | null } | null | undefined;
   /** The name of the day cell the focus is on (`Ana, Tuesday 12 …`). */
   cellLabel?: ((column: number) => string) | undefined;
+  /** Is this column a day of the focus range (`focusRange`)? */
+  focusAt?: ((column: number) => boolean) | undefined;
   /** The item whose menu is open (its id), and the menu's wish to open or close. */
   menuId?: string | null | undefined;
   onMenuChange?: ((item: PlannerItem, row: PlannerRow, open: boolean) => void) | undefined;
@@ -319,6 +342,8 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
           aria-colindex={cursor.column + 2}
           tabIndex={0}
           data-testid="planner-cell"
+          data-day={dayKey(addDays(win.first, cursor.column))}
+          data-focus={props.focusAt?.(cursor.column) || undefined}
           {...navAttrs(props.navLine, cursor.column)}
           aria-label={props.cellLabel?.(cursor.column)}
           className="udc-planner-cell-cursor"
@@ -912,6 +937,7 @@ export function PlannerGroupHead({
   onToggle,
   groupKey,
   tab = false,
+  collection,
 }: {
   label: string;
   rows: number;
@@ -920,8 +946,16 @@ export function PlannerGroupHead({
   groupKey: string;
   /** The roving focus's tab stop is on this head. */
   tab?: boolean;
+  /**
+   * The planner's collection: the count's noun ("2 people") is its
+   * `TBL_<COLLECTION>.PLANNER_ROWS` first, else the app's / library's `PLANNER_ROWS`.
+   */
+  collection?: string | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, tMaybe } = useI18n();
+  const rowsLabel =
+    (collection ? tMaybe(tableSection(collection), "PLANNER_ROWS", { n: rows }) : null) ??
+    t("APP", "PLANNER_ROWS", { n: rows });
   const Chevron = folded ? ChevronRight : ChevronDown;
   return (
     <button
@@ -938,7 +972,7 @@ export function PlannerGroupHead({
       <Chevron aria-hidden className="udc-planner-group-chevron" />
       <span className="udc-planner-group-label">{label}</span>
       <span className="udc-planner-group-count" data-testid="planner-group-count">
-        {t("APP", "PLANNER_ROWS", { n: rows })}
+        {rowsLabel}
       </span>
     </button>
   );
