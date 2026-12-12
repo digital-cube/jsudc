@@ -626,3 +626,160 @@ describe("the planner (J8c) on /planner: the Day, the unplaced column, the keybo
     });
   });
 });
+
+// --- the Day over a range of days (Vivex 1/5) ------------------------------------------------
+
+describe("the planner's Day over a range of days on /planner", () => {
+  const visitRange = (from: string, to: string) => {
+    cy.visit(`/planner?preset=day&date=${from}&to=${to}`, {
+      // The unplaced column folded: the grid's columns as wide as the page allows.
+      onBeforeLoad: (w) => w.localStorage.setItem("udc:planner:unplaced-folded:work_orders", "1"),
+    });
+    cy.get('[data-testid="planner-card"]').should("have.length.greaterThan", 3);
+  };
+  const headDays = () =>
+    cy
+      .get('[data-testid="planner-day"]')
+      .then(($d) => [...$d].map((d) => (d as HTMLElement).dataset.day));
+
+  beforeEach(() => {
+    cy.reseed();
+    localStorage.removeItem("udc:planner:folds:work_orders");
+    cy.clock(SEED_NOW, ["Date"]);
+  });
+
+  it("a column per day; a card dragged by one of its days to another person's day moves by that distance", () => {
+    visitRange("2026-10-26", "2026-10-30");
+    cy.get('[data-testid="planner"]').should("have.attr", "data-days", "5");
+    headDays().should("deep.eq", [
+      "2026-10-26",
+      "2026-10-27",
+      "2026-10-28",
+      "2026-10-29",
+      "2026-10-30",
+    ]);
+    cy.get('[data-testid="planner-day"][data-today]').should("have.attr", "data-day", "2026-10-27");
+    // Five days fit the page (the token's 10rem at least each): they share its width, nothing
+    // scrolls sideways.
+    frame().should(($f) => {
+      const el = $f[0] as HTMLElement;
+      expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
+    });
+    shot("day-range-5-light");
+    // A card of an order over several days, not in the last column, in a row with a row below.
+    cy.document().then((doc) => {
+      const rows = [...doc.querySelectorAll<HTMLElement>('[data-testid="planner-row"]')];
+      // Sideways, both ends of the drag in view, away from the edge auto-scroll's zones.
+      const f = (
+        doc.querySelector('[data-testid="planner-frame"]') as HTMLElement
+      ).getBoundingClientRect();
+      const inStrip = (x: number) => x > f.left + 192 + 40 && x < f.right - 60;
+      for (let i = 0; i < rows.length - 1; i++) {
+        const a = rows[i] as HTMLElement;
+        const b = rows[i + 1] as HTMLElement;
+        for (const card of a.querySelectorAll<HTMLElement>('[data-testid="planner-card"]')) {
+          const col = Number(card.dataset.navCol);
+          if (card.dataset.first === card.dataset.last || col >= 4) continue;
+          if (card.dataset.draggable === undefined) continue;
+          const id = card.dataset.id as string;
+          if (b.querySelector(`[data-id="${id}"]`)) continue;
+          const target = b.querySelector(
+            `[data-testid="planner-day-cell"][data-nav-col="${col + 1}"]`,
+          );
+          if (!target || !inStrip(card.getBoundingClientRect().left + 24)) continue;
+          if (!inStrip(centreOf(target).x)) continue;
+          const who = a.dataset.row as string;
+          const to = b.dataset.row as string;
+          const first = card.dataset.first as string;
+          const last = card.dataset.last as string;
+          showRow(who);
+          cy.get(
+            `${rowSel(who)} [data-testid="planner-card"][data-id="${id}"][data-nav-col="${col}"]`,
+          ).then(($c) => {
+            const r = ($c[0] as HTMLElement).getBoundingClientRect();
+            const start = { x: r.left + 24, y: r.top + r.height / 2 };
+            cy.get(
+              `${rowSel(to)} [data-testid="planner-day-cell"][data-nav-col="${col + 1}"]`,
+            ).then(($t) => drag(start, centreOf($t[0] as Element)));
+          });
+          cy.get('[data-testid="planner-last-change"]').should(
+            "contain.text",
+            `move: ${who} → ${to}, ${plusDays(first, 1)}..${plusDays(last, 1)}`,
+          );
+          cy.get(
+            `${rowSel(to)} [data-testid="planner-card"][data-id="${id}"][data-nav-col="${col + 1}"]`,
+          ).should("exist");
+          return;
+        }
+      }
+      throw new Error("no order over several days to drag in the range");
+    });
+  });
+
+  it("‹ › move by the range's length; Today goes back to one day; the URL keeps it across a reload", () => {
+    visitRange("2026-10-26", "2026-10-30");
+    cy.get('[data-testid="planner-day-label"]')
+      .should("contain.text", "26")
+      .and("contain.text", "30");
+    cy.get('[data-testid="planner-day-next"]').click();
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-10-31");
+    cy.location("search").should("contain", "date=2026-10-31").and("contain", "to=2026-11-04");
+    cy.reload();
+    cy.get('[data-testid="planner"]')
+      .should("have.attr", "data-from", "2026-10-31")
+      .and("have.attr", "data-days", "5");
+    cy.get('[data-testid="planner-day-prev"]').click();
+    cy.get('[data-testid="planner"]').should("have.attr", "data-from", "2026-10-26");
+    cy.get('[data-testid="planner-day-today"]').click();
+    cy.get('[data-testid="planner"]')
+      .should("have.attr", "data-days", "1")
+      .and("have.attr", "data-from", "2026-10-27");
+    cy.location("search").should("not.contain", "to=");
+  });
+
+  it("more than 31 days: cut to 31, the columns scroll sideways under fixed row heads; the keyboard follows", () => {
+    visitRange("2026-10-01", "2026-12-31");
+    cy.get('[data-testid="planner"]').should("have.attr", "data-days", "31");
+    cy.get('[data-testid="planner-day"]').should("have.length", 31);
+    cy.get('[data-testid="planner-day"]').last().should("have.attr", "data-day", "2026-10-31");
+    frame().should(($f) => {
+      const el = $f[0] as HTMLElement;
+      expect(el.scrollWidth).to.be.greaterThan(el.clientWidth + 1000);
+    });
+    // A column is the token's 10rem at least.
+    cy.get('[data-testid="planner-day"]')
+      .first()
+      .should(($d) =>
+        expect(($d[0] as HTMLElement).getBoundingClientRect().width).to.be.at.least(159),
+      );
+    // The grid's one tab stop, then End: the last day of the row, scrolled into view.
+    cy.get('[data-testid="planner-frame"] [data-nav-line^="row:"][tabindex="0"]').first().focus();
+    cy.press(K.HOME);
+    focused().should("have.attr", "data-nav-col", "0");
+    cy.press(K.RIGHT);
+    focused().should("have.attr", "data-nav-col", "1");
+    scrollLeft().then((before) => {
+      cy.press(K.END);
+      focused().should("have.attr", "data-nav-col", "30");
+      scrollLeft().should("be.greaterThan", before + 1000);
+      cy.document().then((doc) =>
+        focused().should(($f) => expect(inView(doc, $f[0] as Element)).to.eq(true)),
+      );
+    });
+    // The row heads stay at the frame's left while the days scroll.
+    cy.document().then((doc) => {
+      const f = (
+        doc.querySelector('[data-testid="planner-frame"]') as HTMLElement
+      ).getBoundingClientRect();
+      const head = doc.querySelector('[data-testid="scroll-frame-row-head"]') as HTMLElement;
+      expect(Math.abs(head.getBoundingClientRect().left - f.left)).to.be.lessThan(16);
+    });
+    shot("day-range-31-scrolled");
+    // PageDown: the next 31 days.
+    cy.press(K.PAGEDOWN);
+    cy.get('[data-testid="planner"]')
+      .should("have.attr", "data-from", "2026-11-01")
+      .and("have.attr", "data-days", "31");
+    cy.location("search").should("contain", "to=2026-12-01");
+  });
+});

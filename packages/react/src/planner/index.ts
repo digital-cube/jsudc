@@ -19,7 +19,13 @@ export {
 export * from "./host.js";
 export * from "./model.js";
 export { PlannerRenderer } from "./PlannerRenderer.js";
-export { PLANNER_DATE_PARAM, PLANNER_PRESET_PARAM, usePlannerUrl } from "./usePlannerUrl.js";
+export {
+  PLANNER_DATE_PARAM,
+  PLANNER_PRESET_PARAM,
+  PLANNER_TO_PARAM,
+  type PlannerUrlDays,
+  usePlannerUrl,
+} from "./usePlannerUrl.js";
 
 /** `createRendererRegistry(plannerRenderer, …)`: the `planner` tab (J8b). */
 export const plannerRenderer: RendererDefinition = {

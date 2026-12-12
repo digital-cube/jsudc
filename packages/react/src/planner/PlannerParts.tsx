@@ -9,7 +9,12 @@ import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { type CivilDay, dayKey, formatDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import type { PlannerBarContext, PlannerCardContext, PlannerHostOptions } from "./host.js";
+import type {
+  PlannerBarContext,
+  PlannerCardContext,
+  PlannerCardDay,
+  PlannerHostOptions,
+} from "./host.js";
 import {
   type MonthRun,
   type PackedBar,
@@ -540,6 +545,8 @@ export interface PlannerCardProps {
   menuOpen: boolean;
   onMenuChange?: ((open: boolean) => void) | undefined;
   onMoveTo?: (() => void) | undefined;
+  /** The day column the card is in (`ctx.day`); `null` in the unplaced column. */
+  day?: PlannerCardDay | null | undefined;
 }
 
 /**
@@ -558,6 +565,7 @@ export function PlannerCard(props: PlannerCardProps) {
     title,
     dragging: item.preview === true || props.dragSource,
     pending: item.pending === true,
+    day: props.day ?? null,
   };
   const content = props.renderCard
     ? props.renderCard(item.row, ctx)
@@ -669,6 +677,113 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
     </ScrollFrameRow>
   );
 });
+
+// --- the Day preset over a range of days ----------------------------------------------------
+
+/**
+ * The head of a Day range: one cell per day (its weekday and date; today marked; weekends and
+ * the host's days off shaded, as in the Week). Its days are the head line of the keyboard.
+ */
+export function PlannerDayRangeHead({
+  days,
+  tabColumn,
+}: {
+  days: readonly PlannerDayInfo[];
+  /** The day that is the grid's tab stop (the roving focus is on the head), else none. */
+  tabColumn?: number | null | undefined;
+}) {
+  const { intlLocale } = useI18n();
+  return (
+    <ScrollFrameHeadLine data-testid="planner-days" className="udc-planner-head-range">
+      {days.map((d, i) => (
+        <ScrollFrameHeadCell
+          key={d.key}
+          column={i}
+          stickyLabel={false}
+          data-testid="planner-day"
+          data-day={d.key}
+          data-today={d.today || undefined}
+          data-weekend={d.weekend || undefined}
+          data-off={d.off || undefined}
+          aria-label={formatDay(d.day, intlLocale, { dateStyle: "full" })}
+          aria-current={d.today ? "date" : undefined}
+          tabIndex={tabColumn === i ? 0 : -1}
+          {...navAttrs("head", i)}
+          className="udc-planner-day udc-planner-day-range"
+        >
+          <span className="udc-planner-weekday">
+            {formatDay(d.day, intlLocale, { weekday: "short" })}
+          </span>
+          <span className="udc-planner-daynum">
+            {formatDay(d.day, intlLocale, { day: "numeric", month: "short" })}
+          </span>
+        </ScrollFrameHeadCell>
+      ))}
+    </ScrollFrameHeadLine>
+  );
+}
+
+/** One day column of a row of a Day range: its day, and its cards in `dayCards`' order. */
+export interface PlannerDayColumn {
+  info: PlannerDayInfo;
+  cards: readonly DrawnCard[];
+}
+
+export interface PlannerDayRangeRowViewProps {
+  row: PlannerRow;
+  /** The row's day columns, left to right. */
+  columns: readonly PlannerDayColumn[];
+  /** The items drawn in the row (each once, however many days it covers). */
+  count: number;
+  navLine: string;
+  cursor?: { column: number; bar: string | null } | null | undefined;
+  /** The name of a day cell of the row. */
+  cellLabel: (column: number) => string;
+  renderRowHead?: PlannerHostOptions["renderRowHead"];
+  refused?: boolean;
+  /** Draws one card of a column (the renderer's, with its drag, menu and look). */
+  card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
+}
+
+/**
+ * A row of a Day range: its head, then a cell per day with that day's cards stacked (an item
+ * over several days is a card in each of its columns); the row grows with its fullest day.
+ */
+export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
+  const { row, columns, cursor, navLine } = props;
+  return (
+    <ScrollFrameRow
+      data-testid="planner-row"
+      data-planner-row={row.key}
+      data-row={row.key}
+      data-refused={props.refused || undefined}
+      head={rowHeadOf(row, props.count, props.renderRowHead)}
+      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label)}
+      bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
+    >
+      {columns.map((col, i) => (
+        <ScrollFrameCell
+          key={col.info.key}
+          column={i}
+          data-testid="planner-day-cell"
+          data-planner-day={col.info.key}
+          data-day={col.info.key}
+          data-today={col.info.today || undefined}
+          data-weekend={col.info.weekend || undefined}
+          data-off={col.info.off || undefined}
+          aria-label={props.cellLabel(i)}
+          tabIndex={cursor && cursor.column === i && cursor.bar === null ? 0 : -1}
+          {...navAttrs(navLine, i)}
+          className="udc-planner-day-cards udc-planner-day-column"
+        >
+          {col.cards.map((c, j) =>
+            props.card(c, i, j, cursor?.bar === c.id && cursor.column === i),
+          )}
+        </ScrollFrameCell>
+      ))}
+    </ScrollFrameRow>
+  );
+}
 
 // --- groups ---------------------------------------------------------------------------------
 

@@ -20,6 +20,9 @@ planner_options:
   color_field: status
   default_preset: weeks
   # J8c: the Day preset beside the Week (a toolbar control), kept in ?preset=&date=.
+  # `&to=` makes it a range of days, a column per day (at most 31):
+  # /?preset=day&date=2026-12-08&to=2026-12-12. The /planner page sets it from its own
+  # "Planned days" filter instead (the host's `dayRange`).
   presets: [weeks, day]
   weeks: 16
   weeks_before: 5

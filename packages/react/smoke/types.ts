@@ -86,6 +86,16 @@ import {
   UdcI18nProvider,
   useI18n,
 } from "@jsudc/react/i18n";
+import {
+  formatPlannerDayRange,
+  PLANNER_DAY_RANGE_MAX,
+  PLANNER_TO_PARAM,
+  type PlannerCardContext,
+  type PlannerCardDay,
+  type PlannerDayRange,
+  type PlannerHostOptions as PlannerEntryHostOptions,
+  plannerDayWindow,
+} from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import { defaultUiKit, Toaster } from "@jsudc/react/ui";
@@ -434,3 +444,24 @@ export const modelOptions: Parameters<typeof useDataViewModel>[0] = {
 };
 // @ts-expect-error the model needs the platform's words
 export const noWords: Parameters<typeof useDataViewModel>[0] = { collection: "mail" };
+// The planner's Day over a range of days: the host's range and its handler, a card's
+// day, the limit, the URL's `to`.
+export const dayRange: PlannerDayRange = { from: "2026-12-08", to: "2026-12-12" };
+export const rangeHost: PlannerEntryHostOptions = {
+  dayRange,
+  onDayRangeChange: (r: PlannerDayRange) => void r.to,
+};
+export const cardDay: Equal<PlannerCardContext["day"], PlannerCardDay | null> = true;
+export const cardDayShape: Equal<PlannerCardDay, { day: string; index: number; of: number }> = true;
+export const rangeMax: number = PLANNER_DAY_RANGE_MAX;
+export const toParam: string = PLANNER_TO_PARAM;
+export const rangeDays: number = plannerDayWindow(
+  { y: 2026, m: 12, d: 8 },
+  { y: 2026, m: 12, d: 12 },
+  5,
+).days;
+export const rangeTitle: string = formatPlannerDayRange(
+  { y: 2026, m: 12, d: 8 },
+  { y: 2026, m: 12, d: 12 },
+  "en",
+);

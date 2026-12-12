@@ -170,6 +170,18 @@ export const TRANSLATIONS: Translations = {
       de: "Nächster Tag",
       it: "Giorno successivo",
     },
+    PLANNER_PREV_DAYS: {
+      en: { one: "Previous {n} day", other: "Previous {n} days" },
+      sr: { one: "Prethodni {n} dan", few: "Prethodna {n} dana", other: "Prethodnih {n} dana" },
+      de: { one: "Vorheriger {n} Tag", other: "Vorherige {n} Tage" },
+      it: { one: "{n} giorno precedente", other: "{n} giorni precedenti" },
+    },
+    PLANNER_NEXT_DAYS: {
+      en: { one: "Next {n} day", other: "Next {n} days" },
+      sr: { one: "Sledeći {n} dan", few: "Sledeća {n} dana", other: "Sledećih {n} dana" },
+      de: { one: "Nächster {n} Tag", other: "Nächste {n} Tage" },
+      it: { one: "{n} giorno successivo", other: "{n} giorni successivi" },
+    },
     PLANNER_CARD_UNDATED: {
       en: "{title}, no date",
       sr: "{title}, bez datuma",

@@ -15,6 +15,7 @@ import {
   type SchemaDoc,
 } from "@jsudc/core";
 import { laneRawValues, laneValueAfter } from "../kanban/lanes/model.js";
+import { formatPatternParts } from "../table/transforms.js";
 import {
   addDays,
   type CivilDay,
@@ -556,10 +557,73 @@ export function columnAt(x: number, columnWidthPx: number, columns: number): num
 
 // --- the Day preset (J8c) -------------------------------------------------------------------
 
-/** The Day preset's window: that one day (the listing asks for every item covering it). */
-export function plannerDayWindow(day: CivilDay, today: CivilDay): PlannerWindow {
-  return { first: day, days: 1, todayIndex: daysBetween(day, today) };
+/** The most days the Day preset spans: a longer range is cut to this many. */
+export const PLANNER_DAY_RANGE_MAX = 31;
+
+/** A range of days of the Day preset, as a host is told it and tells it: both ends inclusive. */
+export interface PlannerDayRange {
+  from: PlannerDay;
+  to: PlannerDay;
 }
+
+/**
+ * How many days a Day range from `first` to `last` covers: `last` absent or before `first` is
+ * one day; more than `PLANNER_DAY_RANGE_MAX` is cut to that many.
+ */
+export function plannerDayRangeDays(first: CivilDay, last: CivilDay | null | undefined): number {
+  if (!last) return 1;
+  const n = daysBetween(first, last) + 1;
+  return n < 1 ? 1 : Math.min(PLANNER_DAY_RANGE_MAX, n);
+}
+
+/**
+ * The Day preset's window: `days` days from `first` (default one; at most
+ * `PLANNER_DAY_RANGE_MAX`); the listing asks for every item covering any of them.
+ */
+export function plannerDayWindow(first: CivilDay, today: CivilDay, days = 1): PlannerWindow {
+  const n = Number.isFinite(days)
+    ? Math.min(PLANNER_DAY_RANGE_MAX, Math.max(1, Math.floor(days)))
+    : 1;
+  return { first, days: n, todayIndex: daysBetween(first, today) };
+}
+
+/** A date pattern without its year (`DD.MM.YYYY.` → `DD.MM.`, `DD/MM/YYYY` → `DD/MM`). */
+function patternWithoutYear(pattern: string): string {
+  const out = pattern
+    .replace(/YYYY[^A-Za-z]*/, "")
+    .replace(/[\s,/-]+$/, "")
+    .trim();
+  return out === "" ? pattern : out;
+}
+
+/**
+ * The title of a Day range: under the app's `dateFormat` (`DD.MM.YYYY.`) the two days with the
+ * year once when they share it (`08.12. – 12.12.2026.`); else the locale's own range
+ * (`Dec 8 – 12, 2026`).
+ */
+export function formatPlannerDayRange(
+  first: CivilDay,
+  last: CivilDay,
+  intlLocale: string,
+  pattern?: string,
+): string {
+  if (pattern) {
+    const head = first.y === last.y ? patternWithoutYear(pattern) : pattern;
+    return `${formatPatternParts({ ...first, hh: 0, mm: 0, ss: 0 }, head, intlLocale)} – ${formatPatternParts({ ...last, hh: 0, mm: 0, ss: 0 }, pattern, intlLocale)}`;
+  }
+  const at = (d: CivilDay) => new Date(Date.UTC(d.y, d.m - 1, d.d, 12));
+  const fmt = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" });
+  return typeof fmt.formatRange === "function"
+    ? fmt.formatRange(at(first), at(last))
+    : `${fmt.format(at(first))} – ${fmt.format(at(last))}`;
+}
+
+const byDayCardOrder =
+  <I extends Pick<PlannerItem, "id" | "first" | "last">>(titleOf: (item: I) => string) =>
+  (a: I, b: I) =>
+    daysBetween(b.first, a.first) ||
+    titleOf(a).localeCompare(titleOf(b)) ||
+    a.id.localeCompare(b.id);
 
 /**
  * A row's cards in the Day preset, in the order they are drawn side by side: the items
@@ -572,12 +636,36 @@ export function dayCards<I extends Pick<PlannerItem, "id" | "first" | "last">>(
 ): I[] {
   return items
     .filter((i) => daysBetween(i.first, day) >= 0 && daysBetween(day, i.last) >= 0)
-    .sort(
-      (a, b) =>
-        daysBetween(b.first, a.first) ||
-        titleOf(a).localeCompare(titleOf(b)) ||
-        a.id.localeCompare(b.id),
-    );
+    .sort(byDayCardOrder(titleOf));
+}
+
+/**
+ * The items covering any day of the window, each once, in `dayCards`' order: what a row of a
+ * Day range counts, and what the unplaced column lists beside it.
+ */
+export function windowCards<I extends Pick<PlannerItem, "id" | "first" | "last">>(
+  items: readonly I[],
+  win: Pick<PlannerWindow, "first" | "days">,
+  titleOf: (item: I) => string = () => "",
+): I[] {
+  const last = windowLast(win);
+  return items
+    .filter((i) => daysBetween(i.first, last) >= 0 && daysBetween(win.first, i.last) >= 0)
+    .sort(byDayCardOrder(titleOf));
+}
+
+/**
+ * Where a card of the Day preset is among its item's days: `index` 1-based ("day 2 of 3"), `of`
+ * the item's days (all of them, not only those in view).
+ */
+export function dayCardPlace(
+  item: Pick<PlannerItem, "first" | "last">,
+  day: CivilDay,
+): { index: number; of: number } {
+  return {
+    index: daysBetween(item.first, day) + 1,
+    of: Math.max(0, daysBetween(item.first, item.last)) + 1,
+  };
 }
 
 // --- the unplaced column (J8c) --------------------------------------------------------------
@@ -720,13 +808,16 @@ export interface PlannerCursor {
 
 export interface PlannerNavLayout {
   lines: readonly PlannerNavLine[];
-  /** How many columns a line has (Week: the window's days; Day: a row's cards, at least 1). */
+  /**
+   * How many columns a line has (Week: the window's days; Day: a row's cards, at least 1; Day
+   * over a range: its days).
+   */
   columnsOf: (line: PlannerNavLine) => number;
   /** The bars of a row line. */
   barsOf: (line: PlannerNavLine) => readonly PlannerNavBar[];
 }
 
-/** What a key did: a new cursor, or (Day's PageUp / PageDown) a step of the day. */
+/** What a key did: a new cursor, or (Day's PageUp / PageDown) a step of the day (of its range). */
 export type PlannerNavResult = { cursor: PlannerCursor } | { stepDay: 1 | -1 } | null;
 
 /** The bar at `column` of a row line, on `preferLine` when one is there, else the lowest. */
@@ -770,7 +861,8 @@ export function plannerCursorAt(
  * The grid's keys, the lanes board's and the ARIA grid's conventions: the arrows move between
  * cells and bars (a bar is passed over whole sideways; up and down go through its row's lines
  * first), Home / End to the first / last day (with Ctrl: the first / last line), PageUp /
- * PageDown a week back / on (Day: the day before / after). `null`: not a key of the grid.
+ * PageDown a week back / on (Day: the day — or the range of days — before / after). `null`: not
+ * a key of the grid.
  */
 export function plannerNavMove(
   layout: PlannerNavLayout,
@@ -782,7 +874,16 @@ export function plannerNavMove(
   const line = layout.lines[index];
   if (!line) return null;
   const bars = layout.barsOf(line);
-  const bar = cursor.bar ? (bars.find((b) => b.id === cursor.bar) ?? null) : null;
+  // An item may be drawn more than once in a row (a card per day of a Day range): the one at
+  // the cursor's column.
+  const bar = cursor.bar
+    ? (bars.find(
+        (b) =>
+          b.id === cursor.bar && b.column <= cursor.column && cursor.column < b.column + b.span,
+      ) ??
+      bars.find((b) => b.id === cursor.bar) ??
+      null)
+    : null;
   const at = (
     l: PlannerNavLine,
     column: number,

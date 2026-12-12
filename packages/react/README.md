@@ -819,6 +819,33 @@ planner_options:
   reload when the view keeps its state in the URL). **A day of the Week's head
   opens the Day on that day** when `day` is among `presets` and the host gives
   no `onDayOpen`; with `onDayOpen` the host's handler runs instead.
+- **The Day over a range of days** (Unreleased). `&to=` makes the Day a range:
+  `?preset=day&date=2026-12-08&to=2026-12-12` draws **a column per day** inside
+  each row, under a head with each day's weekday and date (today marked,
+  weekends and `nonWorkingDay` shaded as in the Week). `to` absent, unparsable
+  or before `date` is one day, exactly the Day above; more than
+  `PLANNER_DAY_RANGE_MAX` (31) days is cut to 31. One `list` covers the range
+  (`plannerDayWindow(first, today, days)`, the same overlap filter). An item
+  over several days is a card in **each** column it covers, and
+  `renderCard`'s `ctx.day` says which — `{ day, index, of }`, `index` 1-based,
+  `of` all the item's days (`null` in the unplaced column); `dayCards` keeps
+  its order per column. The columns are `--udc-planner-day-column-width`
+  (10rem) at least, wider while the days fit, and scroll sideways on the frame
+  with the row heads fixed. The title is the range (`formatPlannerDayRange`:
+  the provider's `dateFormat` with the year once, `08.12. – 12.12.2026.`, else
+  the locale's range). ‹ › move by the range's length, *Today* goes back to one
+  day, a day of the Week's head opens the Day on that single day. A drop on a
+  day column targets that row and that day — `canDrop` is asked `{ rowValue,
+  day }` of the column, `beforeChange` hears the item's resulting `day` /
+  `lastDay`; a card of a multi-day item moves it by the distance between the
+  column it was taken from and the one it lands in, keeping its length.
+  "Move to…" offers the range's days; the arrows move between a row's day cells
+  as well as between rows, PageUp / PageDown by the range. The unplaced column
+  stays one column for the whole range. **`planner.dayRange`** (`{ from, to }`)
+  hands the range over from the host's own filter: it wins over the URL, which
+  the planner then does not write; **`onDayRangeChange(range)`** hears ‹ ›,
+  *Today* and a day opened from the Week's head (with `dayRange` and no handler
+  those controls are disabled).
 - **The unplaced column** (0.16.0). `unplaced.enabled` puts a column beside
   the grid, outside the strip's sideways scroll: the window's items with no
   value in `row_field` (they leave the grid's no-value row) and, with
@@ -851,7 +878,8 @@ planner_options:
   between day cells and bars (a bar is passed over whole sideways; up and down
   go through a row's lines first), from a row's first day Left reaches its row
   head, Home / End go to the first / last day (with Ctrl: the first / last line),
-  PageUp / PageDown a week back / on (in the Day: the day before / after), and
+  PageUp / PageDown a week back / on (in the Day: the day — or range — before /
+  after), and
   the strip scrolls to keep the focus in view (the frame's controller). Enter on
   a bar is a click (`onRowActivate`), on a day of the head `onDayOpen`, on a
   group's head its fold. The focus follows an item "Move to…" moved. In the
@@ -868,10 +896,12 @@ planner_options:
     canDrop: (row, { rowValue, day }) => true,
     beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
+    dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
+    onDayRangeChange: ({ from, to }) => setPlannedDays({ from, to }),
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
-    renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement: "day" | "unplaced"
+    renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
   }}
 />
@@ -882,7 +912,8 @@ The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
 focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-frame`, `planner-row` (`data-row`), `planner-bar` (`data-id`,
 `data-row`, `data-first`, `data-last`), `planner-card` (the same, `data-undated`),
-`planner-day` (`data-day`, `data-today`), `planner-day-cell`, `planner-cell`,
+`planner-day` (`data-day`, `data-today`), `planner-day-cell` (in a range:
+`data-day`, one per day of a row), `planner-cell`,
 `planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
 / `-today` / `-label`, `planner-unplaced` (`data-folded`), `planner-unplaced-toggle`,
@@ -890,7 +921,8 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
 `--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
-`--udc-planner-unplaced-width` (16rem). Not in the planner: hours inside a day,
+`--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
+a day column of a Day range at least). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract
@@ -1150,7 +1182,9 @@ URL state.
   `plannerPanels` (rows from a field or the host, groups), `packBars` (bars on
   lines), `plannerPatch` / `draggedDays` / `plannerPlacePatch` (what a drop, a
   drop on the unplaced column or "Move to…" writes), `plannerDayWindow` /
-  `dayCards` (the Day preset), `plannerUndatedFilter` / `looseItemOf` (the
+  `dayCards` (the Day preset), `plannerDayRangeDays` / `windowCards` /
+  `dayCardPlace` / `formatPlannerDayRange` / `PLANNER_DAY_RANGE_MAX` (the Day
+  over a range), `plannerUndatedFilter` / `looseItemOf` (the
   column's undated list), `plannerNavMove` / `plannerCursorAt` (the grid's
   keys), and its host channel (`PlannerHostOptions`, `askPlannerChange`);
 - the registry functions (`createRendererRegistry`, `resolveTab`) and the URL

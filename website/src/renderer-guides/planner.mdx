@@ -1,3 +1,6 @@
+import { Code } from "@astrojs/starlight/components";
+import dayRangeTsx from "../../../../../snippets/planner/day-range.tsx?raw";
+
 ## The Week planner
 
 `planner` (new after 0.15.0) draws a collection as a **planner**: a row per value of a field (the
@@ -57,6 +60,35 @@ planner_options:
   presets: [weeks, day]
 ```
 
+### A range of days
+
+`?preset=day&date=2026-12-08&to=2026-12-12` makes the Day **a column per day**, side by side,
+inside each person's row, under a head with each day's weekday and date (today marked; weekends
+and the host's `nonWorkingDay` shaded as in the Week). `to` absent, unparsable or before `date`
+is one day, exactly the Day above; more than 31 days (`PLANNER_DAY_RANGE_MAX`) is cut to 31.
+The whole range is **one `list`**, with the same overlap filter.
+
+- An item over several days is a **card in each column** it covers; `renderCard`'s `ctx.day`
+  says which: `{ day, index, of }` — `{ index: 2, of: 3 }` is "day 2 of 3", counting all the
+  item's days, not only those in view (`null` in the unplaced column).
+- A column is `--udc-planner-day-column-width` (10rem) at least, wider while the days fit the
+  frame; more of them scroll sideways with the row heads fixed. The title is the range, in the
+  `dateFormat` of the i18n provider when there is one (`08.12. – 12.12.2026.`).
+- ‹ › move by the range's length (5 days shown: 5 days); *Today* goes back to one day, today; a
+  day of the Week's head opens the Day on that single day.
+- A drop on a day column targets that row **and** that day: `canDrop` hears
+  `{ rowValue, day }` of the column, `beforeChange` the item's resulting `day` / `lastDay`. A card
+  of an item over several days moves it by the distance between the column it was taken from and
+  the one it lands in, keeping its length. "Move to…" offers the range's days; the arrows move
+  between a row's day cells as well as between rows, PageUp / PageDown by the range.
+- The unplaced column stays one column: the range's items with nobody, each once.
+
+A host whose range comes from its own filter (a "planned day" field of the page) hands it over
+as `planner.dayRange`; it wins over the URL, which the planner then does not write, and
+`onDayRangeChange` hears the navigation (without it, ‹ ›, *Today* and the head's days are off).
+
+<Code code={dayRangeTsx} lang="tsx" title="WorkOrdersDays.tsx" />
+
 ## The unplaced column
 
 ```yaml
@@ -83,8 +115,8 @@ is not a collection view joins the same drag with `usePlannerDraggable` (a sourc
 unplaced column) and the days. It goes the drop's way: `canDrag`, `canDrop` (a refused place
 cannot be confirmed), then `beforeChange` with `via: "move-to"`. The grid is an ARIA grid with
 **one tab stop**: the arrows move between day cells and bars, Home / End to the first / last
-day, PageUp / PageDown a week (in the Day, a day), and the strip scrolls to keep the focus in
-view. Enter activates a bar.
+day, PageUp / PageDown a week (in the Day, a day — or the range's length), and the strip scrolls
+to keep the focus in view. Enter activates a bar.
 
 ## The host's planner
 
@@ -100,6 +132,7 @@ hold.
 | `canDrag(row)`, `canDrop(row, { rowValue, day })` | asked before a drag starts and over each target |
 | `beforeChange(change)` | a patch, `false` (snap back) or `"handled"` (nothing sent, the window listed again) |
 | `onDayOpen(day)` | a click on a day of the head |
+| `dayRange`, `onDayRangeChange(range)` | the Day's days from the host's own filter (`{ from, to }`), and the navigation it hears |
 | `nonWorkingDay(day)` | shaded like a weekend |
 | `renderBar(row, ctx)`, `renderRowHead(row, { count })` | the host draws a bar's content, a row's head |
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |

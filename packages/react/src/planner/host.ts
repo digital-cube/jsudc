@@ -4,7 +4,13 @@
 // and the drawing of a bar or a row head.
 import type { Row } from "@jsudc/core";
 import { type ReactNode, useCallback, useRef } from "react";
-import type { PlannerDay, PlannerGroupSpec, PlannerRow, PlannerRowSpec } from "./model.js";
+import type {
+  PlannerDay,
+  PlannerDayRange,
+  PlannerGroupSpec,
+  PlannerRow,
+  PlannerRowSpec,
+} from "./model.js";
 
 /** What a write of the planner is: a drag of a bar's body, or of one of its ends. */
 export type PlannerChangeKind = "move" | "resize";
@@ -44,8 +50,21 @@ export interface PlannerDropTarget {
   rowValue: string | null;
   /** The unplaced column (or a host's own drop target of the planner's drag). */
   unplaced?: boolean;
-  /** The bar's first day there (`YYYY-MM-DD`). */
+  /**
+   * The bar's first day there (`YYYY-MM-DD`). In the Day preset over a range of days: the day of
+   * the column under the pointer (`beforeChange` hears the item's resulting days).
+   */
   day: PlannerDay;
+}
+
+/** Where a card of the Day preset is drawn among its item's days. */
+export interface PlannerCardDay {
+  /** The day of the column the card is in. */
+  day: PlannerDay;
+  /** Which of the item's days it is, 1-based ("day 2 of 3"). */
+  index: number;
+  /** How many days the item has (all of them, not only those in view). */
+  of: number;
 }
 
 /** What `renderBar` gets besides the row. */
@@ -78,6 +97,12 @@ export interface PlannerCardContext {
   title: string;
   dragging: boolean;
   pending: boolean;
+  /**
+   * The day column the card is in and which of the item's days that is — an item over three
+   * days is a card in each of its columns: `{ index: 1, of: 3 }`, `{ index: 2, of: 3 }`, …
+   * `null` in the unplaced column.
+   */
+  day: PlannerCardDay | null;
 }
 
 /** What `renderRowHead` gets besides the row. */
@@ -122,6 +147,18 @@ export interface PlannerHostOptions {
    * view's `presets`, a day of the head opens the Day preset on that day.
    */
   onDayOpen?: ((day: PlannerDay) => void) | undefined;
+  /**
+   * The Day preset's days, from the host's own filter (a "planned day" range): one column per
+   * day, at most `PLANNER_DAY_RANGE_MAX` (a longer range is cut; `to` before `from` is one day).
+   * It wins over the URL's `?date=&to=`, which the planner then does not write.
+   */
+  dayRange?: PlannerDayRange | undefined;
+  /**
+   * Hears the Day's navigation — ‹ ›, "Today", a day opened from the Week's head — as the range
+   * it asks for. With `dayRange` set the host applies it (no handler: those controls are
+   * disabled); without, the planner writes the URL and tells this too.
+   */
+  onDayRangeChange?: ((range: PlannerDayRange) => void) | undefined;
   /** Shade this day as not worked (weekends are shaded anyway). Called while drawing: keep it cheap. */
   nonWorkingDay?: ((day: PlannerDay) => boolean) | undefined;
   /** The bar's content (marks such as "late", "double booked"); the bar's box stays jsudc's. */

@@ -68,19 +68,27 @@ import {
   setPlannerDragSnapshot,
 } from "./dnd.js";
 import { usePlannerFolds, usePlannerUnplacedFold } from "./fold.js";
-import { type PlannerChangeKind, type PlannerHostOptions, usePlannerHost } from "./host.js";
+import {
+  type PlannerCardDay,
+  type PlannerChangeKind,
+  type PlannerHostOptions,
+  usePlannerHost,
+} from "./host.js";
 import {
   columnAt,
   dayAt,
+  dayCardPlace,
   dayCards,
   dayOfValue,
   draggedDays,
+  formatPlannerDayRange,
   isWeekend,
   looseItemOf,
   monthRuns,
   NO_ROW,
   openingColumn,
   type PlannerCursor,
+  type PlannerDayRange,
   type PlannerDragKind,
   type PlannerExtent,
   type PlannerItem,
@@ -93,6 +101,7 @@ import {
   placeItems,
   plannerCursorAt,
   plannerDayKinds,
+  plannerDayRangeDays,
   plannerDayWindow,
   plannerNavMove,
   plannerPanels,
@@ -105,6 +114,8 @@ import {
   rowKeysOf,
   toPlannerItems,
   weekRuns,
+  windowCards,
+  windowLast,
 } from "./model.js";
 import { PlannerMoveToDialog, type PlannerMoveToRequest } from "./PlannerMoveTo.js";
 import {
@@ -114,8 +125,11 @@ import {
   navAttrs,
   PlannerBackdrop,
   PlannerCard,
+  type PlannerDayColumn,
   PlannerDayHead,
   type PlannerDayInfo,
+  PlannerDayRangeHead,
+  PlannerDayRangeRowView,
   PlannerDayRowView,
   PlannerGroupHead,
   PlannerHead,
@@ -136,6 +150,12 @@ const DRAG_THRESHOLD = 4;
 /** The Day preset's one column: the visible width after the row heads (at least 16rem). */
 const DAY_COLUMN =
   "max(16rem, calc(var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)))";
+/**
+ * A day column of a Day range: `--udc-planner-day-column-width` (10rem) at least, wider when the
+ * range's days fit the visible width (they share it); more of them scroll sideways.
+ */
+const dayRangeColumn = (days: number) =>
+  `max(var(--udc-planner-day-column-width, 10rem), calc((var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)) / ${Math.max(1, days)}))`;
 
 /** The `planner` tab. */
 export function PlannerRenderer(props: RendererProps) {
@@ -165,6 +185,8 @@ interface DragSource {
   kind: PlannerDragKind;
   /** A bar or card of the grid, or a card of a list (the unplaced column, a host's own). */
   origin: "grid" | "list";
+  /** A card of a Day range: the column (0-based) it was taken from. */
+  column?: number | undefined;
 }
 
 /** A drag in progress: what is dragged, and where it would land now. */
@@ -200,7 +222,7 @@ function Planner({
   opts: PlannerOptions;
   rowKind: NonNullable<ReturnType<typeof plannerRowFieldType>>;
 }) {
-  const { t, intlLocale } = useI18n();
+  const { t, intlLocale, dateFormat } = useI18n();
   const { useToast, Button, Segmented } = useUiKit();
   const { toast } = useToast();
   const { timeZone } = useTimezone();
@@ -214,8 +236,15 @@ function Planner({
   const url = usePlannerUrl(opts, today);
   const preset: PlannerPreset = url.preset;
   const isDay = preset === "day";
-  const shownDay = url.day;
+  // The Day's days: the host's range (its own filter) wins over the URL's.
+  const hostRange = planner?.dayRange;
+  const hostFirst = hostRange ? parseDayKey(hostRange.from) : null;
+  const hostControlled = hostFirst !== null;
+  const shownDay = hostFirst ?? url.range.first;
   const shownKey = dayKey(shownDay);
+  const shownDays = hostFirst
+    ? plannerDayRangeDays(hostFirst, parseDayKey(hostRange?.to ?? null))
+    : url.range.days;
   const [extent, setExtent] = useState<PlannerExtent>({ before: 0, after: 0 });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `today` is read through its key
   const weekWin = useMemo(
@@ -223,8 +252,13 @@ function Planner({
     [todayKey, opts.weeks, opts.weeks_before, opts.week_starts_on, extent],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: the days are read through their keys
-  const dayWin = useMemo(() => plannerDayWindow(shownDay, today), [shownKey, todayKey]);
+  const dayWin = useMemo(
+    () => plannerDayWindow(shownDay, today, shownDays),
+    [shownKey, todayKey, shownDays],
+  );
   const win = isDay ? dayWin : weekWin;
+  /** The Day over more than one day: a column per day. */
+  const isRange = isDay && dayWin.days > 1;
   const weekFirstKey = dayKey(weekWin.first);
   const kinds = useMemo(() => plannerDayKinds(opts, schema), [opts, schema]);
   const listFilter = plannerWindowFilter(filter, opts, kinds, win, timeZone);
@@ -236,6 +270,28 @@ function Planner({
     refetchInterval: describe.view.refresh_interval_ms,
     search: listSearch,
   });
+
+  // --- the Day's navigation: ‹ ›, "Today", a day of the Week's head -------------------------
+  const rangeOf = (first: CivilDay, days: number): PlannerDayRange => ({
+    from: dayKey(first),
+    to: dayKey(addDays(first, Math.max(1, days) - 1)),
+  });
+  // The host's range and no handler: nothing could move it, so the controls are off.
+  const dayNavLocked = hostControlled && !planner?.onDayRangeChange;
+  const tellRange = (range: PlannerDayRange) => host.get()?.onDayRangeChange?.(range);
+  /** On (back) by the range's length: a day, or (5 days shown) 5 days. */
+  const stepDays = (dir: 1 | -1) => {
+    if (dayNavLocked) return;
+    const next = rangeOf(addDays(shownDay, dir * dayWin.days), dayWin.days);
+    if (!hostControlled) url.step(dir);
+    tellRange(next);
+  };
+  /** Back to one day, today. */
+  const goToday = () => {
+    if (dayNavLocked) return;
+    if (!hostControlled) url.setDay(today);
+    tellRange(rangeOf(today, 1));
+  };
 
   // --- the unplaced column's second list: the items with no day -------------------------------
   const unplacedOn = opts.unplaced?.enabled === true;
@@ -603,13 +659,26 @@ function Planner({
     const colPx = () => frame.current?.controller.columnWidthPx() ?? 0;
     const columns = win.days;
     const first0 = win.first;
-    const day = isDay;
+    // The Day on one day (a drop changes the row only), or over a range (a column per day).
+    const day = isDay && !isRange;
+    const range = isRange;
     const stripLeft = () => {
       const body = el.querySelector<HTMLElement>('[data-testid="scroll-frame-row-body"]');
       return body ? body.getBoundingClientRect().left : 0;
     };
-    const startColumn = columnAt(startX - stripLeft(), colPx(), columns);
     const { item, from, kind, origin } = src;
+    const startColumn = src.column ?? columnAt(startX - stripLeft(), colPx(), columns);
+    /** The column under the pointer: a Day range's day cell there, else by its x. */
+    const columnUnder = (hit: Element | null | undefined) => {
+      if (range) {
+        const cell = hit?.closest?.("[data-planner-day]");
+        const d =
+          cell && el.contains(cell) ? parseDayKey(cell.getAttribute("data-planner-day")) : null;
+        const c = d ? daysBetween(first0, d) : -1;
+        if (c >= 0 && c < columns) return c;
+      }
+      return columnAt(last.x - stripLeft(), colPx(), columns);
+    };
     let started = false;
     let last = { x: startX, y: startY };
     const auto = frame.current?.edgeAutoScroll({ vertical: true }) ?? null;
@@ -671,8 +740,11 @@ function Planner({
       }
       let first = item.first;
       let lastDay = item.last;
+      // canDrop's day: the bar's first day there; in a Day range, the column's day.
+      let askDay: CivilDay | null = null;
       if (!day) {
-        const col = columnAt(last.x - stripLeft(), colPx(), columns);
+        const col = columnUnder(hit);
+        if (range) askDay = dayAt({ first: first0 }, col);
         if (origin === "grid" && item.first && item.last) {
           const d = draggedDays(item as PlannerItem, kind, col - startColumn);
           first = d.first;
@@ -692,7 +764,8 @@ function Planner({
         lastDay = shownDay;
       }
       const moved = key !== from.key || !sameDay(first, item.first) || !sameDay(lastDay, item.last);
-      const allowed = moved && ask({ rowValue: toRow.value, day: first ? dayKey(first) : "" });
+      const dropDay = askDay ?? first;
+      const allowed = moved && ask({ rowValue: toRow.value, day: dropDay ? dayKey(dropDay) : "" });
       return { ...src, to: { type: "row", key }, first, last: lastDay, moved, allowed };
     };
     const publish = (d: DragState | null) =>
@@ -883,11 +956,27 @@ function Planner({
     for (const [key, list] of drawnByRow) {
       out.set(
         key,
-        dayCards(list, shownDay, (i) => titleOf(i.row)),
+        isRange
+          ? windowCards(list, win, (i) => titleOf(i.row))
+          : dayCards(list, shownDay, (i) => titleOf(i.row)),
       );
     }
     return out;
-  }, [isDay, drawnByRow, shownDay, titleOf]);
+  }, [isDay, isRange, win, drawnByRow, shownDay, titleOf]);
+  /** A Day range: each row's cards per day column (an item in each column it covers). */
+  const columnsByRow = useMemo(() => {
+    const out = new Map<string, DrawnItem[][]>();
+    if (!isRange) return out;
+    for (const [key, list] of drawnByRow) {
+      out.set(
+        key,
+        Array.from({ length: win.days }, (_, i) =>
+          dayCards(list, dayAt(win, i), (item) => titleOf(item.row)),
+        ),
+      );
+    }
+    return out;
+  }, [isRange, win, drawnByRow, titleOf]);
   const previewFor = (key: string): DrawnItem | null => {
     if (!drag?.allowed || drag.to?.type !== "row" || drag.to.key !== key) return null;
     if (!drag.first || !drag.last) return null;
@@ -906,8 +995,12 @@ function Planner({
   const datedUnplaced = useMemo<DrawnCard[]>(() => {
     if (!unplacedOn) return [];
     const list = drawnByRow.get(NO_ROW) ?? [];
-    return isDay ? dayCards(list, shownDay, (i) => titleOf(i.row)) : list;
-  }, [unplacedOn, drawnByRow, isDay, shownDay, titleOf]);
+    if (!isDay) return list;
+    // A Day range: one column for the whole range, its items each once.
+    return isRange
+      ? windowCards(list, win, (i) => titleOf(i.row))
+      : dayCards(list, shownDay, (i) => titleOf(i.row));
+  }, [unplacedOn, drawnByRow, isDay, isRange, win, shownDay, titleOf]);
   const undatedCards = useMemo<DrawnCard[] | null>(
     () =>
       undatedOn
@@ -938,19 +1031,23 @@ function Planner({
       if (line.kind !== "row") return [];
       const hit = cache.get(line.row);
       if (hit) return hit;
-      const bars: PlannerNavBar[] = isDay
-        ? (cardsByRow.get(line.row) ?? []).map((c, i) => ({
-            id: c.id,
-            column: i,
-            span: 1,
-            line: 0,
-          }))
-        : packBars(drawnByRow.get(line.row) ?? NO_DRAWN, win, opts.label_days).bars.map((b) => ({
-            id: b.item.id,
-            column: b.column,
-            span: b.span,
-            line: b.line,
-          }));
+      const bars: PlannerNavBar[] = isRange
+        ? (columnsByRow.get(line.row) ?? []).flatMap((cards, column) =>
+            cards.map((c, i) => ({ id: c.id, column, span: 1, line: i })),
+          )
+        : isDay
+          ? (cardsByRow.get(line.row) ?? []).map((c, i) => ({
+              id: c.id,
+              column: i,
+              span: 1,
+              line: 0,
+            }))
+          : packBars(drawnByRow.get(line.row) ?? NO_DRAWN, win, opts.label_days).bars.map((b) => ({
+              id: b.item.id,
+              column: b.column,
+              span: b.span,
+              line: b.line,
+            }));
       cache.set(line.row, bars);
       return bars;
     };
@@ -960,13 +1057,13 @@ function Planner({
       columnsOf: (line) =>
         line.kind === "group"
           ? 1
-          : isDay
+          : isDay && !isRange
             ? line.kind === "row"
               ? Math.max(1, barsOf(line).length)
               : 1
             : win.days,
     };
-  }, [navLines, isDay, cardsByRow, drawnByRow, win, opts.label_days]);
+  }, [navLines, isDay, isRange, cardsByRow, columnsByRow, drawnByRow, win, opts.label_days]);
 
   // The cursor as it can be drawn now: on a line that is there (a folded row: its group's
   // head), in the line's columns, on a bar that is there.
@@ -977,7 +1074,7 @@ function Planner({
         ? plannerCursorAt(
             layout,
             firstRow,
-            isDay ? 0 : Math.max(0, Math.min(win.days - 1, win.todayIndex)),
+            isDay && !isRange ? 0 : Math.max(0, Math.min(win.days - 1, win.todayIndex)),
           )
         : { line: "head", column: 0, bar: null };
     if (!cursor) return fallback();
@@ -991,27 +1088,38 @@ function Planner({
     if (line.kind === "group") return { line: line.key, column: cursor.column, bar: null };
     const bars = layout.barsOf(line);
     const bar = cursor.bar ? bars.find((b) => b.id === cursor.bar) : undefined;
-    if (bar) return { line: line.key, column: cursor.column, bar: bar.id };
+    if (bar) {
+      // A Day range draws an item in each of its columns: the one at the cursor's column, else
+      // (it moved) its first one there is.
+      if (isRange && !bars.some((b) => b.id === bar.id && b.column === cursor.column)) {
+        return { line: line.key, column: bar.column, bar: bar.id };
+      }
+      return { line: line.key, column: cursor.column, bar: bar.id };
+    }
     return plannerCursorAt(layout, line, cursor.column);
-  }, [cursor, navLines, layout, panels, isDay, win.days, win.todayIndex]);
+  }, [cursor, navLines, layout, panels, isDay, isRange, win.days, win.todayIndex]);
 
   /** The element the cursor is on (the frame's `data-nav-*` marks). */
   const cursorElement = useCallback((c: PlannerCursor): HTMLElement | null => {
     const el = frame.current?.element;
     if (!el) return null;
+    // A bar's element: the one at the cursor's column when the item is drawn more than once
+    // (a card per day of a Day range), else its only one.
+    let barNode: HTMLElement | null = null;
     for (const node of el.querySelectorAll<HTMLElement>("[data-nav-line]")) {
       if (node.getAttribute("data-nav-line") !== c.line) continue;
       if (c.line.startsWith("group:")) return node;
       const bar = node.getAttribute("data-nav-bar");
-      if (
-        c.bar !== null
-          ? bar === c.bar
-          : bar === null && node.getAttribute("data-nav-col") === String(c.column)
-      ) {
+      const atColumn = node.getAttribute("data-nav-col") === String(c.column);
+      if (c.bar !== null) {
+        if (bar !== c.bar) continue;
+        if (atColumn) return node;
+        barNode ??= node;
+      } else if (bar === null && atColumn) {
         return node;
       }
     }
-    return null;
+    return barNode;
   }, []);
 
   /** Keep the focused column in view sideways (the frame's controller), and the line down. */
@@ -1020,7 +1128,7 @@ function Planner({
       const f = frame.current;
       const el = f?.element;
       if (!f || !el) return;
-      if (!isDay && column >= 0) {
+      if ((!isDay || isRange) && column >= 0) {
         const colPx = f.controller.columnWidthPx();
         const head = el.querySelector<HTMLElement>('[data-testid="scroll-frame-row-head"]');
         const room = el.clientWidth - (head?.offsetWidth ?? 0);
@@ -1036,7 +1144,7 @@ function Planner({
       if (r.top < box.top + headH) el.scrollTop -= box.top + headH - r.top + 4;
       else if (r.bottom > box.bottom) el.scrollTop += r.bottom - box.bottom + 4;
     },
-    [isDay],
+    [isDay, isRange],
   );
 
   useLayoutEffect(() => {
@@ -1105,7 +1213,7 @@ function Planner({
     wantFocus.current = true;
     focusBar.current = null;
     if ("stepDay" in res) {
-      url.step(res.stepDay);
+      stepDays(res.stepDay);
       setCursor({ ...effCursor });
       return;
     }
@@ -1125,15 +1233,23 @@ function Planner({
     row: PlannerRow | null,
     tab: boolean,
     nav?: Record<string, unknown>,
+    /** The Day's column the card is in (0-based), `undefined` in the unplaced column. */
+    column?: number,
   ) => {
     const title = titleOf(c.row);
     const look = lookOf(c.row);
     const draggable = !c.preview && canDrag(c.row);
     const from = row ?? fromRowOf(c.row);
     const item: PlannerLooseItem = { id: c.id, row: c.row, first: c.first, last: c.last };
+    const columnDay = column !== undefined ? dayAt(win, column) : null;
+    const day: PlannerCardDay | null =
+      columnDay && c.first && c.last
+        ? { day: dayKey(columnDay), ...dayCardPlace({ first: c.first, last: c.last }, columnDay) }
+        : null;
     return (
       <PlannerCard
         key={`${c.id}${c.preview ? ":preview" : ""}`}
+        day={day}
         item={c}
         placement={placement}
         plannerRow={row}
@@ -1152,6 +1268,7 @@ function Planner({
             from,
             kind: "move",
             origin: placement === "day" ? "grid" : "list",
+            column: placement === "day" ? column : undefined,
           });
         }}
         onClick={() => onItemClick(c.row)}
@@ -1170,10 +1287,14 @@ function Planner({
 
   const onDayOpen = hostOpts?.onDayOpen
     ? (day: string) => host.get()?.onDayOpen?.(day)
-    : url.presets.includes("day")
+    : url.presets.includes("day") && !dayNavLocked
       ? (day: string) => {
           const d = parseDayKey(day);
-          if (d) url.openDay(d);
+          if (!d) return;
+          // The Day on that one day: the URL's, or (the host's range) the preset only.
+          if (hostControlled) url.setPreset("day");
+          else url.openDay(d);
+          tellRange(rangeOf(d, 1));
         }
       : undefined;
 
@@ -1215,31 +1336,48 @@ function Planner({
       <div data-testid="planner-toolbar" className="udc-planner-toolbar">
         {isDay ? (
           <>
-            <Button size="sm" data-testid="planner-day-today" onClick={() => url.setDay(today)}>
+            <Button
+              size="sm"
+              data-testid="planner-day-today"
+              disabled={dayNavLocked || undefined}
+              onClick={goToday}
+            >
               {t("APP", "PLANNER_TODAY")}
             </Button>
             <div className="udc:flex udc:items-center">
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label={t("APP", "PLANNER_PREV_DAY")}
+                aria-label={
+                  isRange
+                    ? t("APP", "PLANNER_PREV_DAYS", { n: win.days })
+                    : t("APP", "PLANNER_PREV_DAY")
+                }
                 data-testid="planner-day-prev"
-                onClick={() => url.step(-1)}
+                disabled={dayNavLocked || undefined}
+                onClick={() => stepDays(-1)}
               >
                 <ChevronLeft />
               </Button>
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label={t("APP", "PLANNER_NEXT_DAY")}
+                aria-label={
+                  isRange
+                    ? t("APP", "PLANNER_NEXT_DAYS", { n: win.days })
+                    : t("APP", "PLANNER_NEXT_DAY")
+                }
                 data-testid="planner-day-next"
-                onClick={() => url.step(1)}
+                disabled={dayNavLocked || undefined}
+                onClick={() => stepDays(1)}
               >
                 <ChevronRight />
               </Button>
             </div>
             <h2 className="udc-planner-toolbar-label" data-testid="planner-day-label">
-              {formatDay(shownDay, intlLocale, { dateStyle: "full" })}
+              {isRange
+                ? formatPlannerDayRange(win.first, windowLast(win), intlLocale, dateFormat)
+                : formatDay(shownDay, intlLocale, { dateStyle: "full" })}
             </h2>
           </>
         ) : null}
@@ -1267,9 +1405,14 @@ function Planner({
     <ScrollFrame
       ref={frame}
       columns={win.days}
-      columnWidth={isDay ? DAY_COLUMN : opts.day_width}
+      columnWidth={isDay ? (isRange ? dayRangeColumn(win.days) : DAY_COLUMN) : opts.day_width}
       initialColumn={initialColumn}
-      resetKey={`${collection}\u0000${preset}`}
+      // A Day range opens at its first day each time it moves (a single day has one column).
+      resetKey={
+        isRange
+          ? `${collection}\u0000${preset}\u0000${shownKey}\u0000${win.days}`
+          : `${collection}\u0000${preset}`
+      }
       aria-label={t("APP", "TAB_PLANNER")}
       aria-rowcount={gridRows.length + (isDay ? 1 : 3)}
       data-testid="planner-frame"
@@ -1283,7 +1426,12 @@ function Planner({
       onPositionChange={onPositionChange}
       corner={corner}
       head={
-        isDay ? (
+        isRange ? (
+          <PlannerDayRangeHead
+            days={dayInfos}
+            tabColumn={effCursor.line === "head" ? effCursor.column : null}
+          />
+        ) : isDay ? (
           dayInfo ? (
             <PlannerDayHead day={dayInfo} tab={effCursor.line === "head"} />
           ) : null
@@ -1331,6 +1479,40 @@ function Planner({
                 ? (row: PlannerRow, ctx: { count: number }) =>
                     hostOpts.renderRowHead?.(row, { ...ctx, count: counts.get(row.key) ?? 0 })
                 : undefined;
+              if (isRange) {
+                const perDay = columnsByRow.get(r.key) ?? [];
+                const columns: PlannerDayColumn[] = dayInfos.map((info, i) => {
+                  const own = perDay[i] ?? [];
+                  const covers =
+                    preview &&
+                    daysBetween(preview.first, info.day) >= 0 &&
+                    daysBetween(info.day, preview.last) >= 0;
+                  return { info, cards: covers ? [...own, preview] : own };
+                });
+                return (
+                  <PlannerDayRangeRowView
+                    key={r.key === NO_ROW ? "\u0000none" : r.key}
+                    row={r}
+                    columns={columns}
+                    count={counts.get(r.key) ?? 0}
+                    navLine={navLine}
+                    cursor={rowCursor}
+                    cellLabel={cellLabel(r)}
+                    renderRowHead={rowHead}
+                    refused={refused}
+                    card={(c, column, _i, tab) =>
+                      renderCard(
+                        c,
+                        "day",
+                        r,
+                        tab,
+                        c.preview ? undefined : navAttrs(navLine, column, c.id),
+                        column,
+                      )
+                    }
+                  />
+                );
+              }
               if (isDay) {
                 const own = cardsByRow.get(r.key) ?? [];
                 const cards: DrawnCard[] = preview ? [...own, preview] : own;
@@ -1351,6 +1533,7 @@ function Planner({
                         r,
                         tab,
                         c.preview ? undefined : navAttrs(navLine, i, c.id),
+                        0,
                       )
                     }
                   />
@@ -1439,6 +1622,7 @@ function Planner({
           unplacedLabel={unplacedOn ? unplacedLabel : null}
           hasEnd={!!opts.end_field}
           defaultDay={isDay ? shownDay : today}
+          days={isRange ? dayInfos.map((d) => d.day) : undefined}
           canDrop={(target) =>
             moveReq ? host.get()?.canDrop?.(moveReq.item.row, target) !== false : false
           }
@@ -1469,7 +1653,11 @@ function Planner({
             if (choice.to && first) {
               const next: PlannerCursor = {
                 line: `row:${choice.to.key}`,
-                column: isDay ? 0 : Math.max(0, daysBetween(win.first, first)),
+                column: isRange
+                  ? Math.max(0, Math.min(win.days - 1, daysBetween(win.first, first)))
+                  : isDay
+                    ? 0
+                    : Math.max(0, daysBetween(win.first, first)),
                 bar: item.id,
               };
               focusAfterMove.current = next;

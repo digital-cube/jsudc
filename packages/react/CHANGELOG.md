@@ -7,6 +7,43 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Read first: what a host sees without setting anything
+
+- **The planner's Day over a range of days** (Vivex 1/5, TCKT392DE3): a view, a URL and a host
+  that set no range — no `&to=`, no `planner.dayRange` — draw and behave exactly as on 0.16.0:
+  the Day is one day, ‹ › step a day, a drop in it changes only the row. `PlannerCardContext`
+  has one more field, `day` (`{ day, index, of } | null`): a test that builds a
+  `PlannerCardContext` literal needs it. Nothing to migrate.
+
+### Added
+
+- **The Day preset over a range of days, one column per day, up to 31.**
+  `?preset=day&date=<first>&to=<last>` (`PLANNER_TO_PARAM`) through `usePlannerUrl`; `to`
+  absent, unparsable or before `date` is one day; more than `PLANNER_DAY_RANGE_MAX` (31) days
+  is cut to 31. `plannerDayWindow(first, today, days = 1)` covers the range — one `list`, the
+  same overlap filter. Each person's row holds a column per day under a head with the day's
+  weekday and date (today marked, weekends and `nonWorkingDay` shaded as in the Week); an item
+  over several days is a card in each column it covers, and `renderCard`'s new `ctx.day` says
+  which (`{ day, index, of }`: "day 2 of 3"; `null` in the unplaced column). The columns are
+  `--udc-planner-day-column-width` (10rem) at least, wider while they fit, and scroll sideways
+  on the scroll frame with the row heads fixed. The title is the range
+  (`formatPlannerDayRange`: the i18n provider's `dateFormat` with the year once, else the
+  locale's range). ‹ › move by the range's length; *Today* goes back to one day; a day of the
+  Week's head opens the Day on that single day.
+- **Writes and keyboard in a range.** A drop on a day column targets that row and that day:
+  `canDrop` is asked `{ rowValue, day }` of the column, `beforeChange` hears the resulting
+  `day` / `lastDay`; a multi-day item dragged by one of its cards moves by the distance between
+  the two columns, keeping its length. "Move to…" offers the range's days. The grid's arrows
+  move between a row's day cells as well as between rows; PageUp / PageDown move by the range.
+  The unplaced column stays one column, listing the range's items once each.
+- **`planner.dayRange`** (`{ from, to }`, `PlannerDayRange`): the range from the host's own
+  filter; it wins over the URL, which the planner then does not write. **`onDayRangeChange`**
+  hears ‹ ›, *Today* and a day opened from the Week's head; with `dayRange` and no handler
+  those controls are disabled.
+- Headless: `PLANNER_DAY_RANGE_MAX`, `plannerDayRangeDays`, `windowCards`, `dayCardPlace`,
+  `formatPlannerDayRange`, the types `PlannerDayRange`, `PlannerCardDay`, `PlannerUrlDays`.
+  Strings `PLANNER_PREV_DAYS` / `PLANNER_NEXT_DAYS` (en, sr, de, it).
+
 ## [0.16.0] - 2026-12-12
 
 ### Read first: what a host gains, and what stays
