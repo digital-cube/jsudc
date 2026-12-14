@@ -362,7 +362,7 @@ describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
   });
 
   it("buckets_editable: false hides rename (menu and double click) and delete", async () => {
-    renderBoard(undefined, { buckets_editable: false });
+    renderBoard(undefined, { buckets_editable: false, buckets_sortable: false });
     await screen.findByText("c1");
     expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
     fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
@@ -378,6 +378,191 @@ describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
     expect(screen.getAllByTestId("kanban-column-menu")).toHaveLength(2);
     fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
     expect(await screen.findByTestId("kanban-rename-input")).toBeInTheDocument();
+  });
+});
+
+// K2: the column menu — Rename, Move left / right, Collapse, a separator, Delete — and the
+// host's `bucketActions`.
+const openMenu = (bucket: string) =>
+  fireEvent.keyDown(within(column(bucket)).getByTestId("kanban-column-menu"), { key: "Enter" });
+/** The open menu's entries in order: item test ids, and "|" for the separator. */
+const menuEntries = () =>
+  Array.from(
+    screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="separator"]'),
+  ).map((el) => (el.getAttribute("role") === "separator" ? "|" : el.getAttribute("data-testid")));
+const item = (testId: string) => within(screen.getByRole("menu")).getByTestId(testId);
+const isDisabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+const ALL_ON = { buckets_sortable: true, buckets_editable: true, buckets_foldable: true };
+
+describe("KanbanRenderer: column menu (K2)", () => {
+  it("all three on: the six entries in order, with the fold item", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual([
+      "kanban-rename",
+      "kanban-move-left",
+      "kanban-move-right",
+      "kanban-menu-fold",
+      "|",
+      "kanban-delete-bucket",
+    ]);
+    expect(item("kanban-move-left")).toHaveTextContent("Move left");
+    expect(item("kanban-move-right")).toHaveTextContent("Move right");
+    expect(item("kanban-menu-fold")).toHaveTextContent("Collapse column");
+    expect(item("kanban-delete-bucket")).toHaveTextContent("Delete bucket");
+  });
+
+  it("Move left is disabled on the first column, Move right on the last", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(isDisabled(item("kanban-move-left"))).toBe(true);
+    expect(isDisabled(item("kanban-move-right"))).toBe(false);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    openMenu("b2");
+    expect(isDisabled(item("kanban-move-left"))).toBe(false);
+    expect(isDisabled(item("kanban-move-right"))).toBe(true);
+  });
+
+  it("Move left writes the column's order before its neighbour, as a head drag does", async () => {
+    const { mutations } = renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    fireEvent.click(item("kanban-move-left"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const body = mutations()[0]?.body as { collection: string; id: string; row: { order: number } };
+    expect(body).toMatchObject({ op: "update", collection: "buckets", id: "b2" });
+    expect(body.row.order).toBeLessThan(100);
+  });
+
+  it("Move right writes the column's order after its neighbour", async () => {
+    const { mutations } = renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    fireEvent.click(item("kanban-move-right"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const body = mutations()[0]?.body as { id: string; row: { order: number } };
+    expect(body.id).toBe("b1");
+    expect(body.row.order).toBeGreaterThan(200);
+  });
+
+  it("Collapse column folds the column as its head button does", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    fireEvent.click(item("kanban-menu-fold"));
+    await waitFor(() => expect(column("b2")).toHaveAttribute("data-folded", "true"));
+    // A folded column has no menu; its head button opens it again.
+    expect(within(column("b2")).queryByTestId("kanban-column-menu")).toBeNull();
+    fireEvent.click(within(column("b2")).getByTestId("kanban-column-fold"));
+    await waitFor(() => expect(column("b2")).not.toHaveAttribute("data-folded"));
+  });
+
+  it("Delete is always labelled Delete; with cards it is disabled with its reason as the title", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    const del = item("kanban-delete-bucket");
+    expect(del).toHaveTextContent("Delete bucket");
+    expect(isDisabled(del)).toBe(true);
+    expect(del).toHaveAttribute("title", "Only an empty bucket can be deleted");
+  });
+
+  it("bucketActions { delete: false } disables Delete on that bucket only, with its reason", async () => {
+    const bucketActions = vi.fn((b: Row) => (b.__meta.id === "b2" ? { delete: false } : {}));
+    renderBoard({ bucketActions }, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    const del = item("kanban-delete-bucket");
+    expect(isDisabled(del)).toBe(true);
+    expect(del).toHaveAttribute("title", "This bucket cannot be deleted");
+    expect(bucketActions).toHaveBeenCalledWith(expect.objectContaining({ name: "Doing" }));
+  });
+
+  it("an empty bucket bucketActions says nothing about can be deleted", async () => {
+    const { mock } = renderBoard({ bucketActions: () => ({}) }, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    const del = item("kanban-delete-bucket");
+    expect(isDisabled(del)).toBe(false);
+    expect(del).not.toHaveAttribute("title");
+    fireEvent.click(del);
+    // Delete first asks the server whether the column is still empty.
+    await waitFor(() =>
+      expect(
+        mock.calls.some(
+          (c) =>
+            c.action === "list" &&
+            (c.body as { filter?: { value?: unknown } }).filter?.value === "b2",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("bucketActions { move: false }: both moves disabled and the head is not draggable", async () => {
+    renderBoard({ bucketActions: (b) => (b.__meta.id === "b2" ? { move: false } : {}) }, ALL_ON);
+    await screen.findByText("c1");
+    const head = (b: string) => within(column(b)).getByTestId("kanban-column-header");
+    // dnd-kit's attributes are spread on a draggable head only.
+    expect(head("b1")).toHaveAttribute("aria-roledescription", "sortable");
+    expect(head("b2")).not.toHaveAttribute("aria-roledescription");
+    openMenu("b2");
+    expect(isDisabled(item("kanban-move-left"))).toBe(true);
+    expect(isDisabled(item("kanban-move-right"))).toBe(true);
+    // The other column may still be moved past it.
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    openMenu("b1");
+    expect(isDisabled(item("kanban-move-right"))).toBe(false);
+  });
+
+  it("bucketActions { rename: false }: Rename disabled and no rename on a double click", async () => {
+    renderBoard({ bucketActions: () => ({ rename: false }) }, ALL_ON);
+    await screen.findByText("c1");
+    fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
+    expect(screen.queryByTestId("kanban-rename-input")).toBeNull();
+    openMenu("b1");
+    expect(isDisabled(item("kanban-rename"))).toBe(true);
+  });
+
+  it("only buckets_foldable (the Vivex board): the menu offers only Collapse column", async () => {
+    renderBoard(undefined, {
+      buckets_sortable: false,
+      buckets_editable: false,
+      buckets_foldable: true,
+    });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual(["kanban-menu-fold"]);
+  });
+
+  it("buckets_editable: false with buckets_sortable: Move left / right only, no separator", async () => {
+    renderBoard(undefined, { buckets_editable: false, buckets_sortable: true });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual(["kanban-move-left", "kanban-move-right"]);
+  });
+
+  it("buckets_sortable off: no move items; Rename, Collapse, the separator, Delete", async () => {
+    renderBoard(undefined, { ...ALL_ON, buckets_sortable: false });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual([
+      "kanban-rename",
+      "kanban-menu-fold",
+      "|",
+      "kanban-delete-bucket",
+    ]);
+  });
+
+  it("all three off: no menu button", async () => {
+    renderBoard(undefined, {
+      buckets_sortable: false,
+      buckets_editable: false,
+      buckets_foldable: false,
+    });
+    await screen.findByText("c1");
+    expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
   });
 });
 

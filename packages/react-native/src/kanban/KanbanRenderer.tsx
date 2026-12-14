@@ -738,6 +738,7 @@ function Board({
                         onRename={(name) => renameBucket(bucket.id, name)}
                         onDelete={() => void deleteBucket(bucket.id)}
                         onMoveColumn={(to) => void moveBucket(bucket.id, to)}
+                        actions={host.bucketActions(bucket.row)}
                         onEditing={() => showColumn(index)}
                       />
                     );

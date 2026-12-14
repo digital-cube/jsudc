@@ -15,8 +15,15 @@ import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import { useUiKit } from "../../ui-kit/context.js";
 import { ColumnFoldButton, FoldButton } from "../FoldButton.js";
+import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "../host.js";
 import { cardShellClass, KanbanCardBody, PendingCard, TONE_DOT } from "../KanbanCard.js";
-import { BucketHeadParts, bucketDndId, headHeight, QuickAdd } from "../KanbanColumn.js";
+import {
+  BucketHeadParts,
+  type BucketMoves,
+  bucketDndId,
+  headHeight,
+  QuickAdd,
+} from "../KanbanColumn.js";
 import { type Bucket, priorityTone } from "../model.js";
 import { cellKey, type KanbanLane } from "./model.js";
 
@@ -314,6 +321,8 @@ export function LaneColumnHead({
   readOnly,
   onRename,
   onDelete,
+  moves,
+  actions = ALL_BUCKET_ACTIONS,
   folded = false,
   onFold,
   nameId,
@@ -327,6 +336,10 @@ export function LaneColumnHead({
   readOnly: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
+  /** Move left / Move right in the column menu (`bucketMoves`); none: no reordering. */
+  moves?: BucketMoves | undefined;
+  /** What the host's `bucketActions` allows for this bucket (all, without one). */
+  actions?: BucketActionsAllowed | undefined;
   folded?: boolean;
   /** Fold or unfold the column; none: no fold button (a phone-width board). */
   onFold?: (() => void) | undefined;
@@ -336,7 +349,8 @@ export function LaneColumnHead({
   colIndex?: number | undefined;
   className?: string | undefined;
 }) {
-  const sortable = opts.board.buckets_sortable && !readOnly;
+  // `bucketActions().move === false` holds this column's head still.
+  const sortable = Boolean(opts.board.buckets_sortable) && !readOnly && actions.move;
   const head = headHeight(opts);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: bucketDndId(bucket.id),
@@ -370,6 +384,9 @@ export function LaneColumnHead({
         readOnly={readOnly}
         onRename={onRename}
         onDelete={onDelete}
+        moves={moves}
+        onFold={onFold}
+        actions={actions}
         nameId={nameId}
         folded={folded}
       >

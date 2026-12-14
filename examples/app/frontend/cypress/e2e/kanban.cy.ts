@@ -366,6 +366,76 @@ describe("kanban", () => {
     });
   });
 
+  it("K2: Move left / right in the column menu reorder the columns; reload keeps it; Collapse folds", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ first }) => {
+      const order = first.map((b) => b.name as string);
+      const names = () =>
+        cy
+          .get('[data-testid="kanban-column-name"]')
+          .should(($n) => expect($n).to.have.length(order.length))
+          .then(($n) => [...$n].map((n) => n.textContent));
+      const menuOf = (name: string) =>
+        column(name).find('[data-testid="kanban-column-menu"]').click();
+      openBoard();
+
+      // The menu's entries, in order, on a writable, sortable, foldable board.
+      menuOf(order[0] as string);
+      cy.get('[role="menu"]')
+        .find('[role="menuitem"], [role="separator"]')
+        .then(($items) => {
+          expect(
+            [...$items].map((el) =>
+              el.getAttribute("role") === "separator" ? "|" : el.getAttribute("data-testid"),
+            ),
+          ).to.deep.eq([
+            "kanban-rename",
+            "kanban-move-left",
+            "kanban-move-right",
+            "kanban-menu-fold",
+            "|",
+            "kanban-delete-bucket",
+          ]);
+        });
+      // The first column: Move left is disabled.
+      cy.get('[data-testid="kanban-move-left"]').should("have.attr", "data-disabled");
+      // (`have.attr` hands on the attribute, not the element: assert, then get it again.)
+      cy.get('[data-testid="kanban-move-right"]').should("not.have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-right"]').click();
+      cy.wait("@mutate");
+      const once = [order[1], order[0], ...order.slice(2)];
+      names().should("deep.eq", once);
+
+      // The last column: Move right is disabled; Move left swaps it with its neighbour.
+      const last = order[order.length - 1] as string;
+      menuOf(last);
+      cy.get('[data-testid="kanban-move-right"]').should("have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-left"]').click();
+      cy.wait("@mutate");
+      const twice = [...once.slice(0, -2), last, once[once.length - 2]];
+      names().should("deep.eq", twice);
+
+      // Written: a reload draws the same order.
+      cy.reload();
+      cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should(
+        "have.length",
+        order.length,
+      );
+      names().should("deep.eq", twice);
+
+      // Collapse column folds it as the head's button does.
+      menuOf("Review");
+      cy.get('[data-testid="kanban-menu-fold"]').should("contain.text", "Collapse column").click();
+      column("Review").should("have.attr", "data-folded");
+      column("Review").find('[data-testid="kanban-column-menu"]').should("not.exist");
+      column("Review")
+        .find('[data-testid="kanban-column-fold"]')
+        .should("have.attr", "aria-expanded", "false")
+        .click({ force: true });
+      column("Review").should("not.have.attr", "data-folded");
+    });
+  });
+
   it("opens a read-only detail dialog on click", () => {
     openBoard();
     cardsIn("Backlog").first().click();

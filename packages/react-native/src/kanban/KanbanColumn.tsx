@@ -1,12 +1,17 @@
 // One kanban column on a phone (spec 2026-11-30 §5.4): the header (the bucket's colour, its name,
 // the count with `show_count`, the column menu: Rename, Move left / right with `buckets_sortable`,
-// Delete when empty), the cards in a vertical scroll up to `max_visible_tickets` then "Show N
+// Delete when empty; each drawn disabled where the host's `bucketActions` says `false`), the cards in a vertical scroll up to `max_visible_tickets` then "Show N
 // more", the drop slot while a card is dragged over it, and quick-add at its foot
 // (`show_add_ticket_button`). A long-press on the header lifts the column when the board's
 // columns may be reordered. The column reports where its cards are drawn, so the board can tell
 // which slot a finger is over.
 import type { KanbanOptions, Row, SchemaDoc } from "@jsudc/core";
-import type { AddWhere, Bucket } from "@jsudc/react/headless";
+import {
+  type AddWhere,
+  ALL_BUCKET_ACTIONS,
+  type Bucket,
+  type BucketActionsAllowed,
+} from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import {
   ArrowLeftIcon,
@@ -27,7 +32,6 @@ import {
   View,
 } from "react-native";
 import { toneFill } from "../cells/tone.js";
-import { useKitT } from "../i18n/useKitT.js";
 import { useNativeUiKit } from "../kit/context.js";
 import type { MenuItem } from "../kit/types.js";
 import { fontFamilyOf, useUdcTheme } from "../theme/theme.js";
@@ -79,6 +83,11 @@ export interface KanbanColumnProps {
   onDelete: () => void;
   onMoveColumn: (toIndex: number) => void;
   /**
+   * What the host's `bucketActions` allows for this bucket (K2): an action switched off is drawn
+   * disabled in the menu, and `move: false` keeps the header from lifting the column.
+   */
+  actions?: BucketActionsAllowed | undefined;
+  /**
    * A text field of the column opened or closed (quick-add, rename): the board turns back to the
    * column, as a focused field scrolls the board off its snap on Android.
    */
@@ -92,13 +101,15 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const c = theme.colors;
   const sans = fontFamilyOf(theme, "sans");
   const { t, intlLocale } = useI18n();
-  const kt = useKitT();
   const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const sortable = opts.board.buckets_sortable && !readOnly;
-  // Rename and delete (`board.buckets_editable`); Move left / right is `buckets_sortable`.
+  const actions = props.actions ?? ALL_BUCKET_ACTIONS;
+  // Move left / right (`buckets_sortable`); the long-press lifts only a column the host lets move.
+  const sortable = Boolean(opts.board.buckets_sortable) && !readOnly;
+  const liftable = sortable && actions.move;
+  // Rename and delete (`board.buckets_editable`).
   const editable = opts.board.buckets_editable !== false && !readOnly;
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
   const shown = ids.slice(0, visible);
@@ -125,6 +136,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
       key: "rename",
       label: t("APP", "KANBAN_RENAME"),
       icon: PencilIcon,
+      disabled: !actions.rename,
       onPress: () => {
         setRenaming(bucket.label);
         editing();
@@ -137,16 +149,16 @@ export function KanbanColumn(props: KanbanColumnProps) {
       ? [
           {
             key: "left",
-            label: kt("MOVE_LEFT"),
+            label: t("APP", "KANBAN_MOVE_LEFT"),
             icon: ArrowLeftIcon,
-            disabled: props.index === 0,
+            disabled: !actions.move || props.index === 0,
             onPress: () => props.onMoveColumn(props.index - 1),
           },
           {
             key: "right",
-            label: kt("MOVE_RIGHT"),
+            label: t("APP", "KANBAN_MOVE_RIGHT"),
             icon: ArrowRightIcon,
-            disabled: props.index >= props.count - 1,
+            disabled: !actions.move || props.index >= props.count - 1,
             onPress: () => props.onMoveColumn(props.index + 1),
           },
         ]
@@ -155,10 +167,16 @@ export function KanbanColumn(props: KanbanColumnProps) {
       ? [
           {
             key: "delete",
-            label: ids.length > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE"),
+            // A phone has no hover: a disabled Delete says why in its label.
+            label:
+              ids.length > 0
+                ? t("APP", "KANBAN_DELETE_NOT_EMPTY")
+                : actions.delete
+                  ? t("APP", "KANBAN_DELETE")
+                  : t("APP", "KANBAN_DELETE_NOT_ALLOWED"),
             icon: Trash2Icon,
             destructive: true,
-            disabled: ids.length > 0,
+            disabled: ids.length > 0 || !actions.delete,
             onPress: props.onDelete,
           },
         ]
@@ -222,7 +240,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
         props.dropRefused ? styles.refused : null,
       ]}
     >
-      {sortable ? (
+      {liftable ? (
         <Pressable
           testID="kanban-column-header"
           onLongPress={props.onLiftColumn}

@@ -422,14 +422,18 @@ card's "⋮" menu (and the card's accessibility action) does the same without a 
 the foot of each column; "+ Add bucket" after the last; the column menu renames, moves left or
 right and deletes an empty column. `permissions.read_only` turns all of it off;
 `board.buckets_editable: false` only rename and delete (the column menu is left out when nothing is
-in it).
+in it). Move left / right read the web's strings (`KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`).
 
 The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/headless`):
 `beforeMove` is asked once before a dragged or "Move to…" card is written (a patch to send instead,
 `false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
 dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
 and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
-replaces the read-only detail on a tap and on "Details". `renderCardBody` is web only: the native
+replaces the read-only detail on a tap and on "Details". `bucketActions(bucket)` (K2) answers
+`{ rename?, move?, delete? }` per column: an action answered `false` is drawn disabled in the column
+menu (a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`), and `move: false` keeps
+a long-press on the header from lifting the column; a missing key keeps the board's rules. The
+web's Collapse column item is not drawn (K1 is web only). `renderCardBody` is web only: the native
 card always draws its own body.
 
 The card reads the web's look options (J4): a scalar `card.tags_field` (a string, an enum, a lookup
@@ -891,6 +895,8 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: drag and drop of cards | differs: a long-press lifts the card (a mouse drag on the web); the drop slot is a bar between the cards; resting at the screen's edge turns the board one column; a column does not scroll by itself while a card is held over its top or bottom. The plan, the reindex on a collision, the conflict toast and the own-slot no-op are the web's. "Move to…" in the card menu is the no-drag path (the web's keyboard move: Space, arrows, Space) |
 | Renderers | Kanban: card detail | differs: a read-only bottom sheet (the web's dialog), the same fields and names |
 | Renderers | Kanban: `UdcDataView kanban` (`beforeMove`, `canDrop`, `onCardOpen`) | done: `beforeMove` around a drop and "Move to…"; `canDrop` dims a refused column while a card is lifted (an opacity, no `data-drop-refused`) and leaves it out of "Move to…"; `onCardOpen` on a tap and on "Details" |
+| Renderers | Kanban: `UdcDataView kanban` `bucketActions` (K2) | done: Rename, Move left / right and Delete drawn disabled where it answers `false` (Delete's reason in its label: no hover); `move: false` keeps the header from lifting the column |
+| Renderers | Kanban: the column menu's Collapse column (K2) | not done (web only, with K1's folding) |
 | Renderers | Kanban: `board.buckets_editable` | done (no Rename and no Delete in the column menu; no menu when Move left / right are off too) |
 | Renderers | Kanban: board switcher, `board`, a drill-down onto one board | differs: a button and a picker sheet under the tabs (the web's select in the toolbar) |
 | Renderers | Kanban: search, chips and the filter tree narrow the cards; the count | done (the footer counts the cards shown against the board's) |

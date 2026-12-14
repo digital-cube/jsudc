@@ -1084,3 +1084,65 @@ describe("KanbanRenderer: header looks (J5)", () => {
     expect(within(head).getByTestId("kanban-lane-count").textContent).toBe("2 tickets");
   });
 });
+
+// K2: the column menu on the lanes board's column heads.
+describe("KanbanRenderer: lanes column menu (K2)", () => {
+  const openMenu = (bucket: string) =>
+    fireEvent.keyDown(within(columnHeader(bucket)).getByTestId("kanban-column-menu"), {
+      key: "Enter",
+    });
+  const menuEntries = () =>
+    Array.from(
+      screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="separator"]'),
+    ).map((el) => (el.getAttribute("role") === "separator" ? "|" : el.getAttribute("data-testid")));
+  const item = (testId: string) => within(screen.getByRole("menu")).getByTestId(testId);
+
+  it("offers the six entries in order on a column head", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual([
+      "kanban-rename",
+      "kanban-move-left",
+      "kanban-move-right",
+      "kanban-menu-fold",
+      "|",
+      "kanban-delete-bucket",
+    ]);
+    expect(item("kanban-move-left")).toHaveAttribute("aria-disabled", "true");
+    expect(item("kanban-move-right")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("Move right writes the column's order after its neighbour", async () => {
+    const { mutations } = renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    openMenu("b1");
+    fireEvent.click(item("kanban-move-right"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const body = mutations()[0]?.body as { collection: string; id: string; row: { order: number } };
+    expect(body).toMatchObject({ op: "update", collection: "buckets", id: "b1" });
+    expect(body.row.order).toBeGreaterThan(200);
+  });
+
+  it("Collapse column folds it as the head button does, through the same onFoldedChange", async () => {
+    const onFoldedChange = vi.fn();
+    renderBoard({ lanes: { field: "priority" }, kanbanLanes: { onFoldedChange } });
+    await screen.findByText("c1");
+    openMenu("b2");
+    fireEvent.click(item("kanban-menu-fold"));
+    expect(columnHeader("b2")).toHaveAttribute("data-folded", "true");
+    expect(onFoldedChange).toHaveBeenLastCalledWith({ lanes: [], columns: ["b2"] });
+  });
+
+  it("bucketActions { move: false }: the moves are disabled and the head is not draggable", async () => {
+    renderBoard({
+      lanes: { field: "priority" },
+      kanban: { bucketActions: (b) => (b.__meta.id === "b1" ? { move: false } : {}) },
+    });
+    await screen.findByText("c1");
+    expect(columnHeader("b1")).not.toHaveAttribute("aria-roledescription");
+    expect(columnHeader("b2")).toHaveAttribute("aria-roledescription", "sortable");
+    openMenu("b1");
+    expect(item("kanban-move-right")).toHaveAttribute("aria-disabled", "true");
+  });
+});

@@ -50,6 +50,7 @@ import { cardShellClass, KanbanCardBody, KanbanCardLookProvider } from "./Kanban
 import {
   AddBucketSlot,
   bucketDndId,
+  bucketMoves,
   cardsContainerId,
   KanbanColumn,
   type PendingAdd,
@@ -242,6 +243,7 @@ function Board({
       ),
     [bucketsQ.rows, pendingBuckets, opts],
   );
+  const bucketIds = useMemo(() => buckets.map((b) => b.id), [buckets]);
   const columns = useMemo(
     () => groupCards(cardsQ.rows, buckets, opts, pendingMoves),
     [cardsQ.rows, buckets, opts, pendingMoves],
@@ -751,7 +753,7 @@ function Board({
                   items={buckets.map((b) => bucketDndId(b.id))}
                   strategy={horizontalListSortingStrategy}
                 >
-                  {buckets.map((bucket) => (
+                  {buckets.map((bucket, i) => (
                     <KanbanColumn
                       key={bucket.id}
                       bucket={bucket}
@@ -774,6 +776,13 @@ function Board({
                       onQuickAdd={(where, title) => void quickAdd(bucket.id, where, title)}
                       onRename={(name) => renameBucket(bucket.id, name)}
                       onDelete={() => void deleteBucket(bucket.id)}
+                      moves={bucketMoves(
+                        Boolean(opts.board.buckets_sortable) && !readOnly,
+                        bucketIds,
+                        i,
+                        (id, to) => void moveBucket(id, to),
+                      )}
+                      actions={host.bucketActions(bucket.row)}
                     />
                   ))}
                 </SortableContext>

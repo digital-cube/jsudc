@@ -7,7 +7,7 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -350,6 +350,7 @@ describe("KanbanRenderer read-only gating", () => {
     capabilities: { mutate: boolean },
     readOnly = false,
     buckets: Record<string, unknown> = {},
+    board: Record<string, unknown> = {},
   ) {
     const handlers = {
       describe: () => ({
@@ -383,6 +384,7 @@ describe("KanbanRenderer read-only gating", () => {
         kanban_options: {
           ...opts,
           buckets: { ...opts.buckets, ...buckets },
+          board: { ...opts.board, ...board },
           permissions: { read_only: readOnly },
         },
       },
@@ -465,6 +467,15 @@ describe("KanbanRenderer read-only gating", () => {
     expect(screen.queryByTestId(/^kanban-add/)).toBeNull();
     expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
     expect(screen.getByTestId("kanban-card")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("read-only with buckets_foldable: the column menu offers only Collapse column (K2)", async () => {
+    renderBoard({ mutate: true }, true, {}, { buckets_foldable: true });
+    await screen.findByText("c1");
+    fireEvent.keyDown(screen.getByTestId("kanban-column-menu"), { key: "Enter" });
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((i) => i.getAttribute("data-testid"))).toEqual(["kanban-menu-fold"]);
+    expect(items[0]).toHaveTextContent("Collapse column");
   });
 
   // TCK59FPQC5: `buckets.add_ticket_visibility` on the plain board.

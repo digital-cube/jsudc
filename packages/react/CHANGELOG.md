@@ -9,6 +9,26 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **K2: the column menu grows to six entries** (Vivex CRM, TCKKRR2UC7), on the plain board and the
+  lanes board's column heads: Rename (`kanban-rename`), Move left (`kanban-move-left`), Move right
+  (`kanban-move-right`), Collapse column (`kanban-menu-fold`), a separator, Delete column
+  (`kanban-delete-bucket`), each with its icon. Move left / right (with `buckets_sortable`, not
+  read-only) call the board's `moveBucket` with the neighbour's index, so they write what a head
+  drag writes; they are disabled on the first / last column. Collapse column (when the columns
+  fold, `bucketsFoldable`) is the head's fold button's action. Delete is always labelled
+  `KANBAN_DELETE`; disabled, its `title` gives the reason (`KANBAN_DELETE_NOT_EMPTY`, or the new
+  `KANBAN_DELETE_NOT_ALLOWED`), and the disabled item keeps the pointer so the hint shows. The
+  separator is drawn only with items on both sides; the button only with at least one item.
+- **K2: `kanban.bucketActions(bucket) => { rename?, move?, delete? }`** (`KanbanBucketActions`,
+  `KanbanHostOptions`), read through `useKanbanHost` like the other host functions
+  (`host.bucketActions`, `bucketActionsOf`). `false` switches that action off for the bucket: its
+  menu item is drawn disabled; `rename: false` also takes the double click on the name, `move:
+  false` the head's drag (`useSortable`'s `draggable`; other columns may still move past it). A
+  missing key or no function keeps today's rules; it never offers what the options or read-only
+  do not allow.
+- **K2: strings** `KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`, `KANBAN_COLLAPSE_COLUMN`,
+  `KANBAN_EXPAND_COLUMN`, `KANBAN_DELETE_NOT_ALLOWED` (en, sr, de, it), overridable like the
+  others. The UI kit's `DropdownMenuItem` takes an optional `title`.
 - **K1: fold a column on the plain board** (Vivex CRM, TCKE7RRCJR). With
   `kanban_options.board.buckets_foldable: true` the plain board's column head has the lanes
   board's fold button (`kanban-column-fold`: its icons, labels, `aria-expanded`, `data-folded`,
@@ -31,6 +51,12 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Changed
 
+- **K2: a board with `buckets_editable: false` and `buckets_sortable: true` now has a column menu**
+  with Move left / Move right (it had none: nothing was left in it), as React Native already
+  draws it. A board with the columns folding also gets one on a read-only board (Collapse column
+  only). With all three off, or read-only without folding, there is still no menu button.
+- **K2: Delete in the column menu is always labelled "Delete bucket"**; the reason it is disabled
+  (a column with cards) moved from the label to its `title`.
 - **K1: `board.buckets_foldable: false` takes the lanes board's column fold button away** (lanes
   still fold). Not set, the lanes board is unchanged; `kanbanLanes.folded` /
   `kanbanLanes.onFoldedChange` behave as in 0.17.0. A host that sets nothing sees the 0.17.0 DOM

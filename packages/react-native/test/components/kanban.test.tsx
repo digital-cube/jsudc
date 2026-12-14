@@ -1066,6 +1066,36 @@ describe("the host's kanban prop (beforeMove, canDrop, onCardOpen) and buckets_e
     expect(screen.getByTestId("kanban-bucket-left")).toBeOnTheScreen();
   });
 
+  it("bucketActions (K2): an action answered false is drawn disabled, a missing key keeps it", async () => {
+    const bucketActions = jest.fn((b: Row) =>
+      b.__meta.id === "done" ? { rename: false, move: false, delete: false } : {},
+    );
+    await openWith(server(), { bucketActions });
+    expect(bucketActions).toHaveBeenCalledWith(expect.objectContaining({ name: "Done" }));
+    // move: false — the header is no pressable (its long-press lifts nothing); Ready's is.
+    const pressable = (name: string) =>
+      within(column(name)).getByTestId("kanban-column-header").props.onStartShouldSetResponder;
+    expect(pressable("Done")).toBeUndefined();
+    expect(pressable("Ready")).toBeDefined();
+    await press(within(column("Done")).getByTestId("kanban-column-menu"));
+    expect(screen.getByTestId("kanban-bucket-rename")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-left")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-right")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-delete")).toBeDisabled();
+    expect(screen.getByText("This bucket cannot be deleted")).toBeOnTheScreen();
+  });
+
+  it("bucketActions (K2): a bucket it answers nothing for keeps every action", async () => {
+    const bucketActions = (b: Row) => (b.__meta.id === "done" ? { delete: false } : {});
+    await openWith(server(), { bucketActions });
+    // Ready: empty, no answer — everything as the board allows it.
+    await press(within(column("Ready")).getByTestId("kanban-column-menu"));
+    expect(screen.getByTestId("kanban-bucket-rename")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-left")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-right")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-delete")).not.toBeDisabled();
+  });
+
   it("buckets_editable and buckets_sortable both off: no column menu at all", async () => {
     await open(server({ kanban: { board: { buckets_editable: false, buckets_sortable: false } } }));
     expect(screen.queryByTestId("kanban-column-menu")).toBeNull();

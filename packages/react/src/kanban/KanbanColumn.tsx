@@ -7,7 +7,16 @@ import {
   type Row,
   type SchemaDoc,
 } from "@jsudc/core";
-import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronsLeftRight,
+  ChevronsRightLeft,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -20,6 +29,7 @@ import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { ColumnFoldButton } from "./FoldButton.js";
+import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "./host.js";
 import { KanbanCard, PendingCard, TONE_DOT } from "./KanbanCard.js";
 import type { AddWhere, Bucket } from "./model.js";
 
@@ -148,6 +158,10 @@ export interface KanbanColumnProps {
   onQuickAdd: (where: AddWhere, title: string) => void;
   onRename: (name: string) => void;
   onDelete: () => void;
+  /** Move left / Move right in the column menu (`bucketMoves`); none: no reordering. */
+  moves?: BucketMoves | undefined;
+  /** What the host's `bucketActions` allows for this bucket (all, without one). */
+  actions?: BucketActionsAllowed | undefined;
 }
 
 /** Enter commits, Escape cancels; a blank value commits nothing. */
@@ -224,7 +238,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const { bucket, ids, rowById, opts, schema, readOnly } = props;
   const { t, intlLocale } = useI18n();
   const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
-  const sortable = opts.board.buckets_sortable && !readOnly;
+  const actions = props.actions ?? ALL_BUCKET_ACTIONS;
+  // The head drags the column; `bucketActions().move === false` holds this one still.
+  const sortable = Boolean(opts.board.buckets_sortable) && !readOnly && actions.move;
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -293,6 +309,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
           readOnly={readOnly}
           onRename={props.onRename}
           onDelete={props.onDelete}
+          moves={props.moves}
+          onFold={props.onFold}
+          actions={actions}
           folded={folded}
         >
           {props.onFold ? (
@@ -434,8 +453,43 @@ export function AddBucketSlot({ onAdd }: { onAdd: (name: string) => void }) {
 }
 
 /**
+ * The column menu's Move left / Move right (K2): given when the board's columns may be reordered
+ * (`buckets_sortable`, not read-only); a side is missing at the board's edge (drawn disabled).
+ */
+export interface BucketMoves {
+  onLeft?: (() => void) | undefined;
+  onRight?: (() => void) | undefined;
+}
+
+/**
+ * The menu's moves of the column at `index` of `ids` (the board's order): `onMove(id, toIndex)`
+ * with the neighbour's index — the board's `moveBucket`, which writes what a head drag writes.
+ * `undefined` when the columns may not be reordered.
+ */
+export function bucketMoves(
+  sortable: boolean,
+  ids: readonly string[],
+  index: number,
+  onMove: (id: string, toIndex: number) => void,
+): BucketMoves | undefined {
+  if (!sortable) return undefined;
+  const id = ids[index];
+  if (id === undefined) return undefined;
+  return {
+    ...(index > 0 ? { onLeft: () => onMove(id, index - 1) } : {}),
+    ...(index < ids.length - 1 ? { onRight: () => onMove(id, index + 1) } : {}),
+  };
+}
+
+/**
  * A column header's content: the colour dot, the name (a double click renames), the count and
- * the column menu (rename, delete). The plain column and the lanes board's column head draw it.
+ * the column menu. The plain column and the lanes board's column head draw it.
+ *
+ * The menu (K2), in this order: Rename (`buckets_editable`), Move left / Move right
+ * (`buckets_sortable`, `moves`), Collapse column (`onFold`: the board's columns fold), a
+ * separator, Delete column (`buckets_editable`). What the board's options leave out is not
+ * drawn; what the host's `bucketActions` switches off (`actions`) is drawn disabled, so the menu
+ * keeps its shape. No item, no menu button; a folded column has no menu (its button opens it).
  */
 export function BucketHeadParts({
   bucket,
@@ -444,17 +498,26 @@ export function BucketHeadParts({
   readOnly,
   onRename,
   onDelete,
+  moves,
+  onFold,
+  actions = ALL_BUCKET_ACTIONS,
   nameId,
   folded = false,
   children,
 }: {
   bucket: Bucket;
-  /** The column's cards: the count, and delete is offered only at 0. */
+  /** The column's cards: the count, and delete is allowed only at 0. */
   count: number;
   opts: KanbanOptions;
   readOnly: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
+  /** Move left / Move right in the menu; none: the columns may not be reordered. */
+  moves?: BucketMoves | undefined;
+  /** Collapse column in the menu (the head's fold button's action); none: no folding. */
+  onFold?: (() => void) | undefined;
+  /** What the host's `bucketActions` allows for this bucket. */
+  actions?: BucketActionsAllowed | undefined;
   /** The name's element id (the lanes board labels its cells by it). */
   nameId?: string | undefined;
   /** A folded column (either board): no menu. */
@@ -467,6 +530,7 @@ export function BucketHeadParts({
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
     Input,
   } = useUiKit();
@@ -474,8 +538,17 @@ export function BucketHeadParts({
   const [renaming, setRenaming] = useState(false);
   const wrap = opts.buckets.name_overflow === "wrap";
   const plain = opts.buckets.count_style === "plain";
-  // Rename and delete; with neither there is nothing in the column menu.
+  // Rename and Delete.
   const editable = opts.board.buckets_editable !== false && !readOnly;
+  const canRename = editable && actions.rename;
+  const deleteReason =
+    count > 0
+      ? t("APP", "KANBAN_DELETE_NOT_EMPTY")
+      : actions.delete
+        ? undefined
+        : t("APP", "KANBAN_DELETE_NOT_ALLOWED");
+  // Rename is drawn wherever Delete is, so the separator always has items on both sides.
+  const menu = (editable || moves !== undefined || onFold !== undefined) && !folded;
   const onRenameKey = useTextEntry(
     (name) => {
       setRenaming(false);
@@ -513,7 +586,7 @@ export function BucketHeadParts({
           )}
           style={wrap ? TWO_LINES : undefined}
           title={bucket.label}
-          onDoubleClick={editable ? () => setRenaming(true) : undefined}
+          onDoubleClick={canRename ? () => setRenaming(true) : undefined}
         >
           {bucket.label}
         </h3>
@@ -532,7 +605,7 @@ export function BucketHeadParts({
         </span>
       ) : null}
       <span className="udc:flex-1" />
-      {editable && !folded ? (
+      {menu ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -546,19 +619,60 @@ export function BucketHeadParts({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuItem data-testid="kanban-rename" onSelect={() => setRenaming(true)}>
-              <Pencil />
-              {t("APP", "KANBAN_RENAME")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              tone="danger"
-              data-testid="kanban-delete-bucket"
-              disabled={count > 0}
-              onSelect={onDelete}
-            >
-              <Trash2 />
-              {count > 0 ? t("APP", "KANBAN_DELETE_NOT_EMPTY") : t("APP", "KANBAN_DELETE")}
-            </DropdownMenuItem>
+            {editable ? (
+              <DropdownMenuItem
+                data-testid="kanban-rename"
+                disabled={!actions.rename}
+                onSelect={() => setRenaming(true)}
+              >
+                <Pencil />
+                {t("APP", "KANBAN_RENAME")}
+              </DropdownMenuItem>
+            ) : null}
+            {moves ? (
+              <>
+                <DropdownMenuItem
+                  data-testid="kanban-move-left"
+                  disabled={!actions.move || !moves.onLeft}
+                  onSelect={moves.onLeft}
+                >
+                  <ArrowLeft />
+                  {t("APP", "KANBAN_MOVE_LEFT")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="kanban-move-right"
+                  disabled={!actions.move || !moves.onRight}
+                  onSelect={moves.onRight}
+                >
+                  <ArrowRight />
+                  {t("APP", "KANBAN_MOVE_RIGHT")}
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            {onFold ? (
+              <DropdownMenuItem data-testid="kanban-menu-fold" onSelect={onFold}>
+                {folded ? <ChevronsLeftRight /> : <ChevronsRightLeft />}
+                {t("APP", folded ? "KANBAN_EXPAND_COLUMN" : "KANBAN_COLLAPSE_COLUMN")}
+              </DropdownMenuItem>
+            ) : null}
+            {editable ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  tone="danger"
+                  data-testid="kanban-delete-bucket"
+                  disabled={deleteReason !== undefined}
+                  // A disabled item takes no pointer in the kit; this one keeps the hover, so
+                  // its reason shows (a disabled item is never selected).
+                  className={deleteReason ? "udc:data-[disabled]:pointer-events-auto" : undefined}
+                  title={deleteReason}
+                  onSelect={onDelete}
+                >
+                  <Trash2 />
+                  {t("APP", "KANBAN_DELETE")}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

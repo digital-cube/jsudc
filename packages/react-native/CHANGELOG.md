@@ -7,6 +7,20 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **K2** (TCKKRR2UC7): the host's `kanban.bucketActions(bucket) => { rename?, move?, delete? }` is
+  honoured in the column menu: an action answered `false` is drawn disabled (Rename, Move left /
+  right, Delete; a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`, as a phone
+  has no hover), and a `move: false` column is not lifted by a long-press on its header. A missing
+  key or no function keeps the board's rules. No Collapse item (K1 is web only).
+
+### Changed
+
+- **K2**: Move left / Move right read the shared `APP.KANBAN_MOVE_LEFT` / `APP.KANBAN_MOVE_RIGHT`
+  (same words); the native-only `NATIVE.MOVE_LEFT` / `NATIVE.MOVE_RIGHT` are gone. A host that
+  overrode those overrides the `APP` keys instead.
+
 ### Notes
 
 - **K1** (TCKE7RRCJR): `kanban_options.board.buckets_foldable` and the web data view's

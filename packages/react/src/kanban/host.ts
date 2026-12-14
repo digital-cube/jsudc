@@ -141,6 +141,46 @@ export interface KanbanHostOptions {
    * not open the card stops the click's propagation.
    */
   renderCardBody?: ((row: Row, ctx: KanbanCardBodyContext) => ReactNode) | undefined;
+  /**
+   * K2. Asked as a column's head draws, with the bucket's row as the board has it: an action
+   * answered `false` is off for that bucket — its column-menu item is drawn disabled, and
+   * `rename: false` also takes the double click on the name, `move: false` the head's drag (on
+   * React Native its long-press). A missing key, or no function, keeps the board's rules. It
+   * only switches off: an action `kanban_options` or read-only does not allow stays out.
+   */
+  bucketActions?: ((bucket: Row) => KanbanBucketActions) | undefined;
+}
+
+/** `bucketActions`' answer for one bucket: `false` switches that action off. */
+export interface KanbanBucketActions {
+  rename?: boolean | undefined;
+  move?: boolean | undefined;
+  delete?: boolean | undefined;
+}
+
+/** What the host allows for one bucket, every key answered (`true` unless it said `false`). */
+export interface BucketActionsAllowed {
+  rename: boolean;
+  move: boolean;
+  delete: boolean;
+}
+
+/** Every action allowed: no `bucketActions`, or a column drawn without asking. */
+export const ALL_BUCKET_ACTIONS: BucketActionsAllowed = Object.freeze({
+  rename: true,
+  move: true,
+  delete: true,
+});
+
+/** The host's `bucketActions` for one bucket, each key resolved (only `false` switches off). */
+export function bucketActionsOf(
+  host: KanbanHostOptions | undefined,
+  bucket: Row,
+): BucketActionsAllowed {
+  const ask = host?.bucketActions;
+  if (!ask) return ALL_BUCKET_ACTIONS;
+  const a = ask(bucket) ?? {};
+  return { rename: a.rename !== false, move: a.move !== false, delete: a.delete !== false };
 }
 
 /** What `renderCardBody` is handed besides the row. */
@@ -208,6 +248,8 @@ export interface KanbanHost {
   openCard: (row: Row) => boolean;
   /** The host's `canDrop` as it is now; `true` without one. */
   canDrop: (row: Row, target: KanbanDropTarget) => boolean;
+  /** The host's `bucketActions` for this bucket's row, as it is now; all `true` without one. */
+  bucketActions: (bucket: Row) => BucketActionsAllowed;
 }
 
 /**
@@ -229,6 +271,7 @@ export function useKanbanHost(host: KanbanHostOptions | undefined): KanbanHost {
         return true;
       },
       canDrop: (row, target) => latest.current?.canDrop?.(row, target) ?? true,
+      bucketActions: (bucket) => bucketActionsOf(latest.current, bucket),
     }),
     [],
   );

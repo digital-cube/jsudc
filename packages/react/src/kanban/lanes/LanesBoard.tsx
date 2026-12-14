@@ -35,7 +35,7 @@ import { lookupColor, lookupLabel } from "../../lookup/label.js";
 import type { BoardFolds } from "../folds.js";
 import type { KanbanHost, KanbanLanesProp } from "../host.js";
 import { cardShellClass, KanbanCardBody } from "../KanbanCard.js";
-import { AddBucketSlot, bucketDndId, type PendingAdd } from "../KanbanColumn.js";
+import { AddBucketSlot, bucketDndId, bucketMoves, type PendingAdd } from "../KanbanColumn.js";
 import {
   type Bucket,
   type DropPlan,
@@ -519,6 +519,13 @@ export function LanesBoard(props: LanesBoardProps) {
         readOnly={readOnly}
         onRename={(name) => props.onRename(bucket.id, name)}
         onDelete={() => props.onDelete(bucket.id)}
+        moves={bucketMoves(
+          Boolean(opts.board.buckets_sortable) && !readOnly,
+          bucketIds,
+          i,
+          props.onMoveBucket,
+        )}
+        actions={host.bucketActions(bucket.row)}
         folded={isFolded}
         {...(phone
           ? { className: "udc:shrink-0" }

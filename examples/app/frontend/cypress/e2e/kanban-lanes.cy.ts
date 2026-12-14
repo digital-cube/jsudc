@@ -390,6 +390,39 @@ describe("kanban lanes", () => {
     });
   });
 
+  it("K2: the column menu on the lanes board moves a column right and collapses one; reload keeps both", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ buckets }) => {
+      const names = buckets.map((b) => b.name as string);
+      const head = (id: string) => `[data-testid="kanban-column-header"][data-bucket-id="${id}"]`;
+      const headNames = () =>
+        cy
+          .get('[data-testid="kanban-lanes"] [data-testid="kanban-column-header"]')
+          .then(($h) => [...$h].map((h) => h.getAttribute("data-bucket-name")));
+      const firstId = (buckets[0] as Row).__meta.id;
+      const ready = idOf(buckets, "Ready");
+      openBoard();
+      lanesBy("priority");
+
+      cy.get(`${head(firstId)} [data-testid="kanban-column-menu"]`).click();
+      cy.get('[data-testid="kanban-move-left"]').should("have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-right"]').click();
+      cy.wait("@mutate");
+      const moved = [names[1], names[0], ...names.slice(2)];
+      headNames().should("deep.eq", moved);
+
+      cy.get(`${head(ready)} [data-testid="kanban-column-menu"]`).click();
+      cy.get('[data-testid="kanban-menu-fold"]').click();
+      cy.get(head(ready)).should("have.attr", "data-folded");
+
+      cy.reload();
+      cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should("have.length", 5);
+      lanesBy("priority");
+      headNames().should("deep.eq", moved);
+      cy.get(head(ready)).should("have.attr", "data-folded");
+    });
+  });
+
   it('"Move to…" with the keyboard only moves a card to another bucket and lane', () => {
     cy.intercept("POST", "/udc/mutate").as("mutate");
     seeded().then(({ buckets }) => {

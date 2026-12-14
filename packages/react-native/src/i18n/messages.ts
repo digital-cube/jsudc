@@ -87,8 +87,6 @@ export const NATIVE_TERMS = {
   MOVE_BOTTOM: term("Bottom", "Na dno", "Ganz unten", "In fondo"),
   MOVE_BEFORE: term("Before “{title}”", "Ispred „{title}”", "Vor „{title}“", "Prima di «{title}»"),
   MOVE_HERE: term("Here now", "Trenutno ovde", "Liegt hier", "Si trova qui"),
-  MOVE_LEFT: term("Move left", "Pomeri levo", "Nach links", "Sposta a sinistra"),
-  MOVE_RIGHT: term("Move right", "Pomeri desno", "Nach rechts", "Sposta a destra"),
   CARD_MENU: term("Card menu", "Meni kartice", "Kartenmenü", "Menu della scheda"),
   KANBAN_PAGE: term(
     "Column {n} of {count}",

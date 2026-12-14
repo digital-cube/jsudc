@@ -419,19 +419,63 @@ same prop on React Native's `UdcDataView`):
 - `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
   card, in place of the kanban's own body — see
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
+- `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
+  bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
+  action off for that bucket — its menu item is drawn disabled, `rename:
+  false` also takes the double click on the name and `move: false` the
+  head's drag (other columns still move past it). A missing key keeps the
+  board's rules; it never offers what `kanban_options` or read-only do not
+  allow. See [The column menu](#kanban-the-column-menu).
 - The prop is read anew on each call, so an inline object needs no
   `useMemo`. Without it the board behaves, draws and writes as before.
 
 **Fixed column names.** `kanban_options.board.buckets_editable: false` turns
 off renaming (the double click on a name and the menu item) and deleting a
-column while cards still move; with nothing left in the column menu, the
-menu button is not drawn. Adding a column (`extendable_with_buckets`) and
+column while cards still move; with nothing left in the column menu (no
+Move left / right, no Collapse column), the menu button is not drawn. Adding a column (`extendable_with_buckets`) and
 reordering them (`buckets_sortable`) stay their own switches.
 
 ```yaml
 kanban_options:
   board:
     buckets_editable: false # the pipeline's stages are the host's
+```
+
+<a id="kanban-the-column-menu"></a>
+**The column menu** (K2). The "⋯" button in a column head
+(`kanban-column-menu`), on the plain board and on the lanes board's column
+heads, holds, in this order:
+
+| Item | `data-testid` | Drawn when | Disabled when |
+| --- | --- | --- | --- |
+| Rename (pencil) | `kanban-rename` | `buckets_editable` | `bucketActions().rename === false` |
+| Move left (arrow) | `kanban-move-left` | `buckets_sortable` | the first column; `move === false` |
+| Move right (arrow) | `kanban-move-right` | `buckets_sortable` | the last column; `move === false` |
+| Collapse column | `kanban-menu-fold` | the columns fold (`bucketsFoldable`) | — |
+| a separator | | with Delete | |
+| Delete column (trash, danger) | `kanban-delete-bucket` | `buckets_editable` | the column has cards; `delete === false` |
+
+Move left / right write exactly what a head drag writes (the column's order
+between its new neighbours, a reindex when they leave no room). Collapse
+column is the head's fold button's action (the same state, the same
+`onFoldedChange`). Delete is always labelled `KANBAN_DELETE`; disabled, its
+`title` says why (`KANBAN_DELETE_NOT_EMPTY`, `KANBAN_DELETE_NOT_ALLOWED`). An
+item the board's options turn off is not drawn; one the host's `bucketActions`
+turns off is drawn disabled, so the menu keeps its shape. Read-only boards
+offer only Collapse column; with no item there is no button, and a folded
+column has no menu (its fold button opens it). The strings, in the four
+languages and overridable through `i18n.messages` like the others:
+`KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`, `KANBAN_COLLAPSE_COLUMN`,
+`KANBAN_EXPAND_COLUMN`, `KANBAN_DELETE_NOT_ALLOWED`.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanban={{
+    // The pipeline's fixed stages stay where they are and cannot be deleted.
+    bucketActions: (bucket) => (bucket.system ? { move: false, delete: false } : {}),
+  }}
+/>
 ```
 
 **Folding a column** (K1). `kanban_options.board.buckets_foldable` puts a fold
