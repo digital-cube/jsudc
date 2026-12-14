@@ -7,6 +7,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Notes
+
+- **K1** (TCKE7RRCJR): `kanban_options.board.buckets_foldable` and the web data view's
+  `kanbanColumns` are ignored: React Native's columns snap one per screen, so a folded strip has
+  no use. A view that sets the option parses and draws as before.
+
 ## [0.17.0] - 2026-12-12
 
 No change in `@jsudc/react-native`; released with core and react.

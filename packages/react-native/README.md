@@ -877,6 +877,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: `buckets.show_add_ticket_button` (quick-add) | differs: at the foot of a column only (the web also has one at the top; "Move to… → Top" puts a card there); a title and the return key, a blank title adds nothing |
 | Renderers | Kanban: `buckets.add_ticket_visibility` | ignored: no hover and no lanes on a phone, so "+ Add ticket" is always visible (the web, too, shows every row on a touch device) |
 | Renderers | Kanban: `board.extendable_with_buckets` ("+ Add bucket"), rename, delete when empty | differs: the slot after the last column; rename from the column menu (no double-click on the name) |
+| Renderers | Kanban: `board.buckets_foldable` (K1), the web's `kanbanColumns` | ignored: the columns snap one per screen, so a folded strip has no use; no fold button |
 | Renderers | Kanban: `board.buckets_sortable` | differs: a long-press on a column's header lifts it, or "Move left / right" in the column menu (no keyboard) |
 | Renderers | Kanban: `permissions.read_only` (and a source without `mutate`) | done (no add, no column menu, no drag, no "Move to…"; the card menu keeps "Details") |
 | Renderers | Kanban: `card.title_field`, `card.body_field`, `cards.title_lines`, `cards.body_lines` | done (`numberOfLines`) |

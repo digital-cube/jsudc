@@ -321,6 +321,51 @@ describe("kanban", () => {
     });
   });
 
+  it("K1: folds a column on the plain board; no drop in it; reload and lanes keep it", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ first }) => {
+      const review = first.find((b) => b.name === "Review") as Row;
+      const id = review.__meta.id;
+      const fold = () => column("Review").find('[data-testid="kanban-column-fold"]');
+      openBoard();
+      bucketCards(id).then((rows) => {
+        fold().should("have.attr", "aria-expanded", "true").click({ force: true });
+        column("Review").should("have.attr", "data-folded");
+        column("Review").should("have.attr", "data-count", String(rows.length));
+        column("Review").find('[data-testid="kanban-card"]').should("not.exist");
+        column("Review").find('[data-testid="kanban-column-menu"]').should("not.exist");
+        column("Review").find('[data-testid="kanban-column-name"]').should("have.text", "Review");
+        column("Review")
+          .find('[data-testid="kanban-column-count"]')
+          .should("have.text", String(rows.length));
+        column("Review").then(($c) => expect($c[0]?.getBoundingClientRect().width).to.be.lt(150));
+        fold().should("have.attr", "aria-expanded", "false").and("be.visible");
+
+        // A card dropped on it goes back: nothing is written.
+        drag(cardsIn("Backlog").first(), () => column("Review"), 30);
+        cy.wait(400);
+        cy.get("@mutate.all").should("have.length", 0);
+
+        // Kept through a reload, and on the lanes board.
+        cy.reload();
+        cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should("have.length", 5);
+        column("Review").should("have.attr", "data-folded");
+        cy.get('[data-testid="kanban-lanes-select"]').select("priority");
+        cy.get(`[data-testid="kanban-column-header"][data-bucket-id="${id}"]`).should(
+          "have.attr",
+          "data-folded",
+        );
+        // Opened on the lanes board: open on the plain board.
+        cy.get(
+          `[data-testid="kanban-column-header"][data-bucket-id="${id}"] [data-testid="kanban-column-fold"]`,
+        ).click({ force: true });
+        cy.get('[data-testid="kanban-lanes-select"]').select("");
+        column("Review").should("not.have.attr", "data-folded");
+        cardsIn("Review").should("have.length", rows.length);
+      });
+    });
+  });
+
   it("opens a read-only detail dialog on click", () => {
     openBoard();
     cardsIn("Backlog").first().click();

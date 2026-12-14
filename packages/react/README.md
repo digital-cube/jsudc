@@ -434,6 +434,51 @@ kanban_options:
     buckets_editable: false # the pipeline's stages are the host's
 ```
 
+**Folding a column** (K1). `kanban_options.board.buckets_foldable` puts a fold
+button (`kanban-column-fold`) in each column head. Not set, it is `true` on the
+lanes board (as since 0.15.0) and `false` on the plain board (no button: the
+0.17.0 look); `true` / `false` set it for both boards (`bucketsFoldable(board,
+lanes)` in `@jsudc/core` resolves it). A folded plain column is a narrow
+8.5rem strip (`data-folded`; `data-count` still its card count) with its head —
+colour dot, name, count, the button — and its whole name written down the
+strip (`kanban-column-folded`); no cards, no quick-add rows, no column menu. It
+takes no card (no pointer drop, skipped by the keyboard move), while it still
+reorders and moves by its head under `buckets_sortable`. The button is a real
+button (`aria-expanded`, "Collapse …" / "Expand …"; its pointer and keys start
+no column drag), revealed on the head's hover or focus where the device hovers,
+always while folded and on touch. A read-only board folds too.
+
+```yaml
+kanban_options:
+  board:
+    buckets_foldable: true # the plain board folds its columns too
+```
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanbanColumns={{
+    folded: foldedColumns,          // optional: controlled, bucket ids
+    onFoldedChange: setFoldedColumns, // every column folded or unfolded, either board
+  }}
+/>
+```
+
+**One fold state for both boards.** The folded columns are one state per
+board, the lanes board's: uncontrolled, both boards read and write `columns` of
+`udc:kanban:lanes:<collection>:<boardId>` in `UdcStorage` (its `lanes` and
+`phoneLane` kept as they are), so a column folded on the plain board is folded
+when lanes are switched on, and the other way round. Which columns are folded,
+first given first: `kanbanColumns.folded`; else `kanbanLanes.folded.columns`
+when `kanbanLanes.folded` is given; else the stored state. Controlled, the board
+draws exactly the prop and stores no columns (`kanbanLanes.folded` given stores
+nothing at all, as before). `kanbanColumns.onFoldedChange(columns)` hears every
+column change on either board, controlled or not; `kanbanLanes.onFoldedChange`
+works as in 0.17.0 on the lanes board, and on the plain board hears a column
+change only while `kanbanLanes.folded` holds the columns. An id the board no
+longer has is ignored. React Native ignores `buckets_foldable` and
+`kanbanColumns` (its columns snap one per screen).
+
 ### Kanban card look: coloured tags, a body icon, `renderCardBody`
 
 A card draws `kanban_options.card`'s fields: the title, the body line, the
@@ -674,7 +719,7 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
     ],
     emptyLabel: "No priority",
     hideEmpty: false,
-    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds
+    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,
   }}
 />
@@ -690,7 +735,9 @@ anything again nor remounts the board: the same scroll container
 
 **Folding.** A lane folds to its head (one line: chevron, label, total; each
 cell shows only its count, "–" for none), a column to a narrow 8.5rem track
-whose cells show a count pill; folded cells take no drop. The corner cell folds
+whose cells show a count pill; folded cells take no drop. Columns fold unless
+`board.buckets_foldable: false`, in one state with the plain board's
+(`kanbanColumns`, see "Folding a column" above). The corner cell folds
 or unfolds every lane. Without `folded` the board keeps the folds per board and
 per lane field through `UdcStorage`, under
 `udc:kanban:lanes:<collection>:<boardId>` (`{ columns: [bucketId…], lanes:

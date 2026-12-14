@@ -556,6 +556,7 @@ function DataViewBody(props: UdcDataViewProps) {
             {...(props.calendar ? { calendar: props.calendar } : {})}
             {...(props.kanban ? { kanban: props.kanban } : {})}
             {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+            {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
             {...(props.planner ? { planner: props.planner } : {})}
           />
         ) : live ? (

@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import {
   ACTIONS,
   addTicketVisibility,
+  bucketsFoldable,
   FieldDefSchema,
   isRendererName,
   KanbanOptionsSchema,
@@ -83,6 +84,26 @@ describe("KanbanOptions", () => {
     expect(addTicketVisibility({}, true)).toBe("hover");
     expect(addTicketVisibility({ add_ticket_visibility: "hover" }, false)).toBe("hover");
     expect(addTicketVisibility({ add_ticket_visibility: "always" }, true)).toBe("always");
+  });
+
+  it("K1: leaves board.buckets_foldable unset by default and takes true / false", () => {
+    expect(KanbanOptionsSchema.parse(minimal).board.buckets_foldable).toBeUndefined();
+    for (const v of [true, false]) {
+      expect(
+        KanbanOptionsSchema.parse({ ...minimal, board: { buckets_foldable: v } }).board
+          .buckets_foldable,
+      ).toBe(v);
+    }
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, board: { buckets_foldable: "yes" } }).success,
+    ).toBe(false);
+  });
+
+  it("K1: resolves the effective buckets_foldable per board kind", () => {
+    expect(bucketsFoldable({}, false)).toBe(false);
+    expect(bucketsFoldable({}, true)).toBe(true);
+    expect(bucketsFoldable({ buckets_foldable: true }, false)).toBe(true);
+    expect(bucketsFoldable({ buckets_foldable: false }, true)).toBe(false);
   });
 
   it("takes buckets_editable: false, the other board switches defaulting", () => {

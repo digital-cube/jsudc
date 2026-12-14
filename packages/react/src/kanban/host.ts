@@ -91,6 +91,23 @@ export interface KanbanLanesProp {
 }
 
 /**
+ * The folded columns of the web kanban as a host sets them (`<UdcDataView kanbanColumns={…}>`),
+ * on the plain board and the lanes board alike (K1): data, not functions. Folding is on where
+ * `kanban_options.board.buckets_foldable` says (`bucketsFoldable`). React Native ignores it.
+ */
+export interface KanbanColumnsProp {
+  /**
+   * The folded columns (bucket ids), controlled: given, the kanban draws exactly these and
+   * stores none. It goes before `kanbanLanes.folded.columns`; leave both out and the kanban
+   * keeps them per board through `UdcStorage` (`udc:kanban:lanes:<collection>:<boardId>`, the
+   * lanes board's key: one state for both boards). An id the board does not draw is ignored.
+   */
+  folded?: readonly string[] | undefined;
+  /** A column was folded or unfolded, on either board: the new folded columns (controlled or not). */
+  onFoldedChange?: ((columns: string[]) => void) | undefined;
+}
+
+/**
  * What a host hands the kanban renderer (`<UdcDataView kanban={…}>`). Functions only. The kanban
  * reads the latest value on each call, so a host need not memoise it.
  */

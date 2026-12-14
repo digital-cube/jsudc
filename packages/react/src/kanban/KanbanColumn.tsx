@@ -19,6 +19,7 @@ import {
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { ColumnFoldButton } from "./FoldButton.js";
 import { KanbanCard, PendingCard, TONE_DOT } from "./KanbanCard.js";
 import type { AddWhere, Bucket } from "./model.js";
 
@@ -105,6 +106,9 @@ export function useEqualHeadHeights(
   }, [ref, enabled, key]);
 }
 
+/** A folded column's width: the lanes board's folded track. */
+export const FOLDED_WIDTH = "8.5rem";
+
 /** A name of two lines at most, then "…" (`name_overflow: wrap`). */
 const TWO_LINES: CSSProperties = {
   display: "-webkit-box",
@@ -133,6 +137,13 @@ export interface KanbanColumnProps {
   /** The host's `canDrop` refused the dragged card here: no drop target, drawn dimmed. */
   dropRefused?: boolean;
   pending: readonly PendingAdd[];
+  /**
+   * Folded (K1, `board.buckets_foldable`): a narrow strip with the name and the count, no cards,
+   * no quick-add, no menu; it takes no card (the board leaves it out of the drop targets).
+   */
+  folded?: boolean;
+  /** Fold or unfold the column; none: no fold button (`buckets_foldable` off, the default). */
+  onFold?: (() => void) | undefined;
   onOpen: (row: Row) => void;
   onQuickAdd: (where: AddWhere, title: string) => void;
   onRename: (name: string) => void;
@@ -232,9 +243,11 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const hidden = ids.length - shown.length;
   const top = props.pending.filter((p) => p.where === "top");
   const bottom = props.pending.filter((p) => p.where === "bottom");
-  const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
+  const folded = Boolean(props.folded);
+  const showAdd = opts.buckets.show_add_ticket_button && !readOnly && !folded;
   const addVisibility = addTicketVisibility(opts.buckets, false);
   const head = headHeight(opts);
+  const width = folded ? FOLDED_WIDTH : opts.buckets.min_width_px;
 
   return (
     <section
@@ -244,16 +257,18 @@ export function KanbanColumn(props: KanbanColumnProps) {
       data-bucket-name={bucket.label}
       data-count={ids.length}
       data-drop-refused={props.dropRefused || undefined}
+      data-folded={folded || undefined}
       style={{
         transform: CSS.Translate.toString(transform),
         transition,
-        width: opts.buckets.min_width_px,
-        minWidth: opts.buckets.min_width_px,
+        width,
+        minWidth: width,
       }}
       className={cn(
         "udc-kanban-column",
         showAdd && addVisibility === "hover" && "udc-add-reveal-host",
         "udc:flex udc:max-h-full udc:shrink-0 udc:flex-col udc:rounded-xl udc:border udc:border-border/80 udc:bg-muted/45 udc:dark:bg-muted/30",
+        folded && "udc:bg-muted/70 udc:dark:bg-muted/50",
         isDragging && "udc:opacity-50",
         props.dropRefused && "udc:opacity-45 udc:saturate-50",
       )}
@@ -265,6 +280,8 @@ export function KanbanColumn(props: KanbanColumnProps) {
         style={head.style}
         className={cn(
           "udc:flex udc:shrink-0 udc:items-center udc:gap-2 udc:rounded-t-xl udc:pr-1.5 udc:pl-3 udc:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring",
+          props.onFold && "udc-lanes-reveal-host",
+          folded && "udc:gap-1.5 udc:pl-2.5",
           head.className,
           sortable && "udc:cursor-grab udc:active:cursor-grabbing",
         )}
@@ -276,8 +293,15 @@ export function KanbanColumn(props: KanbanColumnProps) {
           readOnly={readOnly}
           onRename={props.onRename}
           onDelete={props.onDelete}
-        />
+          folded={folded}
+        >
+          {props.onFold ? (
+            <ColumnFoldButton name={bucket.label} folded={folded} onToggle={props.onFold} />
+          ) : null}
+        </BucketHeadParts>
       </header>
+
+      {folded ? <FoldedStrip name={bucket.label} /> : null}
 
       {showAdd ? (
         <QuickAdd
@@ -288,54 +312,56 @@ export function KanbanColumn(props: KanbanColumnProps) {
         />
       ) : null}
 
-      <SortableContext
-        id={cardsContainerId(bucket.id)}
-        items={shown as string[]}
-        strategy={verticalListSortingStrategy}
-      >
-        <div
-          data-testid="kanban-column-cards"
-          className="udc-scroll-thin udc:flex udc:min-h-16 udc:flex-1 udc:flex-col udc:gap-2 udc:overflow-y-auto udc:px-2 udc:pt-0.5 udc:pb-2"
+      {folded ? null : (
+        <SortableContext
+          id={cardsContainerId(bucket.id)}
+          items={shown as string[]}
+          strategy={verticalListSortingStrategy}
         >
-          {top.map((p) => (
-            <PendingCard key={p.key} title={p.title} />
-          ))}
-          {shown.map((id) => {
-            const row = rowById.get(id);
-            return row ? (
-              <KanbanCard
-                key={id}
-                row={row}
-                bucketId={bucket.id}
-                opts={opts}
-                schema={schema}
-                readOnly={readOnly}
-                onOpen={props.onOpen}
-              />
-            ) : null;
-          })}
-          {hidden > 0 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="kanban-show-more"
-              onClick={() => setVisible((v) => v + opts.buckets.max_visible_tickets)}
-            >
-              {t("APP", "KANBAN_SHOW_MORE", {
-                n: new Intl.NumberFormat(intlLocale).format(hidden),
-              })}
-            </Button>
-          ) : null}
-          {ids.length === 0 && props.pending.length === 0 ? (
-            <div className="udc:grid udc:h-16 udc:place-items-center udc:rounded-lg udc:border udc:border-dashed udc:border-border udc:text-xs udc:text-muted-foreground/80">
-              {t("APP", "KANBAN_EMPTY_COLUMN")}
-            </div>
-          ) : null}
-          {bottom.map((p) => (
-            <PendingCard key={p.key} title={p.title} />
-          ))}
-        </div>
-      </SortableContext>
+          <div
+            data-testid="kanban-column-cards"
+            className="udc-scroll-thin udc:flex udc:min-h-16 udc:flex-1 udc:flex-col udc:gap-2 udc:overflow-y-auto udc:px-2 udc:pt-0.5 udc:pb-2"
+          >
+            {top.map((p) => (
+              <PendingCard key={p.key} title={p.title} />
+            ))}
+            {shown.map((id) => {
+              const row = rowById.get(id);
+              return row ? (
+                <KanbanCard
+                  key={id}
+                  row={row}
+                  bucketId={bucket.id}
+                  opts={opts}
+                  schema={schema}
+                  readOnly={readOnly}
+                  onOpen={props.onOpen}
+                />
+              ) : null;
+            })}
+            {hidden > 0 ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                data-testid="kanban-show-more"
+                onClick={() => setVisible((v) => v + opts.buckets.max_visible_tickets)}
+              >
+                {t("APP", "KANBAN_SHOW_MORE", {
+                  n: new Intl.NumberFormat(intlLocale).format(hidden),
+                })}
+              </Button>
+            ) : null}
+            {ids.length === 0 && props.pending.length === 0 ? (
+              <div className="udc:grid udc:h-16 udc:place-items-center udc:rounded-lg udc:border udc:border-dashed udc:border-border udc:text-xs udc:text-muted-foreground/80">
+                {t("APP", "KANBAN_EMPTY_COLUMN")}
+              </div>
+            ) : null}
+            {bottom.map((p) => (
+              <PendingCard key={p.key} title={p.title} />
+            ))}
+          </div>
+        </SortableContext>
+      )}
 
       {showAdd ? (
         <QuickAdd
@@ -346,6 +372,27 @@ export function KanbanColumn(props: KanbanColumnProps) {
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * What a folded column of the plain board shows under its head: its whole name, written down
+ * the strip (the head's may be cut). Its count is in the head.
+ */
+function FoldedStrip({ name }: { name: string }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="kanban-column-folded"
+      className="udc:flex udc:min-h-40 udc:flex-1 udc:justify-center udc:overflow-hidden udc:px-2 udc:pt-1 udc:pb-3"
+    >
+      <span
+        className="udc:max-h-80 udc:truncate udc:text-[13px] udc:font-medium udc:text-muted-foreground udc:[writing-mode:vertical-rl]"
+        title={name}
+      >
+        {name}
+      </span>
+    </div>
   );
 }
 
@@ -410,9 +457,9 @@ export function BucketHeadParts({
   onDelete: () => void;
   /** The name's element id (the lanes board labels its cells by it). */
   nameId?: string | undefined;
-  /** A folded column of the lanes board: no menu. */
+  /** A folded column (either board): no menu. */
   folded?: boolean;
-  /** Drawn last (the lanes board's fold button). */
+  /** Drawn last (the column's fold button). */
   children?: ReactNode;
 }) {
   const {

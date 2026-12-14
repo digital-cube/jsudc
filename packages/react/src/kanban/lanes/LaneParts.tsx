@@ -5,17 +5,16 @@ import { addTicketVisibility, type KanbanOptions, type Row, type SchemaDoc } fro
 import {
   ChevronRight,
   ChevronsDownUp,
-  ChevronsLeftRight,
-  ChevronsRightLeft,
   ChevronsUpDown,
   MoreHorizontal,
   MoveRight,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import { useUiKit } from "../../ui-kit/context.js";
+import { ColumnFoldButton, FoldButton } from "../FoldButton.js";
 import { cardShellClass, KanbanCardBody, PendingCard, TONE_DOT } from "../KanbanCard.js";
 import { BucketHeadParts, bucketDndId, headHeight, QuickAdd } from "../KanbanColumn.js";
 import { type Bucket, priorityTone } from "../model.js";
@@ -26,53 +25,6 @@ export const cellDndId = (key: string) => `cell:${key}`;
 
 /** What the lanes board's sticky parts stand on: covers what scrolls under them. */
 const SURFACE = "udc:bg-background";
-
-const stop = (e: SyntheticEvent) => e.stopPropagation();
-
-/**
- * A fold button of the lanes board (a lane's chevron, a column's, "every lane"): `aria-expanded`
- * says what it controls is open. `reveal`: shown on its host's hover or focus where the device
- * hovers (always while folded), always on touch.
- */
-function FoldButton({
-  folded,
-  label,
-  testId,
-  icon,
-  reveal = false,
-  onToggle,
-}: {
-  folded: boolean;
-  label: string;
-  testId: string;
-  icon: ReactNode;
-  reveal?: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      data-folded={folded || undefined}
-      aria-expanded={!folded}
-      aria-label={label}
-      title={label}
-      // A column head is dragged by its whole surface: its button starts no drag.
-      onPointerDown={stop}
-      onKeyDown={stop}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      className={cn(
-        "udc:inline-flex udc:size-6 udc:shrink-0 udc:items-center udc:justify-center udc:rounded-sm udc:text-muted-foreground udc:outline-none udc:transition-colors udc:hover:bg-hover udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring",
-        reveal && "udc-lanes-reveal",
-      )}
-    >
-      {icon}
-    </button>
-  );
-}
 
 /** One drawn copy of a card in a cell (a card with two lane values is drawn twice). */
 export function LaneCard({
@@ -384,7 +336,6 @@ export function LaneColumnHead({
   colIndex?: number | undefined;
   className?: string | undefined;
 }) {
-  const { t } = useI18n();
   const sortable = opts.board.buckets_sortable && !readOnly;
   const head = headHeight(opts);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -422,22 +373,7 @@ export function LaneColumnHead({
         nameId={nameId}
         folded={folded}
       >
-        {onFold ? (
-          <FoldButton
-            folded={folded}
-            testId="kanban-column-fold"
-            label={t("APP", folded ? "KANBAN_UNFOLD" : "KANBAN_FOLD", { name: bucket.label })}
-            icon={
-              folded ? (
-                <ChevronsLeftRight className="udc:size-4" />
-              ) : (
-                <ChevronsRightLeft className="udc:size-4" />
-              )
-            }
-            reveal
-            onToggle={onFold}
-          />
-        ) : null}
+        {onFold ? <ColumnFoldButton name={bucket.label} folded={folded} onToggle={onFold} /> : null}
       </BucketHeadParts>
     </header>
   );

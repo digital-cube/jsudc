@@ -7,6 +7,14 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **K1: `kanban_options.board.buckets_foldable`** (Vivex CRM, TCKE7RRCJR): a column folds by a
+  button in its head, on the plain board as on the lanes board. No default on purpose (as
+  `buckets.add_ticket_visibility`): not set is `true` on the lanes board and `false` on the plain
+  one, each board's 0.17.0 look; `true` / `false` set it for both. `bucketsFoldable(board,
+  lanes)` resolves it. A parsed `board` block carries no new key unless the view sets it.
+
 ## [0.17.0] - 2026-12-12
 
 ### Read first: what a host gains, and what stays

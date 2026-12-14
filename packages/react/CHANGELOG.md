@@ -7,6 +7,35 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **K1: fold a column on the plain board** (Vivex CRM, TCKE7RRCJR). With
+  `kanban_options.board.buckets_foldable: true` the plain board's column head has the lanes
+  board's fold button (`kanban-column-fold`: its icons, labels, `aria-expanded`, `data-folded`,
+  hover reveal, and no column drag from it). A folded column (`kanban-column` with
+  `data-folded`, `data-count` still its count) is an 8.5rem strip with its head and its whole
+  name written down it (`kanban-column-folded`); no cards, quick-add rows or column menu. It
+  takes no card (left out of the collision detection like a `canDrop`-refused column, ignored by
+  `onDragOver` / `onDragEnd`, so skipped by the keyboard move) and still reorders by its head.
+  Read-only boards fold too.
+- **K1: `<UdcDataView kanbanColumns={{ folded, onFoldedChange }}>`** (`KanbanColumnsProp`): the
+  folded columns (bucket ids), controlled, on both boards. Which are folded, first given first:
+  `kanbanColumns.folded`, `kanbanLanes.folded.columns` (when `kanbanLanes.folded` is given), the
+  stored state. `onFoldedChange(columns)` hears every column change on either board, controlled
+  or not.
+- **K1: one fold state for both boards.** Uncontrolled, the plain board reads and writes the
+  `columns` of the lanes board's stored state (`udc:kanban:lanes:<collection>:<boardId>`; its
+  `lanes` and `phoneLane` kept): a column folded on one board is folded on the other. No new
+  key, nothing to migrate. The state now lives in the renderer (`kanban/folds.ts`,
+  `useBoardFolds`), so switching lanes on and off keeps it; `useLaneFolds` builds on it.
+
+### Changed
+
+- **K1: `board.buckets_foldable: false` takes the lanes board's column fold button away** (lanes
+  still fold). Not set, the lanes board is unchanged; `kanbanLanes.folded` /
+  `kanbanLanes.onFoldedChange` behave as in 0.17.0. A host that sets nothing sees the 0.17.0 DOM
+  on both boards.
+
 ## [0.17.0] - 2026-12-12
 
 ### Read first: what a host sees without setting anything

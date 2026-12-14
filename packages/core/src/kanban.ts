@@ -79,6 +79,13 @@ export const KanbanBoardSchema = z.looseObject({
    * (`extendable_with_buckets`) and reordering (`buckets_sortable`) are their own switches.
    */
   buckets_editable: z.boolean().default(true),
+  /**
+   * A column folds to a narrow strip (its name and count) by a button in its head, and opens
+   * again by the same button; a folded column takes no card. No default on purpose: not set is
+   * `true` on the lanes board and `false` on the plain one (`bucketsFoldable`), each board's
+   * 0.17.0 look. Web only (React Native ignores it).
+   */
+  buckets_foldable: z.boolean().optional(),
 });
 
 export type AddTicketVisibility = "always" | "hover";
@@ -92,6 +99,17 @@ export function addTicketVisibility(
   lanes: boolean,
 ): AddTicketVisibility {
   return buckets.add_ticket_visibility ?? (lanes ? "hover" : "always");
+}
+
+/**
+ * The effective `board.buckets_foldable`: the value when set, else `true` on the lanes board and
+ * `false` on the plain one.
+ */
+export function bucketsFoldable(
+  board: { buckets_foldable?: boolean | undefined },
+  lanes: boolean,
+): boolean {
+  return board.buckets_foldable ?? lanes;
 }
 
 /**

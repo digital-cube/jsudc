@@ -20,12 +20,19 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import type { KanbanOptions, LaneFieldType, Row, SchemaDoc } from "@jsudc/core";
+import {
+  bucketsFoldable,
+  type KanbanOptions,
+  type LaneFieldType,
+  type Row,
+  type SchemaDoc,
+} from "@jsudc/core";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n/i18n.js";
 import { cn } from "../../lib/utils.js";
 import type { LookupBatch } from "../../lookup/batch.js";
 import { lookupColor, lookupLabel } from "../../lookup/label.js";
+import type { BoardFolds } from "../folds.js";
 import type { KanbanHost, KanbanLanesProp } from "../host.js";
 import { cardShellClass, KanbanCardBody } from "../KanbanCard.js";
 import { AddBucketSlot, bucketDndId, type PendingAdd } from "../KanbanColumn.js";
@@ -68,7 +75,7 @@ export interface LaneMove {
 }
 
 export interface LanesBoardProps {
-  /** The cards' collection: with the board, where the folded lanes and columns are kept. */
+  /** The cards' collection (the lane count's noun). */
   collection: string;
   boardId: string;
   /** The lane field, and its type (checked by the renderer). */
@@ -83,6 +90,8 @@ export interface LanesBoardProps {
   pendingMoves: ReadonlyMap<string, PendingMove>;
   pendingAdds: readonly PendingAdd[];
   lanesProp: KanbanLanesProp | undefined;
+  /** The board's folds, held by the renderer: one state with the plain board (K1). */
+  folds: BoardFolds;
   /** The board's lookup batch: a lookup lane field's labels. */
   lookups: LookupBatch;
   host: KanbanHost;
@@ -228,17 +237,14 @@ export function LanesBoard(props: LanesBoardProps) {
   const ids = dragIds ?? baseIds;
 
   // --- folds, the phone width, "Move to…" ------------------------------------------
-  const folds = useLaneFolds({
-    collection: props.collection,
-    boardId: props.boardId,
-    field,
-    lanesProp: props.lanesProp,
-  });
+  const folds = useLaneFolds({ folds: props.folds, field, lanesProp: props.lanesProp });
+  // `board.buckets_foldable: false`: no column folds, nor a fold button (lanes still fold).
+  const columnsFoldable = bucketsFoldable(opts.board, true);
   const laneKeys = useMemo(() => lanes.map((l) => l.key), [lanes]);
   const bucketIds = useMemo(() => buckets.map((b) => b.id), [buckets]);
   const folded = useMemo(
-    () => foldedNow(folds.folded, bucketIds, laneKeys),
-    [folds.folded, bucketIds, laneKeys],
+    () => foldedNow(folds.folded, columnsFoldable ? bucketIds : [], laneKeys),
+    [folds.folded, columnsFoldable, bucketIds, laneKeys],
   );
   const allFolded = lanes.length > 0 && lanes.every((l) => folded.lanes.has(l.key));
 
@@ -517,7 +523,7 @@ export function LanesBoard(props: LanesBoardProps) {
         {...(phone
           ? { className: "udc:shrink-0" }
           : {
-              onFold: () => folds.setColumn(bucket.id, !isFolded),
+              ...(columnsFoldable ? { onFold: () => folds.setColumn(bucket.id, !isFolded) } : {}),
               nameId: colNameId(i),
               colIndex: i + 2,
             })}

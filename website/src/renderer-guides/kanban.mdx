@@ -36,7 +36,7 @@ kanban_options:
   (`{ bucket, lane }`). `kanbanLanes` controls the field, names the lanes
   (with `droppable: false`) and the folded state.
 - **Folding, keyboard, phone.** Lanes and columns fold (kept per board in
-  `UdcStorage`); **M** on a focused card opens *Move to…* (column, lane, top
+  `UdcStorage`; columns in one state with the plain board's, see below); **M** on a focused card opens *Move to…* (column, lane, top
   or bottom); below 640px of the board's width one lane is shown at a time,
   under a lane picker.
 - **"+ Add ticket" on hover** (0.15.0). A cell's "+ Add ticket" row shows
@@ -57,6 +57,36 @@ kanban_options:
 The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#kanban-lanes-swimlanes)
 has the whole contract; the example app's tickets board and its Cypress spec
 `kanban-lanes.cy.ts` show every case.
+
+## Folding a column, on both boards
+
+`kanban_options.board.buckets_foldable` (K1) gives each column head a fold
+button. Not set, the lanes board folds its columns (as since 0.15.0) and the
+plain board does not (its 0.17.0 look); `true` or `false` sets it for both.
+
+```yaml
+kanban_options:
+  board:
+    buckets_foldable: true # the example app's tickets board
+```
+
+- **A folded plain column** is a narrow strip (8.5rem, the lanes board's
+  folded track): its head with the name, the count and the button, the whole
+  name written down the strip; no cards, no "+ Add ticket", no column menu.
+  The same button opens it again. It takes no card — no pointer drop, and the
+  keyboard move skips it — but still reorders by its head.
+- **One state for both boards.** Uncontrolled, the folded columns are kept
+  per board in `UdcStorage` under the lanes board's key, so a column folded on
+  the plain board is folded when lanes are switched on, and the other way
+  round.
+- **The host** controls them with the data view's `kanbanColumns` prop:
+  `folded` (bucket ids) and `onFoldedChange(columns)`, which hears every
+  column change on either board. Which columns are folded, first given first:
+  `kanbanColumns.folded`, else `kanbanLanes.folded.columns` when
+  `kanbanLanes.folded` is given, else the stored state. Controlled, the board
+  draws exactly the prop and stores no columns.
+- **React Native** ignores `buckets_foldable` and `kanbanColumns`: its columns
+  snap one per screen.
 
 ## Headers: a plain count, the whole name, "6 tickets"
 
