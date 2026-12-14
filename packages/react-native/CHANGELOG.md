@@ -7,6 +7,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
 ### Added
 
 - **K4** (TCK9KMKTNE): the column head draws its colour dot (`testID="kanban-column-dot"`), so
@@ -676,7 +678,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0
