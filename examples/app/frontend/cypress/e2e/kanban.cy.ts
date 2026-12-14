@@ -87,6 +87,52 @@ function drag(
   });
 }
 
+/**
+ * K3: a host's one-time pulse on a card that has just landed — a stylesheet animating
+ * `[data-landed]` — and the card ids it started on, in order (`pulses()`). A remounted card, or
+ * the attribute set twice, would start it again. Call it after the page is loaded.
+ */
+function watchLandedPulse() {
+  cy.document().then((doc) => {
+    const style = doc.createElement("style");
+    style.textContent =
+      "@keyframes k3-pulse { from { outline: 3px solid rgb(59 130 246) } to { outline: 3px solid transparent } }" +
+      ' [data-testid="kanban-card"][data-landed] { animation: k3-pulse 400ms ease-out 1; }';
+    doc.head.appendChild(style);
+    const starts: string[] = [];
+    (doc.defaultView as unknown as { __landedPulses: string[] }).__landedPulses = starts;
+    doc.addEventListener("animationstart", (e) => {
+      if (e.animationName === "k3-pulse") {
+        starts.push((e.target as HTMLElement).getAttribute("data-card-id") ?? "");
+      }
+    });
+  });
+}
+const pulses = () => cy.window().its("__landedPulses");
+const landedCards = () => cy.get('[data-testid="kanban-card"][data-landed]');
+
+/**
+ * K3: `card` carries `data-landed` (a bare attribute), alone on the board; about 1.5 s later it
+ * has lost it, on the same element all along (not remounted), and the pulse ran once on it.
+ */
+function landsOnce(card: () => Cypress.Chainable<JQuery<HTMLElement>>, id: string) {
+  // `.should("have.attr", …)` yields the attribute's value, not the element: query it again.
+  card().should("have.attr", "data-landed", "");
+  card().then(($el) => {
+    const node = $el[0] as HTMLElement;
+    const seen = Date.now();
+    expect(node.hasAttribute("data-landed"), "landed when taken").to.eq(true);
+    landedCards().should("have.length", 1);
+    card().should("not.have.attr", "data-landed");
+    card().then(($after) => {
+      expect($after[0], "the same element").to.eq(node);
+      expect(node.isConnected, "still in the page").to.eq(true);
+      expect(Date.now() - seen).to.be.within(300, 3000);
+    });
+    pulses().should("deep.eq", [id]);
+  });
+}
+
 describe("kanban", () => {
   beforeEach(() => cy.reseed());
 
@@ -147,6 +193,24 @@ describe("kanban", () => {
     drag(cardsIn("Backlog").first(), () => cardsIn("Backlog").first(), 4);
     cy.wait(400);
     cy.get("@mutate").should("not.have.been.called");
+    landedCards().should("not.exist");
+  });
+
+  it("K3: a dropped card carries data-landed on the element that stays; a host's pulse runs once", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    openBoard();
+    watchLandedPulse();
+    landedCards().should("not.exist");
+    cardsIn("Backlog")
+      .first()
+      .invoke("attr", "data-card-id")
+      .then((id) => {
+        const card = () => cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`);
+        drag(cardsIn("Backlog").first(), () => cardsIn("In progress").first());
+        cy.wait("@mutate");
+        column("In progress").find(`[data-card-id="${id}"]`).should("exist");
+        landsOnce(card, id as string);
+      });
   });
 
   it("quick-adds a card at the bottom of Review with order last+100", () => {
@@ -315,6 +379,9 @@ describe("kanban", () => {
       cy.wait("@mutate").its("request.body").should("deep.include", { op: "update", id: first });
       cardsIn("Backlog").eq(0).should("have.attr", "data-card-id", second);
       cardsIn("Backlog").eq(1).should("have.attr", "data-card-id", first);
+      // K3: the keyboard drop lands the card too.
+      cardsIn("Backlog").eq(1).should("have.attr", "data-landed", "");
+      cardsIn("Backlog").eq(0).should("not.have.attr", "data-landed");
       cy.udc("read", { collection: "tickets", id: first as string })
         .its("row.order")
         .should("eq", 250);

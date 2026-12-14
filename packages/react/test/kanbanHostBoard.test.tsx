@@ -12,7 +12,7 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
@@ -61,7 +61,15 @@ const schema = SchemaDocSchema.parse({
 const card = (id: string, bucket: string, order: number): Row =>
   row(id, 1, { bucket_id: bucket, order, title: id, board_id: "B" });
 
-function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>) {
+type MutateReply = { ok: unknown } | { err: unknown };
+
+function renderBoard(
+  kanban?: KanbanHostOptions,
+  board?: Record<string, unknown>,
+  mutate?: (body: Record<string, unknown>) => MutateReply,
+  /** Held while it is pending: the cards' list answers after it. */
+  cardsGate?: () => Promise<void> | undefined,
+) {
   const mock = mockUdcFetch({
     describe: () => ({
       ok: {
@@ -76,7 +84,7 @@ function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>
         source_kind: "postgres_jsonb",
       },
     }),
-    list: (body) => {
+    list: async (body) => {
       if (body.collection === "boards") return { ok: listOf([row("B", 1, { name: "Board" })]) };
       if (body.collection === "buckets")
         return {
@@ -85,9 +93,10 @@ function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>
             row("b2", 1, { name: "Doing", order: 200, board_id: "B" }),
           ]),
         };
+      await cardsGate?.();
       return { ok: listOf([card("c1", "b1", 100), card("c2", "b1", 200)]) };
     },
-    mutate: (body) => ({ ok: { row: card("c1", "b1", 100), ...(body as object) } }),
+    mutate: mutate ?? ((body) => ({ ok: { row: card("c1", "b1", 100), ...(body as object) } })),
   });
   const client = new UdcClient({ httpUrl: "http://api", fetch: mock.fetch });
   const d = describeOf();
@@ -612,5 +621,104 @@ describe("KanbanRenderer: renderCardBody", () => {
     renderBoard({ renderCardBody: (r) => (r.__meta.id === "c1" ? mine(r) : undefined) });
     await screen.findByText("custom c1");
     expect(screen.getAllByTestId("kanban-card-title").map((t) => t.textContent)).toEqual(["c2"]);
+  });
+});
+
+describe("KanbanRenderer: data-landed (K3)", () => {
+  // The update answers the moved row as the server has it.
+  const moved = () => ({ ok: { row: card("c1", "b2", 1100) } });
+  const cardEl = (id: string) =>
+    screen
+      .getAllByTestId("kanban-card")
+      .find((c) => c.getAttribute("data-card-id") === id) as HTMLElement;
+  const landedIds = () =>
+    screen
+      .queryAllByTestId("kanban-card")
+      .filter((c) => c.hasAttribute("data-landed"))
+      .map((c) => c.getAttribute("data-card-id"));
+
+  it("a move with no host marks the card, a bare attribute, on the element that stays; gone ~1.5 s later", async () => {
+    const { mutations } = renderBoard(undefined, undefined, moved);
+    await screen.findByText("c1");
+    expect(landedIds()).toEqual([]);
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+    expect(mutations()).toHaveLength(1);
+    const el = cardEl("c1");
+    expect(el.getAttribute("data-landed")).toBe("");
+    // Not before the update went through: the dragging is over, the attribute is there.
+    expect(el).not.toHaveAttribute("data-dragging");
+    await waitFor(() => expect(landedIds()).toEqual([]), { timeout: 3000 });
+    // The same element all along: a host's animation is not restarted by a remount.
+    expect(cardEl("c1")).toBe(el);
+  });
+
+  it("is not set while beforeMove is pending, and is set once it answers a patch", async () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = () => new Promise<KanbanMoveAnswer>((r) => (answer = r));
+    renderBoard({ beforeMove }, undefined, moved);
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardsIn("b2")).toEqual(["c1"]));
+    expect(landedIds()).toEqual([]);
+    await act(async () => answer({ stage: "won" }));
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it('"handled" marks the card only after the cards were listed again', async () => {
+    let gate: Promise<void> | undefined;
+    let open: () => void = () => {};
+    const { cardLists } = renderBoard(
+      { beforeMove: async () => "handled" as const },
+      undefined,
+      undefined,
+      () => gate,
+    );
+    await screen.findByText("c1");
+    const before = cardLists().length;
+    gate = new Promise<void>((r) => (open = r));
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardLists().length).toBeGreaterThan(before));
+    // The list is still on its way: the card is not marked yet.
+    await act(async () => {});
+    expect(landedIds()).toEqual([]);
+    gate = undefined;
+    await act(async () => open());
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it("false, a rejection and a failed update mark nothing", async () => {
+    const answers: (() => Promise<KanbanMoveAnswer>)[] = [
+      async () => false,
+      () => Promise.reject(new Error("nope")),
+    ];
+    for (const beforeMove of answers) {
+      const { mutations } = renderBoard({ beforeMove }, undefined, moved);
+      await screen.findByText("c1");
+      await drag("c1", "b1", "bucket:b2");
+      await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+      expect(landedIds()).toEqual([]);
+      expect(mutations()).toHaveLength(0);
+      cleanup();
+    }
+    const { mutations } = renderBoard(undefined, undefined, () => ({
+      err: { code: "version_conflict", message: "stale" },
+    }));
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+    expect(landedIds()).toEqual([]);
+  });
+
+  it("a drop that leaves the card where it was starts no move and marks nothing", async () => {
+    const beforeMove = vi.fn(() => ({}));
+    const { mutations } = renderBoard({ beforeMove }, undefined, moved);
+    await screen.findByText("c1");
+    await drag("c1", "b1", "c1");
+    await act(async () => {});
+    expect(beforeMove).not.toHaveBeenCalled();
+    expect(mutations()).toHaveLength(0);
+    expect(landedIds()).toEqual([]);
   });
 });

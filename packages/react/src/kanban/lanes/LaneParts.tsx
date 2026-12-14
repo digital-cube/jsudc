@@ -24,6 +24,7 @@ import {
   headHeight,
   QuickAdd,
 } from "../KanbanColumn.js";
+import type { Landed } from "../landed.js";
 import { type Bucket, priorityTone } from "../model.js";
 import { cellKey, type KanbanLane } from "./model.js";
 
@@ -43,6 +44,7 @@ export function LaneCard({
   schema,
   readOnly,
   hidePriority,
+  landed,
   onOpen,
   onMoveTo,
 }: {
@@ -55,6 +57,8 @@ export function LaneCard({
   schema: SchemaDoc;
   readOnly: boolean;
   hidePriority: boolean;
+  /** K3: this copy has just landed here (`data-landed`). */
+  landed?: boolean | undefined;
   onOpen: (row: Row) => void;
   /** "Move to…" (the card's menu, `M`); none on a read-only board. */
   onMoveTo?: (() => void) | undefined;
@@ -110,6 +114,7 @@ export function LaneCard({
         data-bucket-id={bucketId}
         data-lane={lane}
         data-dragging={isDragging || undefined}
+        data-landed={landed ? "" : undefined}
         {...attributes}
         {...listeners}
         onKeyDown={onKeyDown}
@@ -171,6 +176,8 @@ export interface LaneCellProps {
   refused: boolean;
   /** The dragged card is over this cell. */
   target: boolean;
+  /** K3: the cards that have just landed, and the lane each landed in. */
+  landed?: Landed | undefined;
   /** Its lane is folded: the count alone, on one line; no target. */
   laneFolded?: boolean;
   /** Its column is folded: a count pill instead of the cards; no target. */
@@ -278,6 +285,7 @@ export function LaneCell(props: LaneCellProps) {
                   schema={props.schema}
                   readOnly={readOnly}
                   hidePriority={props.hidePriority}
+                  landed={props.landed?.get(row.__meta.id) === lane.key}
                   onOpen={props.onOpen}
                   onMoveTo={moveTo ? () => moveTo(copy) : undefined}
                 />

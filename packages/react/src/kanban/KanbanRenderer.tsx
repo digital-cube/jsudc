@@ -56,6 +56,7 @@ import {
   type PendingAdd,
   useEqualHeadHeights,
 } from "./KanbanColumn.js";
+import { useLanded } from "./landed.js";
 import { LanesSelect } from "./lanes/LaneParts.js";
 import { type LaneMove, LanesBoard } from "./lanes/LanesBoard.js";
 import { type KanbanLane, laneQuickAddRow } from "./lanes/model.js";
@@ -287,6 +288,8 @@ function Board({
 
   // --- writes ------------------------------------------------------------------------
   const cardMutate = useUdcMutate(collection);
+  // K3: the cards that have just landed (`data-landed`), for a host's one-time pulse.
+  const { landed, land } = useLanded();
   const bucketMutate = useUdcMutate(opts.bucket_collection);
 
   const fail = useCallback(
@@ -322,6 +325,8 @@ function Board({
     draw(plan.order);
     // A reindex, or a move the host wrote itself: the card lists are stale.
     let stale = plan.collision;
+    // The move went through (the kanban's update, the host's patch, or written by the host).
+    let wentThrough = false;
     try {
       const done = await persistOrder({
         client,
@@ -352,6 +357,7 @@ function Board({
           : {}),
       });
       stale = done.reindexed || done.skipped === "handled";
+      wentThrough = done.skipped !== "cancel";
     } catch (err) {
       fail(err, t("APP", "KANBAN_MOVE_FAILED"));
     } finally {
@@ -361,6 +367,8 @@ function Board({
         next.delete(plan.id);
         return next;
       });
+      // After the lists were read again: the card is drawn where it stays, and is marked there.
+      if (wentThrough) land(plan.id, lane?.toKey ?? null);
     }
   };
 
@@ -717,6 +725,7 @@ function Board({
                 cards={cardsQ.rows}
                 buckets={buckets}
                 pendingMoves={pendingMoves}
+                landed={landed}
                 pendingAdds={pendingAdds}
                 lanesProp={kanbanLanes}
                 folds={folds}
@@ -762,6 +771,7 @@ function Board({
                       opts={opts}
                       schema={schema}
                       readOnly={readOnly}
+                      landed={landed}
                       dropRefused={refused.has(bucket.id)}
                       folded={folded.has(bucket.id)}
                       {...(foldable

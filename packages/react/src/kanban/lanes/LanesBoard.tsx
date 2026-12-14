@@ -36,6 +36,7 @@ import type { BoardFolds } from "../folds.js";
 import type { KanbanHost, KanbanLanesProp } from "../host.js";
 import { cardShellClass, KanbanCardBody } from "../KanbanCard.js";
 import { AddBucketSlot, bucketDndId, bucketMoves, type PendingAdd } from "../KanbanColumn.js";
+import type { Landed } from "../landed.js";
 import {
   type Bucket,
   type DropPlan,
@@ -72,6 +73,8 @@ export interface LaneMove {
   patch: Record<string, unknown>;
   fromLane: string | null;
   toLane: string | null;
+  /** The key of the lane it lands in: the copy there carries `data-landed` (K3). */
+  toKey: string;
 }
 
 export interface LanesBoardProps {
@@ -88,6 +91,8 @@ export interface LanesBoardProps {
   cards: readonly Row[];
   buckets: readonly Bucket[];
   pendingMoves: ReadonlyMap<string, PendingMove>;
+  /** K3: the cards that have just landed, and the lane each landed in. */
+  landed?: Landed | undefined;
   pendingAdds: readonly PendingAdd[];
   lanesProp: KanbanLanesProp | undefined;
   /** The board's folds, held by the renderer: one state with the plain board (K1). */
@@ -468,6 +473,7 @@ export function LanesBoard(props: LanesBoardProps) {
       patch: value === undefined ? {} : { [field]: value },
       fromLane: fromLane.value,
       toLane: target.lane.value,
+      toKey: target.lane.key,
     });
   };
 
@@ -499,6 +505,7 @@ export function LanesBoard(props: LanesBoardProps) {
         last={lane.key === lastLane}
         refused={refused.has(key)}
         target={overCell === key}
+        landed={props.landed}
         pending={props.pendingAdds.filter((p) => p.bucketId === bucket.id && p.lane === lane.key)}
         onOpen={props.onOpen}
         onQuickAdd={(title) => props.onQuickAdd(bucket.id, title, lane)}

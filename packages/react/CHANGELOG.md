@@ -9,6 +9,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **K3: `data-landed` on a kanban card that has just landed** (Vivex CRM, TCK3UWFQRW). After a
+  card move went through (`persistOrder` resolved and was not skipped with `"cancel"`: the
+  kanban's update, a patch `beforeMove` answered, or `"handled"`), the card's
+  `[data-testid="kanban-card"]` element carries a bare `data-landed=""` for `LANDED_MS` (1500 ms),
+  then loses it — a hook for a host's one-time pulse. `Board.moveCard` sets it after the lists
+  were invalidated and refetched (when they were stale) and the pending move is cleared, so it
+  lands on the element that stays drawn; a second move of the same card restarts the time, each
+  card has its own timer, all are cleared on unmount (`useLanded`, `kanban/landed.ts`). Both
+  boards, for a pointer drop, a keyboard move and "Move to…"; on the lanes board only the copy in
+  the lane it landed in (`LaneMove.toKey`). Not set for `beforeMove` `false`, a rejection, a
+  failed update, a refused / cancelled drop or a no-op drop. No animation or style of its own;
+  web only, `@jsudc/react-native` is unchanged.
 - **K2: the column menu grows to six entries** (Vivex CRM, TCKKRR2UC7), on the plain board and the
   lanes board's column heads: Rename (`kanban-rename`), Move left (`kanban-move-left`), Move right
   (`kanban-move-right`), Collapse column (`kanban-menu-fold`), a separator, Delete column

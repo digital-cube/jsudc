@@ -123,6 +123,40 @@ The new strings — `KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`,
 are in the four built-in languages and can be overridden through
 `i18n.messages` like the others.
 
+## A card that has just landed
+
+After a card move **went through**, the card's element
+(`[data-testid="kanban-card"]`) carries a bare `data-landed` attribute for
+about 1.5 s, then loses it (K3): a hook for a host's one-time pulse around the
+card in its new place. `data-dragging` cannot serve for this, since it goes
+away at the drop, before `beforeMove` has answered.
+
+- **When.** On the plain board and the lanes board, for a pointer drop, a
+  keyboard move and *Move to…*: after the kanban's own `update`, after a patch
+  `beforeMove` answered, and after `"handled"`. It is set once the card is
+  drawn where it stays (after the cards were listed again, when they had to
+  be), on an element that is not remounted while it carries it, so an
+  animation on it runs once.
+- **When not.** `beforeMove` answering `false`, a rejection, a failed update
+  (an error, a version conflict), a drop refused (`canDrop`, a folded column)
+  or cancelled, and a drop that left the card where it was.
+- **Lanes.** A card drawn in two lanes carries it only on the copy in the lane
+  it landed in. Moving the same card again within the 1.5 s starts the time
+  again.
+
+The library draws nothing for it — no animation, no style. A host that styles
+nothing sees no difference:
+
+```css
+.my-app [data-testid="kanban-card"][data-landed] { animation: landed-pulse 900ms ease-out 1; }
+@keyframes landed-pulse { from { box-shadow: 0 0 0 4px rgb(59 130 246 / 0.5); } }
+@media (prefers-reduced-motion: reduce) { .my-app [data-landed] { animation: none; } }
+```
+
+Honouring `prefers-reduced-motion` is the host's part, as in the third line
+(or swap the movement for a short colour change). React Native has no such
+attribute.
+
 ## Headers: a plain count, the whole name, "6 tickets"
 
 Three switches give the column and lane heads the look of a design that wants

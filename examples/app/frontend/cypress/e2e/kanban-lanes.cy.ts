@@ -133,6 +133,52 @@ function tabTo(testId: string, left = 8) {
   });
 }
 
+/**
+ * K3: a host's one-time pulse on a card that has just landed — a stylesheet animating
+ * `[data-landed]` — and the card ids it started on, in order (`pulses()`). A remounted card, or
+ * the attribute set twice, would start it again. Call it after the page is loaded.
+ */
+function watchLandedPulse() {
+  cy.document().then((doc) => {
+    const style = doc.createElement("style");
+    style.textContent =
+      "@keyframes k3-pulse { from { outline: 3px solid rgb(59 130 246) } to { outline: 3px solid transparent } }" +
+      ' [data-testid="kanban-card"][data-landed] { animation: k3-pulse 400ms ease-out 1; }';
+    doc.head.appendChild(style);
+    const starts: string[] = [];
+    (doc.defaultView as unknown as { __landedPulses: string[] }).__landedPulses = starts;
+    doc.addEventListener("animationstart", (e) => {
+      if (e.animationName === "k3-pulse") {
+        starts.push((e.target as HTMLElement).getAttribute("data-card-id") ?? "");
+      }
+    });
+  });
+}
+const pulses = () => cy.window().its("__landedPulses");
+const landedCards = () => cy.get('[data-testid="kanban-card"][data-landed]');
+
+/**
+ * K3: `card` carries `data-landed` (a bare attribute), alone on the board; about 1.5 s later it
+ * has lost it, on the same element all along (not remounted), and the pulse ran once on it.
+ */
+function landsOnce(card: () => Cypress.Chainable<JQuery<HTMLElement>>, id: string) {
+  // `.should("have.attr", …)` yields the attribute's value, not the element: query it again.
+  card().should("have.attr", "data-landed", "");
+  card().then(($el) => {
+    const node = $el[0] as HTMLElement;
+    const seen = Date.now();
+    expect(node.hasAttribute("data-landed"), "landed when taken").to.eq(true);
+    landedCards().should("have.length", 1);
+    card().should("not.have.attr", "data-landed");
+    card().then(($after) => {
+      expect($after[0], "the same element").to.eq(node);
+      expect(node.isConnected, "still in the page").to.eq(true);
+      expect(Date.now() - seen).to.be.within(300, 3000);
+    });
+    pulses().should("deep.eq", [id]);
+  });
+}
+
 describe("kanban lanes", () => {
   beforeEach(() => cy.reseed());
 
@@ -257,6 +303,8 @@ describe("kanban lanes", () => {
           cardsIn(done, "normal").should("not.exist");
           cy.wait(300);
           cy.get("@mutate.all").should("have.length", 0);
+          // K3: a move beforeMove cancelled does not land.
+          landedCards().should("not.exist");
 
           centre(done, "normal");
           drag(cardsIn(review, "normal").first(), () => cell(done, "normal"), "middle");
@@ -271,6 +319,10 @@ describe("kanban lanes", () => {
           cy.wait(300);
           cy.get("@mutate.all").should("have.length", 1);
           cardsIn(done, "normal").filter(`[data-card-id="${id}"]`).should("have.length", 1);
+          // K3: confirmed, it lands.
+          cardsIn(done, "normal")
+            .filter(`[data-card-id="${id}"]`)
+            .should("have.attr", "data-landed", "");
           cy.udc("read", { collection: "tickets", id: id as string })
             .its("row.bucket_id")
             .should("eq", done);
@@ -290,6 +342,7 @@ describe("kanban lanes", () => {
       const id = two.__meta.id;
       openBoard();
       lanesBy("assignees");
+      watchLandedPulse();
       cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`).should(($c) => {
         expect([...$c].map((c) => c.getAttribute("data-lane")).sort()).to.deep.eq([a, b].sort());
       });
@@ -311,6 +364,9 @@ describe("kanban lanes", () => {
         cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`).should(($c) => {
           expect([...$c].map((x) => x.getAttribute("data-lane")).sort()).to.deep.eq([b, c].sort());
         });
+        // K3: only the copy in the lane it landed in carries data-landed, once, then not.
+        cardEl(id, b).should("not.have.attr", "data-landed");
+        landsOnce(() => cardEl(id, c), id);
         cy.udc("read", { collection: "tickets", id })
           .its("row.assignees")
           .should("deep.eq", [c, b]);
@@ -454,6 +510,8 @@ describe("kanban lanes", () => {
             expect(request.body.row).to.include({ bucket_id: ready, priority: "high" });
           });
           cardsIn(ready, "high").first().should("have.attr", "data-card-id", id);
+          // K3: "Move to…" lands it too.
+          cardsIn(ready, "high").first().should("have.attr", "data-landed", "");
           // The focus returns to the card.
           cy.focused().should("have.attr", "data-card-id", id);
         });

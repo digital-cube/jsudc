@@ -87,6 +87,8 @@ interface Setup {
   kanbanLanes?: KanbanLanesProp;
   locale?: string;
   messages?: Messages;
+  /** A server with state: the cards it lists now, and its `update` (K3). */
+  server?: { rows: () => Row[]; mutate: (body: Record<string, unknown>) => { ok: unknown } };
 }
 
 function renderBoard(setup: Setup = {}) {
@@ -121,9 +123,9 @@ function renderBoard(setup: Setup = {}) {
             row("cy", 1, { name: "Cy" }),
           ]),
         };
-      return { ok: listOf(CARDS) };
+      return { ok: listOf(setup.server?.rows() ?? CARDS) };
     },
-    mutate: () => ({ ok: { row: CARDS[0] } }),
+    mutate: (body) => setup.server?.mutate(body) ?? { ok: { row: CARDS[0] } },
   });
   const client = new UdcClient({ httpUrl: "http://api", fetch: mock.fetch });
   const queryClient = createUdcQueryClient();
@@ -1144,5 +1146,85 @@ describe("KanbanRenderer: lanes column menu (K2)", () => {
     expect(columnHeader("b2")).toHaveAttribute("aria-roledescription", "sortable");
     openMenu("b1");
     expect(item("kanban-move-right")).toHaveAttribute("aria-disabled", "true");
+  });
+});
+
+describe("KanbanRenderer: lanes data-landed (K3)", () => {
+  /** A server that keeps what it was sent: the lists answer the moved card where it went. */
+  const serverOf = () => {
+    let rows = CARDS.map((r) => ({ ...r }));
+    return {
+      rows: () => rows,
+      mutate: (body: Record<string, unknown>) => {
+        const id = body.id as string;
+        const patch = body.row as Record<string, unknown>;
+        rows = rows.map((r) =>
+          r.__meta.id === id
+            ? { ...r, ...patch, __meta: { id, version: r.__meta.version + 1 } }
+            : r,
+        );
+        return { ok: { row: rows.find((r) => r.__meta.id === id) } };
+      },
+    };
+  };
+  const copiesOf = (id: string) =>
+    screen.queryAllByTestId("kanban-card").filter((c) => c.getAttribute("data-card-id") === id);
+  const landed = () =>
+    screen
+      .queryAllByTestId("kanban-card")
+      .filter((c) => c.hasAttribute("data-landed"))
+      .map((c) => `${c.getAttribute("data-card-id")}@${c.getAttribute("data-lane")}`);
+
+  it("a drop marks only the copy in the lane it landed in, on the element that stays", async () => {
+    renderBoard({ lanes: { field: "assignees" }, server: serverOf() });
+    await screen.findAllByText("c1");
+    await waitFor(() => expect(cardsIn("b1", "bob")).toEqual(["c1"]));
+    await drag("c1@ana", "b1", "ana", cellId("b1", "cy"));
+    await waitFor(() => expect(landed()).toEqual(["c1@cy"]));
+    expect(cardsIn("b1", "cy")).toContain("c1");
+    expect(
+      copiesOf("c1")
+        .map((c) => c.getAttribute("data-lane"))
+        .sort(),
+    ).toEqual(["bob", "cy"]);
+    const el = within(cell("b1", "cy"))
+      .getAllByTestId("kanban-card")
+      .find((c) => c.getAttribute("data-card-id") === "c1") as HTMLElement;
+    expect(el.getAttribute("data-landed")).toBe("");
+    await waitFor(() => expect(landed()).toEqual([]), { timeout: 3000 });
+    expect(
+      within(cell("b1", "cy"))
+        .getAllByTestId("kanban-card")
+        .find((c) => c.getAttribute("data-card-id") === "c1"),
+    ).toBe(el);
+  });
+
+  it("Move to… marks the card in its new cell", async () => {
+    renderBoard({ lanes: { field: "priority" }, server: serverOf() });
+    await screen.findByText("c1");
+    const card = copiesOf("c1")[0] as HTMLElement;
+    card.focus();
+    fireEvent.keyDown(card, { key: "m", code: "KeyM" });
+    await screen.findByTestId("kanban-move-to-dialog");
+    fireEvent.change(screen.getByTestId("kanban-move-to-bucket"), { target: { value: "b2" } });
+    fireEvent.change(screen.getByTestId("kanban-move-to-lane"), { target: { value: "critical" } });
+    fireEvent.click(screen.getByTestId("kanban-move-to-confirm"));
+    await waitFor(() => expect(landed()).toEqual(["c1@critical"]));
+    expect(cardsIn("b2", "critical")).toContain("c1");
+  });
+
+  it("beforeMove false marks nothing; a drop back where the card was starts no move", async () => {
+    const beforeMove = vi.fn((): KanbanMoveAnswer => false);
+    const { mutations } = renderBoard({ lanes: { field: "priority" }, kanban: { beforeMove } });
+    await screen.findByText("c1");
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await waitFor(() => expect(beforeMove).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(cardsIn("b1", "high")).toEqual(["c1"]));
+    expect(landed()).toEqual([]);
+    await drag("c1@high", "b1", "high", "c1@high");
+    await act(async () => {});
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    expect(mutations()).toHaveLength(0);
+    expect(landed()).toEqual([]);
   });
 });

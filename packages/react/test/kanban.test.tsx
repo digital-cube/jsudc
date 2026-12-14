@@ -7,16 +7,25 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { Toaster } from "../src/components/ui/toast";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { encodeFilterParam } from "../src/data-view/urlState";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import { KanbanRenderer } from "../src/kanban/KanbanRenderer";
+import { LANDED_MS, useLanded } from "../src/kanban/landed";
 import {
   boardFromFilter,
   boardSource,
@@ -625,5 +634,48 @@ describe("useKanbanBoard picks the board", () => {
     const b = boardAt(`?${f({ field: "board_id", op: "eq", value: "nope" })}`);
     await waitFor(() => expect(b.result.current.isLoading).toBe(false));
     expect(b.result.current.boardId).toBe("B1");
+  });
+});
+
+describe("useLanded (K3)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("marks a card for LANDED_MS, with its lane; then forgets it", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useLanded());
+    expect(result.current.landed.size).toBe(0);
+    act(() => result.current.land("c1", "high"));
+    expect(result.current.landed.get("c1")).toBe("high");
+    act(() => vi.advanceTimersByTime(LANDED_MS - 1));
+    expect(result.current.landed.has("c1")).toBe(true);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.landed.has("c1")).toBe(false);
+  });
+
+  it("landing the same card again starts the time again; another card keeps its own time", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useLanded());
+    act(() => result.current.land("c1", null));
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => result.current.land("c1", null));
+    act(() => result.current.land("c2", null));
+    act(() => vi.advanceTimersByTime(1000));
+    // 2000 ms after the first landing, 1000 after the second: still marked.
+    expect(result.current.landed.has("c1")).toBe(true);
+    act(() => vi.advanceTimersByTime(LANDED_MS - 1000));
+    expect(result.current.landed.has("c1")).toBe(false);
+    expect(result.current.landed.has("c2")).toBe(false);
+  });
+
+  it("clears its timers on unmount, and a landing after it is ignored", () => {
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(() => useLanded());
+    act(() => result.current.land("c1", null));
+    expect(vi.getTimerCount()).toBe(1);
+    const land = result.current.land;
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    land("c2", null);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

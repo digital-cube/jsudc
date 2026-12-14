@@ -429,6 +429,28 @@ same prop on React Native's `UdcDataView`):
 - The prop is read anew on each call, so an inline object needs no
   `useMemo`. Without it the board behaves, draws and writes as before.
 
+**A card that has just landed (K3).** After a move went through — the
+kanban's own `update`, a patch `beforeMove` answered, or `"handled"` — the
+card's element (`[data-testid="kanban-card"]`) carries a bare `data-landed`
+attribute for about 1.5 s (`LANDED_MS`), then loses it: a hook for a host's
+one-time pulse, which `data-dragging` cannot be (it goes away at the drop,
+before `beforeMove` has answered). It is set once the card is drawn where it
+stays — after the cards were listed again, when a reindex or `"handled"` made
+the lists stale — on an element that is not remounted while it has it, so an
+animation on `[data-landed]` runs once. Plain board and lanes board alike, for
+a pointer drop, a keyboard move and "Move to…"; on the lanes board a card drawn
+in two lanes has it only on the copy in the lane it landed in. Not set for
+`false`, a rejection, a failed update or a version conflict, a refused or
+cancelled drop, nor a drop that left the card where it was. A second move of
+the same card within the time starts it again. The library adds no animation
+and no style; web only (a DOM attribute).
+
+```css
+.my-app [data-testid="kanban-card"][data-landed] { animation: landed-pulse 900ms ease-out 1; }
+@keyframes landed-pulse { from { box-shadow: 0 0 0 4px rgb(59 130 246 / 0.5); } }
+@media (prefers-reduced-motion: reduce) { .my-app [data-landed] { animation: none; } } /* the host's part */
+```
+
 **Fixed column names.** `kanban_options.board.buckets_editable: false` turns
 off renaming (the double click on a name and the menu item) and deleting a
 column while cards still move; with nothing left in the column menu (no

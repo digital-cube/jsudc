@@ -31,6 +31,7 @@ import { useUiKit } from "../ui-kit/context.js";
 import { ColumnFoldButton } from "./FoldButton.js";
 import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "./host.js";
 import { KanbanCard, PendingCard, TONE_DOT } from "./KanbanCard.js";
+import type { Landed } from "./landed.js";
 import type { AddWhere, Bucket } from "./model.js";
 
 export const bucketDndId = (id: string) => `bucket:${id}`;
@@ -144,6 +145,8 @@ export interface KanbanColumnProps {
   opts: KanbanOptions;
   schema: SchemaDoc;
   readOnly: boolean;
+  /** K3: the cards that have just landed: theirs carries `data-landed`. */
+  landed?: Landed | undefined;
   /** The host's `canDrop` refused the dragged card here: no drop target, drawn dimmed. */
   dropRefused?: boolean;
   pending: readonly PendingAdd[];
@@ -354,6 +357,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
                   opts={opts}
                   schema={schema}
                   readOnly={readOnly}
+                  landed={props.landed?.has(id) ?? false}
                   onOpen={props.onOpen}
                 />
               ) : null;
