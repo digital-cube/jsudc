@@ -188,3 +188,57 @@ describe("Kanban headers (J5): plain count, two-line names, lane count labels", 
     cy.screenshot("kanban-headers-sr", { capture: "viewport" });
   });
 });
+
+describe("Kanban headers (K4): stable hooks, the lane head does not slide", () => {
+  beforeEach(() => {
+    cy.reseed();
+    longName();
+  });
+
+  it("[data-part] marks the dots on both boards; the corner prints the field; the lane head holds sideways", () => {
+    openBoard("en");
+    cy.get('[data-testid="kanban-column-header"]').should(($h) => {
+      for (const h of $h.toArray())
+        expect(h.querySelectorAll('[data-part="column-dot"]'), "one dot").to.have.length(1);
+    });
+    lanesByPriority();
+    cy.get('[data-testid="kanban-lanes-header"] [data-testid="kanban-column-header"]').should(
+      ($h) => {
+        expect($h.length).to.eq(5);
+        for (const h of $h.toArray())
+          expect(h.querySelectorAll('[data-part="column-dot"]'), "one dot").to.have.length(1);
+      },
+    );
+    cy.get('[data-testid="kanban-lane-header"] [data-part="lane-dot"]').should(
+      "have.length.at.least",
+      2,
+    );
+    cy.get('[data-testid="kanban-lanes-corner"] [data-part="corner-label"]').should(
+      "have.text",
+      "Priority",
+    );
+    // The two-line column names make the header row taller: the lane heads still hold.
+    cy.get('[data-testid="kanban-scroll"]').then(($s) => {
+      const box = $s[0] as HTMLElement;
+      const x = (sel: string) =>
+        (box.ownerDocument.querySelector(sel) as Element).getBoundingClientRect().x;
+      const head0 = x('[data-testid="kanban-lane-header"]');
+      const corner0 = x('[data-testid="kanban-lanes-corner"]');
+      // 0.17.0's place: the board's 16 px padding in from the scroll box.
+      expect(head0 - box.getBoundingClientRect().x).to.eq(16);
+      for (const by of [1, 16, 400]) {
+        cy.then(() => {
+          box.scrollLeft = by;
+        });
+        cy.wrap(box).should(() => {
+          expect(box.scrollLeft).to.eq(by);
+          expect(x('[data-testid="kanban-lane-header"]'), `lane head at ${by}`).to.eq(head0);
+          expect(x('[data-testid="kanban-lanes-corner"]'), `corner at ${by}`).to.eq(corner0);
+        });
+      }
+      cy.then(() => {
+        box.scrollLeft = 0;
+      });
+    });
+  });
+});

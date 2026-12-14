@@ -9,6 +9,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- **K4: `kanban_options.buckets.show_color_dot`** (Vivex CRM, TCK9KMKTNE), default `true`:
+  `false` draws no colour dot before a column's name, on the plain board and the lanes board's
+  column heads (and React Native's column heads). A parsed `buckets` block now always carries
+  `show_color_dot: true` (a test that `toEqual`s a parsed `kanban_options` sees the key). Nothing
+  to migrate.
 - **K1: `kanban_options.board.buckets_foldable`** (Vivex CRM, TCKE7RRCJR): a column folds by a
   button in its head, on the plain board as on the lanes board. No default on purpose (as
   `buckets.add_ticket_visibility`): not set is `true` on the lanes board and `false` on the plain

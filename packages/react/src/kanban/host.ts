@@ -81,6 +81,12 @@ export interface KanbanLanesProp {
   /** A lane with no card is not drawn (else `lanes.hide_empty`). */
   hideEmpty?: boolean | undefined;
   /**
+   * K4: the text of the corner over the lane heads (`kanban-lanes-corner`, its text
+   * `[data-part="corner-label"]`), drawn instead of the lane field's name; `""` draws no text.
+   * Leave it out for the field's name.
+   */
+  cornerLabel?: string | undefined;
+  /**
    * The folded lanes and columns, controlled: given, the kanban stores nothing and draws exactly
    * this. Leave it out and the kanban keeps them per board and lane field through `UdcStorage`
    * (`udc:kanban:lanes:<collection>:<boardId>`).

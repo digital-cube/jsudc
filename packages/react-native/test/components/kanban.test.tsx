@@ -402,6 +402,19 @@ describe("the board", () => {
     expect(screen.getAllByTestId("kanban-column-count").length).toBeGreaterThan(0);
   });
 
+  it("K4: every column head draws its colour dot by default", async () => {
+    await open(server());
+    expect(screen.getAllByTestId("kanban-column-dot")).toHaveLength(
+      screen.getAllByTestId("kanban-column-name").length,
+    );
+  });
+
+  it("K4: buckets.show_color_dot: false draws no column dot", async () => {
+    await open(server({ kanban: { buckets: { show_color_dot: false } } }));
+    expect(screen.getAllByTestId("kanban-column-name").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("kanban-column-dot")).toBeNull();
+  });
+
   it("show_count off; past max_visible_tickets a column says Show N more", async () => {
     await open(server({ kanban: { buckets: { max_visible_tickets: 2, show_count: false } } }));
     expect(screen.queryByTestId("kanban-column-count")).toBeNull();

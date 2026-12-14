@@ -43,6 +43,7 @@ describe("KanbanOptions", () => {
         min_width_px: 280,
         count_style: "pill",
         name_overflow: "ellipsis",
+        show_color_dot: true,
       },
       board: { extendable_with_buckets: true, buckets_sortable: true, buckets_editable: true },
       permissions: { read_only: false },
@@ -148,6 +149,15 @@ describe("KanbanOptions", () => {
       expect(KanbanOptionsSchema.safeParse({ ...minimal, buckets: bad }).success).toBe(false);
     expect(
       KanbanOptionsSchema.safeParse({ ...minimal, lanes: { count_label: "yes" } }).success,
+    ).toBe(false);
+  });
+
+  it("K4: draws the column dot by default; show_color_dot: false turns it off", () => {
+    expect(KanbanOptionsSchema.parse(minimal).buckets.show_color_dot).toBe(true);
+    const off = KanbanOptionsSchema.parse({ ...minimal, buckets: { show_color_dot: false } });
+    expect(off.buckets.show_color_dot).toBe(false);
+    expect(
+      KanbanOptionsSchema.safeParse({ ...minimal, buckets: { show_color_dot: "no" } }).success,
     ).toBe(false);
   });
 

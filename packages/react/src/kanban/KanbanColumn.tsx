@@ -562,13 +562,17 @@ export function BucketHeadParts({
   );
   return (
     <>
-      <span
-        aria-hidden
-        className={cn(
-          "udc:size-2.5 udc:shrink-0 udc:rounded-full",
-          TONE_DOT[bucket.color ?? "default"],
-        )}
-      />
+      {/* K4: `buckets.show_color_dot`; `data-part` is the stable hook, not the class names. */}
+      {opts.buckets.show_color_dot !== false ? (
+        <span
+          aria-hidden
+          data-part="column-dot"
+          className={cn(
+            "udc:size-2.5 udc:shrink-0 udc:rounded-full",
+            TONE_DOT[bucket.color ?? "default"],
+          )}
+        />
+      ) : null}
       {renaming ? (
         <Input
           autoFocus

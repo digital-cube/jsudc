@@ -185,7 +185,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
 
   const header = (
     <View style={styles.header}>
-      <View style={[styles.dot, { backgroundColor: dot }]} />
+      {opts.buckets.show_color_dot !== false ? (
+        <View testID="kanban-column-dot" style={[styles.dot, { backgroundColor: dot }]} />
+      ) : null}
       {renaming !== null ? (
         <View style={styles.flex}>
           <TextField

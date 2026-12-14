@@ -34,6 +34,21 @@ export const cellDndId = (key: string) => `cell:${key}`;
 /** What the lanes board's sticky parts stand on: covers what scrolls under them. */
 const SURFACE = "udc:bg-background";
 
+/**
+ * K4: where the lane heads and the corner stick, and what they cover. They stick at the board's
+ * left padding (`left-4`, the grid's `px-4`), which is where they rest at scroll 0, so they stay
+ * put from the first pixel of a sideways scroll instead of sliding 16 px first. Two strips of
+ * their surface, from a lane head's top border down, hide what scrolls under them: `before`, the
+ * padding to their left (to the scroller's edge); `after`, the gap to the first column (the
+ * grid's `gap-x-3`). Pseudo-elements, not a box shadow, so a pointer there meets the head, not a
+ * card that has scrolled under it.
+ */
+const STICKY_LEFT = cn(
+  "udc:sticky udc:left-4 udc:z-10",
+  "udc:before:absolute udc:before:-top-px udc:before:bottom-0 udc:before:-left-4 udc:before:w-4 udc:before:bg-background udc:before:content-['']",
+  "udc:after:absolute udc:after:-top-px udc:after:bottom-0 udc:after:-right-3 udc:after:w-3 udc:after:bg-background udc:after:content-['']",
+);
+
 /** One drawn copy of a card in a cell (a card with two lane values is drawn twice). */
 export function LaneCard({
   row,
@@ -407,6 +422,7 @@ export function LaneColumnHead({
 /**
  * A lane's head at the left (`role="rowheader"`): its fold chevron, its colour, its label and
  * its count; it stays while the board scrolls sideways. Folded, all of it on one line.
+ * Sticky from the first pixel of a sideways scroll (`STICKY_LEFT`).
  */
 export function LaneHead({
   lane,
@@ -446,14 +462,13 @@ export function LaneHead({
       data-testid="kanban-lane-header"
       data-folded={folded || undefined}
       className={cn(
-        "udc:sticky udc:left-0 udc:z-10 udc:flex udc:min-w-0 udc:border-t udc:border-border udc:pr-2",
+        STICKY_LEFT,
+        "udc:flex udc:min-w-0 udc:border-t udc:border-border udc:pr-2",
         folded
           ? "udc:flex-row udc:items-center udc:justify-between udc:gap-1 udc:py-1.5"
           : "udc:flex-col udc:items-start udc:gap-1 udc:py-2.5",
         SURFACE,
       )}
-      // What scrolls under the gap to the first column stays hidden.
-      style={{ boxShadow: "0.75rem 0 0 var(--background)" }}
     >
       <span
         className="udc:-ml-1 udc:flex udc:w-full udc:min-w-0 udc:items-center udc:gap-1 udc:text-[13px] udc:font-medium"
@@ -475,6 +490,7 @@ export function LaneHead({
         />
         <span
           aria-hidden
+          data-part="lane-dot"
           className={cn(
             "udc:size-2.5 udc:shrink-0 udc:rounded-full",
             lane.color
@@ -513,30 +529,37 @@ export function LaneHead({
 
 /**
  * The corner over the lane heads (`role="columnheader"`): "fold / unfold every lane" and the
- * lane field's name; stays put both ways.
+ * lane field's name (or the host's `kanbanLanes.cornerLabel`); stays put both ways, sideways
+ * from the first pixel (`STICKY_LEFT`).
  */
 export function LaneCorner({
   field,
+  label,
   allFolded,
   onFoldAll,
 }: {
   field: string;
+  /** K4: drawn instead of the field's name; `""`: no text. Absent: the field's name. */
+  label?: string | undefined;
   /** Every lane is folded: the button unfolds them. */
   allFolded: boolean;
   onFoldAll: () => void;
 }) {
   const { t } = useI18n();
+  const text = label ?? humanize(field);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: its fold button is the tab stop
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
     <div
       role="columnheader"
       aria-colindex={1}
+      data-testid="kanban-lanes-corner"
       className={cn(
-        "udc-lanes-reveal-host udc:sticky udc:left-0 udc:z-10 udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
+        "udc-lanes-reveal-host",
+        STICKY_LEFT,
+        "udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
         SURFACE,
       )}
-      style={{ boxShadow: "0.75rem 0 0 var(--background)" }}
     >
       <span className="udc:-ml-1 udc:flex">
         <FoldButton
@@ -554,7 +577,11 @@ export function LaneCorner({
           onToggle={onFoldAll}
         />
       </span>
-      <span className="udc:truncate">{humanize(field)}</span>
+      {text ? (
+        <span data-part="corner-label" className="udc:truncate">
+          {text}
+        </span>
+      ) : null}
     </div>
   );
 }

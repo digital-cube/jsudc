@@ -492,6 +492,40 @@ describe("KanbanRenderer: lanes", () => {
     expect(screen.getAllByTestId("kanban-lane-label").at(-1)?.textContent).toBe("Unassigned");
   });
 
+  // K4: stable hooks.
+  it("K4: column and lane dots carry data-part; buckets.show_color_dot: false drops the column dots only", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const heads = screen.getAllByTestId("kanban-column-header");
+    expect(heads).toHaveLength(2);
+    for (const h of heads) expect(h.querySelectorAll('[data-part="column-dot"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-part="lane-dot"]')).toHaveLength(5);
+    cleanup();
+    renderBoard({ lanes: { field: "priority" }, buckets: { show_color_dot: false } });
+    await screen.findByText("c1");
+    expect(screen.getAllByTestId("kanban-column-header")).toHaveLength(2);
+    expect(document.querySelector('[data-part="column-dot"]')).toBeNull();
+    // The lane's dot is the lane's colour, not a column's: it stays.
+    expect(document.querySelectorAll('[data-part="lane-dot"]')).toHaveLength(5);
+  });
+
+  it("K4: the corner prints the field's name, or kanbanLanes.cornerLabel; an empty one no text", async () => {
+    const { rerender } = renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const corner = screen.getByTestId("kanban-lanes-corner");
+    expect(corner).toHaveAttribute("role", "columnheader");
+    const label = () => corner.querySelector('[data-part="corner-label"]');
+    expect(label()?.textContent).toBe("Priority");
+    rerender({ cornerLabel: "Prioritet" });
+    expect(label()?.textContent).toBe("Prioritet");
+    expect(corner).not.toHaveTextContent("Priority");
+    rerender({ cornerLabel: "" });
+    expect(label()).toBeNull();
+    expect(corner.textContent).toBe("");
+    // The fold-all button stays.
+    expect(within(corner).getByTestId("kanban-fold-all")).toBeInTheDocument();
+  });
+
   it("hide_empty leaves out the lanes without a card", async () => {
     renderBoard({ lanes: { field: "priority", hide_empty: true } });
     await screen.findByText("c1");

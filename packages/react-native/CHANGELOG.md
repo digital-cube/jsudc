@@ -9,6 +9,9 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **K4** (TCK9KMKTNE): the column head draws its colour dot (`testID="kanban-column-dot"`), so
+  `kanban_options.buckets.show_color_dot: false` now leaves it out. `kanbanLanes.cornerLabel`
+  and the lanes board's sticky fix are web only (React Native has no lanes).
 - **K2** (TCKKRR2UC7): the host's `kanban.bucketActions(bucket) => { rename?, move?, delete? }` is
   honoured in the column menu: an action answered `false` is drawn disabled (Rename, Move left /
   right, Delete; a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`, as a phone

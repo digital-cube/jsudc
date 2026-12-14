@@ -487,6 +487,18 @@ describe("KanbanRenderer read-only gating", () => {
     expect(items[0]).toHaveTextContent("Collapse column");
   });
 
+  it("K4: the column head's dot is [data-part=column-dot]; buckets.show_color_dot: false drops it", async () => {
+    const on = renderBoard({ mutate: true });
+    await screen.findByText("c1");
+    const head = screen.getByTestId("kanban-column-header");
+    expect(head.querySelectorAll('[data-part="column-dot"]')).toHaveLength(1);
+    on.unmount();
+    renderBoard({ mutate: true }, false, { show_color_dot: false });
+    await screen.findByText("c1");
+    expect(screen.getByTestId("kanban-column-name")).toBeInTheDocument();
+    expect(document.querySelector('[data-part="column-dot"]')).toBeNull();
+  });
+
   // TCK59FPQC5: `buckets.add_ticket_visibility` on the plain board.
   it("add_ticket_visibility not set or always: the 0.14.0 rows, no hover marker", async () => {
     for (const buckets of [{}, { add_ticket_visibility: "always" }]) {

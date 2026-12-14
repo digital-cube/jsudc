@@ -66,6 +66,11 @@ export const KanbanBucketsSchema = z.looseObject({
    * `wrap` — up to two lines, then "…". The headers of one row take the tallest one's height.
    */
   name_overflow: z.enum(["ellipsis", "wrap"]).default("ellipsis"),
+  /**
+   * K4: a column head draws its colour dot before the name (`data-part="column-dot"`). `false`:
+   * no dot, on the plain board and on the lanes board's column heads alike.
+   */
+  show_color_dot: z.boolean().default(true),
 });
 
 export const KanbanBoardSchema = z.looseObject({

@@ -671,6 +671,7 @@ export function LanesBoard(props: LanesBoardProps) {
         >
           <LaneCorner
             field={field}
+            label={props.lanesProp?.cornerLabel}
             allFolded={allFolded}
             onFoldAll={() => folds.setLanes(laneKeys, !allFolded)}
           />

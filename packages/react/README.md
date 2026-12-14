@@ -451,6 +451,36 @@ and no style; web only (a DOM attribute).
 @media (prefers-reduced-motion: reduce) { .my-app [data-landed] { animation: none; } } /* the host's part */
 ```
 
+**Stable hooks for a host's stylesheet (K4).** A host that restyles the
+kanban selects its parts by `data-testid` and `data-part`, never by the
+utility class names (`.udc\:size-2\.5`, `.udc\:rounded-full` …): those are an
+implementation detail and change in any refactor, with no notice in this
+changelog. The stable selectors:
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="column-dot"]` | a column head's colour dot (plain board, lanes board's column heads) |
+| `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
+| `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
+| `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+
+`kanban_options.buckets.show_color_dot: false` (default `true`) draws no
+column dot, on both boards; a lane's dot is the lane's colour and stays. On
+React Native the column head's dot (`testID="kanban-column-dot"`) follows the
+same option. `kanbanLanes.cornerLabel` is the corner's text instead of the
+lane field's name ("Prioritet" instead of "Priority"); `""` draws no text.
+
+```yaml
+kanban_options:
+  buckets:
+    show_color_dot: false   # default true
+```
+
+The lane heads and the corner stay where they are from the first pixel of a
+sideways scroll (they stick at the board's 16 px left padding, where they rest),
+and what scrolls under them is covered, to their left and in the gap to the
+first column. At scroll 0 the board is drawn as in 0.17.0.
+
 **Fixed column names.** `kanban_options.board.buckets_editable: false` turns
 off renaming (the double click on a name and the menu item) and deleting a
 column while cards still move; with nothing left in the column menu (no
@@ -785,6 +815,7 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
     ],
     emptyLabel: "No priority",
     hideEmpty: false,
+    cornerLabel: "Prioritet",          // optional: the corner's text (else the field's name; "" none)
     folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,
   }}
@@ -1618,7 +1649,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 | `kanban`                     | `{ beforeMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, which columns a dragged card may land in, the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
-| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

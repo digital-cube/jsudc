@@ -34,7 +34,8 @@ kanban_options:
 - **The host.** The data view's `kanban` prop sees the lanes too:
   `beforeMove` gets `fromLane` / `toLane`, `canDrop` is asked per cell
   (`{ bucket, lane }`). `kanbanLanes` controls the field, names the lanes
-  (with `droppable: false`) and the folded state.
+  (with `droppable: false`), the corner's text (`cornerLabel`) and the folded
+  state.
 - **Folding, keyboard, phone.** Lanes and columns fold (kept per board in
   `UdcStorage`; columns in one state with the plain board's, see below); **M** on a focused card opens *Move to…* (column, lane, top
   or bottom); below 640px of the board's width one lane is shown at a time,
@@ -193,3 +194,39 @@ React Native draws columns without lanes: it reads `name_overflow` (two lines
 with `wrap`) and ignores `count_style` (its count is plain text already). The
 example's Cypress spec `kanban-headers.cy.ts` checks all three in `en` and
 `sr`.
+
+## Stable hooks: the dots and the lanes corner
+
+A host's stylesheet selects the kanban's parts by `data-testid` and
+`data-part`. These, with the `data-testid`s, are the **stable selectors**; the
+utility class names (`.udc\:size-2\.5.udc\:rounded-full` and the like) are
+not, and change in any refactor without notice.
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="column-dot"]` | a column head's colour dot, on the plain board and the lanes board's column heads |
+| `[data-part="lane-dot"]` | a lane head's colour dot |
+| `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads |
+| `[data-part="corner-label"]` | the corner's text |
+
+```yaml
+kanban_options:
+  buckets:
+    show_color_dot: false   # default true: no colour dot before a column's name
+```
+
+```tsx
+<UdcDataView collection="tickets" kanbanLanes={{ cornerLabel: "Prioritet" }} />
+```
+
+- **`buckets.show_color_dot: false`** draws no column dot, on both boards
+  (React Native's column heads too). A lane's dot is the lane's colour and
+  stays.
+- **`kanbanLanes.cornerLabel`** is printed in the corner instead of the lane
+  field's name; `""` prints nothing (the fold-all button stays). Left out, the
+  field's name as before.
+- **The lane heads do not slide.** The lane heads and the corner stick at the
+  board's left padding, where they rest, so they stay put from the first pixel
+  of a sideways scroll; what scrolls under them is covered, to their left and
+  in the gap to the first column. At scroll 0 the board is drawn as before.
+

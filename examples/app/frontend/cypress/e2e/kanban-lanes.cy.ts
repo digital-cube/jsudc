@@ -800,3 +800,91 @@ describe("kanban lanes: + Add ticket on hover", () => {
     });
   });
 });
+
+/*
+ * K4: the lane heads and the corner stick at the board's left padding from the first pixel of
+ * a sideways scroll (0.17.0 slid them 16 px first), and nothing that scrolls under them shows
+ * to their left or in the gap to the first column. At scroll 0 everything is where 0.17.0
+ * drew it: measured on 0.17.0 at 1440×900, relative to the scroll box's left edge — the lane
+ * head and the corner at +16 (136 px wide), the first lane's text at +56, the first column at
+ * +164 (224 px wide).
+ */
+const V017 = { head: 16, headWidth: 136, label: 56, column: 164, columnWidth: 224 };
+
+const xOf = (el: Element | null | undefined) => (el as Element).getBoundingClientRect().x;
+
+describe("kanban lanes: the lane heads stay put sideways (K4)", () => {
+  beforeEach(() => {
+    cy.reseed();
+    cy.viewport(1440, 900);
+    openBoard();
+    lanesBy("priority");
+  });
+
+  it("at scroll 0 as 0.17.0; scrolled by 1, 16 and 400 px the heads and the corner do not move and cover what is under them", () => {
+    cy.get('[data-testid="kanban-scroll"]').then(($s) => {
+      const box = $s[0] as HTMLElement;
+      const left = box.getBoundingClientRect().x;
+      const doc = box.ownerDocument;
+      const heads = () => [...doc.querySelectorAll('[data-testid="kanban-lane-header"]')];
+      const corner = () => doc.querySelector('[data-testid="kanban-lanes-corner"]');
+      const firstColumn = () =>
+        doc.querySelector(
+          '[data-testid="kanban-lanes-header"] [data-testid="kanban-column-header"]',
+        );
+      // Scroll 0: the 0.17.0 geometry.
+      expect(box.scrollLeft).to.eq(0);
+      expect(heads().length).to.be.greaterThan(1);
+      for (const h of heads()) {
+        expect(xOf(h) - left, "lane head x").to.eq(V017.head);
+        expect(h.getBoundingClientRect().width, "lane head width").to.eq(V017.headWidth);
+      }
+      expect(xOf(corner()) - left, "corner x").to.eq(V017.head);
+      expect(corner()?.getBoundingClientRect().width, "corner width").to.eq(V017.headWidth);
+      expect(xOf(doc.querySelector('[data-testid="kanban-lane-label"]')) - left).to.eq(V017.label);
+      expect(xOf(firstColumn()) - left, "first column x").to.eq(V017.column);
+      expect(firstColumn()?.getBoundingClientRect().width).to.eq(V017.columnWidth);
+      const x0 = xOf(heads()[0]);
+      const corner0 = xOf(corner());
+
+      for (const by of [1, 16, 400]) {
+        cy.then(() => {
+          box.scrollLeft = by;
+        });
+        cy.wrap(box).should(() => expect(box.scrollLeft, "scrolled").to.eq(by));
+        cy.wrap(box).should(() => {
+          for (const h of heads()) expect(xOf(h), `lane head x at ${by}`).to.eq(x0);
+          expect(xOf(corner()), `corner x at ${by}`).to.eq(corner0);
+          // What a pointer meets left of a head and between it and the first column: the head
+          // (its covering strips), never a card, a cell or a column head under it.
+          const view = box.getBoundingClientRect();
+          for (const el of [...heads(), corner()] as Element[]) {
+            const r = el.getBoundingClientRect();
+            const y = Math.max(r.top, view.top) + 6;
+            if (y > Math.min(r.bottom, view.bottom)) continue;
+            for (const x of [
+              view.left + 1,
+              view.left + 8,
+              r.left + 4,
+              r.right + 1,
+              r.right + 6,
+              r.right + 11,
+            ]) {
+              const hit = doc.elementFromPoint(x, y);
+              expect(
+                hit && el.contains(hit),
+                `${by}px: (${x}, ${y}) is ${el.getAttribute("data-testid")}`,
+              ).to.eq(true);
+            }
+          }
+        });
+      }
+      // At 400 px the first column has scrolled under the heads: the check above saw it covered.
+      cy.wrap(box).should(() => expect(xOf(firstColumn())).to.be.lessThan(x0));
+      cy.screenshot("kanban-lanes-k4-scrolled", { capture: "viewport" });
+      cy.then(() => {
+        box.scrollLeft = 0;
+      });
+    });
+  });
+});

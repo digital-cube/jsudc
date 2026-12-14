@@ -9,6 +9,13 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **K4: stable kanban hooks** (Vivex CRM, TCK9KMKTNE), for a host's stylesheet that today reaches
+  in by utility class names (which are not stable and change in any refactor):
+  `[data-part="column-dot"]` on a column head's colour dot (both boards), `[data-part="lane-dot"]`
+  on a lane head's, `data-testid="kanban-lanes-corner"` on the lanes board's corner and
+  `[data-part="corner-label"]` on its text. `kanban_options.buckets.show_color_dot: false` (core)
+  draws no column dot; `kanbanLanes.cornerLabel` (`KanbanLanesProp`) is the corner's text instead
+  of the lane field's name, `""` none. Without them the board draws as before.
 - **K3: `data-landed` on a kanban card that has just landed** (Vivex CRM, TCK3UWFQRW). After a
   card move went through (`persistOrder` resolved and was not skipped with `"cancel"`: the
   kanban's update, a patch `beforeMove` answered, or `"handled"`), the card's
@@ -73,6 +80,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   still fold). Not set, the lanes board is unchanged; `kanbanLanes.folded` /
   `kanbanLanes.onFoldedChange` behave as in 0.17.0. A host that sets nothing sees the 0.17.0 DOM
   on both boards.
+
+### Fixed
+
+- **K4: the lanes board's lane heads and corner no longer slide 16 px before they stick**
+  (TCK9KMKTNE). They were `sticky left-0` inside the grid's 16 px left padding, so a sideways
+  scroll moved them by up to 16 px (x 332 → 316 on 0.17.0) before they held. They now stick at
+  `left-4`, where they rest, and hold from the first pixel; two strips of their surface
+  (pseudo-elements, which replace the `0.75rem` box shadow) cover what scrolls under them, to
+  their left and in the gap to the first column, so a pointer there meets the head and not a
+  card. At scroll 0 every element keeps its 0.17.0 place and size; the sticky header row and the
+  phone layout are unchanged.
+
 
 ## [0.17.0] - 2026-12-12
 
