@@ -24,8 +24,10 @@ import {
   type DataViewHostCount,
   type FolderNav,
   type KanbanColumnsProp,
+  type KanbanDropAnswer,
   type KanbanHostOptions,
   type KanbanLanesProp,
+  type KanbanPendingMove,
   type PagingMode,
   prefixUrlStateAdapter,
   type RendererCount,
@@ -398,9 +400,9 @@ export const outsideMenu = (columns: UdcTableColumns | null) =>
 export const readColumns: () => UdcTableColumns | null = useUdcTableColumns;
 // @ts-expect-error hiddenColumns is a list of column ids
 export const badHidden: UdcDataViewProps = { collection: "x", hiddenColumns: "legal_form" };
-// @ts-expect-error persist is "local" or "none"
 export const badVisibility: UdcDataViewProps = {
   collection: "x",
+  // @ts-expect-error persist is "local" or "none"
   columnVisibility: { persist: "server" },
 };
 // @ts-expect-error a chrome preset is "full" or "embedded"
@@ -627,6 +629,28 @@ export const actionsFn: Equal<
   PlannerEntryHostOptions["renderCardActions"],
   ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined
 > = true;
+// The kanban's host (0.19.0, J11 + J12): where a card waits while `beforeMove` is pending, and
+// `canDrop`'s third answer. Each listed, so renaming or retyping one fails.
+export const pendingMoveShape: Equal<KanbanPendingMove, "origin" | "target"> = true;
+export const pendingMoveProp: Equal<
+  KanbanHostOptions["pendingMove"],
+  KanbanPendingMove | undefined
+> = true;
+export const dropAnswerShape: Equal<KanbanDropAnswer, boolean | "warn"> = true;
+export const canDropShape: Equal<
+  KanbanHostOptions["canDrop"],
+  ((row: Row, target: { bucket: string; lane: string | null }) => KanbanDropAnswer) | undefined
+> = true;
+export const kanbanWaits: KanbanHostOptions = {
+  beforeMove: async (move) => move.patch,
+  pendingMove: "origin",
+  canDrop: (_row, { bucket }) => (bucket === "won" ? "warn" : bucket !== "lost"),
+};
+// @ts-expect-error pendingMove is "origin" or "target"
+export const badPending: KanbanHostOptions = { pendingMove: "source" };
+// @ts-expect-error canDrop answers a boolean or "warn"
+export const badDrop: KanbanHostOptions = { canDrop: () => "maybe" };
+
 // The planner's unplaced column off for a render (the host's `false`, never `true`) and on the
 // start side (core's `unplaced.side`, always present once parsed).
 export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };

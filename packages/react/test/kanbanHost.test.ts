@@ -5,7 +5,10 @@ import {
   ALL_BUCKET_ACTIONS,
   askBeforeMove,
   bucketActionsOf,
+  dropBuckets,
+  dropState,
   type KanbanBucketActions,
+  type KanbanDropAnswer,
   type KanbanMove,
   type KanbanMoveAnswer,
   refusedBuckets,
@@ -79,6 +82,32 @@ describe("refusedBuckets", () => {
   });
 });
 
+describe("dropBuckets and dropState (J12)", () => {
+  const card = move.row;
+
+  it('reads the three answers: true takes, false refuses, "warn" takes with a warning', () => {
+    expect(dropState(true)).toBe("ok");
+    expect(dropState(false)).toBe("refused");
+    expect(dropState("warn")).toBe("warn");
+  });
+
+  it("asks once per other bucket and sorts the answers; refusedBuckets treats warn as allowed", () => {
+    const answers: Record<string, KanbanDropAnswer> = { b2: true, b3: false, b4: "warn" };
+    const canDrop = vi.fn((_r, t: { bucket: string }) => answers[t.bucket] ?? true);
+    const drops = dropBuckets({ canDrop }, card, "b1", ["b1", "b2", "b3", "b4"]);
+    expect([...drops.refused]).toEqual(["b3"]);
+    expect([...drops.warned]).toEqual(["b4"]);
+    expect(canDrop).toHaveBeenCalledTimes(3);
+    expect([...refusedBuckets({ canDrop }, card, "b1", ["b1", "b2", "b3", "b4"])]).toEqual(["b3"]);
+  });
+
+  it("without canDrop neither is set", () => {
+    const drops = dropBuckets(undefined, card, "b1", ["b1", "b2"]);
+    expect(drops.refused.size).toBe(0);
+    expect(drops.warned.size).toBe(0);
+  });
+});
+
 describe("useKanbanHost", () => {
   it("is stable and calls the latest prop", async () => {
     const first = vi.fn();
@@ -92,6 +121,17 @@ describe("useKanbanHost", () => {
     expect(host.openCard(move.row)).toBe(true);
     expect(second).toHaveBeenCalledWith(move.row);
     expect(first).not.toHaveBeenCalled();
+  });
+
+  it('pendingMove (J11): "origin" only with a beforeMove; "target" otherwise', () => {
+    const beforeMove = () => false as const;
+    const of = (kanban: Parameters<typeof useKanbanHost>[0]) =>
+      renderHook(() => useKanbanHost(kanban)).result.current.pendingMove();
+    expect(of(undefined)).toBe("target");
+    expect(of({ beforeMove })).toBe("target");
+    expect(of({ beforeMove, pendingMove: "target" })).toBe("target");
+    expect(of({ pendingMove: "origin" })).toBe("target");
+    expect(of({ beforeMove, pendingMove: "origin" })).toBe("origin");
   });
 
   it("openCard answers false without onCardOpen", () => {

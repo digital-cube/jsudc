@@ -1020,6 +1020,46 @@ describe("the host's kanban prop (beforeMove, canDrop, onCardOpen) and buckets_e
     expect(mutates(s)).toHaveLength(0);
   });
 
+  it('pendingMove "origin": Move to… leaves the card in its column until beforeMove answers', async () => {
+    const s = server();
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    await openWith(s, {
+      pendingMove: "origin",
+      beforeMove: () => new Promise<KanbanMoveAnswer>((ok) => (answer = ok)),
+    });
+    await moveTo("t1", "In progress", "move-to-top");
+    await act(async () => {});
+    expect(cardIds("Backlog")).toEqual(["t1", "t2", "t3"]);
+    expect(cardIds("In progress")).toEqual(["t4", "t5"]);
+    expect(mutates(s)).toHaveLength(0);
+    await act(async () => answer({ bucket_id: "progress", order: 1 }));
+    await waitFor(() => expect(mutates(s)).toHaveLength(1));
+  });
+
+  it('pendingMove "origin": false leaves the board as it was', async () => {
+    const s = server();
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    await openWith(s, {
+      pendingMove: "origin",
+      beforeMove: () => new Promise<KanbanMoveAnswer>((ok) => (answer = ok)),
+    });
+    await moveTo("t1", "In progress", "move-to-top");
+    await act(async () => answer(false));
+    expect(cardIds("Backlog")).toEqual(["t1", "t2", "t3"]);
+    expect(cardIds("In progress")).toEqual(["t4", "t5"]);
+    expect(mutates(s)).toHaveLength(0);
+  });
+
+  it('canDrop "warn" is allowed: the column is offered by Move to…', async () => {
+    await openWith(server(), {
+      canDrop: (_r, t) => (t.bucket === "review" ? "warn" : t.bucket !== "done"),
+    });
+    await press(within(screen.getByTestId("kanban-card:t1")).getByTestId("kanban-card-menu"));
+    await press(screen.getByTestId("kanban-card-actions-move"));
+    expect(screen.getByTestId("move-to-column:Review")).toBeOnTheScreen();
+    expect(screen.queryByTestId("move-to-column:Done")).toBeNull();
+  });
+
   it("canDrop: a refused column is not offered by Move to…", async () => {
     const canDrop = jest.fn((_r: Row, t: { bucket: string }) => t.bucket !== "review");
     await openWith(server(), { canDrop });

@@ -9,6 +9,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **J11 + J12 + J13: the kanban while the host decides** (Vivex CRM, TCKXK7QJJD).
+  `kanban.pendingMove?: "origin" | "target"` (`KanbanPendingMove`, default `"target"`): with
+  `"origin"` a dropped card stays drawn in its old place while `beforeMove` is pending; a patch or
+  `"handled"` then moves it (with `data-landed`), `false` leaves the board as it was — for a
+  pointer drop, a keyboard move and "Move to…", on the plain board and the lanes board; no effect
+  without `beforeMove`. The `kanban` prop was "functions only": it now also holds this one option,
+  which only shapes how `beforeMove` is waited on. `canDrop` may answer `"warn"`
+  (`KanbanDropAnswer = boolean | "warn"`): the drop is allowed (a target in the collision
+  detection, `refused()` leaves it out) and the column (`kanban-column`) or lanes cell
+  (`kanban-cell`) carries `data-drop-warning=""` for the whole drag, drawn by default with a
+  warning outline and, hovered, a warning ring and fill (`--sem-warning`, `--sem-warning-bg`). The
+  plain board's hovered column now carries `data-drop-target` like a lanes cell (no drawing of
+  its own), so `[data-drop-warning][data-drop-target]` is the hovered warning on both boards. The
+  drag overlay's root has `data-part="drag-overlay"` on both boards. `data-drop-refused`,
+  `data-drop-warning`, `data-drop-target` and `data-part="drag-overlay"` are documented together
+  as stable selectors. Headless: `dropBuckets`, `dropState`, `NO_DROPS`, `KanbanDrops`,
+  `KanbanHost.drops` / `.pendingMove`; lanes' `dropCells`. A host that sets neither option draws
+  and behaves as in 0.18.0.
 - **J5: content-sized columns until the first resize, and a column's `max_width`** (Vivex CRM,
   TCKEPKE36R): with `column_resize.layout: auto` (or `columnResize={{ layout: "auto" }}`) the
   table is `table-layout: auto`, `width: max-content` (at least its pane), each column as wide as

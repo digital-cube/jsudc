@@ -1262,3 +1262,82 @@ describe("KanbanRenderer: lanes data-landed (K3)", () => {
     expect(landed()).toEqual([]);
   });
 });
+
+describe("KanbanRenderer: lanes, J11 + J12 + J13", () => {
+  it('pendingMove "origin": a drop waits in its old cell, moves on a patch; false changes nothing', async () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = vi.fn(() => new Promise<KanbanMoveAnswer>((r) => (answer = r)));
+    const { mutations } = renderBoard({
+      lanes: { field: "priority" },
+      kanban: { beforeMove, pendingMove: "origin" },
+    });
+    await screen.findByText("c1");
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await waitFor(() => expect(beforeMove).toHaveBeenCalledTimes(1));
+    expect(cardsIn("b1", "high")).toEqual(["c1"]);
+    expect(cardsIn("b2", "critical")).toEqual(["c2"]);
+    await act(async () => answer(false));
+    expect(cardsIn("b1", "high")).toEqual(["c1"]);
+    expect(cardsIn("b2", "critical")).toEqual(["c2"]);
+    expect(mutations()).toHaveLength(0);
+
+    await drag("c1@high", "b1", "high", cellId("b2", "critical"));
+    await waitFor(() => expect(beforeMove).toHaveBeenCalledTimes(2));
+    expect(cardsIn("b1", "high")).toEqual(["c1"]);
+    await act(async () => answer({ bucket_id: "b2", priority: "critical", order: 200 }));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+  });
+
+  it('pendingMove "origin": Move to… leaves the card in its cell until beforeMove answers', async () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = vi.fn(() => new Promise<KanbanMoveAnswer>((r) => (answer = r)));
+    renderBoard({ lanes: { field: "priority" }, kanban: { beforeMove, pendingMove: "origin" } });
+    const c1 = (await screen.findByText("c1")).closest("[data-testid=kanban-card]") as HTMLElement;
+    c1.focus();
+    fireEvent.keyDown(c1, { key: "m", code: "KeyM" });
+    await screen.findByTestId("kanban-move-to-dialog");
+    fireEvent.change(screen.getByTestId("kanban-move-to-bucket"), { target: { value: "b2" } });
+    fireEvent.change(screen.getByTestId("kanban-move-to-lane"), { target: { value: "critical" } });
+    fireEvent.click(screen.getByTestId("kanban-move-to-confirm"));
+    await waitFor(() => expect(beforeMove).toHaveBeenCalledTimes(1));
+    expect(cardsIn("b1", "high")).toEqual(["c1"]);
+    expect(cardsIn("b2", "critical")).toEqual(["c2"]);
+    await act(async () => answer(false));
+    expect(cardsIn("b1", "high")).toEqual(["c1"]);
+  });
+
+  it('canDrop "warn": the cell is marked for the whole drag, data-drop-target when hovered, takes the drop', async () => {
+    const canDrop = vi.fn((_r: Row, t: { bucket: string; lane: string | null }) =>
+      t.bucket === "b2" && t.lane === "critical" ? ("warn" as const) : t.lane !== "low",
+    );
+    const { mutations } = renderBoard({ lanes: { field: "priority" }, kanban: { canDrop } });
+    await screen.findByText("c1");
+    const a = await start("c1@high", "b1", "high");
+    expect(cell("b2", "critical").getAttribute("data-drop-warning")).toBe("");
+    expect(cell("b2", "critical")).not.toHaveAttribute("data-drop-refused");
+    expect(cell("b2", "critical")).not.toHaveAttribute("data-drop-target");
+    expect(cell("b1", "low").getAttribute("data-drop-refused")).toBe("true");
+    expect(cell("b1", "low")).not.toHaveAttribute("data-drop-warning");
+    expect(cell("b2", "high")).not.toHaveAttribute("data-drop-warning");
+    const target = over(cellId("b2", "critical"));
+    await act(async () => dnd.props?.onDragOver?.({ active: a, over: target } as never));
+    expect(cell("b2", "critical").getAttribute("data-drop-target")).toBe("true");
+    expect(cell("b2", "critical").getAttribute("data-drop-warning")).toBe("");
+    await act(async () => dnd.props?.onDragEnd?.({ active: a, over: target } as never));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(cell("b2", "critical")).not.toHaveAttribute("data-drop-warning");
+  });
+
+  it('the drag overlay is data-part="drag-overlay"', async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    const c1 = (await screen.findByText("c1")).closest("[data-testid=kanban-card]") as HTMLElement;
+    c1.focus();
+    fireEvent.keyDown(c1, { key: " ", code: "Space" });
+    await waitFor(() => {
+      const overlay = document.querySelector('[data-part="drag-overlay"]') as HTMLElement;
+      expect(overlay).not.toBeNull();
+      expect(within(overlay).getByText("c1")).toBeInTheDocument();
+    });
+    fireEvent.keyDown(c1, { key: "Escape", code: "Escape" });
+  });
+});

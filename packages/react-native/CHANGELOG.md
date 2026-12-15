@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **J11 + J12 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKXK7QJJD): `kanban.pendingMove: "origin"`
+  keeps a card in its column while `beforeMove` is pending — for "Move to…" and a drag alike —
+  and moves it once the host answers a patch or `"handled"`; `false` leaves the board as it was.
+  `canDrop` answering `"warn"` is treated as allowed (offered by "Move to…", a drop target while
+  lifted), with no warning drawn. The drag overlay's `data-part="drag-overlay"` (J13) is web only.
 - **J5** (TCKEPKE36R): the view's `column_resize.layout` and a column's `max_width` are accepted
   and ignored (web only); `tableLayout` drops `max_width` before laying out, so the native table
   keeps the widths it had.

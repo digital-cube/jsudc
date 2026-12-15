@@ -1,4 +1,9 @@
-import type { KanbanHostOptions, KanbanMove, KanbanMoveAnswer } from "@jsudc/react";
+import type {
+  KanbanDropAnswer,
+  KanbanHostOptions,
+  KanbanMove,
+  KanbanMoveAnswer,
+} from "@jsudc/react";
 import { useUdcClient } from "@jsudc/react";
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter } from "@jsudc/react/ui";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -12,6 +17,11 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
  * `beforeMove` answers with a patch (sent in place of the kanban's), `false` (nothing is
  * sent, the card goes back) or `"handled"`, and may answer later: the card stays where it
  * was dropped while the dialog is open.
+ *
+ * Two switches in the page's query show 0.19.0's additions (the e2e specs use them):
+ * `?pending=origin` hands the board `pendingMove: "origin"` — the card waits in its old place
+ * while the dialog is open (J11) —, and `?warn=<bucket id>` makes `canDrop` answer `"warn"` for
+ * that bucket: the drop is allowed, its column (cells) carries `data-drop-warning` (J12).
  */
 export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNode } {
   const client = useUdcClient();
@@ -72,6 +82,18 @@ export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNo
   );
 
   // The kanban reads the latest prop on every call: memoised only to keep renders quiet.
-  const kanban = useMemo<KanbanHostOptions>(() => ({ beforeMove }), [beforeMove]);
+  const kanban = useMemo<KanbanHostOptions>(() => {
+    const query = new URLSearchParams(window.location.search);
+    const warn = query.get("warn");
+    return {
+      beforeMove,
+      ...(query.get("pending") === "origin" ? { pendingMove: "origin" as const } : {}),
+      ...(warn
+        ? {
+            canDrop: (_row, { bucket }): KanbanDropAnswer => (bucket === warn ? "warn" : true),
+          }
+        : {}),
+    };
+  }, [beforeMove]);
   return { kanban, dialog };
 }

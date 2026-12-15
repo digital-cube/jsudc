@@ -33,7 +33,7 @@ import { cn } from "../../lib/utils.js";
 import type { LookupBatch } from "../../lookup/batch.js";
 import { lookupColor, lookupLabel } from "../../lookup/label.js";
 import type { BoardFolds } from "../folds.js";
-import type { KanbanHost, KanbanLanesProp } from "../host.js";
+import { type KanbanDrops, type KanbanHost, type KanbanLanesProp, NO_DROPS } from "../host.js";
 import { cardShellClass, KanbanCardBody } from "../KanbanCard.js";
 import { AddBucketSlot, bucketDndId, bucketMoves, type PendingAdd } from "../KanbanColumn.js";
 import type { Landed } from "../landed.js";
@@ -60,12 +60,12 @@ import { MoveToDialog, type MoveToRequest, type MoveToTarget } from "./MoveToDia
 import {
   cellKey,
   copyId,
+  dropCells,
   groupCells,
   type KanbanLane,
   lanesOf,
   laneValueAfter,
   planCellDrop,
-  refusedCells,
 } from "./model.js";
 
 /** What a drop in a cell writes besides the order and the bucket: the lane field, and the lanes the host is told. */
@@ -300,7 +300,7 @@ export function LanesBoard(props: LanesBoardProps) {
       title: String(copy.row[opts.card.title_field] ?? "") || copy.row.__meta.id,
       bucket: copy.bucket,
       lane: copy.lane,
-      refused: refusedFor(copy),
+      refused: dropsFor(copy).refused,
     });
   };
 
@@ -319,7 +319,8 @@ export function LanesBoard(props: LanesBoardProps) {
     // Where it goes is drawn open: its lane and its column unfold, a phone shows its lane.
     folds.open(target.lane, target.bucket);
     if (narrow && target.lane !== phoneLane?.key) folds.setPhoneLane(target.lane);
-    setFocusWant({ row: rowId, lane: target.lane });
+    // J11: a move drawn at its origin until `beforeMove` answers keeps the card where it was.
+    setFocusWant({ row: rowId, lane: host.pendingMove() === "origin" ? copy.lane : target.lane });
     commit(req.copy, toKey, toCopies);
   };
 
@@ -333,11 +334,13 @@ export function LanesBoard(props: LanesBoardProps) {
     }),
   );
 
-  const [refused, setRefused] = useState<ReadonlySet<string>>(NONE);
+  // The cells the host's `canDrop` (or a lane's `droppable`) refused the dragged card, and those
+  // it warned about (J12): asked once, when the drag starts.
+  const [drops, setDrops] = useState<KanbanDrops>(NO_DROPS);
   const refusedRef = useRef<ReadonlySet<string>>(NONE);
-  const refuse = (next: ReadonlySet<string>) => {
-    refusedRef.current = next;
-    setRefused(next);
+  const refuse = (next: KanbanDrops) => {
+    refusedRef.current = next.refused;
+    setDrops(next);
   };
   // A folded lane's or column's cells take no card, whatever the sensor finds.
   const foldedRef = useRef(folded);
@@ -362,12 +365,12 @@ export function LanesBoard(props: LanesBoardProps) {
     setActive(null);
     setDragIds(null);
     setOverCell(null);
-    if (refusedRef.current.size > 0) refuse(NONE);
+    refuse(NO_DROPS);
   };
 
-  /** The cells a copy may not go to: a drag's and "Move to…"'s. */
-  const refusedFor = (copy: { row: Row; bucket: string; lane: string }) =>
-    refusedCells({
+  /** The cells a copy may not go to (a drag's and "Move to…"'s), and those warned about. */
+  const dropsFor = (copy: { row: Row; bucket: string; lane: string }) =>
+    dropCells({
       row: copy.row,
       ownBucket: copy.bucket,
       ownLane: copy.lane,
@@ -383,7 +386,7 @@ export function LanesBoard(props: LanesBoardProps) {
     if (type !== "card") return;
     setDragIds(baseIds);
     const copy = copies.get(String(a.id));
-    if (copy) refuse(refusedFor(copy));
+    if (copy) refuse(dropsFor(copy));
   };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
@@ -503,7 +506,8 @@ export function LanesBoard(props: LanesBoardProps) {
         readOnly={readOnly}
         hidePriority={isPriority}
         last={lane.key === lastLane}
-        refused={refused.has(key)}
+        refused={drops.refused.has(key)}
+        warning={drops.warned.has(key)}
         target={overCell === key}
         landed={props.landed}
         pending={props.pendingAdds.filter((p) => p.bucketId === bucket.id && p.lane === lane.key)}
@@ -549,6 +553,7 @@ export function LanesBoard(props: LanesBoardProps) {
     <DragOverlay>
       {activeCopy ? (
         <div
+          data-part="drag-overlay"
           className={`${cardShellClass(
             opts.card.priority_field && !isPriority
               ? priorityTone(

@@ -570,7 +570,9 @@ same prop on React Native's `UdcDataView`):
       }
       return { ...patch, won_reason: reason.text }; // sent in place of the kanban's
     },
-    canDrop: (row, { bucket }) => bucket !== LOST || row.amount === 0,
+    pendingMove: "origin", // the card waits in its old column while the dialog is open
+    canDrop: (row, { bucket }) =>
+      bucket === LOST ? row.amount === 0 : bucket === WON && !row.contact ? "warn" : true,
     onCardOpen: (row) => navigate(`/deals/${row.__meta.id}`),
   }}
 />
@@ -588,13 +590,28 @@ same prop on React Native's `UdcDataView`):
 - It answers (or resolves to) a **patch**, sent in place of the kanban's
   with the row's id and `expected_version`, in one `update`; **`false`**,
   nothing is sent and the card goes back; or **`"handled"`**, nothing is
-  sent and the cards are listed again. While it is pending the card stays
-  where it was dropped. A rejection, or any other answer, is shown as a
-  failed move.
+  sent and the cards are listed again. While it is pending the card is
+  drawn as `pendingMove` says. A rejection, or any other answer, is shown as
+  a failed move.
+- `pendingMove: "origin" | "target"` (J11, 0.19.0; default `"target"`):
+  where the card is drawn while `beforeMove` is pending. `"target"` draws it
+  where it was dropped, as before. `"origin"` leaves it in its old place
+  until `beforeMove` answers: a patch or `"handled"` then moves it (and it
+  gets `data-landed`), `false` leaves the board exactly as it was — nothing
+  moves, nothing flickers. That suits a `beforeMove` that opens a dialog: the
+  card does not sit in a column it may never reach. It holds for a pointer
+  drop, a keyboard move and "Move to…", on the plain board and the lanes
+  board; without `beforeMove` it has no effect. It is the one entry of the
+  `kanban` prop that is not a function: it only says how `beforeMove` is
+  waited on, so it lives next to it rather than in `kanban_options`.
 - `canDrop(row, { bucket, lane })` is asked when a drag starts, once for
-  each other column: one it refuses is no drop target (no placeholder, no
-  drop) and is drawn dimmed, with `data-drop-refused` on its
-  `kanban-column`. The card's own column always takes it back (a reorder).
+  each other column, and answers `true`, `false` or (J12, 0.19.0) `"warn"`.
+  A column it refuses is no drop target (no placeholder, no drop) and is
+  drawn dimmed, with `data-drop-refused` on its `kanban-column`. A column it
+  answers `"warn"` takes the drop as `true` does, and carries
+  `data-drop-warning=""` for the whole drag (see
+  [Drop states](#kanban-drop-states-and-the-drag-overlay)). The card's own
+  column always takes it back (a reorder) and is not asked.
 - `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
   own read-only card dialog does not open.
 - `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
@@ -644,6 +661,33 @@ changelog. The stable selectors:
 | `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+
+<a id="kanban-drop-states-and-the-drag-overlay"></a>
+**Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
+dragged, every column (plain board, `kanban-column`) and every cell (lanes
+board, `kanban-cell`) says what a drop there would do; these attributes are
+stable, on both boards:
+
+| Selector | What it is |
+| --- | --- |
+| `[data-drop-refused]` | `canDrop` answered `false` (or, lanes board, a lane's `droppable: false`): no target, drawn dimmed |
+| `[data-drop-warning]` | `canDrop` answered `"warn"`: a target, set for the whole drag (`""`) |
+| `[data-drop-target]` | the column or cell the dragged card is over now (never a refused one) |
+| `[data-drop-warning][data-drop-target]` | the hovered warning column or cell |
+| `[data-part="drag-overlay"]` | the dragged card under the pointer (dnd-kit's overlay; web only) |
+
+All of them go when the drag ends. jsudc draws a modest default for the
+warning, from the theme's warning tokens (`--sem-warning`,
+`--sem-warning-bg`): a warning-tinted outline for the whole drag, and a
+warning ring and fill while hovered. The plain board's hovered column gains
+`data-drop-target` with no drawing of its own (as before), the lanes board's
+hovered cell keeps its ring. A host restyles them by the attributes:
+
+```css
+.my-app [data-testid="kanban-column"][data-drop-warning][data-drop-target],
+.my-app [data-testid="kanban-cell"][data-drop-warning][data-drop-target] { outline: 2px dashed var(--sem-warning); }
+.my-app [data-part="drag-overlay"] { rotate: 0deg; }
+```
 
 The data view's toolbar has stable `data-part`s of its own (0.19.0): see
 [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts).
@@ -876,7 +920,9 @@ changed, and the lane field when the lane did (an enum's value, a lookup's key,
 `fromLane` / `toLane` set to the lane values (`null` for the no-value lane),
 and `patch` holding the whole new value. `canDrop(row, { bucket, lane })` is
 asked at drag start for every cell but the card's own; a refused cell takes no
-drop and carries `data-drop-refused`.
+drop and carries `data-drop-refused`, a cell it answers `"warn"` takes it and
+carries `data-drop-warning` (and `data-drop-target` while hovered, as every
+open cell does).
 
 **A card with several lane values** (a `lookup_array` / `string_array`, e.g.
 two assignees) is drawn once in each of those lanes, same bucket and order. A
@@ -1837,7 +1883,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
-| `kanban`                     | `{ beforeMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, which columns a dragged card may land in, the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 | `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the

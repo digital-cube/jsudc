@@ -189,6 +189,8 @@ export interface LaneCellProps {
   last: boolean;
   /** The host refused the dragged card here: no target, dimmed. */
   refused: boolean;
+  /** J12: the host's `canDrop` answered `"warn"`: a target, marked `data-drop-warning`. */
+  warning?: boolean;
   /** The dragged card is over this cell. */
   target: boolean;
   /** K3: the cards that have just landed, and the lane each landed in. */
@@ -254,6 +256,7 @@ export function LaneCell(props: LaneCellProps) {
       data-count={copies.length}
       data-folded={folded || undefined}
       data-drop-refused={props.refused || undefined}
+      data-drop-warning={props.warning ? "" : undefined}
       data-drop-target={props.target || undefined}
       {...(props.grid
         ? {
@@ -272,8 +275,11 @@ export function LaneCell(props: LaneCellProps) {
         props.columnFolded && "udc:bg-muted/70 udc:dark:bg-muted/50",
         props.columnFolded && !props.laneFolded && "udc:pt-3",
         props.last && "udc:rounded-b-xl udc:border-b",
+        props.warning && !props.target && "udc:ring-1 udc:ring-sem-warning/60 udc:ring-inset",
         props.target &&
-          "udc:bg-ring/10 udc:ring-2 udc:ring-ring udc:ring-inset udc:dark:bg-ring/10",
+          (props.warning
+            ? "udc:bg-sem-warning-bg udc:ring-2 udc:ring-sem-warning udc:ring-inset udc:dark:bg-sem-warning-bg"
+            : "udc:bg-ring/10 udc:ring-2 udc:ring-ring udc:ring-inset udc:dark:bg-ring/10"),
         props.refused && "udc:opacity-45 udc:saturate-50",
       )}
     >

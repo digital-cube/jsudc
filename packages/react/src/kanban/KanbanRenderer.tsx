@@ -45,7 +45,7 @@ import { useUdcClient } from "../udc/provider.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { CardDetailDialog } from "./CardDetailDialog.js";
 import { foldedColumnsNow, useBoardFolds } from "./folds.js";
-import { useKanbanHost } from "./host.js";
+import { type KanbanDrops, NO_DROPS, useKanbanHost } from "./host.js";
 import { cardShellClass, KanbanCardBody, KanbanCardLookProvider } from "./KanbanCard.js";
 import {
   AddBucketSlot,
@@ -313,7 +313,11 @@ function Board({
   const moveCard = async (plan: DropPlan, lane?: LaneMove) => {
     const row = rowById.get(plan.id);
     const fromBucket = row ? String(row[opts.ticket_bucket_field] ?? "") : plan.bucketId;
-    const draw = (order: number) =>
+    // J11: with `pendingMove: "origin"` the card is drawn where it was until `beforeMove` answers
+    // a patch or "handled"; `false` (or a rejection) leaves the board as it is.
+    let shown = !row || host.pendingMove() === "target";
+    const draw = (order: number) => {
+      if (!shown) return;
       setPendingMoves((m) =>
         new Map(m).set(
           plan.id,
@@ -322,6 +326,7 @@ function Board({
             : { bucketId: plan.bucketId, order },
         ),
       );
+    };
     draw(plan.order);
     // A reindex, or a move the host wrote itself: the card lists are stale.
     let stale = plan.collision;
@@ -343,8 +348,8 @@ function Board({
         onOrder: draw,
         ...(row
           ? {
-              confirm: (order: number, patch: Record<string, unknown>) =>
-                host.beforeMove({
+              confirm: async (order: number, patch: Record<string, unknown>) => {
+                const answer = await host.beforeMove({
                   row,
                   fromBucket,
                   toBucket: plan.bucketId,
@@ -352,7 +357,13 @@ function Board({
                   toLane: lane?.toLane ?? null,
                   order,
                   patch,
-                }),
+                });
+                if (!shown && !("skip" in answer && answer.skip === "cancel")) {
+                  shown = true;
+                  draw(order);
+                }
+                return answer;
+              },
             }
           : {}),
       });
@@ -505,12 +516,20 @@ function Board({
   const containerOf = (dndId: string, from: Record<string, string[]>) =>
     asBucketId(dndId) ?? Object.keys(from).find((b) => from[b]?.includes(dndId)) ?? null;
 
-  // The columns the host's `canDrop` refused the dragged card: asked once, when the drag starts.
-  const [refused, setRefused] = useState<ReadonlySet<string>>(NO_BUCKETS);
+  // The columns the host's `canDrop` refused the dragged card, and those it warned about (J12):
+  // asked once, when the drag starts.
+  const [drops, setDrops] = useState<KanbanDrops>(NO_DROPS);
   const refusedRef = useRef<ReadonlySet<string>>(NO_BUCKETS);
-  const refuse = (next: ReadonlySet<string>) => {
-    refusedRef.current = next;
-    setRefused(next);
+  const refuse = (next: KanbanDrops) => {
+    refusedRef.current = next.refused;
+    setDrops(next);
+  };
+  // J12: the column the dragged card is over (`data-drop-target`), a refused or folded one never.
+  const [overBucket, setOverBucket] = useState<string | null>(null);
+  const endDrag = () => {
+    setActive(null);
+    setOverBucket(null);
+    refuse(NO_DROPS);
   };
   // A folded column takes no card, whatever the sensor finds (the keyboard move skips it).
   const foldedRef = useRef(folded);
@@ -536,7 +555,7 @@ function Board({
     if (row) {
       const own = containerOf(String(a.id), baseIds);
       refuse(
-        host.refused(
+        host.drops(
           row,
           own,
           buckets.map((b) => b.id),
@@ -546,8 +565,14 @@ function Board({
   };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
-    if (a.data.current?.type !== "card" || !over) return;
+    if (a.data.current?.type !== "card") return;
+    if (!over) {
+      setOverBucket(null);
+      return;
+    }
     const id = String(a.id);
+    const hovered = containerOf(String(over.id), dragIds ?? baseIds);
+    setOverBucket(hovered && !closed(hovered) ? hovered : null);
     setDragIds((prev) => {
       if (!prev) return prev;
       const from = containerOf(id, prev);
@@ -570,8 +595,7 @@ function Board({
     const id = String(a.id);
     const type = active?.type;
     const out = refusedRef.current;
-    setActive(null);
-    if (out.size > 0) refuse(NO_BUCKETS);
+    endDrag();
     if (type === "bucket") {
       const from = buckets.findIndex((b) => bucketDndId(b.id) === id);
       const to = over ? buckets.findIndex((b) => bucketDndId(b.id) === String(over.id)) : -1;
@@ -753,9 +777,8 @@ function Board({
                 onDragOver={onDragOver}
                 onDragEnd={onDragEnd}
                 onDragCancel={() => {
-                  setActive(null);
+                  endDrag();
                   setDragIds(null);
-                  if (refusedRef.current.size > 0) refuse(NO_BUCKETS);
                 }}
               >
                 <SortableContext
@@ -772,7 +795,9 @@ function Board({
                       schema={schema}
                       readOnly={readOnly}
                       landed={landed}
-                      dropRefused={refused.has(bucket.id)}
+                      dropRefused={drops.refused.has(bucket.id)}
+                      dropWarning={drops.warned.has(bucket.id)}
+                      dropTarget={overBucket === bucket.id}
                       folded={folded.has(bucket.id)}
                       {...(foldable
                         ? {
@@ -802,6 +827,7 @@ function Board({
                 <DragOverlay>
                   {activeRow ? (
                     <div
+                      data-part="drag-overlay"
                       className={`${cardShellClass(
                         opts.card.priority_field
                           ? priorityTone(

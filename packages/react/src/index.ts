@@ -151,6 +151,7 @@ export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export type {
   KanbanBucketActions,
   KanbanColumnsProp,
+  KanbanDropAnswer,
   KanbanDropTarget,
   KanbanFolded,
   KanbanHostOptions,
@@ -158,6 +159,7 @@ export type {
   KanbanLanesProp,
   KanbanMove,
   KanbanMoveAnswer,
+  KanbanPendingMove,
 } from "./kanban/host.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
 // Where preferences are kept: `localStorage` unless a host replaces it.

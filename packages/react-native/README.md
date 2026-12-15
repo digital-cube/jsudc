@@ -458,8 +458,12 @@ in it). Move left / right read the web's strings (`KANBAN_MOVE_LEFT`, `KANBAN_MO
 The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/headless`):
 `beforeMove` is asked once before a dragged or "Move to…" card is written (a patch to send instead,
 `false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
-dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
-and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
+dropped while the answer is pending); `pendingMove: "origin"` (J11, 0.19.0) leaves the card in its
+old column until `beforeMove` answers instead, for "Move to…" and a drag alike (no effect without
+`beforeMove`); `canDrop` is asked when a card is lifted or "Move to…" opens,
+and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; a `"warn"`
+answer (J12) is treated as allowed, with no drawing of its own (the web's `data-drop-warning` has
+no native counterpart), and the drag overlay's `data-part="drag-overlay"` (J13) is web only; `onCardOpen`
 replaces the read-only detail on a tap and on "Details". `bucketActions(bucket)` (K2) answers
 `{ rename?, move?, delete? }` per column: an action answered `false` is drawn disabled in the column
 menu (a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`), and `move: false` keeps
@@ -927,6 +931,9 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: drag and drop of cards | differs: a long-press lifts the card (a mouse drag on the web); the drop slot is a bar between the cards; resting at the screen's edge turns the board one column; a column does not scroll by itself while a card is held over its top or bottom. The plan, the reindex on a collision, the conflict toast and the own-slot no-op are the web's. "Move to…" in the card menu is the no-drag path (the web's keyboard move: Space, arrows, Space) |
 | Renderers | Kanban: card detail | differs: a read-only bottom sheet (the web's dialog), the same fields and names |
 | Renderers | Kanban: `UdcDataView kanban` (`beforeMove`, `canDrop`, `onCardOpen`) | done: `beforeMove` around a drop and "Move to…"; `canDrop` dims a refused column while a card is lifted (an opacity, no `data-drop-refused`) and leaves it out of "Move to…"; `onCardOpen` on a tap and on "Details" |
+| Renderers | Kanban: `kanban.pendingMove` (J11) | done: `"origin"` keeps the card in its column until `beforeMove` answers, for "Move to…" and a drag |
+| Renderers | Kanban: `canDrop` answering `"warn"` (J12) | differs: allowed, with no warning drawn (no `data-drop-warning`) |
+| Renderers | Kanban: `[data-part="drag-overlay"]` (J13) | not done (web only): a DOM attribute |
 | Renderers | Kanban: `UdcDataView kanban` `bucketActions` (K2) | done: Rename, Move left / right and Delete drawn disabled where it answers `false` (Delete's reason in its label: no hover); `move: false` keeps the header from lifting the column |
 | Renderers | Kanban: the column menu's Collapse column (K2) | not done (web only, with K1's folding) |
 | Renderers | Kanban: `board.buckets_editable` | done (no Rename and no Delete in the column menu; no menu when Move left / right are off too) |
