@@ -1,4 +1,5 @@
 import { type CellProps, createCellRegistry, useI18n } from "@jsudc/react";
+import { useState } from "react";
 
 /**
  * `render: unread_dot` (backend/collections/mail_messages/view.yaml): the
@@ -32,5 +33,49 @@ export function UnreadDotCell({ value, surface }: CellProps) {
   );
 }
 
+/**
+ * `render: copy_token` (backend/collections/boards/view.yaml, J10): the board's colour token and
+ * a copy trigger of the cell's own. The trigger is marked `data-row-activate="false"`, so a
+ * click on it, or Enter / Space while it has the focus, copies the token and neither
+ * activates the row nor follows the view's `row_link` (boards → tickets); a click on the
+ * token's text still opens the board's tickets.
+ */
+export function CopyTokenCell({ value }: CellProps) {
+  const [copied, setCopied] = useState(false);
+  const text = value == null ? "" : String(value);
+  const copy = () => {
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    setCopied(true);
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5" data-testid="copy-token">
+      <span data-testid="copy-token-text">{text}</span>
+      {/* biome-ignore lint/a11y/useSemanticElements: a trigger that is not a <button> is what data-row-activate is for */}
+      <span
+        role="button"
+        tabIndex={0}
+        data-row-activate="false"
+        data-testid="copy-token-trigger"
+        data-copied={copied ? "true" : undefined}
+        aria-label={`Copy ${text}`}
+        title={copied ? "Copied" : "Copy"}
+        className="rounded px-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        onClick={copy}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            copy();
+          }
+        }}
+      >
+        {copied ? "✓" : "⧉"}
+      </span>
+    </span>
+  );
+}
+
 /** Every cell the example registers, handed to `UdcProvider cells` (src/App.tsx). */
-export const EXAMPLE_CELLS = createCellRegistry({ name: "unread_dot", component: UnreadDotCell });
+export const EXAMPLE_CELLS = createCellRegistry(
+  { name: "unread_dot", component: UnreadDotCell },
+  { name: "copy_token", component: CopyTokenCell },
+);

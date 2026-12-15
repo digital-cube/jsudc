@@ -9,7 +9,9 @@ columns:
   # The key is a short code: it keeps its width, so its header has no resize handle.
   - {field: key, width: 90, resizable: false}
   - {field: description, editable: true, width: 420}
-  - {field: color, width: 110}
+  # The token and a copy trigger of the example's own (frontend/src/mail/cells.tsx, J10): the
+  # trigger is marked data-row-activate="false", so it copies without opening the board's tickets.
+  - {field: color, width: 130, render: copy_token}
   - {field: order, render: number_format, align: right, width: 90}
 
 # Resizing the columns by hand (a handle on each header's right edge) is on without this block;
@@ -19,6 +21,10 @@ column_resize:
   min_width: 60
   max_width: 800
   persist: local
+
+# A header click sorts ascending, then alternates descending / ascending: a sorted column never
+# goes back to unsorted by a click (J6). Left out: asc → desc → none.
+sort_cycle: toggle
 
 search:
   fields: [name, description]

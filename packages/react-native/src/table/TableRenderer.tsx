@@ -5,7 +5,8 @@
 // under them, without a second list to keep in step; once something is scrolled under them, an
 // edge shadow shows. Widths, `hide_below` and the pinned share are `tableLayout` against the
 // measured pane. Every value is drawn by `CellValue`; a sortable header cycles asc → desc → none
-// on a tap (`onSort`, headless' `cycleSort`), multi-sort stays in the sort sheet. Both paging
+// on a tap (`onSort`, headless' `cycleSort`; asc → desc → asc with the view's `sort_cycle:
+// toggle`), multi-sort stays in the sort sheet. Both paging
 // modes, skeleton rows, the empty and error states of the shell. Lookup cells read their labels
 // from one batch per lookup column for the rows loaded (`useLookupBatch`). The row gesture rules
 // (`useRowGestures`, §5.2): a tap activates, drills down, or opens the record sheet, on the

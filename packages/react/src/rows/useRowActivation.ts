@@ -97,7 +97,8 @@ export interface RowActivation {
   /**
    * A click on the row: a plain click activates it (and focuses it, unless the
    * click went to a focusable cell). A modified or non-main-button click, or one
-   * on a link, button, input or menu, is left alone. `true` when it activated.
+   * on a link, button, input, menu or `data-row-activate="false"` element (J10),
+   * is left alone. `true` when it activated.
    */
   handleClick: (e: MouseEvent<HTMLElement>, row: Row) => boolean;
   /** Activate `row` as Enter does: make it active, then `onRowActivate`. */
@@ -106,11 +107,24 @@ export interface RowActivation {
   move: (to: "next" | "previous" | "first" | "last") => void;
 }
 
+/**
+ * A cell's own trigger (J10, 0.19.0): a cell renderer marks an element
+ * `data-row-activate="false"`, and a click on it or inside it, or Enter /
+ * Space pressed while the focus is inside it, neither activates the row nor
+ * follows its `row_link`.
+ */
+export const NO_ROW_ACTIVATE = '[data-row-activate="false"]';
+
 /** Elements whose keys belong to them: an input, a cell editor, a menu, a dialog, a list box. */
 const OWNS_KEYS =
   'input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="menu"],[role="menubar"],[role="dialog"],[role="alertdialog"],[role="listbox"],[role="combobox"],[role="textbox"],[data-cell-editor]';
 /** Where a click is the control's, not the row's. */
-const OWNS_CLICK = `a,button,label,${OWNS_KEYS}`;
+const OWNS_CLICK = `a,button,label,${OWNS_KEYS},${NO_ROW_ACTIVATE}`;
+/**
+ * Where Enter and Space are the control's (they neither activate nor select
+ * the row). The arrows still move the active row, as they do from a button.
+ */
+const OWNS_ACTIVATION_KEYS = `a,button,${NO_ROW_ACTIVATE}`;
 
 // Duck-typed, so an element of another realm (an iframe) counts too.
 function closestOf(target: EventTarget | null, selector: string): Element | null {
@@ -305,7 +319,8 @@ export function useRowActivation(options: UseRowActivationOptions): RowActivatio
     // Space toggles the row's selection when the list selects (0.5.0); unbound otherwise.
     const toggleSelect = paging.current.onToggleSelect;
     if (e.key === " " && toggleSelect) {
-      if (closestOf(e.target, "a,button") !== null && e.target !== e.currentTarget) return;
+      if (closestOf(e.target, OWNS_ACTIVATION_KEYS) !== null && e.target !== e.currentTarget)
+        return;
       e.preventDefault();
       toggleSelect(row, e.shiftKey);
       return;
@@ -328,8 +343,9 @@ export function useRowActivation(options: UseRowActivationOptions): RowActivatio
         step(id, "last");
         break;
       case "Enter":
-        // Enter on a link or a button in the row is that control's.
-        if (closestOf(e.target, "a,button") !== null && e.target !== e.currentTarget) return;
+        // Enter on a link, a button or a cell's own trigger (J10) in the row is that control's.
+        if (closestOf(e.target, OWNS_ACTIVATION_KEYS) !== null && e.target !== e.currentTarget)
+          return;
         activate(row);
         break;
       default:

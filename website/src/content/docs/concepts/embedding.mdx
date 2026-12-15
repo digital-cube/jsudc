@@ -151,6 +151,7 @@ note in the changelog. Select by these, never by the utility classes.
 | `[data-part="toolbar-filters"]` | the chips and the Filter button |
 | `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, the paging toggle in the toolbar |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper |
+| `[data-part="table-scroll"]` | the table's scroller, the box that scrolls the rows both ways (`data-testid="table-scroll"`, class `udc-scroll-thin`; 0.19.0) |
 | `[data-part="column-dot"]`, `[data-part="lane-dot"]`, `[data-part="corner-label"]` | the kanban's (K4, 0.18.0) |
 
 The library's utilities sit in `@layer utilities`, so a plain rule of the host's wins without
@@ -163,6 +164,24 @@ The library's utilities sit in `@layer utilities`, so a plain rule of the host's
   .my-app [data-part="toolbar-info"] { margin-left: 0; }
 }
 ```
+
+**The table's scrollbar.** The view has no option for it: a host that wants the rows to scroll
+without a visible vertical bar hides it by a rule on the scroller. On a device with a mouse
+(`hover: hover`) the wheel and the trackpad still scroll; a touch device draws an overlay bar of its
+own anyway. The horizontal bar stays, so wide tables keep a visible way across:
+
+```css
+@media (hover: hover) {
+  /* Firefox, and Chromium from 121: hides both bars of the box. */
+  .my-app [data-part="table-scroll"] { scrollbar-width: none; }
+  /* Older WebKit / Chromium, which read only this: the vertical bar alone. */
+  .my-app [data-part="table-scroll"]::-webkit-scrollbar:vertical { display: none; width: 0; }
+}
+```
+
+`scrollbar-width` has no per-axis form: where a browser honours it, it hides the horizontal bar
+too. A host that needs that bar on a wide table keeps only the `::-webkit-scrollbar:vertical` rule
+(Chromium and Safari) and leaves Firefox's thin bar.
 
 **The search's debounce and name.** The search box reports the text 300 ms after the last
 keystroke, as before. The view's [`search.debounce_ms`](/reference/view-yaml/#searchconfig) (a

@@ -297,6 +297,19 @@ export function resolveTableHeader(view: {
   };
 }
 
+/**
+ * What a header click does to a column's sort (J6, 0.19.0). `cycle` (the
+ * default): ascending, descending, unsorted, around again. `toggle`: the first
+ * click sorts ascending, further clicks alternate descending / ascending; a
+ * sorted column never returns to unsorted by a click. Shift-click (multi sort)
+ * follows the same rule per field.
+ */
+export const SORT_CYCLE_MODES = ["cycle", "toggle"] as const;
+export const SortCycleSchema = z.enum(SORT_CYCLE_MODES);
+export type SortCycle = z.infer<typeof SortCycleSchema>;
+/** `sort_cycle` when the view leaves it out: today's asc → desc → none. */
+export const SORT_CYCLE_DEFAULT: SortCycle = "cycle";
+
 export const COLUMNS_MODES = ["all", "listed"] as const;
 export const ColumnsModeSchema = z.enum(COLUMNS_MODES);
 export type ColumnsMode = z.infer<typeof ColumnsModeSchema>;
@@ -518,6 +531,12 @@ export const ViewConfigSchema = z
      * a dimmed ↕ beside the label at rest. See `resolveTableHeader`.
      */
     sort_indicator: SortIndicatorSchema.optional(),
+    /**
+     * What a header click does to the sort (J6, 0.19.0): `cycle` (absent)
+     * goes asc → desc → none, `toggle` goes asc → desc → asc and never back
+     * to unsorted. See `SORT_CYCLE_MODES`.
+     */
+    sort_cycle: SortCycleSchema.optional(),
     /**
      * A short line at the right edge of each header cell but the last (J3,
      * 0.16.0); on a resizable column it is the resize handle's line at rest.

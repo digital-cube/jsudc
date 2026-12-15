@@ -221,6 +221,7 @@ export {
 } from "./renderers/web.js";
 // Row activation and keyboard movement, for a host renderer (also in `@jsudc/react/headless`).
 export {
+  NO_ROW_ACTIVATE,
   ownsKeys,
   type RowActivation,
   type RowActivationProps,

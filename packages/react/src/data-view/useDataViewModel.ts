@@ -11,6 +11,7 @@ import {
   type FilterNode,
   type Row,
   resolveSearchDebounceMs,
+  SORT_CYCLE_DEFAULT,
   type SortKey,
   sourceAnswersSearch,
 } from "@jsudc/core";
@@ -555,8 +556,9 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   const { setSearch, setSort } = state;
   const onSearch = useCallback((q: string) => setSearch(q), [setSearch]);
   const onSort = useCallback(
-    (field: string, multi: boolean) => setSort(cycleSort(sort, field, multi)),
-    [setSort, sort],
+    (field: string, multi: boolean) =>
+      setSort(cycleSort(sort, field, multi, view?.sort_cycle ?? SORT_CYCLE_DEFAULT)),
+    [setSort, sort, view?.sort_cycle],
   );
 
   const title = t("COLLECTIONS", collection);

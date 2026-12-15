@@ -24,6 +24,7 @@ import { bareIconName, LEGACY_ICON_NAMES } from "../icons/names.js";
 import { type IconRegistry, registeredIcon, useIconRegistry } from "../icons/registry.js";
 import { cn } from "../lib/utils.js";
 import { useLookupLabels } from "../lookup/LookupValue.js";
+import { NO_ROW_ACTIVATE } from "../rows/useRowActivation.js";
 import { BADGE_TONE, fieldValueText, formatDate } from "../table/format.js";
 import { useUdcClock } from "../time/clock.js";
 import { useTimezone } from "../time/timezone.js";
@@ -368,7 +369,12 @@ export function KanbanCard({
   const tone = opts.card.priority_field
     ? priorityTone(row[opts.card.priority_field], schema.fields[opts.card.priority_field])
     : null;
+  // A field's own trigger (`data-row-activate="false"`, J10) keeps its click and Enter.
+  const own = (e: { target: EventTarget | null; currentTarget: EventTarget | null }) =>
+    e.target !== e.currentTarget &&
+    (e.target as Element | null)?.closest?.(NO_ROW_ACTIVATE) != null;
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.key === "Enter" || e.key === " ") && own(e)) return;
     listeners?.onKeyDown?.(e);
     if (e.key === "Enter" && !e.defaultPrevented) onOpen(row);
   };
@@ -390,7 +396,9 @@ export function KanbanCard({
       role="button"
       // Focusable even when read-only (no drag), so Enter still opens the card.
       tabIndex={0}
-      onClick={() => onOpen(row)}
+      onClick={(e) => {
+        if (!own(e)) onOpen(row);
+      }}
       className={cn(
         "udc-kanban-card",
         cardShellClass(tone, opts),

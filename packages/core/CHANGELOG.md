@@ -15,6 +15,12 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   parsed `search` block carries no new key. `resolveSearchDebounceMs(host, search)` resolves it
   (the host's value, when it is a whole number ≥ 0, wins over the view's);
   `SEARCH_DEBOUNCE_DEFAULT_MS` is the 300. Nothing to migrate.
+- **J6: `sort_cycle`** (Vivex CRM, TCKHUCNEMH): what a header click does to a column's sort.
+  `cycle` (absent, `SORT_CYCLE_DEFAULT`): asc → desc → none, as before. `toggle`: the first click
+  sorts ascending, further clicks alternate descending / ascending, and a sorted column never
+  returns to unsorted by a click; Shift-click (multi sort) follows the same rule per field.
+  `SORT_CYCLE_MODES`, `SortCycleSchema`, `SortCycle`. A parsed view that does not set it carries no
+  new key. Nothing to migrate.
 
 ## [0.18.0] - 2026-12-14
 

@@ -33,6 +33,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the wait after the last keystroke; `0` reports every keystroke at once. The input's
   `aria-label` is `TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH` as
   before. The model returns both (`searchDebounceMs`, `searchLabel`) for a native view.
+- **J6: the view's `sort_cycle`** (Vivex CRM, TCKHUCNEMH): with `sort_cycle: toggle` three clicks
+  on a header give asc, desc, asc (`aria-sort` and `?sort=` follow), never back to unsorted;
+  Shift-click flips the clicked key in place by the same rule. Left out: asc → desc → none as
+  before. `cycleSort(sort, field, multi, mode)` (headless) takes the mode as a fourth argument,
+  default `"cycle"`; the view model passes the view's. README "What a header click does".
+- **J8: `[data-part="table-scroll"]`** (TCKHUCNEMH): the table's scroller (`data-testid=
+  "table-scroll"`, class `udc-scroll-thin`) carries a stable `data-part`, listed with the
+  toolbar's and the kanban's. No view option for its scrollbar: README "The table's scroller"
+  shows the host rule that hides the vertical bar on hover devices (`scrollbar-width` /
+  `::-webkit-scrollbar:vertical`).
+- **J10: a cell's own trigger, `data-row-activate="false"`** (TCKHUCNEMH): a click on such an
+  element or inside it, and Enter / Space while the focus is inside it, neither activate the row
+  (`onRowActivate`), nor toggle its selection, nor follow the view's `row_link` (plain click,
+  Cmd / Ctrl-click and the middle button). A click elsewhere in the same cell still does; the
+  arrows still move the active row. In the table (`useRowActivation`'s click and key rules and
+  the table's `row_link` click), the cards, a kanban card (the host's `renderCardBody`: click and
+  Enter do not open it) and any host renderer on `useRowActivation`. The selector is exported as
+  `NO_ROW_ACTIVATE`. Without the attribute nothing changes.
 
 ## [0.18.0] - 2026-12-14
 

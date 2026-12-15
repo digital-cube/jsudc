@@ -15,6 +15,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   `0` sends every keystroke at once); the field's `accessibilityLabel` is the collection's
   `SEARCH_LABEL`, else `APP.SEARCH`. `SearchField` takes `debounceMs`. The web's
   `toolbarAfterSearch` is accepted and ignored, and the toolbar `data-part`s are web only.
+- **J6 from `@jsudc/react` 0.19.0, `sort_cycle`** (Vivex CRM, TCKHUCNEMH), through the shared
+  model: with the view's `sort_cycle: toggle` a header tap in the native table goes asc → desc →
+  asc, and so do a field's tap and its "+" in the sort sheet (both cycle through `onSort`); the
+  sheet's "Clear" still clears. Left out: asc → desc → none as before. J8
+  (`data-part="table-scroll"`) and J10 (`data-row-activate="false"`) are web only.
 
 ## [0.18.0] - 2026-12-14
 

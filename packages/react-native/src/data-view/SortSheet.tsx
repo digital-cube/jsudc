@@ -1,6 +1,7 @@
 // The sort sheet (spec 2026-11-30 §5.1): the sortable fields of the view. A tap on a field sorts
 // by it alone and cycles asc → desc → none (the web's header click); "+" adds it as the next key
-// or cycles it in place (the web's shift-click). The keys are headless' `cycleSort`.
+// or cycles it in place (the web's shift-click). The keys are headless' `cycleSort`, so the
+// view's `sort_cycle: toggle` (J6) holds here too: asc → desc → asc, never back to none.
 import type { ColumnConfig, SortKey } from "@jsudc/core";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";

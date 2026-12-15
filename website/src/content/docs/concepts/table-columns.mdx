@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -153,6 +153,21 @@ full-height primary line. The checkbox and row-actions columns get none. A host 
 `UdcDataView`'s `sortIndicator` and `columnDividers` to decide in code, over the view. The header's
 height, weight, ground, line, cell padding and colours are CSS tokens: see
 [Theming](/concepts/theming/#the-table-header). React Native's table ignores both keys.
+
+## What a header click does: `sort_cycle`
+
+A click on a sortable header goes ascending, descending, unsorted, and around again. A view whose
+columns should never fall back to unsorted by a click says so (new in 0.19.0):
+
+```yaml
+sort_cycle: toggle  # cycle (default): asc → desc → none; toggle: asc → desc → asc → …
+```
+
+With **`toggle`** the first click sorts ascending and further clicks alternate descending and
+ascending; `aria-sort` and `?sort=` follow. Clicking another column still sorts by it alone, and
+Shift-click (multi sort) follows the same rule per field. The way back to the view's order is the
+URL without `?sort=` (or a host's own "reset"). React Native honours it in the table's header tap
+and in the sort sheet, which cycles through the same keys.
 
 ## The offset after a time: `datetime_offset`
 

@@ -289,6 +289,46 @@ host's word winning, as with `columnResize`:
 `ColumnDivider` from `@jsudc/react/table`. `@jsudc/react-native`'s table
 ignores both options.
 
+### What a header click does: `sort_cycle`
+
+A click on a sortable header goes asc → desc → none (unsorted), around again.
+The view's `sort_cycle: toggle` (0.19.0) makes it asc → desc → asc: the first
+click sorts ascending, further clicks alternate, and a sorted column never
+returns to unsorted by a click. `aria-sort` and `?sort=` follow either way.
+Shift-click (multi sort) follows the same rule per field: the clicked key flips
+in place, the others stay. Left out, or `cycle`: as before.
+
+```yaml
+sort_cycle: toggle # cycle (default) | toggle
+```
+
+The step itself is `cycleSort(sort, field, multi, mode)` of
+`@jsudc/react/headless` (`mode` defaults to `"cycle"`); the view model passes
+the view's `sort_cycle`, so a native view and a host renderer calling
+`onSort(field, multi)` get the same rule.
+
+### The table's scroller: `[data-part="table-scroll"]`
+
+The box that scrolls the table's rows (both ways; `data-testid="table-scroll"`,
+class `udc-scroll-thin`) carries `data-part="table-scroll"` (0.19.0), stable as
+the toolbar's and the kanban's parts are: renamed only with a note in the
+changelog. The view has no option for its scrollbar; a host that wants no
+visible vertical bar on a device with a mouse hides it by a rule (the wheel and
+the trackpad still scroll):
+
+```css
+@media (hover: hover) {
+  /* Firefox, and Chromium from 121: hides both bars of the box. */
+  .my-app [data-part="table-scroll"] { scrollbar-width: none; }
+  /* Older WebKit / Chromium, which read only this: the vertical bar alone. */
+  .my-app [data-part="table-scroll"]::-webkit-scrollbar:vertical { display: none; width: 0; }
+}
+```
+
+`scrollbar-width` has no per-axis form: where a browser honours it, the
+horizontal bar goes too. A host that needs that bar on a wide table keeps only
+the `::-webkit-scrollbar:vertical` rule (Chromium and Safari).
+
 ### The calendar's host: `beforeChange` and series
 
 `calendar_options` in `view.yaml` says everything declarative about a
@@ -1804,6 +1844,7 @@ as stable: renamed only with a note in the changelog.
 | `[data-part="toolbar-filters"]` | the chips and the Filter button |
 | `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
+| `[data-part="table-scroll"]` | the table's scroller (see [The table's scroller](#the-tables-scroller-data-parttable-scroll)) |
 
 The library's utilities sit in `@layer utilities`, so a plain rule of the
 host's wins over them without `!important`. The search box's wrapper is
@@ -1934,7 +1975,7 @@ keys, no active row, a `row_link` still followed on click):
 
 | Prop                     | What it does                                                                                                                                           |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it)                               |
+| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it, nor on a `data-row-activate="false"` trigger) |
 | `activeRowId`            | the row drawn as active. Passed: controlled (`null` for none), the host moves it in `onActiveRowChange`. Left out: the view keeps it itself            |
 | `onActiveRowChange(row)` | the active row changed by the user: moved by the keys (no Enter needed), or a click on another row (just before `onRowActivate`). Preview on move here |
 
@@ -1965,6 +2006,29 @@ active without an error; when it comes back it is active again.
 **`row_link`.** Without `onRowActivate` a click follows the view's
 `row_link` as before. With it a plain click activates the row, and Cmd /
 Ctrl-click and the middle button still open the link (in a new tab).
+
+**A cell's own trigger: `data-row-activate="false"`** (0.19.0). A click on a
+link, button, input or label in a row is that control's. A cell component with
+a trigger of another kind (a focusable `span`, an icon that opens a popover)
+marks it `data-row-activate="false"`: a click on it or inside it, and Enter or
+Space while the focus is inside it, neither activate the row, nor toggle its
+selection, nor follow its `row_link` (Cmd / Ctrl-click and the middle button
+included). A click elsewhere in the same cell still does, and the arrows still
+move the active row from inside it. It holds in the table, the cards, a kanban
+card drawn by the host's `renderCardBody`, and a host renderer on
+`useRowActivation`; the selector is exported as `NO_ROW_ACTIVATE`.
+
+```tsx
+<span
+  role="button"
+  tabIndex={0}
+  data-row-activate="false"
+  onClick={copy}
+  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && copy()}
+>
+  ⧉
+</span>
+```
 
 A list and a reading pane side by side, the pane following the keyboard: the
 arrows preview, Enter or a click opens (marks the message read):
@@ -3456,7 +3520,8 @@ only stores and filters keys.
 - **Drill-down**: a view with `row_link` opens the linked collection, filtered
   by a value of the clicked row, on a row click; Cmd / Ctrl-click and the
   middle button open a new tab. Rows show a pointer. A click in an editable
-  cell, on a link or a control stays where it is (double-click still edits).
+  cell, on a link or a control, or on a cell's own `data-row-activate="false"`
+  trigger stays where it is (double-click still edits).
   A drill-down onto a kanban collection lands on the linked board: without a
   `?board=`, the board select (kanban and calendar) follows an `eq` on
   `kanban_options.ticket_board_field` in the filter.

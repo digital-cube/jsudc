@@ -340,8 +340,9 @@ edge shadow once something is under them. The widths are the web's (`width`, `fi
 `tableLayout` (headless' `layoutColumnWidths` and `hiddenAtWidth`). On a narrow pane the pinned
 columns together take at most 60 % of it (`PIN_SHARE`): the widest gives way first, down to 88 dp
 (`PIN_FLOOR`), and a pinned column that still does not fit scrolls with the rest. A tap on a
-sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position);
-the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
+sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position),
+or asc → desc → asc with the view's `sort_cycle: toggle` (0.19.0; the sort sheet's taps follow it
+too); the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
 The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
@@ -841,7 +842,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | differs: a pushed screen ("Advanced" in the filter sheet) instead of a popover; conditions stacked field / operator / value (the web's narrowest layout); row and group actions in a "⋯" menu; a tap on a group lights its part of "Reads as" (the web's hover); the text mode's next tokens are chips above the keyboard (the web's Tab), no Ctrl+Enter; a pill's whole text on a long-press (the web's tooltip). Same model, words, rules and `f` |
-| Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
+| Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone (asc → desc → asc with `sort_cycle: toggle`, as on the web); the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |
 | Data view | Empty, loading and error states | done (the empty state's words are read from `TBL_<COLLECTION>` before `APP`, in every renderer, as on the web) |

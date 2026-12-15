@@ -462,6 +462,20 @@ a `table_options` block: the view has none, and the table's options stay in one
 place. Native tables ignore both. The sizes and colours of the header are CSS
 tokens of `@jsudc/react` ("Table tokens" in its README).
 
+What a **header click** does to the sort is `sort_cycle` (J6, 0.19.0), optional
+and absent from a parsed view that does not set it (`SORT_CYCLE_DEFAULT`,
+`cycle`, is today's behaviour):
+
+```yaml
+sort_cycle: toggle  # cycle (default): asc → desc → none; toggle: asc → desc → asc, never back to none
+```
+
+With `toggle` the first click sorts ascending and further clicks alternate
+descending / ascending; Shift-click (multi sort) follows the same rule per
+field. `SORT_CYCLE_MODES` and `SortCycleSchema` list and parse the two values.
+`@jsudc/react` applies it to the table's header and `@jsudc/react-native` to its
+header tap and its sort sheet.
+
 A view's **default sort** (0.6.0) is the order its rows come in until the user
 picks one: `default_sort`, a list of sort keys (`dir` defaults to `asc`).
 `@jsudc/react` sends it as the list's `sort` while the URL state has none,

@@ -10,6 +10,7 @@ import LiveExample from "../../../components/LiveExample.astro";
 import activationRendererTsx from "../../../../snippets/views/activation-renderer.tsx?raw";
 import cellsTsx from "../../../../snippets/views/cells.tsx?raw";
 import mailboxTsx from "../../../../snippets/views/mailbox.tsx?raw";
+import rowTriggerTsx from "../../../../snippets/views/row-trigger.tsx?raw";
 import renderersTs from "../../../../snippets/views/renderers.ts?raw";
 
 A collection's `view.yaml` is its **view**: which renderers it offers, which one opens, and how
@@ -128,7 +129,7 @@ followed on click).
 
 | Prop                     | What it does                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it)                         |
+| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it, nor on a cell's own `data-row-activate="false"` trigger) |
 | `activeRowId`            | the row drawn as active. Passed: controlled (`null` for none), the host moves it in `onActiveRowChange`. Left out: the view keeps it itself (across tab switches too) |
 | `onActiveRowChange(row)` | the active row changed by the user: moved by the keys (no Enter needed), or a click on another row. Preview on move here                         |
 
@@ -159,6 +160,17 @@ editable cell when the focus is on the cell itself.
 **`row_link`.** Without `onRowActivate` a click follows the view's
 [`row_link`](/concepts/lookups/#drill-down-row_link) as before. With it a plain click activates
 the row, and Cmd / Ctrl-click and the middle button still open the link.
+
+**A cell's own trigger** (new in 0.19.0). A click on a link, a button, an input or a label in a row
+is that control's, not the row's. A [cell component](#custom-cells) with a trigger of
+another kind (a focusable `span`, an icon that opens a popover) marks it
+`data-row-activate="false"`: a click on it or inside it, and Enter or Space while the focus is
+inside it, neither activate the row nor follow its `row_link`, in the table and the cards (and on a
+kanban card a host draws with `renderCardBody`). A click elsewhere in the same cell still does; the
+arrows still move the active row from inside it. `useRowActivation` honours it in a renderer of your
+own too.
+
+<Code code={rowTriggerTsx} lang="tsx" title="CopyTokenCell.tsx" />
 
 A list and a reading pane side by side, the pane following the keyboard: the arrows preview,
 Enter or a click opens (and marks the message read):

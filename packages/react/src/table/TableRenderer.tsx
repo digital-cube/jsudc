@@ -45,7 +45,11 @@ import { cn } from "../lib/utils.js";
 import { UdcLookupBatch, useLookupBatch } from "../lookup/batch.js";
 import { filterHref, followLink, useUdcLinks } from "../lookup/links.js";
 import type { FolderNav } from "../renderers/types.js";
-import { type RowActivationProps, useRowActivation } from "../rows/useRowActivation.js";
+import {
+  NO_ROW_ACTIVATE,
+  type RowActivationProps,
+  useRowActivation,
+} from "../rows/useRowActivation.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import { ColumnHeaderMenu } from "../schema-editor/ColumnHeaderMenu.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
@@ -420,13 +424,15 @@ export function TableRenderer(props: TableRendererProps) {
   /**
    * A click on a row of a view with `row_link` opens the linked collection;
    * Cmd / Ctrl / the middle button opens it in a new tab. A click in an
-   * editable cell, on a link or a control, or while a cell is edited, stays
+   * editable cell, on a link or a control, on a cell's own trigger
+   * (`data-row-activate="false"`, J10), or while a cell is edited, stays
    * where it is (double-click still edits).
    */
   const onRowLinkClick = (e: MouseEvent<HTMLElement>, row: Row) => {
     if (!rowLink || edit || (e.type === "auxclick" && e.button !== 1)) return;
     const target = e.target as HTMLElement;
-    if (target.closest("a,button,input,select,textarea,label,[data-editable]")) return;
+    if (target.closest(`a,button,input,select,textarea,label,[data-editable],${NO_ROW_ACTIVATE}`))
+      return;
     const href = rowLinkHref(row);
     if (href !== null) followLink(e, href, links);
   };
@@ -1014,6 +1020,8 @@ export function TableRenderer(props: TableRendererProps) {
           win.onScroll();
         }}
         data-testid="table-scroll"
+        // J8 (0.19.0): a stable hook for the host's CSS (hiding the scrollbar, say).
+        data-part="table-scroll"
         className="udc-scroll-thin udc:relative udc:min-h-0 udc:flex-1 udc:overflow-auto"
       >
         {data.isFetching && !data.isLoading && !isFetchingNextPage ? (
