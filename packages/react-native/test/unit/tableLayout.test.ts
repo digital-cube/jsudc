@@ -37,6 +37,37 @@ describe("tableLayout", () => {
     expect(tableLayout(describeOf([{ field: "a" }]), 400).rowHeight).toBe(DEFAULT_ROW_HEIGHT);
   });
 
+  it("J7: a shown column's row_height raises the rows; hidden, hide_below or hidden_by_default, it does not", () => {
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { field: "b", row_height: 52 }]), 400).rowHeight,
+    ).toBe(52);
+    // Never lower than the view's (or the default).
+    expect(
+      tableLayout(describeOf([{ field: "a", row_height: 30 }], { row_height: 40 }), 400).rowHeight,
+    ).toBe(40);
+    expect(tableLayout(describeOf([{ field: "a", row_height: 30 }]), 400).rowHeight).toBe(
+      DEFAULT_ROW_HEIGHT,
+    );
+    const tall = { field: "b", row_height: 60 };
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hidden: true }]), 400).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hide_below: 600 }]), 400).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hide_below: 600 }]), 800).rowHeight,
+    ).toBe(60);
+    expect(
+      tableLayout(
+        describeOf([{ field: "a" }, { ...tall, hidden_by_default: true }], {
+          column_visibility: true,
+        }),
+        400,
+      ).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+  });
+
   it("a fill column takes what the pane has left, at every width, never under its min_width", () => {
     const d = describeOf([
       { field: "a", width: 100 },

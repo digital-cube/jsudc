@@ -465,6 +465,21 @@ Unlike `hidden: true`, a hidden-by-default column is still a column: it stays in
 `view.columns`, and the menu lists it. React Native's table has no menu; it
 leaves a `hidden_by_default` column out while `column_visibility` is on.
 
+A column may **raise the table's row height** (J7, 0.19.0) with `row_height`
+(px, > 0): every row is as high as the largest of the view's `row_height` (or
+the renderer's default) and the `row_height` of each column drawn now. A column
+left out by `hidden`, by `hide_below` on a narrow pane or by the person's
+columns menu gives the rows their height back. `resolveTableRowHeight(base,
+drawn)` is that rule; a view whose columns set no `row_height` renders as in
+0.18.0, and a parsed column that does not set it carries no new key.
+
+```yaml
+row_height: 40
+columns:
+  - { field: name }
+  - { field: avatar, row_height: 52 } # the rows are 52 px while avatar is shown, 40 px when hidden
+```
+
 Two more view keys draw the **table header** (J3, 0.16.0), both optional and
 absent from a parsed view that does not set them; `resolveTableHeader(view)`
 fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:

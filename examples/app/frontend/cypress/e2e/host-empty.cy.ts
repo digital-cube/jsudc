@@ -90,3 +90,6 @@ describe("the host's empty state (0.19.0, J9)", () => {
     cy.get('[data-testid="udc-table"] tbody tr[data-row-id]').should("have.length.greaterThan", 0);
   });
 });
+
+// A module of its own: its helpers do not clash with those of other spec files.
+export {};

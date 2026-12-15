@@ -20,6 +20,10 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   `hidden_by_default` column out (`hideable: false` keeps it in); off, both keys are accepted and
   ignored. The web's `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility` props are not
   on the native `UdcDataView`.
+- **J7 from `@jsudc/react` 0.19.0, a column's `row_height`** (Vivex CRM, TCKY3RKRFP): honoured.
+  `tableLayout`'s `rowHeight` is the largest of the view's `row_height` (44 dp by default) and the
+  `row_height` of every column it shows (not `hidden`, not dropped by `hide_below`, not a
+  `hidden_by_default` one while `column_visibility` is on).
 - **J6 from `@jsudc/react` 0.19.0, `sort_cycle`** (Vivex CRM, TCKHUCNEMH), through the shared
   model: with the view's `sort_cycle: toggle` a header tap in the native table goes asc → desc →
   asc, and so do a field's tap and its "+" in the sort sheet (both cycle through `onSort`); the

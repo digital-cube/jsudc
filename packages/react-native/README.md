@@ -341,7 +341,8 @@ The cards (`@jsudc/react-native/cards`): every key of `card_options` through hea
 meta fields, the metric, the sparkline and the `row_color` edge.
 
 The table (`@jsudc/react-native/table`): one recycling `FlashList` of fixed-height rows
-(`row_height`, read as dp; 44 by default) inside one horizontal scroll view, so the header and the
+(`row_height`, read as dp; 44 by default; a shown column's `row_height` raises every row while
+that column is drawn, as on the web) inside one horizontal scroll view, so the header and the
 body move sideways together. The pinned columns stay while the rest scrolls under them, with an
 edge shadow once something is under them. The widths are the web's (`width`, `fill`, `grow`,
 `min_width`, `hide_below`, `default_column_width`, `hidden`) against the measured pane, with
@@ -891,7 +892,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); the "⋮" button (a narrow pinned-right column, the card's corner) and a long-press open the row menu, whose "Details" opens the record sheet; without `links` the tap opens the record sheet (no `window.history` to fall back on); no middle-click |
 | Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
-| Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
+| Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |

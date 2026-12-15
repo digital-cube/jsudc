@@ -5,6 +5,7 @@ import {
   isUdcError,
   isVersionConflict,
   type Row,
+  resolveTableRowHeight,
   rowLinkCondition,
   type SortKey,
 } from "@jsudc/core";
@@ -120,6 +121,7 @@ const meta = (c: Column<Row, unknown>) => c.columnDef.meta as ColMeta;
 const SKELETON_ROWS = 12;
 /** The line under a body cell (the header's is `--udc-table-header-line`). */
 const BODY_LINE = "udc:border-b udc:border-border";
+/** A row's height when the view sets no `row_height`, px. */
 const DEFAULT_ROW_HEIGHT = 40;
 /** The trailing `+` header cell that adds a column at the end. */
 const ADD_COLUMN_WIDTH = 44;
@@ -354,19 +356,35 @@ export function TableRenderer(props: TableRendererProps) {
   const right = table.getRightVisibleLeafColumns();
   const ordered = [...left, ...center, ...right];
   const totalWidth = ordered.reduce((sum, c) => sum + c.getSize(), 0) + reserved;
-  const rowHeight = view.row_height ?? DEFAULT_ROW_HEIGHT;
+  // J7 (0.19.0): one height for every row, the largest of the view's and that of every column
+  // drawn now; hiding a column with a `row_height` (hide_below, the person's menu) gives it back.
+  const rowHeight = useMemo(
+    () =>
+      resolveTableRowHeight(
+        view.row_height ?? DEFAULT_ROW_HEIGHT,
+        live.filter((c) => columnVisibility[c.id ?? c.field]),
+      ),
+    [view.row_height, live, columnVisibility],
+  );
 
   // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
   const showSkeleton = data.isLoading && data.rows.length === 0;
   const virtual = !showSkeleton && virtualizationApplies(props.virtualize, mode, data.rows.length);
   const virtualOpts = resolveVirtualization(props.virtualize);
-  // The height a row really takes (a border, a tall custom cell); the spacers use it.
-  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  // The height a row really takes (a border, a tall custom cell); the spacers use it. Measured
+  // at one row height (`at`): when the row height changes (J7) the old measure is dropped, so
+  // the spacers and the rows change height in the same render.
+  const [measured, setMeasured] = useState<{ at: number; h: number } | null>(null);
+  const measuredHeight = measured?.at === rowHeight ? measured.h : null;
   const windowRowHeight = virtual && measuredHeight ? measuredHeight : rowHeight;
   const win = useRowWindow({
     on: virtual,
     count: data.rows.length,
     rowHeight: windowRowHeight,
+    nominalHeight: rowHeight,
+    measureRow: () =>
+      bodyRef.current?.querySelector<HTMLElement>("tr[data-row-id]")?.getBoundingClientRect()
+        .height ?? 0,
     overscan: virtualOpts.overscan,
     scrollRef,
     headerRef,
@@ -375,7 +393,8 @@ export function TableRenderer(props: TableRendererProps) {
     if (!virtual) return;
     const tr = bodyRef.current?.querySelector<HTMLElement>("tr[data-row-id]");
     const h = tr?.getBoundingClientRect().height ?? 0;
-    if (h > 0 && Math.abs(h - (measuredHeight ?? rowHeight)) > 0.5) setMeasuredHeight(h);
+    if (h > 0 && Math.abs(h - (measuredHeight ?? rowHeight)) > 0.5)
+      setMeasured({ at: rowHeight, h });
   });
   // The row holding the focus is kept mounted when it scrolls out of the window.
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
@@ -1024,7 +1043,13 @@ export function TableRenderer(props: TableRendererProps) {
   }
 
   return (
-    <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col">
+    <div
+      // J7 (0.19.0): the table's root; `--udc-table-row-height` is the resolved row height, for
+      // the host's own styling. Read only: the rows' height is the number above, not this.
+      data-part="table"
+      className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+      style={{ "--udc-table-row-height": `${rowHeight}px` } as CSSProperties}
+    >
       <div
         ref={scrollRef}
         onScroll={() => {

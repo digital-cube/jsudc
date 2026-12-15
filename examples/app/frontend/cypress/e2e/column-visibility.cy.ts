@@ -195,3 +195,6 @@ describe("table columns hidden at run time", () => {
     });
   });
 });
+
+// A module of its own: its helpers do not clash with those of other spec files.
+export {};

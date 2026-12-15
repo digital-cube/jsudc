@@ -4,7 +4,12 @@
 // `default_column_width`); px are read as dp. One native addition: on a phone the pinned columns
 // may not take the pane. Their widths together are held to `PIN_SHARE` of it, the widest giving
 // way first down to `PIN_FLOOR`; a pinned column that still does not fit scrolls with the rest.
-import type { ColumnConfig, DescribeResponse, FieldDef } from "@jsudc/core";
+import {
+  type ColumnConfig,
+  type DescribeResponse,
+  type FieldDef,
+  resolveTableRowHeight,
+} from "@jsudc/core";
 import {
   type ColumnSizing,
   columnHiddenByDefault,
@@ -17,7 +22,10 @@ import {
 export const PIN_SHARE = 0.6;
 /** The narrowest a pinned column is made to fit `PIN_SHARE`, dp. */
 export const PIN_FLOOR = 88;
-/** A row's height when the view sets no `row_height`, dp (a touch target, §7.4). */
+/**
+ * A row's height when the view sets no `row_height`, dp (a touch target, §7.4). A shown column's
+ * `row_height` (J7) raises it.
+ */
 export const DEFAULT_ROW_HEIGHT = 44;
 
 /** One column as the table draws it. */
@@ -105,10 +113,13 @@ export function tableLayout(
     .filter((c) => !((c.pin === "left" || c.pin === "right") && stays(c)))
     .map(col);
   const sum = (cs: TableColumn[]) => cs.reduce((s, c) => s + c.width, 0);
-  const rowHeight =
+  // J7 (0.19.0): the tallest of the view's row height and that of every column shown.
+  const rowHeight = resolveTableRowHeight(
     typeof view.row_height === "number" && view.row_height > 0
       ? view.row_height
-      : DEFAULT_ROW_HEIGHT;
+      : DEFAULT_ROW_HEIGHT,
+    shown,
+  );
   return {
     left,
     center,

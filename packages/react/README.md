@@ -336,6 +336,35 @@ wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
 table leaves a `hidden_by_default` column out while `column_visibility` is on and
 accepts the rest without acting on it.
 
+### Row height that follows the columns: a column's `row_height`
+
+Every row of the table has one height (J7, 0.19.0): the largest of the view's
+`row_height` (40 px when it sets none) and the `row_height` of every column drawn
+now. A column with a tall cell (an avatar, two lines of text) asks for its height
+only while it is shown: hidden by `hidden`, by `hide_below` on a narrow pane or by
+the person in the "Table columns" menu, it gives the rows their height back.
+
+```yaml
+row_height: 40
+column_visibility: true
+columns:
+  - { field: name }
+  - { field: avatar, row_height: 52 } # 52 px rows while shown, 40 px when the person hides it
+```
+
+Showing or hiding such a column changes every row at once, the skeleton rows
+too; the empty state is drawn as before. In infinite mode with windowed rows the
+window is placed again in the same frame, and the scroll position is scaled by
+the change, so the row at the top of the viewport stays at the top: no band of
+empty spacer, no jump. A view whose columns set no `row_height` renders exactly
+as in 0.18.0. The resolved height is the number the table and its row window
+compute with; it is also set, **read only**, as `--udc-table-row-height` on the
+table's root (`data-part="table"`), for a host's own styling (a cell content
+centred to it, say). Setting the variable does not change the rows' height: set
+`row_height` in the view. The rule is `resolveTableRowHeight` in `@jsudc/core`;
+`useRowWindow` takes `nominalHeight` and `measureRow` for a host renderer that
+changes its row height. React Native honours the key (see its README).
+
 ### Table header: the sort icon at rest, column dividers
 
 Two view keys (see `@jsudc/core`'s README) and two props laid over them, the
@@ -2859,8 +2888,12 @@ however many pages are loaded: a mailbox scrolled through for thousands of
 messages keeps a few dozen `<tr>` in the page, not thousands. The rows
 outside the window are stood in for by spacer rows of their height, so the
 scrollbar, the scroll position and the sticky header behave as if every row
-were there. Rows have one height (the view's `row_height`, default 40 px),
-so the window is arithmetic: no dependency, no measuring of each row.
+were there. Rows have one height (the view's `row_height`, default 40 px,
+raised by the `row_height` of a column drawn: see
+[Row height that follows the columns](#row-height-that-follows-the-columns-a-columns-row_height)),
+so the window is arithmetic: no dependency, no measuring of each row. When
+that height changes the window is placed again and the scroll position
+scaled, so the top row stays on top.
 Each page loaded asks for the view's `page_size_default` rows (else 50), or
 `UdcDataView`'s `pageSize` when the host passes one (see
 [Embedding a view](#embedding-a-view)).
@@ -2931,7 +2964,8 @@ loaded rows loads the next page as before.
 **Limits.** The browser's find-in-page (Ctrl / Cmd+F) sees only the mounted
 rows; search the list with the view's search box instead. Printing prints
 the window, not the list. Rows of variable height are not supported (a row
-taller than `row_height` is measured once and its height used for all), and
+taller than `row_height` is measured once and its height used for all; a
+column's `row_height` raises every row, not one), and
 the cards, kanban and tree renderers are not windowed.
 
 **In a host renderer.** The arithmetic is in `@jsudc/react/headless`:
@@ -3379,7 +3413,8 @@ column menu's fade, and the body and skeleton cells.
 ```
 
 The header tokens do not touch the body: a row is as high as before
-(`row_height`). Column widths do not depend on `--udc-table-cell-px` either:
+(`row_height`; `--udc-table-row-height` on the table's root reads the height
+the rows have, it does not set it). Column widths do not depend on `--udc-table-cell-px` either:
 the table lays out with `table-layout: fixed`, the padding sits inside each
 column's width, and pinned columns are offset by the columns' widths. The
 example app's `/header/companies` and `/header/boards` set these tokens with

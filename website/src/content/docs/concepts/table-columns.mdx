@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -169,6 +169,30 @@ A toolbar outside the view gets the same data through `onTableColumns`:
 
 React Native's table has no menu: while `column_visibility` is on it leaves a `hidden_by_default`
 column out.
+
+## A row height that follows the columns: a column's `row_height`
+
+New in 0.19.0: a column may ask for taller rows. Every row of the table has one height, the
+largest of the view's `row_height` (40 px on the web, 44 dp on React Native, when the view sets
+none) and the `row_height` of every column drawn now. A column left out (by `hidden`, by
+`hide_below` on a narrow pane, or by the person in the "Table columns" menu) gives the rows their
+height back.
+
+```yaml
+row_height: 40
+column_visibility: true
+columns:
+  - { field: name, hideable: false }
+  - { field: avatar, row_height: 52 }   # 52 px rows while shown, 40 px once hidden
+```
+
+- Showing or hiding such a column changes every row at once, the skeleton rows too. In infinite
+  mode with windowed rows the row at the top of the viewport stays at the top, with no blank band.
+- A column asking for less than the view's height changes nothing; a view whose columns set no
+  `row_height` looks exactly as before.
+- The web table sets the height it resolved as `--udc-table-row-height` on its root
+  (`data-part="table"`) for your own CSS. It is read only: the rows follow `row_height`, not the
+  variable.
 
 ## The header: `sort_indicator`, `column_dividers`
 

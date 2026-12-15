@@ -50,6 +50,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   kit's `UiCheckboxProps` gains an optional `disabled`. New strings `APP.COLUMNS_MENU`,
   `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`, `COLUMNS_NOT_HIDEABLE` in every locale. A view
   without `column_visibility` is as before. README "Hiding columns".
+- **J7: the row height follows the visible columns** (Vivex CRM, TCKY3RKRFP): the table's rows
+  are as high as the largest of the view's `row_height` (default 40 px) and the `row_height` of
+  every column drawn now (not `hidden`, not dropped by `hide_below`, not hidden by the person in
+  J4's menu), the skeleton rows too. Showing or hiding such a column changes every row at once;
+  in infinite mode with windowed rows the window is placed again in the same frame and the scroll
+  position is scaled by the change (by the rows' measured heights), so the row at the top of the
+  viewport stays there and no spacer band shows. The resolved height is also set, read only, as
+  `--udc-table-row-height` on the table's root, which now carries `data-part="table"`.
+  `useRowWindow` takes `nominalHeight` and `measureRow` (both optional) for that anchoring. A view
+  whose columns set no `row_height` renders as in 0.18.0.
 - **J6: the view's `sort_cycle`** (Vivex CRM, TCKHUCNEMH): with `sort_cycle: toggle` three clicks
   on a header give asc, desc, asc (`aria-sort` and `?sort=` follow), never back to unsorted;
   Shift-click flips the clicked key in place by the same rule. Left out: asc → desc → none as

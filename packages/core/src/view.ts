@@ -142,6 +142,14 @@ export const ColumnConfigSchema = z
      * unlike `hidden`, the column stays a column (in `view.columns`, in the menu).
      */
     hidden_by_default: z.boolean().optional(),
+    /**
+     * The table's rows are at least this many pixels high while this column is drawn (J7,
+     * 0.19.0): the row height is the largest of the view's `row_height` (or the renderer's
+     * default) and the `row_height` of every column shown now, so hiding the column (`hidden`,
+     * `hide_below`, the person's columns menu) gives the rows their height back. Absent: the
+     * column asks for nothing. See `resolveTableRowHeight`.
+     */
+    row_height: z.number().positive().optional(),
   })
   .superRefine((c, ctx) => {
     // A column that may not be hidden cannot start hidden: the person could never show it.
@@ -329,6 +337,27 @@ export function resolveColumnVisibility(view: {
   if (raw === undefined) return { ...COLUMN_VISIBILITY_DEFAULTS };
   const r = ColumnVisibilityConfigSchema.parse(raw);
   return { enabled: r.enabled, persist: r.persist };
+}
+
+/**
+ * The height of a table's rows (J7, 0.19.0): the largest of `base` (the view's `row_height`, or
+ * the renderer's default when the view sets none) and the `row_height` of every column in
+ * `drawn`, the columns the table shows now (a renderer passes them after `hidden`, `hide_below`
+ * and the person's choice have left the others out; a column with `hidden: true` is skipped
+ * here too). Every row has this one height, so the windowed rows stay arithmetic. A value that
+ * is not a positive finite number counts for nothing. No column with a `row_height`: `base`.
+ */
+export function resolveTableRowHeight(
+  base: number,
+  drawn: readonly { row_height?: unknown; hidden?: unknown }[],
+): number {
+  let h = base;
+  for (const c of drawn) {
+    if (c.hidden === true) continue;
+    const r = c.row_height;
+    if (typeof r === "number" && Number.isFinite(r) && r > h) h = r;
+  }
+  return h;
 }
 
 /**
@@ -587,6 +616,11 @@ export const ViewConfigSchema = z
     columns_mode: ColumnsModeSchema.optional(),
     page_size_default: z.number().int().min(1).max(1000).default(50),
     pagination: z.enum(["infinite", "pages"]).default("infinite"),
+    /**
+     * The table's row height in pixels. Absent: the renderer's default. A column's
+     * `row_height` (J7, 0.19.0) raises it while that column is drawn; see
+     * `resolveTableRowHeight`.
+     */
     row_height: z.number().positive().optional(),
     default_column_width: z.number().positive().default(160),
     /**
