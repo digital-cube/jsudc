@@ -19,6 +19,11 @@ export interface ColumnResizeOptions {
   keyboard_step: number;
   /** A double click (or Enter) on a handle drops the dragged width. */
   reset_on_double_click: boolean;
+  /**
+   * J5 (0.19.0): `fixed`, the view's widths (today's); `auto`, the columns sized by their content
+   * until the first drag of a handle freezes them (`freezeColumnWidths`) and the table is fixed.
+   */
+  layout: "fixed" | "auto";
 }
 
 /**
@@ -35,6 +40,7 @@ export const DEFAULT_COLUMN_RESIZE: Readonly<ColumnResizeOptions> = Object.freez
   persist: "local",
   keyboard_step: 16,
   reset_on_double_click: true,
+  layout: "fixed",
 });
 
 const positive = (v: unknown): number | undefined =>
@@ -65,6 +71,7 @@ function overlay(base: ColumnResizeOptions, block: unknown): ColumnResizeOptions
   if (step !== undefined) next.keyboard_step = step;
   if (typeof b.reset_on_double_click === "boolean")
     next.reset_on_double_click = b.reset_on_double_click;
+  if (b.layout === "fixed" || b.layout === "auto") next.layout = b.layout;
   return next;
 }
 
@@ -84,14 +91,19 @@ export function resolveTableResize(
 export interface ColumnResizeKeys {
   resizable?: unknown;
   min_width?: unknown;
+  /** The column's own cap (J5): its ceiling, and it lowers the table's floor. */
+  max_width?: unknown;
 }
 
 /** One column's handle: whether it has one, and the bounds of a drag. */
 export interface ColumnResizeBounds {
   resizable: boolean;
-  /** The floor: the column's `min_width`, else the table's. */
+  /** The floor: the column's `min_width`, else the table's (lowered to the column's `max_width`). */
   min: number;
-  /** The ceiling, never under the floor; `Infinity` when there is none. */
+  /**
+   * The ceiling, never under the floor; `Infinity` when there is none: the table's `max_width`
+   * and the column's own (J5), the lower of the two.
+   */
   max: number;
 }
 
@@ -105,12 +117,14 @@ export function columnResizeBounds(
   column: ColumnResizeKeys,
   hostOff = false,
 ): ColumnResizeBounds {
-  const min = positive(column.min_width) ?? table.min_width;
+  const cap = positive(column.max_width) ?? Number.POSITIVE_INFINITY;
+  const min = positive(column.min_width) ?? Math.min(table.min_width, cap);
   const own = typeof column.resizable === "boolean" ? column.resizable : undefined;
+  const ceiling = Math.min(table.max_width ?? Number.POSITIVE_INFINITY, cap);
   return {
     resizable: !hostOff && (own ?? table.enabled),
     min,
-    max: table.max_width === null ? Number.POSITIVE_INFINITY : Math.max(table.max_width, min),
+    max: Math.max(ceiling, min),
   };
 }
 
@@ -145,16 +159,37 @@ export function saveColumnWidths(collection: string, widths: Record<string, numb
 
 /**
  * The widths that apply now: a kept width of a column that is gone or no longer resizable is
- * left out, and the others are clamped to their column's current bounds.
+ * left out, and the others are clamped to their column's current bounds. `frozen` (a table with
+ * `layout: auto`, J5): the first drag froze every drawn column, also those without a handle, so
+ * their kept widths apply too.
  */
 export function appliedColumnWidths(
   widths: Readonly<Record<string, number>>,
   bounds: Readonly<Record<string, ColumnResizeBounds>>,
+  frozen = false,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [id, w] of Object.entries(widths)) {
     const b = bounds[id];
-    if (b?.resizable) out[id] = clampColumnWidth(w, b);
+    if (b && (b.resizable || frozen)) out[id] = clampColumnWidth(w, b);
+  }
+  return out;
+}
+
+/**
+ * The widths the first drag of a `layout: auto` table keeps (J5): every drawn column at the
+ * width it was measured at (`measured`, px, by column id), in whole px, held within its bounds
+ * (never under the floor). A column without bounds or with no measure (0: not laid out) is left
+ * out, so the view lays it out.
+ */
+export function freezeColumnWidths(
+  measured: Readonly<Record<string, number>>,
+  bounds: Readonly<Record<string, ColumnResizeBounds>>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, w] of Object.entries(measured)) {
+    const b = bounds[id];
+    if (b && Number.isFinite(w) && w > 0) out[id] = clampColumnWidth(w, b);
   }
   return out;
 }
@@ -164,6 +199,8 @@ export interface ColumnWidthsState {
   widths: Record<string, number>;
   /** Keep a column's width (`null`: drop it, the view lays the column out again). */
   setWidth: (id: string, width: number | null) => void;
+  /** Keep several widths at once, over those kept (J5: the freeze of a `layout: auto` table). */
+  setWidths: (widths: Readonly<Record<string, number>>) => void;
 }
 
 /**
@@ -193,5 +230,15 @@ export function useColumnWidths(collection: string, persist: "local" | "none"): 
     },
     [persist],
   );
-  return { widths: current.widths, setWidth };
+  const setWidths = useCallback(
+    (next: Readonly<Record<string, number>>) => {
+      setState((prev) => {
+        const widths = { ...prev.widths, ...next };
+        if (persist === "local") saveColumnWidths(prev.collection, widths);
+        return { ...prev, widths };
+      });
+    },
+    [persist],
+  );
+  return { widths: current.widths, setWidth, setWidths };
 }

@@ -37,6 +37,20 @@ describe("tableLayout", () => {
     expect(tableLayout(describeOf([{ field: "a" }]), 400).rowHeight).toBe(DEFAULT_ROW_HEIGHT);
   });
 
+  it("J5: column_resize.layout and a column's max_width are accepted and ignored", () => {
+    const l = tableLayout(
+      describeOf(
+        [
+          { field: "a", width: 120, max_width: 192 },
+          { field: "b", max_width: 100 },
+        ],
+        { default_column_width: 140, column_resize: { layout: "auto" } },
+      ),
+      400,
+    );
+    expect(widths(l)).toEqual({ a: 120, b: 140 });
+  });
+
   it("J7: a shown column's row_height raises the rows; hidden, hide_below or hidden_by_default, it does not", () => {
     expect(
       tableLayout(describeOf([{ field: "a" }, { field: "b", row_height: 52 }]), 400).rowHeight,

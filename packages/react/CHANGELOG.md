@@ -9,6 +9,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **J5: content-sized columns until the first resize, and a column's `max_width`** (Vivex CRM,
+  TCKEPKE36R): with `column_resize.layout: auto` (or `columnResize={{ layout: "auto" }}`) the
+  table is `table-layout: auto`, `width: max-content` (at least its pane), each column as wide as
+  its content and the table scrolling sideways in a narrow frame. The first drag of a handle (its
+  first move) or arrow key measures every drawn column, keeps them all (`freezeColumnWidths`:
+  whole px, never under the floor, also the columns without a handle) and switches to the fixed
+  layout; stored widths start a reload fixed, and dropping the last stored width returns to
+  `auto`. While content-sized a px `width` is a minimum, `fill` is sized by content, and each
+  column is held to the lower of its `max_width` and the table's `column_resize.max_width`. With
+  the row window on the widths are measured once after the first rows are drawn and held until
+  the data set changes (`resetKey`). A column shown after the freeze gets the view's width. A
+  column's `max_width` caps it in both layouts (the layout, a drag, a stored width), the content
+  cut with an ellipsis. `table[data-layout]` (`auto` | `fixed`), `th[data-col-id]`;
+  `ColumnResizeHandle measure` (the drawn width a drag starts from); `autoColumnFloor`,
+  `columnCap`, `freezeColumnWidths`, `useColumnWidths().setWidths`. A view without `layout` and
+  `max_width` renders as in 0.18.0.
 - **J1: `UdcDataView onCount`** (Vivex CRM, TCKYRKU2E3): `onCount?: ({ total, loaded }) => void`
   (`DataViewHostCount`) hears the count of rows that match the search, the chips, the filter
   builder and the host's `filter`, once it settles and again whenever it changes, also with

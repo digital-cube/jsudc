@@ -172,7 +172,9 @@ export * from "./lookup/lookupRows.js";
 export * from "./schema-editor/fieldForm.js";
 // Column sizing against a pane: the arithmetic (not `usePaneWidth`, which measures a DOM node).
 export {
+  autoColumnFloor,
   type ColumnSizing,
+  columnCap,
   hiddenAtWidth,
   isFillWidth,
   type LayoutInput,
@@ -192,6 +194,7 @@ export {
   columnResizeBounds,
   columnWidthsStorageKey,
   DEFAULT_COLUMN_RESIZE,
+  freezeColumnWidths,
   loadColumnWidths,
   resolveTableResize,
   saveColumnWidths,

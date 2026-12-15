@@ -9,6 +9,9 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **J5** (TCKEPKE36R): the view's `column_resize.layout` and a column's `max_width` are accepted
+  and ignored (web only); `tableLayout` drops `max_width` before laying out, so the native table
+  keeps the widths it had.
 - **J1 + J3 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKYRKU2E3), through the shared model:
   `UdcDataView onCount` (`{ total, loaded }`, also with `chrome.toolbar: false`), and
   `searchDebounceMs` / the view's `search.debounce_ms` for the search field (300 ms by default,

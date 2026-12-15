@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -134,6 +134,61 @@ columns:
 A column's **`resizable`** wins over the table's `enabled` both ways. A host that decides in code
 passes `UdcDataView`'s `columnResize` (`false`, or some of the keys above), which wins over the
 view. React Native's table has no handle.
+
+## Columns sized by their content: `column_resize.layout`, a column's `max_width`
+
+New in 0.19.0, web only. By default (`layout: fixed`) the columns have the widths the view gives
+them, as above. With **`layout: auto`** the table lays its columns out by their content
+(`table-layout: auto`): each column is as wide as its widest cell or its header, and the table
+scrolls sideways when that is wider than its frame. The first drag of a handle measures every
+drawn column, keeps all of them at those widths (none under its floor) and switches the table to
+the fixed layout, so nothing jumps at the switch; from then on it resizes as above, the kept
+widths included.
+
+```yaml
+column_resize: { layout: auto }       # fixed (absent): the view's widths, as before
+columns:
+  - { field: author, pin: left }        # as wide as its content
+  - { field: body, max_width: 192 }     # never wider than 192 px; longer text ends in "…"
+  - { field: depth, width: 80 }         # a px width is a minimum while the table sizes by content
+```
+
+A column's **`max_width`** (px) caps it in both layouts: the content is cut with an ellipsis and
+a drag stops there. It is the column's own, apart from the table's `column_resize.max_width`,
+which bounds a drag of any column; when it is under the table's `min_width` it lowers that floor
+for the column. A px `width` over a column's `max_width`, and a `fill` column's `min_width` over
+it, are refused when the view loads.
+
+How the details are settled:
+
+- **A reload.** Kept widths (the person's, or the ones the first drag froze) start the table
+  fixed. A double click or Enter on a handle drops that column's width as before, and the table
+  stays fixed while any column still has one; **dropping the last kept width returns the table to
+  `auto`**. `persist: none` keeps the freeze until a reload, which starts at `auto` again.
+- **`width` while sized by content.** A px `width` is a **minimum**: the column is at least that
+  wide and wider when its content needs it. The columns the server adds for the fields a view does
+  not list (`columns_mode: all`) come with `width: default_column_width`, so they are at least
+  that wide; list them without a width (or set `columns_mode: listed`) to size them by content. `fill` means nothing before the freeze: such a column
+  is sized by its content like one without a width (its `min_width` is its floor). The freeze
+  keeps a `fill` column at the width it had; a `fill` column that was not drawn then shares the
+  pane as usual. Every column is held at the lower of its `max_width` and the table's
+  `column_resize.max_width` (800 px by default), so the freeze never has to narrow a column; set
+  `max_width: null` on `column_resize` for no ceiling.
+- **The frame.** The table is at least as wide as its pane; the room the columns do not need goes
+  to the empty column at the end, not to the columns. The header, the checkbox column and the
+  row actions are cells of the same table, so they line up with the content-sized columns; the
+  pinned columns' offsets come from the widths as drawn.
+- **Long lists (the row window).** With the rows windowed only some of them are in the page, so
+  sizing by content would change the widths as the person scrolls. Instead the table measures
+  once, after the first rows are drawn, and holds those widths, without keeping them, until the
+  data set changes (another filter, sort or search, another collection), when it measures again.
+  The first drag then freezes the held widths as above.
+- **A column shown later** (the columns menu, `hide_below`) after the freeze has no kept width:
+  it gets the one the view gives it, its px `width` or `default_column_width`; before the freeze
+  it is sized by its content like the others.
+- `table[data-layout]` says which layout is on now (`auto` or `fixed`), for your CSS and tests.
+
+React Native accepts both keys and ignores them: its table keeps its fixed widths.
 
 ## Columns a person hides: `column_visibility`, `hideable`, `hidden_by_default`
 

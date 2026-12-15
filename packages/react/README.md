@@ -255,6 +255,37 @@ still overrides. `resolveTableResize`, `columnResizeBounds`,
 `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle` in
 `@jsudc/react/table`.
 
+### Columns sized by their content: `column_resize.layout: "auto"`, a column's `max_width`
+
+J5 (0.19.0). With `column_resize: { layout: auto }` (the host's `columnResize={{ layout: "auto" }}`
+too) the table lays its columns out by their content (`table-layout: auto`, `width: max-content`,
+at least the pane): each column is as wide as its widest cell or header, and the table scrolls
+sideways in a narrow frame. The first drag of a handle (its first move: a press alone changes
+nothing), or the first arrow key on one, measures every drawn column, keeps all of them as widths
+(`freezeColumnWidths`: whole px, never under the floor) and switches to the fixed layout; no
+column moves at the switch, and from then on the table resizes as above. Escape during that first
+drag puts the dragged column back, the others stay frozen.
+
+- Kept widths start a reload fixed. Enter or a double click on a handle drops that column's width;
+  the table returns to `auto` when the last kept width is gone.
+- While sized by content a px `width` is a minimum (the server's columns for unlisted fields carry
+  `width: default_column_width`); `fill` means nothing (the column is sized by
+  its content, its `min_width` the floor); every column is held to the lower of its `max_width`
+  and the table's `column_resize.max_width` (800 by default), so the freeze never narrows one.
+- The room the columns do not need goes to the empty last column. The header, the checkbox and
+  the actions columns are cells of the same table and stay aligned; the pinned columns' offsets
+  come from the widths as drawn.
+- With the row window on (`virtualize`), the widths are measured once after the first rows are
+  drawn and held, not kept, until the data set changes (`resetKey`: filter, sort, search,
+  collection).
+- A column shown after the freeze (the columns menu, `hide_below`) gets the view's width for it.
+- `table[data-layout="auto" | "fixed"]` says which layout is on.
+
+A column's `max_width` (px) caps it in both layouts, the content cut with an ellipsis; a drag
+stops there and a kept width over it is held to it. Without `layout` and `max_width` the table
+renders exactly as in 0.18.0. `autoColumnFloor`, `columnCap` and `freezeColumnWidths` are in
+`@jsudc/react/headless` and `@jsudc/react/table`.
+
 ### Hiding columns: the "Table columns" menu
 
 A person can hide and show a table's columns (J4, 0.19.0) when the view turns it

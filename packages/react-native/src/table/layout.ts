@@ -51,7 +51,16 @@ export interface TableLayout {
   rowHeight: number;
 }
 
-const sizing = (c: ColumnConfig) => c as ColumnSizing & ColumnConfig;
+/**
+ * A column's sizing keys. The web's column `max_width` (J5, 0.19.0) is accepted and ignored here,
+ * as is `column_resize.layout`: the native table keeps its own widths.
+ */
+const sizing = (c: ColumnConfig): ColumnSizing & ColumnConfig => {
+  if ((c as { max_width?: unknown }).max_width === undefined)
+    return c as ColumnSizing & ColumnConfig;
+  const { max_width: _web, ...rest } = c as ColumnConfig & { max_width?: unknown };
+  return rest as ColumnSizing & ColumnConfig;
+};
 const idOf = (c: ColumnConfig) => c.id ?? c.field;
 
 /**

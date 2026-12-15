@@ -150,8 +150,32 @@ export const ColumnConfigSchema = z
      * column asks for nothing. See `resolveTableRowHeight`.
      */
     row_height: z.number().positive().optional(),
+    /**
+     * The widest this column gets, in px (J5, 0.19.0), in either layout of the table (see
+     * `column_resize.layout`); longer content is cut with an ellipsis. A drag stops at it, and a
+     * stored width over it is held to it. It lowers the column's drag floor
+     * (`column_resize.min_width`) when that is wider. Independent of the table-level
+     * `column_resize.max_width`, which bounds a drag of any column. Absent: no cap.
+     */
+    max_width: z.number().positive().optional(),
   })
   .superRefine((c, ctx) => {
+    // A cap under the floor of a fill column leaves it no width to be.
+    if (c.max_width !== undefined && c.min_width !== undefined && c.max_width < c.min_width) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["max_width"],
+        message: `column ${c.id ?? c.field} has max_width (${c.max_width}) under its min_width (${c.min_width})`,
+      });
+    }
+    // A px width over the cap would be cut to it all the same; say so rather than ignore it.
+    if (typeof c.width === "number" && c.max_width !== undefined && c.width > c.max_width) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["width"],
+        message: `column ${c.id ?? c.field} has width ${c.width} over its max_width (${c.max_width})`,
+      });
+    }
     // A column that may not be hidden cannot start hidden: the person could never show it.
     if (c.hidden_by_default === true && c.hideable === false) {
       ctx.addIssue({
@@ -186,6 +210,15 @@ export const COLUMN_RESIZE_PERSIST_MODES = ["local", "none"] as const;
 export const ColumnResizePersistSchema = z.enum(COLUMN_RESIZE_PERSIST_MODES);
 export type ColumnResizePersist = z.infer<typeof ColumnResizePersistSchema>;
 
+/**
+ * How a table lays its columns out (J5, 0.19.0). `fixed`: by the view's widths, as before.
+ * `auto`: by their content until the person first drags a handle, which freezes every drawn
+ * column at the width it had and switches to `fixed`. See `ColumnResizeBlockSchema.layout`.
+ */
+export const COLUMN_LAYOUT_MODES = ["fixed", "auto"] as const;
+export const ColumnLayoutSchema = z.enum(COLUMN_LAYOUT_MODES);
+export type ColumnLayout = z.infer<typeof ColumnLayoutSchema>;
+
 /** Every key of `column_resize` with its value when the view leaves it out (0.16.0). */
 export const COLUMN_RESIZE_DEFAULTS = {
   enabled: true,
@@ -203,6 +236,9 @@ export const COLUMN_RESIZE_DEFAULTS = {
   reset_on_double_click: boolean;
 };
 
+/** `column_resize.layout` when the view leaves it out (J5, 0.19.0): today's fixed layout. */
+export const COLUMN_LAYOUT_DEFAULT: ColumnLayout = "fixed";
+
 const ColumnResizeBlockSchema = z
   .looseObject({
     /** `false`: no column of the table can be resized (a column's `resizable: true` still can). */
@@ -217,6 +253,15 @@ const ColumnResizeBlockSchema = z
     keyboard_step: z.number().positive().default(COLUMN_RESIZE_DEFAULTS.keyboard_step),
     /** A double click (or Enter) on a handle drops the dragged width: the view lays it out again. */
     reset_on_double_click: z.boolean().default(COLUMN_RESIZE_DEFAULTS.reset_on_double_click),
+    /**
+     * J5 (0.19.0, web only): `fixed` (absent) lays the columns out by the view's widths, as
+     * before. `auto` lays them out by their content (`table-layout: auto`), the table scrolling
+     * sideways when wider than its frame, until the first drag of a handle: that measures every
+     * drawn column, keeps all of them at those widths and switches to `fixed`. Stored widths
+     * start a reload fixed; clearing the last of them returns the table to `auto`. Optional with
+     * no default, so a parsed block that does not set it carries no new key.
+     */
+    layout: ColumnLayoutSchema.optional(),
   })
   .superRefine((r, ctx) => {
     if (r.max_width !== null && r.max_width < r.min_width) {
@@ -252,6 +297,8 @@ export interface ColumnResizeSettings {
   persist: ColumnResizePersist;
   keyboard_step: number;
   reset_on_double_click: boolean;
+  /** The table's layout (J5): `column_resize.layout`, else `fixed`. */
+  layout: ColumnLayout;
 }
 
 /**
@@ -262,12 +309,12 @@ export interface ColumnResizeSettings {
  */
 export function resolveColumnResize(
   view: { column_resize?: ColumnResizeConfigInput | undefined },
-  column?: Pick<ColumnConfig, "resizable" | "min_width"> | undefined,
+  column?: Pick<ColumnConfig, "resizable" | "min_width" | "max_width"> | undefined,
 ): ColumnResizeSettings {
   const raw = view.column_resize;
   const table: ColumnResizeSettings =
     raw === undefined
-      ? { ...COLUMN_RESIZE_DEFAULTS }
+      ? { ...COLUMN_RESIZE_DEFAULTS, layout: COLUMN_LAYOUT_DEFAULT }
       : (() => {
           const r = ColumnResizeConfigSchema.parse(raw);
           return {
@@ -277,15 +324,25 @@ export function resolveColumnResize(
             persist: r.persist,
             keyboard_step: r.keyboard_step,
             reset_on_double_click: r.reset_on_double_click,
+            layout: r.layout ?? COLUMN_LAYOUT_DEFAULT,
           };
         })();
   if (!column) return table;
-  const min = column.min_width ?? table.min_width;
+  // A column's own cap (J5) lowers the table's floor and is its ceiling.
+  const cap = column.max_width;
+  const min =
+    column.min_width ?? (cap === undefined ? table.min_width : Math.min(table.min_width, cap));
+  const ceiling =
+    cap === undefined
+      ? table.max_width
+      : table.max_width === null
+        ? cap
+        : Math.min(table.max_width, cap);
   return {
     ...table,
     enabled: column.resizable ?? table.enabled,
     min_width: min,
-    max_width: table.max_width === null ? null : Math.max(table.max_width, min),
+    max_width: ceiling === null ? null : Math.max(ceiling, min),
   };
 }
 

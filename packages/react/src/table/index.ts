@@ -11,7 +11,9 @@ export {
 export { UdcColumnsMenu, type UdcColumnsMenuProps } from "./ColumnsMenu.js";
 export { CellValue, displayText, renderKind } from "./cells.js";
 export {
+  autoColumnFloor,
   type ColumnSizing,
+  columnCap,
   hiddenAtWidth,
   isFillWidth,
   type LayoutInput,
@@ -31,6 +33,7 @@ export {
   columnResizeBounds,
   columnWidthsStorageKey,
   DEFAULT_COLUMN_RESIZE,
+  freezeColumnWidths,
   loadColumnWidths,
   resolveTableResize,
   saveColumnWidths,

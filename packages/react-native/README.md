@@ -361,6 +361,10 @@ only matters against `hidden_by_default`. With `column_visibility` off both keys
 ignored. `UdcDataView` takes no `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility`
 on native, and the web's stored choice (`udc:table:hidden:<collection>`) is not read.
 
+Content-sized columns (J5, 0.19.0) are web only: the view's `column_resize.layout` and a column's
+`max_width` are accepted and ignored here, and the native table keeps the widths the view gives
+it (`tableLayout` drops `max_width` before laying out).
+
 The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
 header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
 header keeps its own look, the ↕ of an unsorted sortable column dimmed at rest (a phone has no

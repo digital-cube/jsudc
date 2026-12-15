@@ -444,6 +444,23 @@ columns:
   - { field: key, width: 90, resizable: false } # never a handle, whatever the table says
 ```
 
+J5 (0.19.0): `column_resize.layout` is `fixed` (absent: the view's widths, as before) or `auto`:
+the web table lays its columns out by their content until the person's first drag of a handle
+keeps every drawn column at the width it had and fixes the layout; kept widths start a reload
+fixed, and dropping the last of them returns to `auto` (`COLUMN_LAYOUT_MODES`,
+`ColumnLayoutSchema`, `COLUMN_LAYOUT_DEFAULT`; `resolveColumnResize(view).layout`). A parsed block
+that does not set it carries no new key. A column's `max_width` (px) caps the column in either
+layout and cuts its content with an ellipsis; it is the column's drag ceiling (under the table's
+`max_width`) and lowers the table's `min_width` for that column when that is wider. A px `width`
+over it, or a `fill` column's `min_width` over it, is refused. React Native accepts both and
+ignores them.
+
+```yaml
+column_resize: { layout: auto }
+columns:
+  - { field: body, max_width: 192 } # never wider than 192 px, "…" on longer text
+```
+
 A person can **hide and show columns** at run time (J4, 0.19.0) when the view
 says `column_visibility` (absent: off, and a parsed view carries no new key;
 `true` / `false` are short for `{ enabled }`). Two column keys refine it, both

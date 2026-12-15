@@ -9,6 +9,15 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- **J5: `column_resize.layout` and a column's `max_width`** (Vivex CRM, TCKEPKE36R):
+  `layout: fixed | auto` in the `column_resize` block (`COLUMN_LAYOUT_MODES`, `ColumnLayoutSchema`,
+  `ColumnLayout`, `COLUMN_LAYOUT_DEFAULT` = `fixed`): `auto` asks the web table to size its
+  columns by their content until the first drag freezes them. Optional with no default, so a
+  parsed block that does not set it carries no new key; `resolveColumnResize(...).layout` is
+  always filled (`fixed`). A column's `max_width` (px, > 0) caps the column in both layouts; it is
+  its drag ceiling (under the table's `max_width`) and lowers the table's `min_width` for that
+  column when that is wider (`resolveColumnResize(view, column)`). A px `width` over it and a
+  `fill` column's `min_width` over it are refused at parse. Nothing to migrate.
 - **J3: `search.debounce_ms`** (Vivex CRM, TCKYRKU2E3): how long the search box waits after the
   last keystroke before the view searches, in ms, a whole number ≥ 0 (a negative or fractional
   value fails the view's parse). `0` searches on every keystroke. Absent: 300 ms, as before, and a
