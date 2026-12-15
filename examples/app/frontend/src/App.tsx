@@ -31,6 +31,7 @@ import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
 import { useTicketsKanban } from "./ticketsKanban";
+import { UiKitPage } from "./uiKit";
 
 /** `/`: the first collection the server lists. */
 function FirstCollection() {
@@ -239,6 +240,7 @@ export function App() {
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />
                             <Route path="planner" element={<WorkOrdersPlanner />} />
+                            <Route path="ui-kit" element={<UiKitPage />} />
                             <Route path="about" element={<AboutPage />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                           </Route>

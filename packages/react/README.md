@@ -3259,6 +3259,112 @@ dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
 wants the same look outside the view. Radix (`radix-ui`) is still a required
 peer while the default kit is the fallback.
 
+### HoverCard and Command
+
+Two more primitives of `@jsudc/react/ui` (0.19.0) for a host page next to the view. They are
+standalone exports, **not** members of `UiKit`: a host's own kit compiles as before, and each
+is one module of its own, so a host that imports neither ships neither. **Web only**: React
+Native (`@jsudc/react-native`) has neither.
+
+**`HoverCard`**, `HoverCardTrigger`, `HoverCardContent` (on Radix `HoverCard`, the `radix-ui`
+peer the kit already uses):
+
+```tsx
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@jsudc/react/ui";
+
+<HoverCard openDelay={200} closeDelay={300}>
+  <HoverCardTrigger asChild>
+    <span tabIndex={0}>Ada Lovelace</span>
+  </HoverCardTrigger>
+  <HoverCardContent>Analyst · Engines · 3 open tickets</HoverCardContent>
+</HoverCard>;
+```
+
+| Prop                                      | Meaning                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `openDelay`                               | the rest of the pointer on the trigger before the card opens, ms; default 200                              |
+| `closeDelay`                              | how long the card stays after the pointer left the trigger and the card, ms; default 300                   |
+| `open` / `defaultOpen` / `onOpenChange`   | controlled or not                                                                                          |
+| `HoverCardTrigger asChild`                | merges into its single child (a `tabIndex={0}` element, a link); without it the trigger is a focusable `<span tabindex="0">` with a dotted underline |
+| `HoverCardContent`                        | Radix `HoverCard.Content` props (`side`, `align`, `sideOffset`, …), portalled, `w-72` on the raised surface |
+
+The card opens after the rest of the pointer, and **at once** when the trigger takes the
+keyboard focus (`:focus-visible`; a focus from a click waits like the pointer). It stays while
+the pointer is on the trigger or the card, and closes `closeDelay` after it left both, when the
+trigger loses the focus, and on Escape. While open the trigger is `aria-describedby` the card.
+A card is extra detail: put nothing there that a keyboard or touch user cannot reach otherwise
+(touch does not open it).
+
+**`Command`**, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`,
+`CommandSeparator`: a search row over a filtered list, on its own or in the kit's `Popover` as a
+combobox. No new dependency: the list, its filter and its keys are the library's own (the
+`LookupCombobox` pattern: the input keeps the focus and points at the active option).
+
+```tsx
+import {
+  Button, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+  Popover, PopoverContent, PopoverTrigger,
+} from "@jsudc/react/ui";
+
+const [owner, setOwner] = useState<string | null>(null);
+
+<Popover>
+  <PopoverTrigger asChild>
+    <Button>{owner ?? "Pick an owner"}</Button>
+  </PopoverTrigger>
+  <PopoverContent className="udc:w-64 udc:p-0">
+    <Command label="Owner" value={owner} onValueChange={setOwner}>
+      <CommandInput placeholder="Search people…" />
+      <CommandList>
+        <CommandEmpty />
+        <CommandGroup heading="Engines">
+          <CommandItem value="ada" textValue="Ada Lovelace" keywords={["analyst"]}>
+            Ada Lovelace
+          </CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  </PopoverContent>
+</Popover>;
+
+// Several ticks; the list stays open after each one.
+<Command label="Crew" multiple value={crew} onValueChange={setCrew}>…</Command>;
+```
+
+| `Command` prop                               | Meaning                                                                                                   |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` / `onValueChange`   | the chosen item's `value` (or `null`); with `multiple`, a `string[]` that each choice toggles             |
+| `multiple`                                   | several items can be ticked (`aria-multiselectable`)                                                      |
+| `keepOpen`                                   | stay open after a choice; default `true` with `multiple`, else `false`: a choice closes the kit's `Popover` around the list |
+| `onClose`                                    | called after a choice unless `keepOpen` (for a host's own popover or a `Dialog`)                          |
+| `label`                                      | the accessible name of the list and the search row                                                        |
+| `search` / `defaultSearch` / `onSearchChange`| the search, controlled or not                                                                             |
+| `shouldFilter`                               | `false` leaves every item in the list: the host filters (a search on a server)                            |
+| `filter`                                     | `(item: { value, text, keywords }, search) => boolean`; default `commandFilter`: every word of the search in the text or the keywords, any case |
+| `loop`                                       | ArrowDown on the last item goes to the first, and back                                                    |
+| `checkmarks`                                 | the check-mark column; default `true` (`false` for a list of actions)                                     |
+
+`CommandItem` takes `value` (its key, unique in the list), `textValue` (what the search matches;
+default its children when they are a string, else `value`), `keywords`, `disabled` and
+`onSelect(value)`. `CommandGroup` takes a `heading` and hides itself while the search leaves none
+of its items; `CommandSeparator` is hidden while there is a search; `CommandEmpty` is drawn only
+when nothing matches ("No match", translated, without children). `CommandInput`'s placeholder is
+"Search…", translated, unless given.
+
+Keys (on the search row, or on the list when there is no search row): ArrowDown / ArrowUp move
+over the enabled items, Home / End go to the first / last, Enter chooses the active item. Escape
+is the popover's: it closes it. The search row is a `combobox` (`aria-expanded`,
+`aria-controls` the `listbox`, `aria-autocomplete="list"`, `aria-activedescendant` the active
+`option`); options carry `aria-selected` (chosen) and `aria-disabled`; a group is a `group`
+labelled by its heading. A new search makes the first match active; on open the first chosen
+item is.
+
+The kit's `Popover` became a thin wrapper around Radix `Popover.Root` (same props) so a
+`Command` inside it can close it; `usePopoverClose()` gives that close to a component of the
+host's. Both components draw with the kit's tokens. Under `styles.scoped.css` the hover card
+and the popover carry `udc-scope` themselves; a `Command` placed directly on a host page needs an
+ancestor with `UDC_SCOPE_CLASS`, like any library component outside a data view.
+
 ## Peer dependencies
 
 Everything the components import that a host is likely to have too is a peer,
@@ -3860,7 +3966,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard` and `Command` families), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.

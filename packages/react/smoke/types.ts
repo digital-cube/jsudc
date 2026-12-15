@@ -126,7 +126,26 @@ import {
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
-import { defaultUiKit, Toaster } from "@jsudc/react/ui";
+import {
+  Command,
+  CommandEmpty,
+  type CommandFilter,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  type CommandItemProps,
+  CommandList,
+  type CommandProps,
+  CommandSeparator,
+  commandFilter,
+  defaultUiKit,
+  HoverCard,
+  HoverCardContent,
+  type HoverCardProps,
+  HoverCardTrigger,
+  Toaster,
+  usePopoverClose,
+} from "@jsudc/react/ui";
 import { Inbox, type LucideIcon } from "lucide-react";
 import { type ComponentType, createElement, type ReactNode, type SetStateAction } from "react";
 
@@ -488,6 +507,41 @@ export const used = [
   UdcReactRouterUrlState,
   defaultUiKit,
   Toaster,
+];
+
+// J14 (0.19.0): HoverCard and Command, standalone exports of ./ui (not UiKit members).
+export const hoverCardProps: HoverCardProps = { openDelay: 200, closeDelay: 300 };
+export const hoverCard = createElement(
+  HoverCard,
+  hoverCardProps,
+  createElement(HoverCardTrigger, { asChild: true }, createElement("span", { tabIndex: 0 }, "Ada")),
+  createElement(HoverCardContent, { side: "bottom" }, "Analyst"),
+);
+export const single: CommandProps = {
+  label: "Owner",
+  value: "ada",
+  onValueChange: (v: string | null) => void v,
+};
+export const multi: CommandProps = {
+  multiple: true,
+  value: ["ada"],
+  onValueChange: (v: string[]) => void v,
+  keepOpen: true,
+};
+// @ts-expect-error multiple takes a list, not one key
+export const multiWrong: CommandProps = { multiple: true, value: "ada" };
+export const byPrefix: CommandFilter = (item, search) => item.text.startsWith(search);
+export const itemProps: CommandItemProps = { value: "ada", keywords: ["analyst"], disabled: false };
+export const commandParts = [
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  commandFilter,
+  usePopoverClose,
 ];
 
 // Search answered by the source (0.5.0): `search` on the list hooks, `listSearch` on a renderer.

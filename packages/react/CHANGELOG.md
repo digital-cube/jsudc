@@ -9,6 +9,21 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **J14: `HoverCard` and `Command` in `@jsudc/react/ui`** (Vivex CRM, TCKDMYE9K9). Standalone
+  exports, not `UiKit` members (a host's own kit compiles as before), one module each, so a host
+  that imports neither does not ship them. `HoverCard` / `HoverCardTrigger` / `HoverCardContent`
+  on Radix `HoverCard`: opens after `openDelay` (default 200 ms) of the pointer on the trigger and
+  at once on `:focus-visible`, stays while the pointer is on the trigger or the card, closes
+  `closeDelay` (default 300 ms) after it left both, on blur and on Escape; the trigger is any
+  focusable element (`asChild`), a `tabindex="0"` span without it, `aria-describedby` the open
+  card. `Command` / `CommandInput` / `CommandList` / `CommandEmpty` / `CommandGroup` /
+  `CommandItem` / `CommandSeparator`: a search row over a filtered list (`commandFilter`: every
+  word in the item's text or `keywords`; `filter`, `shouldFilter={false}`), ArrowUp / ArrowDown /
+  Home / End / Enter with `aria-activedescendant` on the `combobox` input, single or `multiple`
+  choice with a check mark (`checkmarks`), `keepOpen` (default with `multiple`), `onClose`, `loop`;
+  no new dependency. In the kit's `Popover` it is a combobox: a choice closes the popover. The
+  kit's `Popover` is now a thin wrapper around Radix `Popover.Root` (same props) that lets what it
+  holds close it, `usePopoverClose()`. Web only.
 - **J11 + J12 + J13: the kanban while the host decides** (Vivex CRM, TCKXK7QJJD).
   `kanban.pendingMove?: "origin" | "target"` (`KanbanPendingMove`, default `"target"`): with
   `"origin"` a dropped card stays drawn in its old place while `beforeMove` is pending; a patch or

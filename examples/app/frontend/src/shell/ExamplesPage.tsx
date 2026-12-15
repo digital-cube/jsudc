@@ -199,6 +199,27 @@ export function ExamplesPage() {
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         </section>
+        <section
+          data-testid="examples-ui-kit"
+          className="mt-6 rounded-lg border border-border bg-surface p-5"
+        >
+          <h2 className="text-[15px] font-semibold">{t("EXAMPLES", "UI_KIT_TITLE")}</h2>
+          <p
+            className="udc-prose mt-2 text-[13px] leading-relaxed"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: the example's own dictionary
+            dangerouslySetInnerHTML={{
+              __html: marked.parseInline(t("EXAMPLES", "UI_KIT_BODY"), { async: false }),
+            }}
+          />
+          <Link
+            to="/ui-kit"
+            data-testid="examples-link-ui-kit"
+            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+          >
+            {t("EXAMPLES", "UI_KIT_LINK")}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </section>
       </div>
     </div>
   );
