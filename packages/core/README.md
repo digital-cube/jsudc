@@ -444,6 +444,27 @@ columns:
   - { field: key, width: 90, resizable: false } # never a handle, whatever the table says
 ```
 
+A person can **hide and show columns** at run time (J4, 0.19.0) when the view
+says `column_visibility` (absent: off, and a parsed view carries no new key;
+`true` / `false` are short for `{ enabled }`). Two column keys refine it, both
+read only while it is on: `hideable: false` (never offered, never hidden) and
+`hidden_by_default: true` (hidden until the person shows it; a stored choice
+wins). A column with both is refused: it could never be shown.
+`resolveColumnVisibility(view)` fills in `COLUMN_VISIBILITY_DEFAULTS`:
+
+```yaml
+column_visibility:      # or column_visibility: true
+  enabled: true         # default false: no "Table columns" menu
+  persist: local        # local (default): kept in the browser per collection; none: until a reload
+columns:
+  - { field: name, hideable: false }
+  - { field: legal_form, hidden_by_default: true }
+```
+
+Unlike `hidden: true`, a hidden-by-default column is still a column: it stays in
+`view.columns`, and the menu lists it. React Native's table has no menu; it
+leaves a `hidden_by_default` column out while `column_visibility` is on.
+
 Two more view keys draw the **table header** (J3, 0.16.0), both optional and
 absent from a parsed view that does not set them; `resolveTableHeader(view)`
 fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:

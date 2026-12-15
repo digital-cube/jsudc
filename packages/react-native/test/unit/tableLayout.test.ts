@@ -52,6 +52,18 @@ describe("tableLayout", () => {
     expect(widths(tableLayout(d, null))).toEqual({ a: 100, b: 150, c: 80 });
   });
 
+  it("J4: column_visibility on leaves a hidden_by_default column out; off, the options are ignored", () => {
+    const columns = [
+      { field: "a", width: 100, hideable: false },
+      { field: "b", width: "fill", min_width: 50 },
+      { field: "c", width: 80, hidden_by_default: true },
+    ];
+    const on = describeOf(columns, { column_visibility: { enabled: true } });
+    expect(widths(tableLayout(on, 400))).toEqual({ a: 100, b: 300 });
+    const off = describeOf(columns);
+    expect(widths(tableLayout(off, 400))).toEqual({ a: 100, b: 220, c: 80 });
+  });
+
   it("several fill columns share by grow", () => {
     const d = describeOf([
       { field: "a", width: "fill", grow: 1, min_width: 50 },

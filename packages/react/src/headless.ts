@@ -178,6 +178,7 @@ export {
   type LayoutInput,
   type LayoutOptions,
   layoutColumnWidths,
+  visibleColumns,
 } from "./table/columnLayout.js";
 // Resizing columns by hand: the settings, the bounds, the kept widths (the handle is the table's).
 export {
@@ -196,6 +197,31 @@ export {
   saveColumnWidths,
   useColumnWidths,
 } from "./table/columnResize.js";
+// J4: hiding columns at run time: the settings, the kept choices, the ids hidden now.
+export {
+  type ColumnChoices,
+  type ColumnVisibilityKeys,
+  type ColumnVisibilityOptions,
+  type ColumnVisibilityProp,
+  columnHiddenByDefault,
+  columnHideable,
+  DEFAULT_COLUMN_VISIBILITY,
+  type HiddenColumnsState,
+  hiddenColumnIds,
+  hiddenColumnsStorageKey,
+  loadColumnChoices,
+  resolveTableColumnVisibility,
+  saveColumnChoices,
+  showEveryColumn,
+  tableColumnOrder,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
+  UdcTableColumnsContext,
+  type UseHiddenColumnsArgs,
+  useHiddenColumns,
+  useUdcTableColumns,
+  type VisibilityColumn,
+} from "./table/columnVisibility.js";
 // Cell editing: which editor, what it shows, what it commits, a field's validation message.
 export * from "./table/editing.js";
 // The pager's page window; the sparkline's and the heading glyph's arithmetic.

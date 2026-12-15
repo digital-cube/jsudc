@@ -181,6 +181,7 @@ describe("chrome", () => {
       filterBuilder: true,
       freshness: true,
       count: true,
+      columnsMenu: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
     });
@@ -198,6 +199,7 @@ describe("chrome", () => {
       filterBuilder: true,
       freshness: true,
       count: true,
+      columnsMenu: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
     });
@@ -210,6 +212,7 @@ describe("chrome", () => {
       filterBuilder: false,
       freshness: false,
       count: false,
+      columnsMenu: false,
     });
   });
 });

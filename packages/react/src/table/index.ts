@@ -8,6 +8,7 @@ export {
   ColumnResizeHandle,
   type ColumnResizeHandleProps,
 } from "./ColumnResizeHandle.js";
+export { UdcColumnsMenu, type UdcColumnsMenuProps } from "./ColumnsMenu.js";
 export { CellValue, displayText, renderKind } from "./cells.js";
 export {
   type ColumnSizing,
@@ -17,6 +18,7 @@ export {
   type LayoutOptions,
   layoutColumnWidths,
   usePaneWidth,
+  visibleColumns,
 } from "./columnLayout.js";
 export {
   appliedColumnWidths,
@@ -34,6 +36,30 @@ export {
   saveColumnWidths,
   useColumnWidths,
 } from "./columnResize.js";
+export {
+  type ColumnChoices,
+  type ColumnVisibilityKeys,
+  type ColumnVisibilityOptions,
+  type ColumnVisibilityProp,
+  columnHiddenByDefault,
+  columnHideable,
+  DEFAULT_COLUMN_VISIBILITY,
+  type HiddenColumnsState,
+  hiddenColumnIds,
+  hiddenColumnsStorageKey,
+  loadColumnChoices,
+  resolveTableColumnVisibility,
+  saveColumnChoices,
+  showEveryColumn,
+  tableColumnOrder,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
+  UdcTableColumnsContext,
+  type UseHiddenColumnsArgs,
+  useHiddenColumns,
+  useUdcTableColumns,
+  type VisibilityColumn,
+} from "./columnVisibility.js";
 export { Pager } from "./Pager.js";
 export { TableRenderer, type TableRendererProps } from "./TableRenderer.js";
 export {

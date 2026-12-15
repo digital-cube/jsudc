@@ -155,6 +155,12 @@ export interface RendererProps extends RendererPropsBase {
    */
   columnResize?: ColumnResizeProp | undefined;
   /**
+   * J4 (0.19.0): the table's hidden columns (ids), passed while `UdcDataView`'s column hiding is
+   * on (the view's `column_visibility`, or the host's `hiddenColumns`). The table leaves them out;
+   * other renderers ignore it.
+   */
+  hiddenColumns?: readonly string[] | undefined;
+  /**
    * The table's sort icon at rest: `UdcDataView`'s `sortIndicator`, passed only when the host
    * set it. The table lays it over the view's `sort_indicator`; other renderers ignore it.
    */

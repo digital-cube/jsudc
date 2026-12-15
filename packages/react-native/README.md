@@ -353,6 +353,13 @@ or asc → desc → asc with the view's `sort_cycle: toggle` (0.19.0; the sort s
 too); the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
 
+Hiding columns at run time (J4, 0.19.0): the native table has no "Table columns" menu. While the
+view's `column_visibility` is on it leaves a column with `hidden_by_default: true` out (nobody can
+show it here, so it stays out); `hideable: false` keeps a column in, as on the web, which here
+only matters against `hidden_by_default`. With `column_visibility` off both keys are accepted and
+ignored. `UdcDataView` takes no `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility`
+on native, and the web's stored choice (`udc:table:hidden:<collection>`) is not read.
+
 The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
 header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
 header keeps its own look, the ↕ of an unsorted sortable column dimmed at rest (a phone has no
@@ -885,6 +892,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
+| Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |

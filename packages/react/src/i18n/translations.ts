@@ -1711,6 +1711,26 @@ export const TRANSLATIONS: Translations = {
       de: "Spalte löschen",
       it: "Elimina colonna",
     },
+    // J4: the "Table columns" menu.
+    COLUMNS_MENU: { en: "Columns", sr: "Kolone", de: "Spalten", it: "Colonne" },
+    COLUMNS_MENU_TITLE: {
+      en: "Table columns",
+      sr: "Kolone tabele",
+      de: "Tabellenspalten",
+      it: "Colonne della tabella",
+    },
+    COLUMNS_SHOW_ALL: {
+      en: "Show every column",
+      sr: "Prikaži sve kolone",
+      de: "Alle Spalten anzeigen",
+      it: "Mostra tutte le colonne",
+    },
+    COLUMNS_NOT_HIDEABLE: {
+      en: "This column cannot be hidden",
+      sr: "Ova kolona ne može da se sakrije",
+      de: "Diese Spalte kann nicht ausgeblendet werden",
+      it: "Questa colonna non può essere nascosta",
+    },
     FORM_ADD_TITLE: { en: "Add column", sr: "Nova kolona", de: "Neue Spalte", it: "Nuova colonna" },
     FORM_ADD_SUBMIT: {
       en: "Add column",

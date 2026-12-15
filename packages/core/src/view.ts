@@ -130,8 +130,28 @@ export const ColumnConfigSchema = z
      * gives it one on a table with `column_resize.enabled: false`.
      */
     resizable: z.boolean().optional(),
+    /**
+     * `false`: the person cannot hide this column at run time (J4, 0.19.0): the columns menu
+     * shows it ticked and disabled, and an id in the host's `hiddenColumns` or in the stored
+     * choice is ignored. Absent: `true`. Only read while the table's `column_visibility` is on.
+     */
+    hideable: z.boolean().optional(),
+    /**
+     * `true`: the column is hidden until the person shows it from the columns menu (J4,
+     * 0.19.0); a stored choice wins. Only read while the table's `column_visibility` is on;
+     * unlike `hidden`, the column stays a column (in `view.columns`, in the menu).
+     */
+    hidden_by_default: z.boolean().optional(),
   })
   .superRefine((c, ctx) => {
+    // A column that may not be hidden cannot start hidden: the person could never show it.
+    if (c.hidden_by_default === true && c.hideable === false) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["hidden_by_default"],
+        message: `column ${c.id ?? c.field} has hidden_by_default: true and hideable: false; a column that cannot be hidden cannot start hidden`,
+      });
+    }
     // `grow` and `min_width` size a fill column; on a fixed width they would be silently ignored.
     if (c.width === COLUMN_WIDTH_FILL) return;
     for (const key of ["grow", "min_width"] as const) {
@@ -259,6 +279,56 @@ export function resolveColumnResize(
     min_width: min,
     max_width: table.max_width === null ? null : Math.max(table.max_width, min),
   };
+}
+
+/** Where a table keeps the columns a person hid (J4, 0.19.0). */
+export const COLUMN_VISIBILITY_PERSIST_MODES = ["local", "none"] as const;
+export const ColumnVisibilityPersistSchema = z.enum(COLUMN_VISIBILITY_PERSIST_MODES);
+export type ColumnVisibilityPersist = z.infer<typeof ColumnVisibilityPersistSchema>;
+
+/** Every key of `column_visibility` with its value when the view leaves it out (J4, 0.19.0). */
+export const COLUMN_VISIBILITY_DEFAULTS = {
+  enabled: false,
+  persist: "local",
+} as const satisfies { enabled: boolean; persist: ColumnVisibilityPersist };
+
+const ColumnVisibilityBlockSchema = z.looseObject({
+  /** `true`: the person may hide and show the table's columns from a "Table columns" menu. */
+  enabled: z.boolean().default(COLUMN_VISIBILITY_DEFAULTS.enabled),
+  /**
+   * `local`: the choice is kept in the browser per collection (`udc:table:hidden:<collection>`);
+   * `none`: until a reload.
+   */
+  persist: ColumnVisibilityPersistSchema.default(COLUMN_VISIBILITY_DEFAULTS.persist),
+});
+
+/**
+ * Hiding and showing a table's columns at run time (J4, 0.19.0): a "Table columns" menu in the
+ * toolbar, the choice kept per collection. The block, with a default for every key, or a
+ * boolean for `{ enabled }`. Absent from the view: off, the table as before. A column's
+ * `hideable: false` and `hidden_by_default: true` refine it.
+ */
+export const ColumnVisibilityConfigSchema = z.union([
+  z.boolean().transform((enabled) => ColumnVisibilityBlockSchema.parse({ enabled })),
+  ColumnVisibilityBlockSchema,
+]);
+export type ColumnVisibilityConfigInput = z.input<typeof ColumnVisibilityConfigSchema>;
+export type ColumnVisibilityConfig = z.output<typeof ColumnVisibilityConfigSchema>;
+
+/** A table's `column_visibility`, every key filled: `resolveColumnVisibility`. */
+export interface ColumnVisibilitySettings {
+  enabled: boolean;
+  persist: ColumnVisibilityPersist;
+}
+
+/** The view's `column_visibility` over `COLUMN_VISIBILITY_DEFAULTS` (J4, 0.19.0). */
+export function resolveColumnVisibility(view: {
+  column_visibility?: ColumnVisibilityConfigInput | undefined;
+}): ColumnVisibilitySettings {
+  const raw = view.column_visibility;
+  if (raw === undefined) return { ...COLUMN_VISIBILITY_DEFAULTS };
+  const r = ColumnVisibilityConfigSchema.parse(raw);
+  return { enabled: r.enabled, persist: r.persist };
 }
 
 /**
@@ -525,6 +595,12 @@ export const ViewConfigSchema = z
      * column's `resizable` wins over `enabled`. See `resolveColumnResize`.
      */
     column_resize: ColumnResizeConfigSchema.optional(),
+    /**
+     * Hiding and showing the columns at run time (J4, 0.19.0): a "Table columns" menu in the
+     * toolbar, the choice kept per collection. Absent: off. A column's `hideable` and
+     * `hidden_by_default` refine it. See `resolveColumnVisibility`.
+     */
+    column_visibility: ColumnVisibilityConfigSchema.optional(),
     /**
      * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
      * `sorted` (absent) shows it on hover of the header only, `always` keeps

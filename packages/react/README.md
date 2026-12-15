@@ -255,6 +255,87 @@ still overrides. `resolveTableResize`, `columnResizeBounds`,
 `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle` in
 `@jsudc/react/table`.
 
+### Hiding columns: the "Table columns" menu
+
+A person can hide and show a table's columns (J4, 0.19.0) when the view turns it
+on with `column_visibility` (off by default: a view without it looks and behaves
+as before). The toolbar's right-hand group then draws a **Columns** button that
+opens the "Table columns" menu: one checkbox per column in the order the table
+draws them (pinned left, the rest, pinned right), labelled as its header is, and
+**Show every column** at the end. The menu stays open while you tick; unticking a
+column removes its header and cells at once. The button shows how many columns
+are hidden. The menu is drawn while the table tab is shown.
+
+```yaml
+column_visibility: { enabled: true, persist: local } # persist: local (default) | none
+columns:
+  - { field: name, hideable: false }         # ticked and disabled in the menu; never hidden
+  - { field: legal_form, hidden_by_default: true } # absent until the person ticks it
+```
+
+- **`persist: local`** keeps the choice through `UdcStorage` (`setUdcStorage`)
+  under `udc:table:hidden:<collection>`, a map of column id → hidden, and it comes
+  back on the next mount. A stored choice wins over `hidden_by_default` both ways;
+  a column the person never touched follows the view. `none`: until the view
+  unmounts. The state belongs to the view, so switching to another tab and back
+  keeps it.
+- **Layout.** A hidden column leaves the table as a narrow pane's `hide_below`
+  column does: out of the frozen widths, so `fill` columns share the width it
+  freed; `hide_below` still applies on top. Every `colSpan` (the empty state, the
+  windowed rows' spacers, the skeleton rows) counts the visible columns only. A
+  dragged width of a hidden column is kept for when it comes back. Sorting by a
+  column that is then hidden keeps the sort (`?sort=` is untouched).
+
+The host's props, all optional:
+
+```tsx
+<UdcDataView collection="companies" columnVisibility />              // on in code, whatever the view says
+<UdcDataView collection="companies" columnVisibility={{ persist: "none" }} />
+<UdcDataView
+  collection="companies"
+  hiddenColumns={hidden}                       // controlled: exactly these ids are hidden
+  onHiddenColumnsChange={(ids) => setHidden(ids)}
+/>
+```
+
+- `columnVisibility` is laid over the view's `column_visibility`, the host's word
+  winning (`true` / `false` set `enabled`).
+- `hiddenColumns` + `onHiddenColumnsChange` work as `kanbanColumns` does:
+  given, the table draws exactly those ids (a `hideable: false` column and an id
+  the table does not have are ignored), stores nothing and only calls
+  `onHiddenColumnsChange` with the new hidden ids in table order. A host that
+  controls them gets hiding even where the view leaves `column_visibility` off;
+  the built-in menu is drawn only where it is on. Left out, the view keeps the
+  choice itself; `onHiddenColumnsChange` still hears each change.
+
+**Placing the menu yourself.** `<UdcColumnsMenu />` (from `@jsudc/react` and
+`@jsudc/react/table`) draws the same menu anywhere inside the view, its toolbar
+slots included; `chrome={{ columnsMenu: false }}` drops the built-in one so it
+does not show twice. `useUdcTableColumns()` returns the data instead, for a menu
+of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable }],
+hidden, setHidden(id, hidden), showAll() }`, `null` outside a view or while
+hiding is off. A host whose toolbar stands **outside** the view (say
+`chrome={{ toolbar: false }}`) hears the same object through `onTableColumns`
+and hands it to the menu:
+
+```tsx
+const [columns, setColumns] = useState<UdcTableColumns | null>(null);
+<MyToolbar><UdcColumnsMenu columns={columns} /></MyToolbar>
+<UdcDataView collection="companies" chrome={{ toolbar: false }} onTableColumns={setColumns} />
+```
+
+`TableRenderer` takes `hiddenColumns` directly. The settings and the storage
+(`resolveTableColumnVisibility`, `hiddenColumnIds`, `useHiddenColumns`,
+`loadColumnChoices`, …) are in `@jsudc/react/headless` and `@jsudc/react/table`.
+The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`
+and `COLUMNS_NOT_HIDEABLE` (every shipped locale). Its button and panel carry
+`data-testid="columns-menu"` / `"columns-menu-panel"`, each entry
+`columns-menu-item-<id>` (with `data-hidden`, and `data-hideable="false"` on a
+column that may not be hidden), "Show every column" `columns-menu-show-all`; the
+wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
+table leaves a `hidden_by_default` column out while `column_visibility` is on and
+accepts the rest without acting on it.
+
 ### Table header: the sort icon at rest, column dividers
 
 Two view keys (see `@jsudc/core`'s README) and two props laid over them, the

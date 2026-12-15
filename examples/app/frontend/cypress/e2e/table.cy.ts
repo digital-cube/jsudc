@@ -21,7 +21,10 @@ describe("companies table", () => {
         .then(($th) => [...$th].map((th) => th.dataset.testid?.slice(3)))
         .should(
           "deep.equal",
-          view.columns.map((c) => c.field),
+          // J4: a hidden_by_default column (legal_form) is absent until someone shows it.
+          view.columns
+            .filter((c) => (c as { hidden_by_default?: boolean }).hidden_by_default !== true)
+            .map((c) => c.field),
         );
     });
     cy.get('[data-testid="th-name"]').should("have.text", "Name");

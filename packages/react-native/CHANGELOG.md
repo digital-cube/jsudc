@@ -15,6 +15,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   `0` sends every keystroke at once); the field's `accessibilityLabel` is the collection's
   `SEARCH_LABEL`, else `APP.SEARCH`. `SearchField` takes `debounceMs`. The web's
   `toolbarAfterSearch` is accepted and ignored, and the toolbar `data-part`s are web only.
+- **J4 from `@jsudc/react` 0.19.0, hidden table columns** (Vivex CRM, TCKUDJ6R9T): no columns
+  menu on native. While the view's `column_visibility` is on, `tableLayout` leaves a
+  `hidden_by_default` column out (`hideable: false` keeps it in); off, both keys are accepted and
+  ignored. The web's `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility` props are not
+  on the native `UdcDataView`.
 - **J6 from `@jsudc/react` 0.19.0, `sort_cycle`** (Vivex CRM, TCKHUCNEMH), through the shared
   model: with the view's `sort_cycle: toggle` a header tap in the native table goes asc → desc →
   asc, and so do a field's tap and its "+" in the sort sheet (both cycle through `onSort`); the

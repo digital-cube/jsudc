@@ -86,6 +86,8 @@ export interface UiNativeSelectProps extends Base {
 export interface UiCheckboxProps extends Base {
   id?: string;
   checked: boolean;
+  /** (0.19.0, optional) The box cannot be changed: the columns menu's non-hideable column. */
+  disabled?: boolean;
   onCheckedChange: (checked: boolean | "indeterminate") => void;
 }
 

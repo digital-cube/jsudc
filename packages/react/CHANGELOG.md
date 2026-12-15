@@ -33,6 +33,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the wait after the last keystroke; `0` reports every keystroke at once. The input's
   `aria-label` is `TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH` as
   before. The model returns both (`searchDebounceMs`, `searchLabel`) for a native view.
+- **J4: table columns hidden and shown at run time** (Vivex CRM, TCKUDJ6R9T): with the view's
+  `column_visibility.enabled` the toolbar's right-hand group draws a "Columns" button and the
+  "Table columns" menu (`UdcColumnsMenu`): a checkbox per column in table order with its label, a
+  `hideable: false` column ticked and disabled, "Show every column" at the end; it stays open while
+  ticking. A hidden column leaves the header, the cells and the frozen widths (the `fill` columns
+  share the freed width), `hide_below` applies on top, and every `colSpan` counts the visible
+  columns; the sort stays. `persist: local` keeps the choice in `UdcStorage` under
+  `udc:table:hidden:<collection>` (column id → hidden, so a stored choice wins over
+  `hidden_by_default`). `UdcDataView` gains `columnVisibility` (over the view's block),
+  `hiddenColumns` + `onHiddenColumnsChange` (controlled, as `kanbanColumns`) and `onTableColumns`
+  (the menu's state for a host whose toolbar stands outside the view); `useUdcTableColumns()`
+  reads it inside the view; `chrome.columnsMenu: false` drops the built-in menu.
+  `RendererProps.hiddenColumns` / `TableRendererProps.hiddenColumns`; headless: `visibleColumns`,
+  `resolveTableColumnVisibility`, `hiddenColumnIds`, `useHiddenColumns`, the storage helpers. The
+  kit's `UiCheckboxProps` gains an optional `disabled`. New strings `APP.COLUMNS_MENU`,
+  `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`, `COLUMNS_NOT_HIDEABLE` in every locale. A view
+  without `column_visibility` is as before. README "Hiding columns".
 - **J6: the view's `sort_cycle`** (Vivex CRM, TCKHUCNEMH): with `sort_cycle: toggle` three clicks
   on a header give asc, desc, asc (`aria-sort` and `?sort=` follow), never back to unsorted;
   Shift-click flips the clicked key in place by the same rule. Left out: asc → desc → none as

@@ -30,6 +30,26 @@ export function hiddenAtWidth(c: ColumnSizing, paneWidth: number | null): boolea
   return below !== undefined && paneWidth !== null && paneWidth > 0 && paneWidth < below;
 }
 
+/**
+ * Which columns the table shows (J4): column id → shown. A column is left out while `hide_below`
+ * drops it at this pane width, or when a person hid it (`hidden`), unless its `hideable` is
+ * `false`. The table hands the map to its column model, so the header, the cells, the widths
+ * (`layoutColumnWidths` gets the shown ones only) and every `colSpan` follow it.
+ */
+export function visibleColumns(
+  columns: readonly { id: string; config: ColumnSizing & { hideable?: unknown } }[],
+  paneWidth: number | null,
+  hidden?: readonly string[] | undefined,
+): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const set = new Set(hidden ?? []);
+  for (const c of columns) {
+    const hiddenByPerson = set.has(c.id) && c.config.hideable !== false;
+    out[c.id] = !hiddenByPerson && !hiddenAtWidth(c.config, paneWidth);
+  }
+  return out;
+}
+
 export interface LayoutInput {
   id: string;
   config: ColumnSizing;

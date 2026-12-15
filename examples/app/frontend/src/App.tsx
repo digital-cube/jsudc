@@ -16,6 +16,7 @@ import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
+import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
 import { HostToolbarRoute } from "./hostToolbar";
 import { EXAMPLE_ICONS } from "./icons";
@@ -233,6 +234,7 @@ export function App() {
                             <Route path="activate/:collection" element={<ActivateRoute />} />
                             <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
+                            <Route path="host-columns/companies" element={<HostColumnsRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

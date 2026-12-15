@@ -15,6 +15,7 @@ import {
   type CellProps,
   type CellRegistry,
   type ColumnResizeProp,
+  type ColumnVisibilityProp,
   createCellRegistry,
   createMemoryUrlStateAdapter,
   createRendererRegistry,
@@ -37,12 +38,16 @@ import {
   type SortIndicatorMode,
   type TableVirtualizeProp,
   type UdcCollectionResult,
+  UdcColumnsMenu,
   UdcDataView,
   type UdcDataViewProps,
   UdcProvider,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
   useRowMenu,
   type useUdcAllRows,
   type useUdcCollection,
+  useUdcTableColumns,
   windowLocationAdapter,
 } from "@jsudc/react";
 import { RENDERERS } from "@jsudc/react/all";
@@ -171,6 +176,7 @@ export const rendererContract: Equal<
     kanbanColumns?: KanbanColumnsProp | undefined;
     virtualize?: TableVirtualizeProp | undefined;
     columnResize?: ColumnResizeProp | undefined;
+    hiddenColumns?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
     planner?: PlannerHostOptions | undefined;
@@ -347,6 +353,56 @@ export const badFiltered: UdcDataViewProps = { collection: "x", filtered: "yes" 
 // @ts-expect-error `emptyState` is a render function, not a node
 export const badEmptyState: UdcDataViewProps = { collection: "x", emptyState: "Nothing" };
 export const fromHeadless = [headlessMemory(), headlessPrefix(createMemoryUrlStateAdapter(), "a.")];
+// Hiding the table's columns (0.19.0, J4): the host's props, the menu's state and the exported
+// menu. Each listed, so renaming or retyping one fails.
+export const hiddenColumnsProps: Equal<
+  Pick<
+    UdcDataViewProps,
+    "columnVisibility" | "hiddenColumns" | "onHiddenColumnsChange" | "onTableColumns"
+  >,
+  {
+    columnVisibility?: ColumnVisibilityProp | undefined;
+    hiddenColumns?: readonly string[] | undefined;
+    onHiddenColumnsChange?: ((ids: string[]) => void) | undefined;
+    onTableColumns?: ((columns: UdcTableColumns | null) => void) | undefined;
+  }
+> = true;
+export const columnVisibilityShape: Equal<
+  ColumnVisibilityProp,
+  boolean | Partial<{ enabled: boolean; persist: "local" | "none" }>
+> = true;
+export const tableColumnsShape: Equal<
+  UdcTableColumns,
+  {
+    enabled: boolean;
+    columns: UdcTableColumnItem[];
+    hidden: string[];
+    setHidden: (id: string, hidden: boolean) => void;
+    showAll: () => void;
+  }
+> = true;
+export const tableColumnItemShape: Equal<
+  UdcTableColumnItem,
+  { id: string; field: string; label: string; hidden: boolean; hideable: boolean }
+> = true;
+export const hostHides: UdcDataViewProps = {
+  collection: "companies",
+  columnVisibility: { persist: "none" },
+  hiddenColumns: ["legal_form"],
+  onHiddenColumnsChange: (ids: string[]) => ids.length,
+  chrome: { columnsMenu: false },
+  toolbarEnd: createElement(UdcColumnsMenu),
+};
+export const outsideMenu = (columns: UdcTableColumns | null) =>
+  createElement(UdcColumnsMenu, { columns });
+export const readColumns: () => UdcTableColumns | null = useUdcTableColumns;
+// @ts-expect-error hiddenColumns is a list of column ids
+export const badHidden: UdcDataViewProps = { collection: "x", hiddenColumns: "legal_form" };
+// @ts-expect-error persist is "local" or "none"
+export const badVisibility: UdcDataViewProps = {
+  collection: "x",
+  columnVisibility: { persist: "server" },
+};
 // @ts-expect-error a chrome preset is "full" or "embedded"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
 
@@ -455,12 +511,12 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-// The web-only props: the table's virtualize, columnResize, sortIndicator and columnDividers, and
-// the planner's host channel.
+// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator and
+// columnDividers, and the planner's host channel.
 export const webProps: Equal<
   Omit<
     RendererProps,
-    "virtualize" | "columnResize" | "sortIndicator" | "columnDividers" | "planner"
+    "virtualize" | "columnResize" | "hiddenColumns" | "sortIndicator" | "columnDividers" | "planner"
   >,
   RendererPropsBase
 > = true;

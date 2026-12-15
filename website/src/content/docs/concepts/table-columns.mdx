@@ -1,11 +1,12 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
 
 import { Code } from "@astrojs/starlight/components";
+import columnsMenuTsx from "../../../../snippets/table-columns/columns-menu.tsx?raw";
 import mailListTsx from "../../../../snippets/table-columns/mail-list.tsx?raw";
 import viewYaml from "../../../../snippets/table-columns/messages/view.yaml?raw";
 import sourceTs from "../../../../snippets/table-columns/source.ts?raw";
@@ -133,6 +134,41 @@ columns:
 A column's **`resizable`** wins over the table's `enabled` both ways. A host that decides in code
 passes `UdcDataView`'s `columnResize` (`false`, or some of the keys above), which wins over the
 view. React Native's table has no handle.
+
+## Columns a person hides: `column_visibility`, `hideable`, `hidden_by_default`
+
+New in 0.19.0, off by default: with `column_visibility` the toolbar's right-hand group gets a
+**Columns** button, and its "Table columns" menu lists the table's columns in the order the table
+draws them, one checkbox each, with **Show every column** at the end. Unticking a column takes its
+header and cells away at once, and the menu stays open for the next one. The choice is kept in the
+browser per collection (`udc:table:hidden:<collection>`), so a reload brings it back.
+
+```yaml
+column_visibility: { enabled: true, persist: local } # persist: none keeps it until a reload
+columns:
+  - { field: name, pin: left, hideable: false }      # ticked and disabled: never hidden
+  - { field: legal_form, hidden_by_default: true }   # absent until the person ticks it
+  - { field: city, width: fill }
+```
+
+- **`hideable: false`**: the menu shows the column ticked and disabled, and no stored choice or
+  host list hides it.
+- **`hidden_by_default: true`**: the column is absent on a first visit and comes back when ticked.
+  A stored choice wins, both ways; a column with both keys is refused when the view loads.
+- A hidden column leaves the layout as a `hide_below` one does: a `fill` column takes the width it
+  freed, and `hide_below` still applies to what is left. Sorting by a column you then hide keeps
+  the sort.
+
+A host decides in code with `UdcDataView`'s props: `columnVisibility` (over the view's block),
+`hiddenColumns` with `onHiddenColumnsChange` to control the hidden ids (nothing is stored then),
+and `chrome.columnsMenu: false` to drop the built-in menu. `<UdcColumnsMenu />` draws the menu in
+any of the view's toolbar slots, and `useUdcTableColumns()` gives its data for a menu of your own.
+A toolbar outside the view gets the same data through `onTableColumns`:
+
+<Code code={columnsMenuTsx} lang="tsx" title="Companies.tsx" />
+
+React Native's table has no menu: while `column_visibility` is on it leaves a `hidden_by_default`
+column out.
 
 ## The header: `sort_indicator`, `column_dividers`
 

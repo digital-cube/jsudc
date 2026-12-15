@@ -71,10 +71,10 @@ import { ColumnDivider, ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { CellValue } from "./cells.js";
 import {
   type ColumnSizing,
-  hiddenAtWidth,
   isFillWidth,
   layoutColumnWidths,
   usePaneWidth,
+  visibleColumns,
 } from "./columnLayout.js";
 import {
   appliedColumnWidths,
@@ -173,6 +173,12 @@ export interface TableRendererProps extends RowActivationProps {
    * view's `column_dividers`.
    */
   columnDividers?: boolean | undefined;
+  /**
+   * J4 (0.19.0): the columns a person hid (ids), left out of the header, the cells and the
+   * layout; `hide_below` still applies on top. A column with `hideable: false` is never left
+   * out. `UdcDataView` passes it while its column hiding is on.
+   */
+  hiddenColumns?: readonly string[] | undefined;
 }
 
 type EditTarget = { rowId: string; colId: string };
@@ -247,12 +253,18 @@ export function TableRenderer(props: TableRendererProps) {
     return isFillWidth(s) || s.hide_below !== undefined;
   });
   const paneWidth = usePaneWidth(scrollRef, responsive);
+  // J4: the columns a person hid leave as a narrow pane's do; the layout below then shares
+  // their width among the fill columns.
+  const hiddenKey = props.hiddenColumns?.join("\u001f") ?? "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ids by value (`hiddenKey`)
   const columnVisibility = useMemo(
     () =>
-      Object.fromEntries(
-        live.map((c) => [c.id ?? c.field, !hiddenAtWidth(c as ColumnSizing, paneWidth)]),
+      visibleColumns(
+        live.map((c) => ({ id: c.id ?? c.field, config: c })),
+        paneWidth,
+        props.hiddenColumns,
       ),
-    [live, paneWidth],
+    [live, paneWidth, hiddenKey],
   );
   const reserved = selectWidth + actionsWidth + (schemaEdit ? ADD_COLUMN_WIDTH : 0);
 

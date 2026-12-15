@@ -5,7 +5,13 @@
 // may not take the pane. Their widths together are held to `PIN_SHARE` of it, the widest giving
 // way first down to `PIN_FLOOR`; a pinned column that still does not fit scrolls with the rest.
 import type { ColumnConfig, DescribeResponse, FieldDef } from "@jsudc/core";
-import { type ColumnSizing, hiddenAtWidth, layoutColumnWidths } from "@jsudc/react/headless";
+import {
+  type ColumnSizing,
+  columnHiddenByDefault,
+  hiddenAtWidth,
+  layoutColumnWidths,
+  resolveTableColumnVisibility,
+} from "@jsudc/react/headless";
 
 /** What share of the pane the pinned columns may take together. */
 export const PIN_SHARE = 0.6;
@@ -43,7 +49,9 @@ const idOf = (c: ColumnConfig) => c.id ?? c.field;
 /**
  * The view's columns laid out for a pane `paneWidth` dp wide (`null` before the first measure:
  * nothing is hidden and a `fill` column is its floor). Soft-deleted fields and `hidden: true`
- * columns are left out; `hide_below` drops a column on a narrower pane.
+ * columns are left out; `hide_below` drops a column on a narrower pane. While the view's
+ * `column_visibility` is on (J4), a `hidden_by_default` column is left out as well: native has no
+ * columns menu (yet), so it stays out; `hideable: false` keeps a column in, as on the web.
  */
 export function tableLayout(
   describe: Pick<DescribeResponse, "view" | "schema">,
@@ -53,10 +61,14 @@ export function tableLayout(
 ): TableLayout {
   const { view, schema } = describe;
   const defaultWidth = view.default_column_width ?? 160;
+  const hiding = resolveTableColumnVisibility(
+    (view as { column_visibility?: unknown }).column_visibility,
+  ).enabled;
   const shown = view.columns.filter(
     (c) =>
       schema.fields[c.field]?.deleted !== true &&
       (c as { hidden?: unknown }).hidden !== true &&
+      !(hiding && columnHiddenByDefault(c)) &&
       !hiddenAtWidth(sizing(c), paneWidth),
   );
   const first = layoutColumnWidths(

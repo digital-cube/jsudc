@@ -9,7 +9,13 @@ import { cn } from "../lib/utils.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
+import { UdcColumnsMenu } from "../table/ColumnsMenu.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
+import {
+  type ColumnVisibilityProp,
+  type UdcTableColumns,
+  UdcTableColumnsContext,
+} from "../table/columnVisibility.js";
 import { ErrorState, NoRendererState } from "../table/states.js";
 import type { SortIndicatorMode } from "../table/tableHeader.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
@@ -29,6 +35,7 @@ import { Freshness } from "./Freshness.js";
 import { LiveIndicator } from "./LiveIndicator.js";
 import { SearchBox } from "./SearchBox.js";
 import { SourceTab } from "./SourceTab.js";
+import { useDataViewTableColumns } from "./tableColumns.js";
 import { COUNT_TEXT, TOOLBAR_GAP, TOOLBAR_TOGGLE } from "./toolbarTokens.js";
 import { type DataViewModelProps, useDataViewModel } from "./useDataViewModel.js";
 import { SOURCE_TAB } from "./useDataViewState.js";
@@ -102,6 +109,29 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * view's `column_dividers` (off by default). See README "Table header".
    */
   columnDividers?: boolean | undefined;
+  /**
+   * J4 (0.19.0): hiding the table's columns at run time, laid over the view's
+   * `column_visibility`: the host's word wins. `true` / `false` turn the "Table columns" menu on
+   * or off; `{ persist: "none" }` sets single keys. See README "Hiding columns".
+   */
+  columnVisibility?: ColumnVisibilityProp | undefined;
+  /**
+   * J4 (0.19.0): the table's hidden columns (column ids), controlled. Given, the table draws
+   * exactly these (a column with `hideable: false` and an id the table does not have are
+   * ignored), stores nothing and only calls `onHiddenColumnsChange`. Left out, the view keeps the
+   * person's choice per collection (`column_visibility.persist`).
+   */
+  hiddenColumns?: readonly string[] | undefined;
+  /** J4 (0.19.0): the person hid or showed a column: the new hidden ids, in table order (controlled or not). */
+  onHiddenColumnsChange?: ((ids: string[]) => void) | undefined;
+  /**
+   * J4 (0.19.0): for a host whose toolbar stands outside the view: hears the columns menu's
+   * state (`UdcTableColumns`: the columns in order with their label, `hidden` and `hideable`,
+   * `setHidden`, `showAll`) whenever it changes, `null` while hiding is off or another tab is
+   * shown. Hand it to `<UdcColumnsMenu columns={…} />` or draw a menu of your own. Inside the
+   * view's toolbar slots `<UdcColumnsMenu />` and `useUdcTableColumns()` need nothing.
+   */
+  onTableColumns?: ((columns: UdcTableColumns | null) => void) | undefined;
   /**
    * The host's planner (J8b, `PlannerHostOptions`): `rows` (every row to draw, in order, the
    * empty ones too) and `groups` (panels that fold), `folded` / `onFoldedChange`, `canDrag`,
@@ -231,6 +261,18 @@ function DataViewBody(props: UdcDataViewProps) {
   }, [schema, section, setSectionTerms]);
 
   const editor = useSchemaEditor({ collection, schema, fieldLabel });
+  // J4: the hidden table columns, for the toolbar's menu and the table.
+  const tableColumns = useDataViewTableColumns({
+    collection,
+    live,
+    onTable: !onPage && state.tab === "table" && entry !== undefined,
+    fieldLabel,
+    columnVisibility: props.columnVisibility,
+    hiddenColumns: props.hiddenColumns,
+    onHiddenColumnsChange: props.onHiddenColumnsChange,
+    onTableColumns: props.onTableColumns,
+  });
+  const columnsMenu = tableColumns.menu;
 
   if (describe.error) {
     return (
@@ -396,6 +438,7 @@ function DataViewBody(props: UdcDataViewProps) {
                 {count.pending ? <Skeleton className="udc:h-3 udc:w-24" /> : count.text}
               </span>
             ) : null}
+            {columnsMenu?.enabled && chrome.columnsMenu ? <UdcColumnsMenu /> : null}
             {toggleInBar ? pagingToggle : null}
           </div>
         </>
@@ -475,7 +518,8 @@ function DataViewBody(props: UdcDataViewProps) {
     </>
   );
 
-  return (
+  // J4: the menu's state reaches a `<UdcColumnsMenu />` in any of the view's slots.
+  const drawn = (
     <div
       className="udc-data-view udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
       data-testid="data-view"
@@ -592,6 +636,7 @@ function DataViewBody(props: UdcDataViewProps) {
               {...(columnResize === undefined ? {} : { columnResize })}
               {...(sortIndicator === undefined ? {} : { sortIndicator })}
               {...(columnDividers === undefined ? {} : { columnDividers })}
+              {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
               {...(props.calendar ? { calendar: props.calendar } : {})}
               {...(props.kanban ? { kanban: props.kanban } : {})}
               {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
@@ -621,5 +666,8 @@ function DataViewBody(props: UdcDataViewProps) {
         />
       ) : null}
     </div>
+  );
+  return (
+    <UdcTableColumnsContext.Provider value={columnsMenu}>{drawn}</UdcTableColumnsContext.Provider>
   );
 }

@@ -15,6 +15,14 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   parsed `search` block carries no new key. `resolveSearchDebounceMs(host, search)` resolves it
   (the host's value, when it is a whole number ≥ 0, wins over the view's);
   `SEARCH_DEBOUNCE_DEFAULT_MS` is the 300. Nothing to migrate.
+- **J4: `column_visibility`, column `hideable` and `hidden_by_default`** (Vivex CRM, TCKUDJ6R9T):
+  hiding and showing a table's columns at run time. `column_visibility: { enabled, persist }`
+  (`enabled` default `false`, `persist` `local` | `none`, default `local`; a boolean is short for
+  `{ enabled }`), `COLUMN_VISIBILITY_DEFAULTS`, `ColumnVisibilityConfigSchema`,
+  `resolveColumnVisibility(view)`. Per column `hideable: false` (never hidden) and
+  `hidden_by_default: true` (hidden until shown; a stored choice wins); a column with both is
+  refused at parse. A parsed view or column that does not set them carries no new key. Nothing to
+  migrate.
 - **J6: `sort_cycle`** (Vivex CRM, TCKHUCNEMH): what a header click does to a column's sort.
   `cycle` (absent, `SORT_CYCLE_DEFAULT`): asc → desc → none, as before. `toggle`: the first click
   sorts ascending, further clicks alternate descending / ascending, and a sorted column never
