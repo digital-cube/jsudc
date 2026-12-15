@@ -1,4 +1,6 @@
+import { Code } from "@astrojs/starlight/components";
 import ExampleShot from "../../../../components/ExampleShot.astro";
+import cornerLabelTsx from "../../../../../snippets/kanban/corner-label.tsx?raw";
 
 ## Lanes (swimlanes)
 
@@ -215,9 +217,7 @@ kanban_options:
     show_color_dot: false   # default true: no colour dot before a column's name
 ```
 
-```tsx
-<UdcDataView collection="tickets" kanbanLanes={{ cornerLabel: "Prioritet" }} />
-```
+<Code code={cornerLabelTsx} lang="tsx" title="TicketsBoard.tsx" />
 
 - **`buckets.show_color_dot: false`** draws no column dot, on both boards
   (React Native's column heads too). A lane's dot is the lane's colour and

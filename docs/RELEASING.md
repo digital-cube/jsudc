@@ -45,6 +45,8 @@ first release links its tag instead: `[0.12.0]: https://github.com/digital-cube/
 ```sh
 cd /home/digital/work/jsudc-monorepo
 npm ci && npm run build && npm run lint && npm run typecheck
+npm run check:types -w @jsudc/react   # the published declarations (smoke/types.ts), after the build
+SNIPPETS_FROM=local npm run check:snippets   # the site's snippets against this checkout, as CI runs it
 TEST_DATABASE_URL=postgresql://jsudc:123@localhost/jsudc_server_test npm test -w @jsudc/server
 npm test -w @jsudc/core -w @jsudc/react -w @jsudc/react-native -w @jsudc/backend -w @jsudc/frontend
 npm pack --dry-run -w @jsudc/core -w @jsudc/server -w @jsudc/react -w @jsudc/react-native   # dist, README, LICENSE
