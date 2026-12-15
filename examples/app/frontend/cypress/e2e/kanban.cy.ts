@@ -87,6 +87,52 @@ function drag(
   });
 }
 
+/**
+ * K3: a host's one-time pulse on a card that has just landed — a stylesheet animating
+ * `[data-landed]` — and the card ids it started on, in order (`pulses()`). A remounted card, or
+ * the attribute set twice, would start it again. Call it after the page is loaded.
+ */
+function watchLandedPulse() {
+  cy.document().then((doc) => {
+    const style = doc.createElement("style");
+    style.textContent =
+      "@keyframes k3-pulse { from { outline: 3px solid rgb(59 130 246) } to { outline: 3px solid transparent } }" +
+      ' [data-testid="kanban-card"][data-landed] { animation: k3-pulse 400ms ease-out 1; }';
+    doc.head.appendChild(style);
+    const starts: string[] = [];
+    (doc.defaultView as unknown as { __landedPulses: string[] }).__landedPulses = starts;
+    doc.addEventListener("animationstart", (e) => {
+      if (e.animationName === "k3-pulse") {
+        starts.push((e.target as HTMLElement).getAttribute("data-card-id") ?? "");
+      }
+    });
+  });
+}
+const pulses = () => cy.window().its("__landedPulses");
+const landedCards = () => cy.get('[data-testid="kanban-card"][data-landed]');
+
+/**
+ * K3: `card` carries `data-landed` (a bare attribute), alone on the board; about 1.5 s later it
+ * has lost it, on the same element all along (not remounted), and the pulse ran once on it.
+ */
+function landsOnce(card: () => Cypress.Chainable<JQuery<HTMLElement>>, id: string) {
+  // `.should("have.attr", …)` yields the attribute's value, not the element: query it again.
+  card().should("have.attr", "data-landed", "");
+  card().then(($el) => {
+    const node = $el[0] as HTMLElement;
+    const seen = Date.now();
+    expect(node.hasAttribute("data-landed"), "landed when taken").to.eq(true);
+    landedCards().should("have.length", 1);
+    card().should("not.have.attr", "data-landed");
+    card().then(($after) => {
+      expect($after[0], "the same element").to.eq(node);
+      expect(node.isConnected, "still in the page").to.eq(true);
+      expect(Date.now() - seen).to.be.within(300, 3000);
+    });
+    pulses().should("deep.eq", [id]);
+  });
+}
+
 describe("kanban", () => {
   beforeEach(() => cy.reseed());
 
@@ -147,6 +193,24 @@ describe("kanban", () => {
     drag(cardsIn("Backlog").first(), () => cardsIn("Backlog").first(), 4);
     cy.wait(400);
     cy.get("@mutate").should("not.have.been.called");
+    landedCards().should("not.exist");
+  });
+
+  it("K3: a dropped card carries data-landed on the element that stays; a host's pulse runs once", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    openBoard();
+    watchLandedPulse();
+    landedCards().should("not.exist");
+    cardsIn("Backlog")
+      .first()
+      .invoke("attr", "data-card-id")
+      .then((id) => {
+        const card = () => cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`);
+        drag(cardsIn("Backlog").first(), () => cardsIn("In progress").first());
+        cy.wait("@mutate");
+        column("In progress").find(`[data-card-id="${id}"]`).should("exist");
+        landsOnce(card, id as string);
+      });
   });
 
   it("quick-adds a card at the bottom of Review with order last+100", () => {
@@ -315,9 +379,127 @@ describe("kanban", () => {
       cy.wait("@mutate").its("request.body").should("deep.include", { op: "update", id: first });
       cardsIn("Backlog").eq(0).should("have.attr", "data-card-id", second);
       cardsIn("Backlog").eq(1).should("have.attr", "data-card-id", first);
+      // K3: the keyboard drop lands the card too.
+      cardsIn("Backlog").eq(1).should("have.attr", "data-landed", "");
+      cardsIn("Backlog").eq(0).should("not.have.attr", "data-landed");
       cy.udc("read", { collection: "tickets", id: first as string })
         .its("row.order")
         .should("eq", 250);
+    });
+  });
+
+  it("K1: folds a column on the plain board; no drop in it; reload and lanes keep it", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ first }) => {
+      const review = first.find((b) => b.name === "Review") as Row;
+      const id = review.__meta.id;
+      const fold = () => column("Review").find('[data-testid="kanban-column-fold"]');
+      openBoard();
+      bucketCards(id).then((rows) => {
+        fold().should("have.attr", "aria-expanded", "true").click({ force: true });
+        column("Review").should("have.attr", "data-folded");
+        column("Review").should("have.attr", "data-count", String(rows.length));
+        column("Review").find('[data-testid="kanban-card"]').should("not.exist");
+        column("Review").find('[data-testid="kanban-column-menu"]').should("not.exist");
+        column("Review").find('[data-testid="kanban-column-name"]').should("have.text", "Review");
+        column("Review")
+          .find('[data-testid="kanban-column-count"]')
+          .should("have.text", String(rows.length));
+        column("Review").then(($c) => expect($c[0]?.getBoundingClientRect().width).to.be.lt(150));
+        fold().should("have.attr", "aria-expanded", "false").and("be.visible");
+
+        // A card dropped on it goes back: nothing is written.
+        drag(cardsIn("Backlog").first(), () => column("Review"), 30);
+        cy.wait(400);
+        cy.get("@mutate.all").should("have.length", 0);
+
+        // Kept through a reload, and on the lanes board.
+        cy.reload();
+        cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should("have.length", 5);
+        column("Review").should("have.attr", "data-folded");
+        cy.get('[data-testid="kanban-lanes-select"]').select("priority");
+        cy.get(`[data-testid="kanban-column-header"][data-bucket-id="${id}"]`).should(
+          "have.attr",
+          "data-folded",
+        );
+        // Opened on the lanes board: open on the plain board.
+        cy.get(
+          `[data-testid="kanban-column-header"][data-bucket-id="${id}"] [data-testid="kanban-column-fold"]`,
+        ).click({ force: true });
+        cy.get('[data-testid="kanban-lanes-select"]').select("");
+        column("Review").should("not.have.attr", "data-folded");
+        cardsIn("Review").should("have.length", rows.length);
+      });
+    });
+  });
+
+  it("K2: Move left / right in the column menu reorder the columns; reload keeps it; Collapse folds", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ first }) => {
+      const order = first.map((b) => b.name as string);
+      const names = () =>
+        cy
+          .get('[data-testid="kanban-column-name"]')
+          .should(($n) => expect($n).to.have.length(order.length))
+          .then(($n) => [...$n].map((n) => n.textContent));
+      const menuOf = (name: string) =>
+        column(name).find('[data-testid="kanban-column-menu"]').click();
+      openBoard();
+
+      // The menu's entries, in order, on a writable, sortable, foldable board.
+      menuOf(order[0] as string);
+      cy.get('[role="menu"]')
+        .find('[role="menuitem"], [role="separator"]')
+        .then(($items) => {
+          expect(
+            [...$items].map((el) =>
+              el.getAttribute("role") === "separator" ? "|" : el.getAttribute("data-testid"),
+            ),
+          ).to.deep.eq([
+            "kanban-rename",
+            "kanban-move-left",
+            "kanban-move-right",
+            "kanban-menu-fold",
+            "|",
+            "kanban-delete-bucket",
+          ]);
+        });
+      // The first column: Move left is disabled.
+      cy.get('[data-testid="kanban-move-left"]').should("have.attr", "data-disabled");
+      // (`have.attr` hands on the attribute, not the element: assert, then get it again.)
+      cy.get('[data-testid="kanban-move-right"]').should("not.have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-right"]').click();
+      cy.wait("@mutate");
+      const once = [order[1], order[0], ...order.slice(2)];
+      names().should("deep.eq", once);
+
+      // The last column: Move right is disabled; Move left swaps it with its neighbour.
+      const last = order[order.length - 1] as string;
+      menuOf(last);
+      cy.get('[data-testid="kanban-move-right"]').should("have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-left"]').click();
+      cy.wait("@mutate");
+      const twice = [...once.slice(0, -2), last, once[once.length - 2]];
+      names().should("deep.eq", twice);
+
+      // Written: a reload draws the same order.
+      cy.reload();
+      cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should(
+        "have.length",
+        order.length,
+      );
+      names().should("deep.eq", twice);
+
+      // Collapse column folds it as the head's button does.
+      menuOf("Review");
+      cy.get('[data-testid="kanban-menu-fold"]').should("contain.text", "Collapse column").click();
+      column("Review").should("have.attr", "data-folded");
+      column("Review").find('[data-testid="kanban-column-menu"]').should("not.exist");
+      column("Review")
+        .find('[data-testid="kanban-column-fold"]')
+        .should("have.attr", "aria-expanded", "false")
+        .click({ force: true });
+      column("Review").should("not.have.attr", "data-folded");
     });
   });
 

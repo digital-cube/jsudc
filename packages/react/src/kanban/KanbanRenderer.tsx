@@ -21,6 +21,7 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import {
+  bucketsFoldable,
   detectCollision,
   isVersionConflict,
   type KanbanOptions,
@@ -43,16 +44,19 @@ import { udcKeys } from "../udc/keys.js";
 import { useUdcClient } from "../udc/provider.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { CardDetailDialog } from "./CardDetailDialog.js";
+import { foldedColumnsNow, useBoardFolds } from "./folds.js";
 import { useKanbanHost } from "./host.js";
 import { cardShellClass, KanbanCardBody, KanbanCardLookProvider } from "./KanbanCard.js";
 import {
   AddBucketSlot,
   bucketDndId,
+  bucketMoves,
   cardsContainerId,
   KanbanColumn,
   type PendingAdd,
   useEqualHeadHeights,
 } from "./KanbanColumn.js";
+import { useLanded } from "./landed.js";
 import { LanesSelect } from "./lanes/LaneParts.js";
 import { type LaneMove, LanesBoard } from "./lanes/LanesBoard.js";
 import { type KanbanLane, laneQuickAddRow } from "./lanes/model.js";
@@ -89,8 +93,8 @@ const NO_BUCKETS: ReadonlySet<string> = new Set();
  * under the pointer, else what is nearest (the keyboard has no pointer); when
  * that is a column holding cards, the nearest of its cards instead, so a
  * drop always lands next to a card and not just "somewhere in the column".
- * The columns the host's `canDrop` refused (`refused()`, read on each call)
- * and their cards are no targets for a card.
+ * The columns the host's `canDrop` refused and the folded ones (`refused()`,
+ * read on each call) and their cards are no targets for a card.
  */
 const collisionFor =
   (refused: () => ReadonlySet<string>): CollisionDetection =>
@@ -158,6 +162,7 @@ function Board({
   onCount,
   kanban,
   kanbanLanes,
+  kanbanColumns,
   opts,
 }: RendererProps & { opts: KanbanOptions }) {
   const { Skeleton, useToast } = useUiKit();
@@ -239,6 +244,7 @@ function Board({
       ),
     [bucketsQ.rows, pendingBuckets, opts],
   );
+  const bucketIds = useMemo(() => buckets.map((b) => b.id), [buckets]);
   const columns = useMemo(
     () => groupCards(cardsQ.rows, buckets, opts, pendingMoves),
     [cardsQ.rows, buckets, opts, pendingMoves],
@@ -255,6 +261,26 @@ function Board({
     [columns],
   );
 
+  // --- folds (K1) ------------------------------------------------------------------
+  // One state for both boards: held here, so switching lanes on or off keeps it.
+  const folds = useBoardFolds({
+    collection,
+    boardId: boardId ?? "",
+    columnsProp: kanbanColumns,
+    lanesProp: kanbanLanes,
+  });
+  const foldable = bucketsFoldable(opts.board, false);
+  const folded = useMemo(
+    () =>
+      foldable
+        ? foldedColumnsNow(
+            folds.columns,
+            buckets.map((b) => b.id),
+          )
+        : NO_BUCKETS,
+    [foldable, folds.columns, buckets],
+  );
+
   const [dragIds, setDragIds] = useState<Record<string, string[]> | null>(null);
   const [active, setActive] = useState<Active>(null);
   const ids = dragIds ?? baseIds;
@@ -262,6 +288,8 @@ function Board({
 
   // --- writes ------------------------------------------------------------------------
   const cardMutate = useUdcMutate(collection);
+  // K3: the cards that have just landed (`data-landed`), for a host's one-time pulse.
+  const { landed, land } = useLanded();
   const bucketMutate = useUdcMutate(opts.bucket_collection);
 
   const fail = useCallback(
@@ -297,6 +325,8 @@ function Board({
     draw(plan.order);
     // A reindex, or a move the host wrote itself: the card lists are stale.
     let stale = plan.collision;
+    // The move went through (the kanban's update, the host's patch, or written by the host).
+    let wentThrough = false;
     try {
       const done = await persistOrder({
         client,
@@ -327,6 +357,7 @@ function Board({
           : {}),
       });
       stale = done.reindexed || done.skipped === "handled";
+      wentThrough = done.skipped !== "cancel";
     } catch (err) {
       fail(err, t("APP", "KANBAN_MOVE_FAILED"));
     } finally {
@@ -336,6 +367,8 @@ function Board({
         next.delete(plan.id);
         return next;
       });
+      // After the lists were read again: the card is drawn where it stays, and is marked there.
+      if (wentThrough) land(plan.id, lane?.toKey ?? null);
     }
   };
 
@@ -479,7 +512,20 @@ function Board({
     refusedRef.current = next;
     setRefused(next);
   };
-  const collisionDetection = useMemo(() => collisionFor(() => refusedRef.current), []);
+  // A folded column takes no card, whatever the sensor finds (the keyboard move skips it).
+  const foldedRef = useRef(folded);
+  foldedRef.current = folded;
+  const closed = (bucket: string) =>
+    refusedRef.current.has(bucket) || foldedRef.current.has(bucket);
+  const collisionDetection = useMemo(
+    () =>
+      collisionFor(() =>
+        foldedRef.current.size === 0
+          ? refusedRef.current
+          : new Set([...refusedRef.current, ...foldedRef.current]),
+      ),
+    [],
+  );
 
   const onDragStart = ({ active: a }: DragStartEvent) => {
     const type = a.data.current?.type === "bucket" ? "bucket" : "card";
@@ -506,7 +552,7 @@ function Board({
       if (!prev) return prev;
       const from = containerOf(id, prev);
       const to = containerOf(String(over.id), prev);
-      if (!from || !to || from === to || refusedRef.current.has(to)) return prev;
+      if (!from || !to || from === to || closed(to)) return prev;
       const target = prev[to] ?? [];
       const overIndex = target.indexOf(String(over.id));
       const translated = a.rect.current.translated;
@@ -538,7 +584,7 @@ function Board({
     if (!over) return;
     const to = containerOf(String(over.id), current);
     const fromBucket = containerOf(id, baseIds);
-    if (!to || !fromBucket || out.has(to)) return;
+    if (!to || !fromBucket || out.has(to) || foldedRef.current.has(to)) return;
     let toIds = current[to] ?? [];
     const oldIndex = toIds.indexOf(id);
     const overIndex = toIds.indexOf(String(over.id));
@@ -679,8 +725,10 @@ function Board({
                 cards={cardsQ.rows}
                 buckets={buckets}
                 pendingMoves={pendingMoves}
+                landed={landed}
                 pendingAdds={pendingAdds}
                 lanesProp={kanbanLanes}
+                folds={folds}
                 lookups={lookups}
                 host={host}
                 onMove={(plan, lane) => void moveCard(plan, lane)}
@@ -714,7 +762,7 @@ function Board({
                   items={buckets.map((b) => bucketDndId(b.id))}
                   strategy={horizontalListSortingStrategy}
                 >
-                  {buckets.map((bucket) => (
+                  {buckets.map((bucket, i) => (
                     <KanbanColumn
                       key={bucket.id}
                       bucket={bucket}
@@ -723,7 +771,14 @@ function Board({
                       opts={opts}
                       schema={schema}
                       readOnly={readOnly}
+                      landed={landed}
                       dropRefused={refused.has(bucket.id)}
+                      folded={folded.has(bucket.id)}
+                      {...(foldable
+                        ? {
+                            onFold: () => folds.setColumn(bucket.id, !folded.has(bucket.id)),
+                          }
+                        : {})}
                       pending={pendingAdds.filter((p) => p.bucketId === bucket.id)}
                       onOpen={(row: Row) => {
                         if (!host.openCard(row)) setDetailId(row.__meta.id);
@@ -731,6 +786,13 @@ function Board({
                       onQuickAdd={(where, title) => void quickAdd(bucket.id, where, title)}
                       onRename={(name) => renameBucket(bucket.id, name)}
                       onDelete={() => void deleteBucket(bucket.id)}
+                      moves={bucketMoves(
+                        Boolean(opts.board.buckets_sortable) && !readOnly,
+                        bucketIds,
+                        i,
+                        (id, to) => void moveBucket(id, to),
+                      )}
+                      actions={host.bucketActions(bucket.row)}
                     />
                   ))}
                 </SortableContext>

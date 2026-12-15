@@ -402,6 +402,19 @@ describe("the board", () => {
     expect(screen.getAllByTestId("kanban-column-count").length).toBeGreaterThan(0);
   });
 
+  it("K4: every column head draws its colour dot by default", async () => {
+    await open(server());
+    expect(screen.getAllByTestId("kanban-column-dot")).toHaveLength(
+      screen.getAllByTestId("kanban-column-name").length,
+    );
+  });
+
+  it("K4: buckets.show_color_dot: false draws no column dot", async () => {
+    await open(server({ kanban: { buckets: { show_color_dot: false } } }));
+    expect(screen.getAllByTestId("kanban-column-name").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("kanban-column-dot")).toBeNull();
+  });
+
   it("show_count off; past max_visible_tickets a column says Show N more", async () => {
     await open(server({ kanban: { buckets: { max_visible_tickets: 2, show_count: false } } }));
     expect(screen.queryByTestId("kanban-column-count")).toBeNull();
@@ -850,7 +863,7 @@ describe("boards, search, detail, tabs", () => {
     await act(async () => {
       fireEvent.changeText(screen.getByTestId("search-input"), "export");
     });
-    await screen.findByText("Showing 1 of 6", {}, { timeout: 2000 });
+    await screen.findByText("Showing 1 of 6");
     expect(screen.getAllByTestId(/^kanban-card:/)).toHaveLength(1);
     expect(cardIds("Backlog")).toEqual(["t2"]);
   });
@@ -1064,6 +1077,36 @@ describe("the host's kanban prop (beforeMove, canDrop, onCardOpen) and buckets_e
     expect(screen.queryByTestId("kanban-bucket-rename")).toBeNull();
     expect(screen.queryByTestId("kanban-bucket-delete")).toBeNull();
     expect(screen.getByTestId("kanban-bucket-left")).toBeOnTheScreen();
+  });
+
+  it("bucketActions (K2): an action answered false is drawn disabled, a missing key keeps it", async () => {
+    const bucketActions = jest.fn((b: Row) =>
+      b.__meta.id === "done" ? { rename: false, move: false, delete: false } : {},
+    );
+    await openWith(server(), { bucketActions });
+    expect(bucketActions).toHaveBeenCalledWith(expect.objectContaining({ name: "Done" }));
+    // move: false — the header is no pressable (its long-press lifts nothing); Ready's is.
+    const pressable = (name: string) =>
+      within(column(name)).getByTestId("kanban-column-header").props.onStartShouldSetResponder;
+    expect(pressable("Done")).toBeUndefined();
+    expect(pressable("Ready")).toBeDefined();
+    await press(within(column("Done")).getByTestId("kanban-column-menu"));
+    expect(screen.getByTestId("kanban-bucket-rename")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-left")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-right")).toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-delete")).toBeDisabled();
+    expect(screen.getByText("This bucket cannot be deleted")).toBeOnTheScreen();
+  });
+
+  it("bucketActions (K2): a bucket it answers nothing for keeps every action", async () => {
+    const bucketActions = (b: Row) => (b.__meta.id === "done" ? { delete: false } : {});
+    await openWith(server(), { bucketActions });
+    // Ready: empty, no answer — everything as the board allows it.
+    await press(within(column("Ready")).getByTestId("kanban-column-menu"));
+    expect(screen.getByTestId("kanban-bucket-rename")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-left")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-right")).not.toBeDisabled();
+    expect(screen.getByTestId("kanban-bucket-delete")).not.toBeDisabled();
   });
 
   it("buckets_editable and buckets_sortable both off: no column menu at all", async () => {

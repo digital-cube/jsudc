@@ -550,7 +550,11 @@ describe("row actions", () => {
   });
 
   it("the table: the '⋮' column and the swipe tray when it does not scroll sideways", async () => {
-    await open(server(), { initialParams: { tab: "table" } }).catch(() => undefined);
+    // Not open(): it waits for cards, which the table never draws.
+    await renderServer(
+      <UdcDataView collection="mail" initialParams={{ tab: "table" }} />,
+      server(),
+    );
     const rows = await screen.findAllByTestId("row");
     expect(within(rows[0] as never).getByTestId("row-menu-button")).toBeOnTheScreen();
     await act(async () => {

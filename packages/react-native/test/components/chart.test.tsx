@@ -23,9 +23,6 @@ const NOW = Date.parse("2026-10-27T11:00:00Z");
 const MIN = 60_000;
 const DAYS = 8;
 
-// 2,307 metrics rows, paged and drawn several times a test.
-jest.setTimeout(30_000);
-
 beforeEach(() => {
   jest.spyOn(Date, "now").mockReturnValue(NOW);
 });

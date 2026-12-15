@@ -419,13 +419,72 @@ same prop on React Native's `UdcDataView`):
 - `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
   card, in place of the kanban's own body — see
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
+- `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
+  bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
+  action off for that bucket — its menu item is drawn disabled, `rename:
+  false` also takes the double click on the name and `move: false` the
+  head's drag (other columns still move past it). A missing key keeps the
+  board's rules; it never offers what `kanban_options` or read-only do not
+  allow. See [The column menu](#kanban-the-column-menu).
 - The prop is read anew on each call, so an inline object needs no
   `useMemo`. Without it the board behaves, draws and writes as before.
 
+**A card that has just landed (K3).** After a move went through — the
+kanban's own `update`, a patch `beforeMove` answered, or `"handled"` — the
+card's element (`[data-testid="kanban-card"]`) carries a bare `data-landed`
+attribute for about 1.5 s (`LANDED_MS`), then loses it: a hook for a host's
+one-time pulse, which `data-dragging` cannot be (it goes away at the drop,
+before `beforeMove` has answered). It is set once the card is drawn where it
+stays — after the cards were listed again, when a reindex or `"handled"` made
+the lists stale — on an element that is not remounted while it has it, so an
+animation on `[data-landed]` runs once. Plain board and lanes board alike, for
+a pointer drop, a keyboard move and "Move to…"; on the lanes board a card drawn
+in two lanes has it only on the copy in the lane it landed in. Not set for
+`false`, a rejection, a failed update or a version conflict, a refused or
+cancelled drop, nor a drop that left the card where it was. A second move of
+the same card within the time starts it again. The library adds no animation
+and no style; web only (a DOM attribute).
+
+```css
+.my-app [data-testid="kanban-card"][data-landed] { animation: landed-pulse 900ms ease-out 1; }
+@keyframes landed-pulse { from { box-shadow: 0 0 0 4px rgb(59 130 246 / 0.5); } }
+@media (prefers-reduced-motion: reduce) { .my-app [data-landed] { animation: none; } } /* the host's part */
+```
+
+**Stable hooks for a host's stylesheet (K4).** A host that restyles the
+kanban selects its parts by `data-testid` and `data-part`, never by the
+utility class names (`.udc\:size-2\.5`, `.udc\:rounded-full` …): those are an
+implementation detail and change in any refactor, with no notice in this
+changelog. The stable selectors:
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="column-dot"]` | a column head's colour dot (plain board, lanes board's column heads) |
+| `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
+| `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
+| `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+
+`kanban_options.buckets.show_color_dot: false` (default `true`) draws no
+column dot, on both boards; a lane's dot is the lane's colour and stays. On
+React Native the column head's dot (`testID="kanban-column-dot"`) follows the
+same option. `kanbanLanes.cornerLabel` is the corner's text instead of the
+lane field's name ("Prioritet" instead of "Priority"); `""` draws no text.
+
+```yaml
+kanban_options:
+  buckets:
+    show_color_dot: false   # default true
+```
+
+The lane heads and the corner stay where they are from the first pixel of a
+sideways scroll (they stick at the board's 16 px left padding, where they rest),
+and what scrolls under them is covered, to their left and in the gap to the
+first column. At scroll 0 the board is drawn as in 0.17.0.
+
 **Fixed column names.** `kanban_options.board.buckets_editable: false` turns
 off renaming (the double click on a name and the menu item) and deleting a
-column while cards still move; with nothing left in the column menu, the
-menu button is not drawn. Adding a column (`extendable_with_buckets`) and
+column while cards still move; with nothing left in the column menu (no
+Move left / right, no Collapse column), the menu button is not drawn. Adding a column (`extendable_with_buckets`) and
 reordering them (`buckets_sortable`) stay their own switches.
 
 ```yaml
@@ -433,6 +492,88 @@ kanban_options:
   board:
     buckets_editable: false # the pipeline's stages are the host's
 ```
+
+<a id="kanban-the-column-menu"></a>
+**The column menu** (K2). The "⋯" button in a column head
+(`kanban-column-menu`), on the plain board and on the lanes board's column
+heads, holds, in this order:
+
+| Item | `data-testid` | Drawn when | Disabled when |
+| --- | --- | --- | --- |
+| Rename (pencil) | `kanban-rename` | `buckets_editable` | `bucketActions().rename === false` |
+| Move left (arrow) | `kanban-move-left` | `buckets_sortable` | the first column; `move === false` |
+| Move right (arrow) | `kanban-move-right` | `buckets_sortable` | the last column; `move === false` |
+| Collapse column | `kanban-menu-fold` | the columns fold (`bucketsFoldable`) | — |
+| a separator | | with Delete | |
+| Delete column (trash, danger) | `kanban-delete-bucket` | `buckets_editable` | the column has cards; `delete === false` |
+
+Move left / right write exactly what a head drag writes (the column's order
+between its new neighbours, a reindex when they leave no room). Collapse
+column is the head's fold button's action (the same state, the same
+`onFoldedChange`). Delete is always labelled `KANBAN_DELETE`; disabled, its
+`title` says why (`KANBAN_DELETE_NOT_EMPTY`, `KANBAN_DELETE_NOT_ALLOWED`). An
+item the board's options turn off is not drawn; one the host's `bucketActions`
+turns off is drawn disabled, so the menu keeps its shape. Read-only boards
+offer only Collapse column; with no item there is no button, and a folded
+column has no menu (its fold button opens it). The strings, in the four
+languages and overridable through `i18n.messages` like the others:
+`KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`, `KANBAN_COLLAPSE_COLUMN`,
+`KANBAN_EXPAND_COLUMN`, `KANBAN_DELETE_NOT_ALLOWED`.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanban={{
+    // The pipeline's fixed stages stay where they are and cannot be deleted.
+    bucketActions: (bucket) => (bucket.system ? { move: false, delete: false } : {}),
+  }}
+/>
+```
+
+**Folding a column** (K1). `kanban_options.board.buckets_foldable` puts a fold
+button (`kanban-column-fold`) in each column head. Not set, it is `true` on the
+lanes board (as since 0.15.0) and `false` on the plain board (no button: the
+0.17.0 look); `true` / `false` set it for both boards (`bucketsFoldable(board,
+lanes)` in `@jsudc/core` resolves it). A folded plain column is a narrow
+8.5rem strip (`data-folded`; `data-count` still its card count) with its head —
+colour dot, name, count, the button — and its whole name written down the
+strip (`kanban-column-folded`); no cards, no quick-add rows, no column menu. It
+takes no card (no pointer drop, skipped by the keyboard move), while it still
+reorders and moves by its head under `buckets_sortable`. The button is a real
+button (`aria-expanded`, "Collapse …" / "Expand …"; its pointer and keys start
+no column drag), revealed on the head's hover or focus where the device hovers,
+always while folded and on touch. A read-only board folds too.
+
+```yaml
+kanban_options:
+  board:
+    buckets_foldable: true # the plain board folds its columns too
+```
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  kanbanColumns={{
+    folded: foldedColumns,          // optional: controlled, bucket ids
+    onFoldedChange: setFoldedColumns, // every column folded or unfolded, either board
+  }}
+/>
+```
+
+**One fold state for both boards.** The folded columns are one state per
+board, the lanes board's: uncontrolled, both boards read and write `columns` of
+`udc:kanban:lanes:<collection>:<boardId>` in `UdcStorage` (its `lanes` and
+`phoneLane` kept as they are), so a column folded on the plain board is folded
+when lanes are switched on, and the other way round. Which columns are folded,
+first given first: `kanbanColumns.folded`; else `kanbanLanes.folded.columns`
+when `kanbanLanes.folded` is given; else the stored state. Controlled, the board
+draws exactly the prop and stores no columns (`kanbanLanes.folded` given stores
+nothing at all, as before). `kanbanColumns.onFoldedChange(columns)` hears every
+column change on either board, controlled or not; `kanbanLanes.onFoldedChange`
+works as in 0.17.0 on the lanes board, and on the plain board hears a column
+change only while `kanbanLanes.folded` holds the columns. An id the board no
+longer has is ignored. React Native ignores `buckets_foldable` and
+`kanbanColumns` (its columns snap one per screen).
 
 ### Kanban card look: coloured tags, a body icon, `renderCardBody`
 
@@ -674,7 +815,8 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
     ],
     emptyLabel: "No priority",
     hideEmpty: false,
-    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds
+    cornerLabel: "Prioritet",          // optional: the corner's text (else the field's name; "" none)
+    folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,
   }}
 />
@@ -690,7 +832,9 @@ anything again nor remounts the board: the same scroll container
 
 **Folding.** A lane folds to its head (one line: chevron, label, total; each
 cell shows only its count, "–" for none), a column to a narrow 8.5rem track
-whose cells show a count pill; folded cells take no drop. The corner cell folds
+whose cells show a count pill; folded cells take no drop. Columns fold unless
+`board.buckets_foldable: false`, in one state with the plain board's
+(`kanbanColumns`, see "Folding a column" above). The corner cell folds
 or unfolds every lane. Without `folded` the board keeps the folds per board and
 per lane field through `UdcStorage`, under
 `udc:kanban:lanes:<collection>:<boardId>` (`{ columns: [bucketId…], lanes:
@@ -1505,7 +1649,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 | `kanban`                     | `{ beforeMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, which columns a dragged card may land in, the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
-| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

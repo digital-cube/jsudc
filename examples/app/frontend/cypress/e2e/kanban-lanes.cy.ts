@@ -133,6 +133,52 @@ function tabTo(testId: string, left = 8) {
   });
 }
 
+/**
+ * K3: a host's one-time pulse on a card that has just landed — a stylesheet animating
+ * `[data-landed]` — and the card ids it started on, in order (`pulses()`). A remounted card, or
+ * the attribute set twice, would start it again. Call it after the page is loaded.
+ */
+function watchLandedPulse() {
+  cy.document().then((doc) => {
+    const style = doc.createElement("style");
+    style.textContent =
+      "@keyframes k3-pulse { from { outline: 3px solid rgb(59 130 246) } to { outline: 3px solid transparent } }" +
+      ' [data-testid="kanban-card"][data-landed] { animation: k3-pulse 400ms ease-out 1; }';
+    doc.head.appendChild(style);
+    const starts: string[] = [];
+    (doc.defaultView as unknown as { __landedPulses: string[] }).__landedPulses = starts;
+    doc.addEventListener("animationstart", (e) => {
+      if (e.animationName === "k3-pulse") {
+        starts.push((e.target as HTMLElement).getAttribute("data-card-id") ?? "");
+      }
+    });
+  });
+}
+const pulses = () => cy.window().its("__landedPulses");
+const landedCards = () => cy.get('[data-testid="kanban-card"][data-landed]');
+
+/**
+ * K3: `card` carries `data-landed` (a bare attribute), alone on the board; about 1.5 s later it
+ * has lost it, on the same element all along (not remounted), and the pulse ran once on it.
+ */
+function landsOnce(card: () => Cypress.Chainable<JQuery<HTMLElement>>, id: string) {
+  // `.should("have.attr", …)` yields the attribute's value, not the element: query it again.
+  card().should("have.attr", "data-landed", "");
+  card().then(($el) => {
+    const node = $el[0] as HTMLElement;
+    const seen = Date.now();
+    expect(node.hasAttribute("data-landed"), "landed when taken").to.eq(true);
+    landedCards().should("have.length", 1);
+    card().should("not.have.attr", "data-landed");
+    card().then(($after) => {
+      expect($after[0], "the same element").to.eq(node);
+      expect(node.isConnected, "still in the page").to.eq(true);
+      expect(Date.now() - seen).to.be.within(300, 3000);
+    });
+    pulses().should("deep.eq", [id]);
+  });
+}
+
 describe("kanban lanes", () => {
   beforeEach(() => cy.reseed());
 
@@ -257,6 +303,8 @@ describe("kanban lanes", () => {
           cardsIn(done, "normal").should("not.exist");
           cy.wait(300);
           cy.get("@mutate.all").should("have.length", 0);
+          // K3: a move beforeMove cancelled does not land.
+          landedCards().should("not.exist");
 
           centre(done, "normal");
           drag(cardsIn(review, "normal").first(), () => cell(done, "normal"), "middle");
@@ -271,6 +319,10 @@ describe("kanban lanes", () => {
           cy.wait(300);
           cy.get("@mutate.all").should("have.length", 1);
           cardsIn(done, "normal").filter(`[data-card-id="${id}"]`).should("have.length", 1);
+          // K3: confirmed, it lands.
+          cardsIn(done, "normal")
+            .filter(`[data-card-id="${id}"]`)
+            .should("have.attr", "data-landed", "");
           cy.udc("read", { collection: "tickets", id: id as string })
             .its("row.bucket_id")
             .should("eq", done);
@@ -290,6 +342,7 @@ describe("kanban lanes", () => {
       const id = two.__meta.id;
       openBoard();
       lanesBy("assignees");
+      watchLandedPulse();
       cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`).should(($c) => {
         expect([...$c].map((c) => c.getAttribute("data-lane")).sort()).to.deep.eq([a, b].sort());
       });
@@ -311,6 +364,9 @@ describe("kanban lanes", () => {
         cy.get(`[data-testid="kanban-card"][data-card-id="${id}"]`).should(($c) => {
           expect([...$c].map((x) => x.getAttribute("data-lane")).sort()).to.deep.eq([b, c].sort());
         });
+        // K3: only the copy in the lane it landed in carries data-landed, once, then not.
+        cardEl(id, b).should("not.have.attr", "data-landed");
+        landsOnce(() => cardEl(id, c), id);
         cy.udc("read", { collection: "tickets", id })
           .its("row.assignees")
           .should("deep.eq", [c, b]);
@@ -390,6 +446,39 @@ describe("kanban lanes", () => {
     });
   });
 
+  it("K2: the column menu on the lanes board moves a column right and collapses one; reload keeps both", () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ buckets }) => {
+      const names = buckets.map((b) => b.name as string);
+      const head = (id: string) => `[data-testid="kanban-column-header"][data-bucket-id="${id}"]`;
+      const headNames = () =>
+        cy
+          .get('[data-testid="kanban-lanes"] [data-testid="kanban-column-header"]')
+          .then(($h) => [...$h].map((h) => h.getAttribute("data-bucket-name")));
+      const firstId = (buckets[0] as Row).__meta.id;
+      const ready = idOf(buckets, "Ready");
+      openBoard();
+      lanesBy("priority");
+
+      cy.get(`${head(firstId)} [data-testid="kanban-column-menu"]`).click();
+      cy.get('[data-testid="kanban-move-left"]').should("have.attr", "data-disabled");
+      cy.get('[data-testid="kanban-move-right"]').click();
+      cy.wait("@mutate");
+      const moved = [names[1], names[0], ...names.slice(2)];
+      headNames().should("deep.eq", moved);
+
+      cy.get(`${head(ready)} [data-testid="kanban-column-menu"]`).click();
+      cy.get('[data-testid="kanban-menu-fold"]').click();
+      cy.get(head(ready)).should("have.attr", "data-folded");
+
+      cy.reload();
+      cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should("have.length", 5);
+      lanesBy("priority");
+      headNames().should("deep.eq", moved);
+      cy.get(head(ready)).should("have.attr", "data-folded");
+    });
+  });
+
   it('"Move to…" with the keyboard only moves a card to another bucket and lane', () => {
     cy.intercept("POST", "/udc/mutate").as("mutate");
     seeded().then(({ buckets }) => {
@@ -421,6 +510,8 @@ describe("kanban lanes", () => {
             expect(request.body.row).to.include({ bucket_id: ready, priority: "high" });
           });
           cardsIn(ready, "high").first().should("have.attr", "data-card-id", id);
+          // K3: "Move to…" lands it too.
+          cardsIn(ready, "high").first().should("have.attr", "data-landed", "");
           // The focus returns to the card.
           cy.focused().should("have.attr", "data-card-id", id);
         });
@@ -706,6 +797,94 @@ describe("kanban lanes: + Add ticket on hover", () => {
       });
       mouseTo(cell(ready, "normal"), 12);
       addRow(ready, "normal").should("have.css", "opacity", "1");
+    });
+  });
+});
+
+/*
+ * K4: the lane heads and the corner stick at the board's left padding from the first pixel of
+ * a sideways scroll (0.17.0 slid them 16 px first), and nothing that scrolls under them shows
+ * to their left or in the gap to the first column. At scroll 0 everything is where 0.17.0
+ * drew it: measured on 0.17.0 at 1440×900, relative to the scroll box's left edge — the lane
+ * head and the corner at +16 (136 px wide), the first lane's text at +56, the first column at
+ * +164 (224 px wide).
+ */
+const V017 = { head: 16, headWidth: 136, label: 56, column: 164, columnWidth: 224 };
+
+const xOf = (el: Element | null | undefined) => (el as Element).getBoundingClientRect().x;
+
+describe("kanban lanes: the lane heads stay put sideways (K4)", () => {
+  beforeEach(() => {
+    cy.reseed();
+    cy.viewport(1440, 900);
+    openBoard();
+    lanesBy("priority");
+  });
+
+  it("at scroll 0 as 0.17.0; scrolled by 1, 16 and 400 px the heads and the corner do not move and cover what is under them", () => {
+    cy.get('[data-testid="kanban-scroll"]').then(($s) => {
+      const box = $s[0] as HTMLElement;
+      const left = box.getBoundingClientRect().x;
+      const doc = box.ownerDocument;
+      const heads = () => [...doc.querySelectorAll('[data-testid="kanban-lane-header"]')];
+      const corner = () => doc.querySelector('[data-testid="kanban-lanes-corner"]');
+      const firstColumn = () =>
+        doc.querySelector(
+          '[data-testid="kanban-lanes-header"] [data-testid="kanban-column-header"]',
+        );
+      // Scroll 0: the 0.17.0 geometry.
+      expect(box.scrollLeft).to.eq(0);
+      expect(heads().length).to.be.greaterThan(1);
+      for (const h of heads()) {
+        expect(xOf(h) - left, "lane head x").to.eq(V017.head);
+        expect(h.getBoundingClientRect().width, "lane head width").to.eq(V017.headWidth);
+      }
+      expect(xOf(corner()) - left, "corner x").to.eq(V017.head);
+      expect(corner()?.getBoundingClientRect().width, "corner width").to.eq(V017.headWidth);
+      expect(xOf(doc.querySelector('[data-testid="kanban-lane-label"]')) - left).to.eq(V017.label);
+      expect(xOf(firstColumn()) - left, "first column x").to.eq(V017.column);
+      expect(firstColumn()?.getBoundingClientRect().width).to.eq(V017.columnWidth);
+      const x0 = xOf(heads()[0]);
+      const corner0 = xOf(corner());
+
+      for (const by of [1, 16, 400]) {
+        cy.then(() => {
+          box.scrollLeft = by;
+        });
+        cy.wrap(box).should(() => expect(box.scrollLeft, "scrolled").to.eq(by));
+        cy.wrap(box).should(() => {
+          for (const h of heads()) expect(xOf(h), `lane head x at ${by}`).to.eq(x0);
+          expect(xOf(corner()), `corner x at ${by}`).to.eq(corner0);
+          // What a pointer meets left of a head and between it and the first column: the head
+          // (its covering strips), never a card, a cell or a column head under it.
+          const view = box.getBoundingClientRect();
+          for (const el of [...heads(), corner()] as Element[]) {
+            const r = el.getBoundingClientRect();
+            const y = Math.max(r.top, view.top) + 6;
+            if (y > Math.min(r.bottom, view.bottom)) continue;
+            for (const x of [
+              view.left + 1,
+              view.left + 8,
+              r.left + 4,
+              r.right + 1,
+              r.right + 6,
+              r.right + 11,
+            ]) {
+              const hit = doc.elementFromPoint(x, y);
+              expect(
+                hit && el.contains(hit),
+                `${by}px: (${x}, ${y}) is ${el.getAttribute("data-testid")}`,
+              ).to.eq(true);
+            }
+          }
+        });
+      }
+      // At 400 px the first column has scrolled under the heads: the check above saw it covered.
+      cy.wrap(box).should(() => expect(xOf(firstColumn())).to.be.lessThan(x0));
+      cy.screenshot("kanban-lanes-k4-scrolled", { capture: "viewport" });
+      cy.then(() => {
+        box.scrollLeft = 0;
+      });
     });
   });
 });

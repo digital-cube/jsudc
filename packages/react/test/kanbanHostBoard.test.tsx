@@ -12,7 +12,7 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
@@ -61,7 +61,15 @@ const schema = SchemaDocSchema.parse({
 const card = (id: string, bucket: string, order: number): Row =>
   row(id, 1, { bucket_id: bucket, order, title: id, board_id: "B" });
 
-function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>) {
+type MutateReply = { ok: unknown } | { err: unknown };
+
+function renderBoard(
+  kanban?: KanbanHostOptions,
+  board?: Record<string, unknown>,
+  mutate?: (body: Record<string, unknown>) => MutateReply,
+  /** Held while it is pending: the cards' list answers after it. */
+  cardsGate?: () => Promise<void> | undefined,
+) {
   const mock = mockUdcFetch({
     describe: () => ({
       ok: {
@@ -76,7 +84,7 @@ function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>
         source_kind: "postgres_jsonb",
       },
     }),
-    list: (body) => {
+    list: async (body) => {
       if (body.collection === "boards") return { ok: listOf([row("B", 1, { name: "Board" })]) };
       if (body.collection === "buckets")
         return {
@@ -85,9 +93,10 @@ function renderBoard(kanban?: KanbanHostOptions, board?: Record<string, unknown>
             row("b2", 1, { name: "Doing", order: 200, board_id: "B" }),
           ]),
         };
+      await cardsGate?.();
       return { ok: listOf([card("c1", "b1", 100), card("c2", "b1", 200)]) };
     },
-    mutate: (body) => ({ ok: { row: card("c1", "b1", 100), ...(body as object) } }),
+    mutate: mutate ?? ((body) => ({ ok: { row: card("c1", "b1", 100), ...(body as object) } })),
   });
   const client = new UdcClient({ httpUrl: "http://api", fetch: mock.fetch });
   const d = describeOf();
@@ -362,7 +371,7 @@ describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
   });
 
   it("buckets_editable: false hides rename (menu and double click) and delete", async () => {
-    renderBoard(undefined, { buckets_editable: false });
+    renderBoard(undefined, { buckets_editable: false, buckets_sortable: false });
     await screen.findByText("c1");
     expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
     fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
@@ -378,6 +387,191 @@ describe("KanbanRenderer: onCardOpen and buckets_editable", () => {
     expect(screen.getAllByTestId("kanban-column-menu")).toHaveLength(2);
     fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
     expect(await screen.findByTestId("kanban-rename-input")).toBeInTheDocument();
+  });
+});
+
+// K2: the column menu — Rename, Move left / right, Collapse, a separator, Delete — and the
+// host's `bucketActions`.
+const openMenu = (bucket: string) =>
+  fireEvent.keyDown(within(column(bucket)).getByTestId("kanban-column-menu"), { key: "Enter" });
+/** The open menu's entries in order: item test ids, and "|" for the separator. */
+const menuEntries = () =>
+  Array.from(
+    screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="separator"]'),
+  ).map((el) => (el.getAttribute("role") === "separator" ? "|" : el.getAttribute("data-testid")));
+const item = (testId: string) => within(screen.getByRole("menu")).getByTestId(testId);
+const isDisabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+const ALL_ON = { buckets_sortable: true, buckets_editable: true, buckets_foldable: true };
+
+describe("KanbanRenderer: column menu (K2)", () => {
+  it("all three on: the six entries in order, with the fold item", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual([
+      "kanban-rename",
+      "kanban-move-left",
+      "kanban-move-right",
+      "kanban-menu-fold",
+      "|",
+      "kanban-delete-bucket",
+    ]);
+    expect(item("kanban-move-left")).toHaveTextContent("Move left");
+    expect(item("kanban-move-right")).toHaveTextContent("Move right");
+    expect(item("kanban-menu-fold")).toHaveTextContent("Collapse column");
+    expect(item("kanban-delete-bucket")).toHaveTextContent("Delete bucket");
+  });
+
+  it("Move left is disabled on the first column, Move right on the last", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(isDisabled(item("kanban-move-left"))).toBe(true);
+    expect(isDisabled(item("kanban-move-right"))).toBe(false);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    openMenu("b2");
+    expect(isDisabled(item("kanban-move-left"))).toBe(false);
+    expect(isDisabled(item("kanban-move-right"))).toBe(true);
+  });
+
+  it("Move left writes the column's order before its neighbour, as a head drag does", async () => {
+    const { mutations } = renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    fireEvent.click(item("kanban-move-left"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const body = mutations()[0]?.body as { collection: string; id: string; row: { order: number } };
+    expect(body).toMatchObject({ op: "update", collection: "buckets", id: "b2" });
+    expect(body.row.order).toBeLessThan(100);
+  });
+
+  it("Move right writes the column's order after its neighbour", async () => {
+    const { mutations } = renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    fireEvent.click(item("kanban-move-right"));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    const body = mutations()[0]?.body as { id: string; row: { order: number } };
+    expect(body.id).toBe("b1");
+    expect(body.row.order).toBeGreaterThan(200);
+  });
+
+  it("Collapse column folds the column as its head button does", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    fireEvent.click(item("kanban-menu-fold"));
+    await waitFor(() => expect(column("b2")).toHaveAttribute("data-folded", "true"));
+    // A folded column has no menu; its head button opens it again.
+    expect(within(column("b2")).queryByTestId("kanban-column-menu")).toBeNull();
+    fireEvent.click(within(column("b2")).getByTestId("kanban-column-fold"));
+    await waitFor(() => expect(column("b2")).not.toHaveAttribute("data-folded"));
+  });
+
+  it("Delete is always labelled Delete; with cards it is disabled with its reason as the title", async () => {
+    renderBoard(undefined, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b1");
+    const del = item("kanban-delete-bucket");
+    expect(del).toHaveTextContent("Delete bucket");
+    expect(isDisabled(del)).toBe(true);
+    expect(del).toHaveAttribute("title", "Only an empty bucket can be deleted");
+  });
+
+  it("bucketActions { delete: false } disables Delete on that bucket only, with its reason", async () => {
+    const bucketActions = vi.fn((b: Row) => (b.__meta.id === "b2" ? { delete: false } : {}));
+    renderBoard({ bucketActions }, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    const del = item("kanban-delete-bucket");
+    expect(isDisabled(del)).toBe(true);
+    expect(del).toHaveAttribute("title", "This bucket cannot be deleted");
+    expect(bucketActions).toHaveBeenCalledWith(expect.objectContaining({ name: "Doing" }));
+  });
+
+  it("an empty bucket bucketActions says nothing about can be deleted", async () => {
+    const { mock } = renderBoard({ bucketActions: () => ({}) }, ALL_ON);
+    await screen.findByText("c1");
+    openMenu("b2");
+    const del = item("kanban-delete-bucket");
+    expect(isDisabled(del)).toBe(false);
+    expect(del).not.toHaveAttribute("title");
+    fireEvent.click(del);
+    // Delete first asks the server whether the column is still empty.
+    await waitFor(() =>
+      expect(
+        mock.calls.some(
+          (c) =>
+            c.action === "list" &&
+            (c.body as { filter?: { value?: unknown } }).filter?.value === "b2",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("bucketActions { move: false }: both moves disabled and the head is not draggable", async () => {
+    renderBoard({ bucketActions: (b) => (b.__meta.id === "b2" ? { move: false } : {}) }, ALL_ON);
+    await screen.findByText("c1");
+    const head = (b: string) => within(column(b)).getByTestId("kanban-column-header");
+    // dnd-kit's attributes are spread on a draggable head only.
+    expect(head("b1")).toHaveAttribute("aria-roledescription", "sortable");
+    expect(head("b2")).not.toHaveAttribute("aria-roledescription");
+    openMenu("b2");
+    expect(isDisabled(item("kanban-move-left"))).toBe(true);
+    expect(isDisabled(item("kanban-move-right"))).toBe(true);
+    // The other column may still be moved past it.
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    openMenu("b1");
+    expect(isDisabled(item("kanban-move-right"))).toBe(false);
+  });
+
+  it("bucketActions { rename: false }: Rename disabled and no rename on a double click", async () => {
+    renderBoard({ bucketActions: () => ({ rename: false }) }, ALL_ON);
+    await screen.findByText("c1");
+    fireEvent.doubleClick(within(column("b1")).getByTestId("kanban-column-name"));
+    expect(screen.queryByTestId("kanban-rename-input")).toBeNull();
+    openMenu("b1");
+    expect(isDisabled(item("kanban-rename"))).toBe(true);
+  });
+
+  it("only buckets_foldable (the Vivex board): the menu offers only Collapse column", async () => {
+    renderBoard(undefined, {
+      buckets_sortable: false,
+      buckets_editable: false,
+      buckets_foldable: true,
+    });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual(["kanban-menu-fold"]);
+  });
+
+  it("buckets_editable: false with buckets_sortable: Move left / right only, no separator", async () => {
+    renderBoard(undefined, { buckets_editable: false, buckets_sortable: true });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual(["kanban-move-left", "kanban-move-right"]);
+  });
+
+  it("buckets_sortable off: no move items; Rename, Collapse, the separator, Delete", async () => {
+    renderBoard(undefined, { ...ALL_ON, buckets_sortable: false });
+    await screen.findByText("c1");
+    openMenu("b1");
+    expect(menuEntries()).toEqual([
+      "kanban-rename",
+      "kanban-menu-fold",
+      "|",
+      "kanban-delete-bucket",
+    ]);
+  });
+
+  it("all three off: no menu button", async () => {
+    renderBoard(undefined, {
+      buckets_sortable: false,
+      buckets_editable: false,
+      buckets_foldable: false,
+    });
+    await screen.findByText("c1");
+    expect(screen.queryByTestId("kanban-column-menu")).toBeNull();
   });
 });
 
@@ -427,5 +621,104 @@ describe("KanbanRenderer: renderCardBody", () => {
     renderBoard({ renderCardBody: (r) => (r.__meta.id === "c1" ? mine(r) : undefined) });
     await screen.findByText("custom c1");
     expect(screen.getAllByTestId("kanban-card-title").map((t) => t.textContent)).toEqual(["c2"]);
+  });
+});
+
+describe("KanbanRenderer: data-landed (K3)", () => {
+  // The update answers the moved row as the server has it.
+  const moved = () => ({ ok: { row: card("c1", "b2", 1100) } });
+  const cardEl = (id: string) =>
+    screen
+      .getAllByTestId("kanban-card")
+      .find((c) => c.getAttribute("data-card-id") === id) as HTMLElement;
+  const landedIds = () =>
+    screen
+      .queryAllByTestId("kanban-card")
+      .filter((c) => c.hasAttribute("data-landed"))
+      .map((c) => c.getAttribute("data-card-id"));
+
+  it("a move with no host marks the card, a bare attribute, on the element that stays; gone ~1.5 s later", async () => {
+    const { mutations } = renderBoard(undefined, undefined, moved);
+    await screen.findByText("c1");
+    expect(landedIds()).toEqual([]);
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+    expect(mutations()).toHaveLength(1);
+    const el = cardEl("c1");
+    expect(el.getAttribute("data-landed")).toBe("");
+    // Not before the update went through: the dragging is over, the attribute is there.
+    expect(el).not.toHaveAttribute("data-dragging");
+    await waitFor(() => expect(landedIds()).toEqual([]), { timeout: 3000 });
+    // The same element all along: a host's animation is not restarted by a remount.
+    expect(cardEl("c1")).toBe(el);
+  });
+
+  it("is not set while beforeMove is pending, and is set once it answers a patch", async () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = () => new Promise<KanbanMoveAnswer>((r) => (answer = r));
+    renderBoard({ beforeMove }, undefined, moved);
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardsIn("b2")).toEqual(["c1"]));
+    expect(landedIds()).toEqual([]);
+    await act(async () => answer({ stage: "won" }));
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it('"handled" marks the card only after the cards were listed again', async () => {
+    let gate: Promise<void> | undefined;
+    let open: () => void = () => {};
+    const { cardLists } = renderBoard(
+      { beforeMove: async () => "handled" as const },
+      undefined,
+      undefined,
+      () => gate,
+    );
+    await screen.findByText("c1");
+    const before = cardLists().length;
+    gate = new Promise<void>((r) => (open = r));
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(cardLists().length).toBeGreaterThan(before));
+    // The list is still on its way: the card is not marked yet.
+    await act(async () => {});
+    expect(landedIds()).toEqual([]);
+    gate = undefined;
+    await act(async () => open());
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it("false, a rejection and a failed update mark nothing", async () => {
+    const answers: (() => Promise<KanbanMoveAnswer>)[] = [
+      async () => false,
+      () => Promise.reject(new Error("nope")),
+    ];
+    for (const beforeMove of answers) {
+      const { mutations } = renderBoard({ beforeMove }, undefined, moved);
+      await screen.findByText("c1");
+      await drag("c1", "b1", "bucket:b2");
+      await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+      expect(landedIds()).toEqual([]);
+      expect(mutations()).toHaveLength(0);
+      cleanup();
+    }
+    const { mutations } = renderBoard(undefined, undefined, () => ({
+      err: { code: "version_conflict", message: "stale" },
+    }));
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    await waitFor(() => expect(cardsIn("b1")).toEqual(["c1", "c2"]));
+    expect(landedIds()).toEqual([]);
+  });
+
+  it("a drop that leaves the card where it was starts no move and marks nothing", async () => {
+    const beforeMove = vi.fn(() => ({}));
+    const { mutations } = renderBoard({ beforeMove }, undefined, moved);
+    await screen.findByText("c1");
+    await drag("c1", "b1", "c1");
+    await act(async () => {});
+    expect(beforeMove).not.toHaveBeenCalled();
+    expect(mutations()).toHaveLength(0);
+    expect(landedIds()).toEqual([]);
   });
 });

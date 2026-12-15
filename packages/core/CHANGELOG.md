@@ -7,6 +7,21 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
+### Added
+
+- **K4: `kanban_options.buckets.show_color_dot`** (Vivex CRM, TCK9KMKTNE), default `true`:
+  `false` draws no colour dot before a column's name, on the plain board and the lanes board's
+  column heads (and React Native's column heads). A parsed `buckets` block now always carries
+  `show_color_dot: true` (a test that `toEqual`s a parsed `kanban_options` sees the key). Nothing
+  to migrate.
+- **K1: `kanban_options.board.buckets_foldable`** (Vivex CRM, TCKE7RRCJR): a column folds by a
+  button in its head, on the plain board as on the lanes board. No default on purpose (as
+  `buckets.add_ticket_visibility`): not set is `true` on the lanes board and `false` on the plain
+  one, each board's 0.17.0 look; `true` / `false` set it for both. `bucketsFoldable(board,
+  lanes)` resolves it. A parsed `board` block carries no new key unless the view sets it.
+
 ## [0.17.0] - 2026-12-12
 
 ### Read first: what a host gains, and what stays
@@ -506,7 +521,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0

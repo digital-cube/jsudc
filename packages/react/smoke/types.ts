@@ -19,6 +19,7 @@ import {
   createMemoryUrlStateAdapter,
   createRendererRegistry,
   type FolderNav,
+  type KanbanColumnsProp,
   type KanbanHostOptions,
   type KanbanLanesProp,
   type PagingMode,
@@ -163,6 +164,7 @@ export const rendererContract: Equal<
     calendar?: CalendarHostOptions | undefined;
     kanban?: KanbanHostOptions | undefined;
     kanbanLanes?: KanbanLanesProp | undefined;
+    kanbanColumns?: KanbanColumnsProp | undefined;
     virtualize?: TableVirtualizeProp | undefined;
     columnResize?: ColumnResizeProp | undefined;
     sortIndicator?: SortIndicatorMode | undefined;

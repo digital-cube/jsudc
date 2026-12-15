@@ -5,19 +5,26 @@ import { addTicketVisibility, type KanbanOptions, type Row, type SchemaDoc } fro
 import {
   ChevronRight,
   ChevronsDownUp,
-  ChevronsLeftRight,
-  ChevronsRightLeft,
   ChevronsUpDown,
   MoreHorizontal,
   MoveRight,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import { useUiKit } from "../../ui-kit/context.js";
+import { ColumnFoldButton, FoldButton } from "../FoldButton.js";
+import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "../host.js";
 import { cardShellClass, KanbanCardBody, PendingCard, TONE_DOT } from "../KanbanCard.js";
-import { BucketHeadParts, bucketDndId, headHeight, QuickAdd } from "../KanbanColumn.js";
+import {
+  BucketHeadParts,
+  type BucketMoves,
+  bucketDndId,
+  headHeight,
+  QuickAdd,
+} from "../KanbanColumn.js";
+import type { Landed } from "../landed.js";
 import { type Bucket, priorityTone } from "../model.js";
 import { cellKey, type KanbanLane } from "./model.js";
 
@@ -27,52 +34,20 @@ export const cellDndId = (key: string) => `cell:${key}`;
 /** What the lanes board's sticky parts stand on: covers what scrolls under them. */
 const SURFACE = "udc:bg-background";
 
-const stop = (e: SyntheticEvent) => e.stopPropagation();
-
 /**
- * A fold button of the lanes board (a lane's chevron, a column's, "every lane"): `aria-expanded`
- * says what it controls is open. `reveal`: shown on its host's hover or focus where the device
- * hovers (always while folded), always on touch.
+ * K4: where the lane heads and the corner stick, and what they cover. They stick at the board's
+ * left padding (`left-4`, the grid's `px-4`), which is where they rest at scroll 0, so they stay
+ * put from the first pixel of a sideways scroll instead of sliding 16 px first. Two strips of
+ * their surface, from a lane head's top border down, hide what scrolls under them: `before`, the
+ * padding to their left (to the scroller's edge); `after`, the gap to the first column (the
+ * grid's `gap-x-3`). Pseudo-elements, not a box shadow, so a pointer there meets the head, not a
+ * card that has scrolled under it.
  */
-function FoldButton({
-  folded,
-  label,
-  testId,
-  icon,
-  reveal = false,
-  onToggle,
-}: {
-  folded: boolean;
-  label: string;
-  testId: string;
-  icon: ReactNode;
-  reveal?: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      data-folded={folded || undefined}
-      aria-expanded={!folded}
-      aria-label={label}
-      title={label}
-      // A column head is dragged by its whole surface: its button starts no drag.
-      onPointerDown={stop}
-      onKeyDown={stop}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      className={cn(
-        "udc:inline-flex udc:size-6 udc:shrink-0 udc:items-center udc:justify-center udc:rounded-sm udc:text-muted-foreground udc:outline-none udc:transition-colors udc:hover:bg-hover udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring",
-        reveal && "udc-lanes-reveal",
-      )}
-    >
-      {icon}
-    </button>
-  );
-}
+const STICKY_LEFT = cn(
+  "udc:sticky udc:left-4 udc:z-10",
+  "udc:before:absolute udc:before:-top-px udc:before:bottom-0 udc:before:-left-4 udc:before:w-4 udc:before:bg-background udc:before:content-['']",
+  "udc:after:absolute udc:after:-top-px udc:after:bottom-0 udc:after:-right-3 udc:after:w-3 udc:after:bg-background udc:after:content-['']",
+);
 
 /** One drawn copy of a card in a cell (a card with two lane values is drawn twice). */
 export function LaneCard({
@@ -84,6 +59,7 @@ export function LaneCard({
   schema,
   readOnly,
   hidePriority,
+  landed,
   onOpen,
   onMoveTo,
 }: {
@@ -96,6 +72,8 @@ export function LaneCard({
   schema: SchemaDoc;
   readOnly: boolean;
   hidePriority: boolean;
+  /** K3: this copy has just landed here (`data-landed`). */
+  landed?: boolean | undefined;
   onOpen: (row: Row) => void;
   /** "Move to…" (the card's menu, `M`); none on a read-only board. */
   onMoveTo?: (() => void) | undefined;
@@ -151,6 +129,7 @@ export function LaneCard({
         data-bucket-id={bucketId}
         data-lane={lane}
         data-dragging={isDragging || undefined}
+        data-landed={landed ? "" : undefined}
         {...attributes}
         {...listeners}
         onKeyDown={onKeyDown}
@@ -212,6 +191,8 @@ export interface LaneCellProps {
   refused: boolean;
   /** The dragged card is over this cell. */
   target: boolean;
+  /** K3: the cards that have just landed, and the lane each landed in. */
+  landed?: Landed | undefined;
   /** Its lane is folded: the count alone, on one line; no target. */
   laneFolded?: boolean;
   /** Its column is folded: a count pill instead of the cards; no target. */
@@ -319,6 +300,7 @@ export function LaneCell(props: LaneCellProps) {
                   schema={props.schema}
                   readOnly={readOnly}
                   hidePriority={props.hidePriority}
+                  landed={props.landed?.get(row.__meta.id) === lane.key}
                   onOpen={props.onOpen}
                   onMoveTo={moveTo ? () => moveTo(copy) : undefined}
                 />
@@ -362,6 +344,8 @@ export function LaneColumnHead({
   readOnly,
   onRename,
   onDelete,
+  moves,
+  actions = ALL_BUCKET_ACTIONS,
   folded = false,
   onFold,
   nameId,
@@ -375,6 +359,10 @@ export function LaneColumnHead({
   readOnly: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
+  /** Move left / Move right in the column menu (`bucketMoves`); none: no reordering. */
+  moves?: BucketMoves | undefined;
+  /** What the host's `bucketActions` allows for this bucket (all, without one). */
+  actions?: BucketActionsAllowed | undefined;
   folded?: boolean;
   /** Fold or unfold the column; none: no fold button (a phone-width board). */
   onFold?: (() => void) | undefined;
@@ -384,8 +372,8 @@ export function LaneColumnHead({
   colIndex?: number | undefined;
   className?: string | undefined;
 }) {
-  const { t } = useI18n();
-  const sortable = opts.board.buckets_sortable && !readOnly;
+  // `bucketActions().move === false` holds this column's head still.
+  const sortable = Boolean(opts.board.buckets_sortable) && !readOnly && actions.move;
   const head = headHeight(opts);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: bucketDndId(bucket.id),
@@ -419,25 +407,13 @@ export function LaneColumnHead({
         readOnly={readOnly}
         onRename={onRename}
         onDelete={onDelete}
+        moves={moves}
+        onFold={onFold}
+        actions={actions}
         nameId={nameId}
         folded={folded}
       >
-        {onFold ? (
-          <FoldButton
-            folded={folded}
-            testId="kanban-column-fold"
-            label={t("APP", folded ? "KANBAN_UNFOLD" : "KANBAN_FOLD", { name: bucket.label })}
-            icon={
-              folded ? (
-                <ChevronsLeftRight className="udc:size-4" />
-              ) : (
-                <ChevronsRightLeft className="udc:size-4" />
-              )
-            }
-            reveal
-            onToggle={onFold}
-          />
-        ) : null}
+        {onFold ? <ColumnFoldButton name={bucket.label} folded={folded} onToggle={onFold} /> : null}
       </BucketHeadParts>
     </header>
   );
@@ -446,6 +422,7 @@ export function LaneColumnHead({
 /**
  * A lane's head at the left (`role="rowheader"`): its fold chevron, its colour, its label and
  * its count; it stays while the board scrolls sideways. Folded, all of it on one line.
+ * Sticky from the first pixel of a sideways scroll (`STICKY_LEFT`).
  */
 export function LaneHead({
   lane,
@@ -485,14 +462,13 @@ export function LaneHead({
       data-testid="kanban-lane-header"
       data-folded={folded || undefined}
       className={cn(
-        "udc:sticky udc:left-0 udc:z-10 udc:flex udc:min-w-0 udc:border-t udc:border-border udc:pr-2",
+        STICKY_LEFT,
+        "udc:flex udc:min-w-0 udc:border-t udc:border-border udc:pr-2",
         folded
           ? "udc:flex-row udc:items-center udc:justify-between udc:gap-1 udc:py-1.5"
           : "udc:flex-col udc:items-start udc:gap-1 udc:py-2.5",
         SURFACE,
       )}
-      // What scrolls under the gap to the first column stays hidden.
-      style={{ boxShadow: "0.75rem 0 0 var(--background)" }}
     >
       <span
         className="udc:-ml-1 udc:flex udc:w-full udc:min-w-0 udc:items-center udc:gap-1 udc:text-[13px] udc:font-medium"
@@ -514,6 +490,7 @@ export function LaneHead({
         />
         <span
           aria-hidden
+          data-part="lane-dot"
           className={cn(
             "udc:size-2.5 udc:shrink-0 udc:rounded-full",
             lane.color
@@ -552,30 +529,37 @@ export function LaneHead({
 
 /**
  * The corner over the lane heads (`role="columnheader"`): "fold / unfold every lane" and the
- * lane field's name; stays put both ways.
+ * lane field's name (or the host's `kanbanLanes.cornerLabel`); stays put both ways, sideways
+ * from the first pixel (`STICKY_LEFT`).
  */
 export function LaneCorner({
   field,
+  label,
   allFolded,
   onFoldAll,
 }: {
   field: string;
+  /** K4: drawn instead of the field's name; `""`: no text. Absent: the field's name. */
+  label?: string | undefined;
   /** Every lane is folded: the button unfolds them. */
   allFolded: boolean;
   onFoldAll: () => void;
 }) {
   const { t } = useI18n();
+  const text = label ?? humanize(field);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: its fold button is the tab stop
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
     <div
       role="columnheader"
       aria-colindex={1}
+      data-testid="kanban-lanes-corner"
       className={cn(
-        "udc-lanes-reveal-host udc:sticky udc:left-0 udc:z-10 udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
+        "udc-lanes-reveal-host",
+        STICKY_LEFT,
+        "udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
         SURFACE,
       )}
-      style={{ boxShadow: "0.75rem 0 0 var(--background)" }}
     >
       <span className="udc:-ml-1 udc:flex">
         <FoldButton
@@ -593,7 +577,11 @@ export function LaneCorner({
           onToggle={onFoldAll}
         />
       </span>
-      <span className="udc:truncate">{humanize(field)}</span>
+      {text ? (
+        <span data-part="corner-label" className="udc:truncate">
+          {text}
+        </span>
+      ) : null}
     </div>
   );
 }

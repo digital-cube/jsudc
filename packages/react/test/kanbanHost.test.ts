@@ -2,7 +2,10 @@ import { UdcClient } from "@jsudc/core/client";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ALL_BUCKET_ACTIONS,
   askBeforeMove,
+  bucketActionsOf,
+  type KanbanBucketActions,
   type KanbanMove,
   type KanbanMoveAnswer,
   refusedBuckets,
@@ -94,6 +97,44 @@ describe("useKanbanHost", () => {
   it("openCard answers false without onCardOpen", () => {
     const { result } = renderHook(() => useKanbanHost(undefined));
     expect(result.current.openCard(move.row)).toBe(false);
+  });
+
+  it("bucketActions asks the latest prop with the bucket's row", () => {
+    const first = vi.fn((): KanbanBucketActions => ({ delete: false }));
+    const second = vi.fn((): KanbanBucketActions => ({ move: false }));
+    const { result, rerender } = renderHook(({ ask }) => useKanbanHost({ bucketActions: ask }), {
+      initialProps: { ask: first },
+    });
+    rerender({ ask: second });
+    const bucket = row("b1", 1, { name: "Todo" });
+    expect(result.current.bucketActions(bucket)).toEqual({
+      rename: true,
+      move: false,
+      delete: true,
+    });
+    expect(second).toHaveBeenCalledWith(bucket);
+    expect(first).not.toHaveBeenCalled();
+  });
+});
+
+describe("bucketActionsOf (K2)", () => {
+  const bucket = row("b1", 1, { name: "Todo" });
+
+  it("without a host or a bucketActions, everything is allowed", () => {
+    expect(bucketActionsOf(undefined, bucket)).toEqual(ALL_BUCKET_ACTIONS);
+    expect(bucketActionsOf({}, bucket)).toEqual({ rename: true, move: true, delete: true });
+  });
+
+  it("only false switches an action off; a missing key or true keeps it", () => {
+    expect(
+      bucketActionsOf({ bucketActions: () => ({ rename: false, move: true }) }, bucket),
+    ).toEqual({ rename: false, move: true, delete: true });
+    expect(bucketActionsOf({ bucketActions: () => ({ delete: false }) }, bucket)).toEqual({
+      rename: true,
+      move: true,
+      delete: false,
+    });
+    expect(bucketActionsOf({ bucketActions: () => ({}) }, bucket)).toEqual(ALL_BUCKET_ACTIONS);
   });
 });
 

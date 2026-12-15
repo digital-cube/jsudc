@@ -25,7 +25,7 @@ import { rowActionDefs, rowActionsDisplay, rowActionsMax } from "../actions/row.
 import type { CalendarHostOptions } from "../calendar/host.js";
 import { useChartWindow } from "../chart/useChartWindow.js";
 import { andWindow } from "../chart/window.js";
-import type { KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
+import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import { humanize } from "../lib/storage.js";
 import type { Translate } from "../lib/translate.js";
 import type { FolderNav, RendererCount, RendererEntryBase } from "../renderers/base.js";
@@ -141,6 +141,13 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * ignores it.
    */
   kanbanLanes?: KanbanLanesProp | undefined;
+  /**
+   * The web kanban's folded columns (K1, `KanbanColumnsProp`), on the plain board and the lanes
+   * board: `folded` controls them (bucket ids; before `kanbanLanes.folded.columns`),
+   * `onFoldedChange` hears every column folded or unfolded. Folding is on where
+   * `kanban_options.board.buckets_foldable` says. React Native ignores it.
+   */
+  kanbanColumns?: KanbanColumnsProp | undefined;
 }
 
 /**

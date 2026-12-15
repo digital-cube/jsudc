@@ -1,4 +1,6 @@
+import { Code } from "@astrojs/starlight/components";
 import ExampleShot from "../../../../components/ExampleShot.astro";
+import cornerLabelTsx from "../../../../../snippets/kanban/corner-label.tsx?raw";
 
 ## Lanes (swimlanes)
 
@@ -34,9 +36,10 @@ kanban_options:
 - **The host.** The data view's `kanban` prop sees the lanes too:
   `beforeMove` gets `fromLane` / `toLane`, `canDrop` is asked per cell
   (`{ bucket, lane }`). `kanbanLanes` controls the field, names the lanes
-  (with `droppable: false`) and the folded state.
+  (with `droppable: false`), the corner's text (`cornerLabel`) and the folded
+  state.
 - **Folding, keyboard, phone.** Lanes and columns fold (kept per board in
-  `UdcStorage`); **M** on a focused card opens *Move to…* (column, lane, top
+  `UdcStorage`; columns in one state with the plain board's, see below); **M** on a focused card opens *Move to…* (column, lane, top
   or bottom); below 640px of the board's width one lane is shown at a time,
   under a lane picker.
 - **"+ Add ticket" on hover** (0.15.0). A cell's "+ Add ticket" row shows
@@ -57,6 +60,105 @@ kanban_options:
 The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#kanban-lanes-swimlanes)
 has the whole contract; the example app's tickets board and its Cypress spec
 `kanban-lanes.cy.ts` show every case.
+
+## Folding a column, on both boards
+
+`kanban_options.board.buckets_foldable` (K1) gives each column head a fold
+button. Not set, the lanes board folds its columns (as since 0.15.0) and the
+plain board does not (its 0.17.0 look); `true` or `false` sets it for both.
+
+```yaml
+kanban_options:
+  board:
+    buckets_foldable: true # the example app's tickets board
+```
+
+- **A folded plain column** is a narrow strip (8.5rem, the lanes board's
+  folded track): its head with the name, the count and the button, the whole
+  name written down the strip; no cards, no "+ Add ticket", no column menu.
+  The same button opens it again. It takes no card — no pointer drop, and the
+  keyboard move skips it — but still reorders by its head.
+- **One state for both boards.** Uncontrolled, the folded columns are kept
+  per board in `UdcStorage` under the lanes board's key, so a column folded on
+  the plain board is folded when lanes are switched on, and the other way
+  round.
+- **The host** controls them with the data view's `kanbanColumns` prop:
+  `folded` (bucket ids) and `onFoldedChange(columns)`, which hears every
+  column change on either board. Which columns are folded, first given first:
+  `kanbanColumns.folded`, else `kanbanLanes.folded.columns` when
+  `kanbanLanes.folded` is given, else the stored state. Controlled, the board
+  draws exactly the prop and stores no columns.
+- **React Native** ignores `buckets_foldable` and `kanbanColumns`: its columns
+  snap one per screen.
+
+## The column menu
+
+The "⋯" button in a column head (K2), on the plain board and on the lanes
+board's column heads, holds in this order: **Rename**, **Move left**, **Move
+right**, **Collapse column**, a separator, **Delete column**.
+
+- **Rename** and **Delete column** come with `board.buckets_editable` (on by
+  default), **Move left / right** with `board.buckets_sortable`, **Collapse
+  column** with folding (`board.buckets_foldable`). What the options turn off
+  is not drawn; a read-only board keeps only Collapse column. With no item
+  there is no button, and a folded column has no menu.
+- **Move left / right** write the same order a drag of the column's head
+  writes, so the new order survives a reload. They are disabled on the first
+  and the last column.
+- **Collapse column** folds the column exactly as its head button does.
+- **Delete column** is disabled while the column has cards; its tooltip says
+  why.
+
+The host can switch rename, move and delete off for single columns with the
+data view's `kanban.bucketActions`, a function asked with the bucket's row
+that answers `{ rename?, move?, delete? }` — for instance
+`{ move: false, delete: false }` for a pipeline's fixed stages and `{}` for
+the others. An action answered `false` is drawn **disabled** (the menu keeps its shape):
+`rename: false` also stops the double click on the name, `move: false` the
+head's drag, and a disabled Delete's tooltip says the column cannot be
+deleted. A missing key keeps the board's rules; `bucketActions` never offers
+what the options or read-only do not allow. React Native honours it in its
+own column menu (Rename, Move left / right, Delete) and on the header's
+long-press.
+
+The new strings — `KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`,
+`KANBAN_COLLAPSE_COLUMN`, `KANBAN_EXPAND_COLUMN`, `KANBAN_DELETE_NOT_ALLOWED` —
+are in the four built-in languages and can be overridden through
+`i18n.messages` like the others.
+
+## A card that has just landed
+
+After a card move **went through**, the card's element
+(`[data-testid="kanban-card"]`) carries a bare `data-landed` attribute for
+about 1.5 s, then loses it (K3): a hook for a host's one-time pulse around the
+card in its new place. `data-dragging` cannot serve for this, since it goes
+away at the drop, before `beforeMove` has answered.
+
+- **When.** On the plain board and the lanes board, for a pointer drop, a
+  keyboard move and *Move to…*: after the kanban's own `update`, after a patch
+  `beforeMove` answered, and after `"handled"`. It is set once the card is
+  drawn where it stays (after the cards were listed again, when they had to
+  be), on an element that is not remounted while it carries it, so an
+  animation on it runs once.
+- **When not.** `beforeMove` answering `false`, a rejection, a failed update
+  (an error, a version conflict), a drop refused (`canDrop`, a folded column)
+  or cancelled, and a drop that left the card where it was.
+- **Lanes.** A card drawn in two lanes carries it only on the copy in the lane
+  it landed in. Moving the same card again within the 1.5 s starts the time
+  again.
+
+The library draws nothing for it — no animation, no style. A host that styles
+nothing sees no difference:
+
+```css
+.my-app [data-testid="kanban-card"][data-landed] { animation: landed-pulse 900ms ease-out 1; }
+@keyframes landed-pulse { from { box-shadow: 0 0 0 4px rgb(59 130 246 / 0.5); } }
+@media (prefers-reduced-motion: reduce) { .my-app [data-landed] { animation: none; } }
+```
+
+Honouring `prefers-reduced-motion` is the host's part, as in the third line
+(or swap the movement for a short colour change). React Native has no such
+attribute.
 
 ## Headers: a plain count, the whole name, "6 tickets"
 
@@ -94,3 +196,37 @@ React Native draws columns without lanes: it reads `name_overflow` (two lines
 with `wrap`) and ignores `count_style` (its count is plain text already). The
 example's Cypress spec `kanban-headers.cy.ts` checks all three in `en` and
 `sr`.
+
+## Stable hooks: the dots and the lanes corner
+
+A host's stylesheet selects the kanban's parts by `data-testid` and
+`data-part`. These, with the `data-testid`s, are the **stable selectors**; the
+utility class names (`.udc\:size-2\.5.udc\:rounded-full` and the like) are
+not, and change in any refactor without notice.
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="column-dot"]` | a column head's colour dot, on the plain board and the lanes board's column heads |
+| `[data-part="lane-dot"]` | a lane head's colour dot |
+| `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads |
+| `[data-part="corner-label"]` | the corner's text |
+
+```yaml
+kanban_options:
+  buckets:
+    show_color_dot: false   # default true: no colour dot before a column's name
+```
+
+<Code code={cornerLabelTsx} lang="tsx" title="TicketsBoard.tsx" />
+
+- **`buckets.show_color_dot: false`** draws no column dot, on both boards
+  (React Native's column heads too). A lane's dot is the lane's colour and
+  stays.
+- **`kanbanLanes.cornerLabel`** is printed in the corner instead of the lane
+  field's name; `""` prints nothing (the fold-all button stays). Left out, the
+  field's name as before.
+- **The lane heads do not slide.** The lane heads and the corner stick at the
+  board's left padding, where they rest, so they stay put from the first pixel
+  of a sideways scroll; what scrolls under them is covered, to their left and
+  in the gap to the first column. At scroll 0 the board is drawn as before.
+

@@ -209,6 +209,8 @@ export interface UiDropdownMenuContentProps extends Base {
 export interface UiDropdownMenuItemProps extends Base {
   tone?: "default" | "danger";
   disabled?: boolean;
+  /** A hint on hover (the kanban's disabled Delete says why). */
+  title?: string | undefined;
   /** Runs on click or Enter; the menu then closes. */
   onSelect?: () => void;
   children?: ReactNode;

@@ -7,6 +7,94 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
+### Added
+
+- **K4: stable kanban hooks** (Vivex CRM, TCK9KMKTNE), for a host's stylesheet that today reaches
+  in by utility class names (which are not stable and change in any refactor):
+  `[data-part="column-dot"]` on a column head's colour dot (both boards), `[data-part="lane-dot"]`
+  on a lane head's, `data-testid="kanban-lanes-corner"` on the lanes board's corner and
+  `[data-part="corner-label"]` on its text. `kanban_options.buckets.show_color_dot: false` (core)
+  draws no column dot; `kanbanLanes.cornerLabel` (`KanbanLanesProp`) is the corner's text instead
+  of the lane field's name, `""` none. Without them the board draws as before.
+- **K3: `data-landed` on a kanban card that has just landed** (Vivex CRM, TCK3UWFQRW). After a
+  card move went through (`persistOrder` resolved and was not skipped with `"cancel"`: the
+  kanban's update, a patch `beforeMove` answered, or `"handled"`), the card's
+  `[data-testid="kanban-card"]` element carries a bare `data-landed=""` for `LANDED_MS` (1500 ms),
+  then loses it — a hook for a host's one-time pulse. `Board.moveCard` sets it after the lists
+  were invalidated and refetched (when they were stale) and the pending move is cleared, so it
+  lands on the element that stays drawn; a second move of the same card restarts the time, each
+  card has its own timer, all are cleared on unmount (`useLanded`, `kanban/landed.ts`). Both
+  boards, for a pointer drop, a keyboard move and "Move to…"; on the lanes board only the copy in
+  the lane it landed in (`LaneMove.toKey`). Not set for `beforeMove` `false`, a rejection, a
+  failed update, a refused / cancelled drop or a no-op drop. No animation or style of its own;
+  web only, `@jsudc/react-native` is unchanged.
+- **K2: the column menu grows to six entries** (Vivex CRM, TCKKRR2UC7), on the plain board and the
+  lanes board's column heads: Rename (`kanban-rename`), Move left (`kanban-move-left`), Move right
+  (`kanban-move-right`), Collapse column (`kanban-menu-fold`), a separator, Delete column
+  (`kanban-delete-bucket`), each with its icon. Move left / right (with `buckets_sortable`, not
+  read-only) call the board's `moveBucket` with the neighbour's index, so they write what a head
+  drag writes; they are disabled on the first / last column. Collapse column (when the columns
+  fold, `bucketsFoldable`) is the head's fold button's action. Delete is always labelled
+  `KANBAN_DELETE`; disabled, its `title` gives the reason (`KANBAN_DELETE_NOT_EMPTY`, or the new
+  `KANBAN_DELETE_NOT_ALLOWED`), and the disabled item keeps the pointer so the hint shows. The
+  separator is drawn only with items on both sides; the button only with at least one item.
+- **K2: `kanban.bucketActions(bucket) => { rename?, move?, delete? }`** (`KanbanBucketActions`,
+  `KanbanHostOptions`), read through `useKanbanHost` like the other host functions
+  (`host.bucketActions`, `bucketActionsOf`). `false` switches that action off for the bucket: its
+  menu item is drawn disabled; `rename: false` also takes the double click on the name, `move:
+  false` the head's drag (`useSortable`'s `draggable`; other columns may still move past it). A
+  missing key or no function keeps today's rules; it never offers what the options or read-only
+  do not allow.
+- **K2: strings** `KANBAN_MOVE_LEFT`, `KANBAN_MOVE_RIGHT`, `KANBAN_COLLAPSE_COLUMN`,
+  `KANBAN_EXPAND_COLUMN`, `KANBAN_DELETE_NOT_ALLOWED` (en, sr, de, it), overridable like the
+  others. The UI kit's `DropdownMenuItem` takes an optional `title`.
+- **K1: fold a column on the plain board** (Vivex CRM, TCKE7RRCJR). With
+  `kanban_options.board.buckets_foldable: true` the plain board's column head has the lanes
+  board's fold button (`kanban-column-fold`: its icons, labels, `aria-expanded`, `data-folded`,
+  hover reveal, and no column drag from it). A folded column (`kanban-column` with
+  `data-folded`, `data-count` still its count) is an 8.5rem strip with its head and its whole
+  name written down it (`kanban-column-folded`); no cards, quick-add rows or column menu. It
+  takes no card (left out of the collision detection like a `canDrop`-refused column, ignored by
+  `onDragOver` / `onDragEnd`, so skipped by the keyboard move) and still reorders by its head.
+  Read-only boards fold too.
+- **K1: `<UdcDataView kanbanColumns={{ folded, onFoldedChange }}>`** (`KanbanColumnsProp`): the
+  folded columns (bucket ids), controlled, on both boards. Which are folded, first given first:
+  `kanbanColumns.folded`, `kanbanLanes.folded.columns` (when `kanbanLanes.folded` is given), the
+  stored state. `onFoldedChange(columns)` hears every column change on either board, controlled
+  or not.
+- **K1: one fold state for both boards.** Uncontrolled, the plain board reads and writes the
+  `columns` of the lanes board's stored state (`udc:kanban:lanes:<collection>:<boardId>`; its
+  `lanes` and `phoneLane` kept): a column folded on one board is folded on the other. No new
+  key, nothing to migrate. The state now lives in the renderer (`kanban/folds.ts`,
+  `useBoardFolds`), so switching lanes on and off keeps it; `useLaneFolds` builds on it.
+
+### Changed
+
+- **K2: a board with `buckets_editable: false` and `buckets_sortable: true` now has a column menu**
+  with Move left / Move right (it had none: nothing was left in it), as React Native already
+  draws it. A board with the columns folding also gets one on a read-only board (Collapse column
+  only). With all three off, or read-only without folding, there is still no menu button.
+- **K2: Delete in the column menu is always labelled "Delete bucket"**; the reason it is disabled
+  (a column with cards) moved from the label to its `title`.
+- **K1: `board.buckets_foldable: false` takes the lanes board's column fold button away** (lanes
+  still fold). Not set, the lanes board is unchanged; `kanbanLanes.folded` /
+  `kanbanLanes.onFoldedChange` behave as in 0.17.0. A host that sets nothing sees the 0.17.0 DOM
+  on both boards.
+
+### Fixed
+
+- **K4: the lanes board's lane heads and corner no longer slide 16 px before they stick**
+  (TCK9KMKTNE). They were `sticky left-0` inside the grid's 16 px left padding, so a sideways
+  scroll moved them by up to 16 px (x 332 → 316 on 0.17.0) before they held. They now stick at
+  `left-4`, where they rest, and hold from the first pixel; two strips of their surface
+  (pseudo-elements, which replace the `0.75rem` box shadow) cover what scrolls under them, to
+  their left and in the gap to the first column, so a pointer there meets the head and not a
+  card. At scroll 0 every element keeps its 0.17.0 place and size; the sticky header row and the
+  phone layout are unchanged.
+
+
 ## [0.17.0] - 2026-12-12
 
 ### Read first: what a host sees without setting anything
@@ -1923,7 +2011,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0

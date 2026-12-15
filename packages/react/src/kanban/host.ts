@@ -81,6 +81,12 @@ export interface KanbanLanesProp {
   /** A lane with no card is not drawn (else `lanes.hide_empty`). */
   hideEmpty?: boolean | undefined;
   /**
+   * K4: the text of the corner over the lane heads (`kanban-lanes-corner`, its text
+   * `[data-part="corner-label"]`), drawn instead of the lane field's name; `""` draws no text.
+   * Leave it out for the field's name.
+   */
+  cornerLabel?: string | undefined;
+  /**
    * The folded lanes and columns, controlled: given, the kanban stores nothing and draws exactly
    * this. Leave it out and the kanban keeps them per board and lane field through `UdcStorage`
    * (`udc:kanban:lanes:<collection>:<boardId>`).
@@ -88,6 +94,23 @@ export interface KanbanLanesProp {
   folded?: KanbanFolded | undefined;
   /** A lane or a column was folded or unfolded: the whole new state (controlled or not). */
   onFoldedChange?: ((next: { lanes: string[]; columns: string[] }) => void) | undefined;
+}
+
+/**
+ * The folded columns of the web kanban as a host sets them (`<UdcDataView kanbanColumns={…}>`),
+ * on the plain board and the lanes board alike (K1): data, not functions. Folding is on where
+ * `kanban_options.board.buckets_foldable` says (`bucketsFoldable`). React Native ignores it.
+ */
+export interface KanbanColumnsProp {
+  /**
+   * The folded columns (bucket ids), controlled: given, the kanban draws exactly these and
+   * stores none. It goes before `kanbanLanes.folded.columns`; leave both out and the kanban
+   * keeps them per board through `UdcStorage` (`udc:kanban:lanes:<collection>:<boardId>`, the
+   * lanes board's key: one state for both boards). An id the board does not draw is ignored.
+   */
+  folded?: readonly string[] | undefined;
+  /** A column was folded or unfolded, on either board: the new folded columns (controlled or not). */
+  onFoldedChange?: ((columns: string[]) => void) | undefined;
 }
 
 /**
@@ -124,6 +147,46 @@ export interface KanbanHostOptions {
    * not open the card stops the click's propagation.
    */
   renderCardBody?: ((row: Row, ctx: KanbanCardBodyContext) => ReactNode) | undefined;
+  /**
+   * K2. Asked as a column's head draws, with the bucket's row as the board has it: an action
+   * answered `false` is off for that bucket — its column-menu item is drawn disabled, and
+   * `rename: false` also takes the double click on the name, `move: false` the head's drag (on
+   * React Native its long-press). A missing key, or no function, keeps the board's rules. It
+   * only switches off: an action `kanban_options` or read-only does not allow stays out.
+   */
+  bucketActions?: ((bucket: Row) => KanbanBucketActions) | undefined;
+}
+
+/** `bucketActions`' answer for one bucket: `false` switches that action off. */
+export interface KanbanBucketActions {
+  rename?: boolean | undefined;
+  move?: boolean | undefined;
+  delete?: boolean | undefined;
+}
+
+/** What the host allows for one bucket, every key answered (`true` unless it said `false`). */
+export interface BucketActionsAllowed {
+  rename: boolean;
+  move: boolean;
+  delete: boolean;
+}
+
+/** Every action allowed: no `bucketActions`, or a column drawn without asking. */
+export const ALL_BUCKET_ACTIONS: BucketActionsAllowed = Object.freeze({
+  rename: true,
+  move: true,
+  delete: true,
+});
+
+/** The host's `bucketActions` for one bucket, each key resolved (only `false` switches off). */
+export function bucketActionsOf(
+  host: KanbanHostOptions | undefined,
+  bucket: Row,
+): BucketActionsAllowed {
+  const ask = host?.bucketActions;
+  if (!ask) return ALL_BUCKET_ACTIONS;
+  const a = ask(bucket) ?? {};
+  return { rename: a.rename !== false, move: a.move !== false, delete: a.delete !== false };
 }
 
 /** What `renderCardBody` is handed besides the row. */
@@ -191,6 +254,8 @@ export interface KanbanHost {
   openCard: (row: Row) => boolean;
   /** The host's `canDrop` as it is now; `true` without one. */
   canDrop: (row: Row, target: KanbanDropTarget) => boolean;
+  /** The host's `bucketActions` for this bucket's row, as it is now; all `true` without one. */
+  bucketActions: (bucket: Row) => BucketActionsAllowed;
 }
 
 /**
@@ -212,6 +277,7 @@ export function useKanbanHost(host: KanbanHostOptions | undefined): KanbanHost {
         return true;
       },
       canDrop: (row, target) => latest.current?.canDrop?.(row, target) ?? true,
+      bucketActions: (bucket) => bucketActionsOf(latest.current, bucket),
     }),
     [],
   );

@@ -7,6 +7,31 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
+### Added
+
+- **K4** (TCK9KMKTNE): the column head draws its colour dot (`testID="kanban-column-dot"`), so
+  `kanban_options.buckets.show_color_dot: false` now leaves it out. `kanbanLanes.cornerLabel`
+  and the lanes board's sticky fix are web only (React Native has no lanes).
+- **K2** (TCKKRR2UC7): the host's `kanban.bucketActions(bucket) => { rename?, move?, delete? }` is
+  honoured in the column menu: an action answered `false` is drawn disabled (Rename, Move left /
+  right, Delete; a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`, as a phone
+  has no hover), and a `move: false` column is not lifted by a long-press on its header. A missing
+  key or no function keeps the board's rules. No Collapse item (K1 is web only).
+
+### Changed
+
+- **K2**: Move left / Move right read the shared `APP.KANBAN_MOVE_LEFT` / `APP.KANBAN_MOVE_RIGHT`
+  (same words); the native-only `NATIVE.MOVE_LEFT` / `NATIVE.MOVE_RIGHT` are gone. A host that
+  overrode those overrides the `APP` keys instead.
+
+### Notes
+
+- **K1** (TCKE7RRCJR): `kanban_options.board.buckets_foldable` and the web data view's
+  `kanbanColumns` are ignored: React Native's columns snap one per screen, so a folded strip has
+  no use. A view that sets the option parses and draws as before.
+
 ## [0.17.0] - 2026-12-12
 
 No change in `@jsudc/react-native`; released with core and react.
@@ -653,7 +678,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/digital-cube/jsudc/compare/v0.14.0...v0.15.0

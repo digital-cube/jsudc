@@ -460,7 +460,7 @@ describe("the builder's options", () => {
     await fireEvent.press(screen.getByTestId("fb-add"));
     await pick("field", 0, "has_attachments");
     await fireEvent.press(screen.getByTestId("fb-value-0-yes"));
-    expect(await screen.findByText("10 of 40 rows match", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText("10 of 40 rows match")).toBeTruthy();
   });
 
   it("textMode={false} hides the switch; maxDepth stops groups", async () => {

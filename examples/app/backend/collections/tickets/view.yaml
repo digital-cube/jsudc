@@ -51,6 +51,10 @@ kanban_options:
   board:
     extendable_with_buckets: true
     buckets_sortable: true
+    # K1: a column folds to a narrow strip (its name and count) by the
+    # button in its head, on the plain board too (the lanes board folds by
+    # default; the plain one only with this). One fold state for both.
+    buckets_foldable: true
   # Lanes (0.14.0): the "Lanes:" select above the board offers these fields
   # and None. No `field`, so the board opens as the plain kanban; Priority
   # draws a lane per enum value, Assignee one per person (a ticket with two

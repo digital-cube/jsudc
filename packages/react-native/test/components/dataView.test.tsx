@@ -100,7 +100,7 @@ describe("UdcDataView: search", () => {
     await fireEvent.changeText(screen.getByTestId("search-input"), "Beo");
     await fireEvent.changeText(screen.getByTestId("search-input"), "Beograd");
     expect(lists(r.backend.calls)).toHaveLength(before);
-    await screen.findByText("Showing 40 of 40", {}, { timeout: 2000 });
+    await screen.findByText("Showing 40 of 40");
     const searched = lists(r.backend.calls).slice(before);
     expect(searched).toHaveLength(1);
     expect(JSON.stringify(searched[0]?.filter)).toContain('"value":"Beograd"');
@@ -116,7 +116,7 @@ describe("UdcDataView: the quick-filter sheet", () => {
     expect(screen.getByTestId("filter-sheet")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("chip-bool-active-false"));
     // The apply button counts the draft.
-    await screen.findByText("Show 30 results", {}, { timeout: 2000 });
+    await screen.findByText("Show 30 results");
     await fireEvent.press(screen.getByTestId("chip-apply"));
     await screen.findByText("Showing 30 of 30");
     expect(lastList(r.backend.calls).filter).toEqual({ field: "active", op: "eq", value: false });

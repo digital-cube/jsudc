@@ -781,6 +781,36 @@ export const TRANSLATIONS: Translations = {
       de: "Nur eine leere Spalte kann gelöscht werden",
       it: "Si può eliminare solo una colonna vuota",
     },
+    KANBAN_DELETE_NOT_ALLOWED: {
+      en: "This bucket cannot be deleted",
+      sr: "Ova kolona ne može da se obriše",
+      de: "Diese Spalte kann nicht gelöscht werden",
+      it: "Questa colonna non può essere eliminata",
+    },
+    KANBAN_MOVE_LEFT: {
+      en: "Move left",
+      sr: "Pomeri levo",
+      de: "Nach links",
+      it: "Sposta a sinistra",
+    },
+    KANBAN_MOVE_RIGHT: {
+      en: "Move right",
+      sr: "Pomeri desno",
+      de: "Nach rechts",
+      it: "Sposta a destra",
+    },
+    KANBAN_COLLAPSE_COLUMN: {
+      en: "Collapse column",
+      sr: "Skupi kolonu",
+      de: "Spalte einklappen",
+      it: "Comprimi colonna",
+    },
+    KANBAN_EXPAND_COLUMN: {
+      en: "Expand column",
+      sr: "Raširi kolonu",
+      de: "Spalte ausklappen",
+      it: "Espandi colonna",
+    },
     KANBAN_EMPTY_COLUMN: {
       en: "No tickets",
       sr: "Nema tiketa",

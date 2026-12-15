@@ -380,9 +380,7 @@ describe("files: a folder on disk", () => {
     );
     expect(screen.getByTestId("chip-ext")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("search-input"), "sales");
-    await waitFor(() => expect(shownIds("row")).toEqual(["..", "data/sales-2026.csv"]), {
-      timeout: 3000,
-    });
+    await waitFor(() => expect(shownIds("row")).toEqual(["..", "data/sales-2026.csv"]));
     const sent = JSON.stringify(lastList(s));
     expect(sent).toContain('{"field":"path","op":"eq","value":"data"}');
     expect(sent).toContain('"field":"ext"');

@@ -350,8 +350,15 @@ export function KanbanCard({
   opts,
   schema,
   readOnly,
+  landed,
   onOpen,
-}: KanbanCardBodyProps & { bucketId: string; readOnly: boolean; onOpen: (row: Row) => void }) {
+}: KanbanCardBodyProps & {
+  bucketId: string;
+  readOnly: boolean;
+  /** K3: it has just landed here (`data-landed`). */
+  landed?: boolean | undefined;
+  onOpen: (row: Row) => void;
+}) {
   const id = row.__meta.id;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -375,6 +382,7 @@ export function KanbanCard({
       data-card-id={id}
       data-bucket-id={bucketId}
       data-dragging={isDragging || undefined}
+      data-landed={landed ? "" : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
