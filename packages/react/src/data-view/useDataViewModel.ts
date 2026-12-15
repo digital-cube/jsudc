@@ -41,6 +41,7 @@ import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
 import type { PagingMode } from "../udc/keys.js";
 import { resolveChrome, type UdcDataViewChrome, type UdcDataViewChromePreset } from "./chrome.js";
 import { composeFilter } from "./compose.js";
+import type { DataViewEmptyStateRender, DataViewEmptyValue } from "./emptyState.js";
 import type { CountMatches, FilterMatchCount } from "./filterWords.js";
 import { joinFolder, splitFolder } from "./folder.js";
 import { liveDescribe, liveSort, pruneTree, sourceSortable } from "./liveView.js";
@@ -169,6 +170,22 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * whole number ≥ 0 is ignored.
    */
   searchDebounceMs?: number | undefined;
+  /**
+   * J9 (0.19.0): the host's own empty state, drawn in place of the built-in one by every renderer
+   * that draws one (the table's under its header, inside its frame). `ctx.filtered`: the user
+   * filtered, or the host said so (`filtered`); `ctx.clear()` clears jsudc's own search, chips
+   * and filter tree, not the host's `filter` (clear that in your own handler). On React Native
+   * the function returns native nodes.
+   */
+  emptyState?: DataViewEmptyStateRender | undefined;
+  /**
+   * J9 (0.19.0): the host's own `filter` narrows the list. `filtered` (the model's, and
+   * `ctx.filtered` of `emptyState`) is then true, and the built-in empty state shows its
+   * "nothing matches" variant, without "Clear filters" unless the user filtered too: that button
+   * clears only jsudc's filters, and the host's is the host's to clear (pass `emptyState` for a
+   * button of your own). Default `false`: the host's `filter` is a scope, not a filter.
+   */
+  filtered?: boolean | undefined;
 }
 
 /** What `onCount` hears (J1): every matching row (`null`: the source does not count), and how many are loaded. */
@@ -259,6 +276,8 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     filterMatchCount = false,
     onCount: onHostCount,
     searchDebounceMs: searchDebounceProp,
+    emptyState: emptyStateRender,
+    filtered: hostFiltered = false,
     t,
     tMaybe,
     locale,
@@ -565,7 +584,14 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   const description = tMaybe(section, "__DESCRIPTION");
 
   // The window and the host's filter are not filters the user can clear: "clear filters" leaves them.
-  const filtered = userFilter !== undefined || listSearch !== undefined;
+  const userFiltered = userFilter !== undefined || listSearch !== undefined;
+  // J9: the host may say its own filter narrows the list (for the empty state's words).
+  const filtered = userFiltered || hostFiltered === true;
+  const { clearFilters } = state;
+  const emptyContext = useMemo<DataViewEmptyValue>(
+    () => ({ hostFiltered: hostFiltered === true, clear: clearFilters, render: emptyStateRender }),
+    [hostFiltered, clearFilters, emptyStateRender],
+  );
   const fmt = (n: number) => new Intl.NumberFormat(intlLocale).format(n);
   const shown = paging ? data.rows.length : (ownCount?.shown ?? 0);
   const total = paging ? data.total : (ownCount?.total ?? null);
@@ -736,8 +762,21 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     activation,
     fieldLabel,
     chipLabel,
-    /** The user filtered: a search, a chip or a tree (not the host's filter nor the window). */
+    /**
+     * The list is narrowed: the user filtered (`userFiltered`), or the host said its `filter`
+     * does (the `filtered` prop, J9). What the empty state's words follow.
+     */
     filtered,
+    /**
+     * The user filtered: a search, a chip or a tree (not the host's filter nor the window). What
+     * "Clear filters" can clear; pass it as the renderer's `filtered` (`RendererProps.filtered`).
+     */
+    userFiltered,
+    /**
+     * J9: provide it as `DataViewEmptyContext` around the renderer, so its `EmptyState` draws the
+     * host's `emptyState` and follows its `filtered`.
+     */
+    emptyContext,
     clearFilters: state.clearFilters,
     count,
     fetchedAt,

@@ -20,6 +20,7 @@ import { createMemoryUrlStateAdapter, prefixUrlStateAdapter } from "../url-state
 import { UdcUrlStateProvider, useUrlStateAdapter } from "../url-state/UrlState.js";
 import { BulkBar } from "./BulkBar.js";
 import { DocTab } from "./DocTab.js";
+import { DataViewEmptyContext } from "./emptyState.js";
 import { FilePreview } from "./FilePreview.js";
 import { FilterBuilder, FilterPills } from "./FilterBuilder.js";
 import { FilterChips } from "./FilterChips.js";
@@ -213,7 +214,7 @@ function DataViewBody(props: UdcDataViewProps) {
     fieldLabel,
     chipLabel,
     onSearch,
-    filtered,
+    userFiltered,
     count,
     fetchedAt,
     stale,
@@ -559,42 +560,45 @@ function DataViewBody(props: UdcDataViewProps) {
         ) : live && onSource ? (
           <SourceTab collection={collection} />
         ) : live && entry ? (
-          <entry.component
-            key={state.tab}
-            collection={collection}
-            describe={live}
-            data={data}
-            filter={filter}
-            baseFilter={baseFilter}
-            chartWindow={chartWindow}
-            unwindowedFilter={unwindowedFilter}
-            search={state.search}
-            {...(listSearch === undefined ? {} : { listSearch })}
-            sort={sort}
-            onSort={m.onSort}
-            mode={state.mode}
-            page={page}
-            limit={limit}
-            onPage={state.setPage}
-            filtered={filtered}
-            onClearFilters={state.clearFilters}
-            resetKey={resetKey}
-            onSchemaAction={m.schemaEditable ? editor.open : undefined}
-            onCount={m.onRendererCount}
-            folder={folderNav}
-            {...activation}
-            {...(selecting ? { selection } : {})}
-            {...(rowActions ? { rowActions } : {})}
-            {...(virtualize === undefined ? {} : { virtualize })}
-            {...(columnResize === undefined ? {} : { columnResize })}
-            {...(sortIndicator === undefined ? {} : { sortIndicator })}
-            {...(columnDividers === undefined ? {} : { columnDividers })}
-            {...(props.calendar ? { calendar: props.calendar } : {})}
-            {...(props.kanban ? { kanban: props.kanban } : {})}
-            {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
-            {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
-            {...(props.planner ? { planner: props.planner } : {})}
-          />
+          // J9: the host's `emptyState` and `filtered`, for every `EmptyState` the renderer draws.
+          <DataViewEmptyContext.Provider value={m.emptyContext}>
+            <entry.component
+              key={state.tab}
+              collection={collection}
+              describe={live}
+              data={data}
+              filter={filter}
+              baseFilter={baseFilter}
+              chartWindow={chartWindow}
+              unwindowedFilter={unwindowedFilter}
+              search={state.search}
+              {...(listSearch === undefined ? {} : { listSearch })}
+              sort={sort}
+              onSort={m.onSort}
+              mode={state.mode}
+              page={page}
+              limit={limit}
+              onPage={state.setPage}
+              filtered={userFiltered}
+              onClearFilters={state.clearFilters}
+              resetKey={resetKey}
+              onSchemaAction={m.schemaEditable ? editor.open : undefined}
+              onCount={m.onRendererCount}
+              folder={folderNav}
+              {...activation}
+              {...(selecting ? { selection } : {})}
+              {...(rowActions ? { rowActions } : {})}
+              {...(virtualize === undefined ? {} : { virtualize })}
+              {...(columnResize === undefined ? {} : { columnResize })}
+              {...(sortIndicator === undefined ? {} : { sortIndicator })}
+              {...(columnDividers === undefined ? {} : { columnDividers })}
+              {...(props.calendar ? { calendar: props.calendar } : {})}
+              {...(props.kanban ? { kanban: props.kanban } : {})}
+              {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+              {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
+              {...(props.planner ? { planner: props.planner } : {})}
+            />
+          </DataViewEmptyContext.Provider>
         ) : live ? (
           <NoRendererState name={state.tab} />
         ) : (

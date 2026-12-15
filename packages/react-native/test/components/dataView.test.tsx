@@ -4,7 +4,7 @@
 // memory URL state with `initialParams` and `defaultRenderer`, and the chrome flags.
 import { UdcError, UNAUTHENTICATED_REASON } from "@jsudc/core";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { cardColumns, cardsRenderer } from "../../src/cards";
 import { UdcDataView } from "../../src/data-view/UdcDataView";
 import { createRendererRegistry } from "../../src/renderers/types";
@@ -219,6 +219,45 @@ describe("UdcDataView: the quick-filter sheet", () => {
     await fireEvent.press(screen.getByTestId("empty-clear-filters"));
     await ready();
     expect(screen.getByTestId("search-input").props.value).toBe("");
+  });
+});
+
+describe("UdcDataView: the host's empty state (J9)", () => {
+  const hostEmpty = (ctx: { filtered: boolean; clear: () => void }) => (
+    <Pressable testID="host-empty" onPress={ctx.clear}>
+      <Text testID="host-filtered">{String(ctx.filtered)}</Text>
+    </Pressable>
+  );
+
+  it("emptyState draws native nodes in place of the built-in one; clear() empties the search", async () => {
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        initialParams={{ q: "nothing-matches" }}
+        emptyState={hostEmpty}
+      />,
+    );
+    await screen.findByTestId("host-empty");
+    expect(screen.getByTestId("empty-host")).toBeTruthy();
+    expect(screen.getByTestId("host-filtered").props.children).toBe("true");
+    expect(screen.queryByTestId("empty-filtered")).toBeNull();
+    await fireEvent.press(screen.getByTestId("host-empty"));
+    await ready();
+    expect(screen.getByTestId("search-input").props.value).toBe("");
+  });
+
+  it("filtered: ctx.filtered without a search", async () => {
+    await renderWith(<UdcDataView collection="companies" filtered emptyState={hostEmpty} />, {
+      rows: [],
+    });
+    await screen.findByTestId("host-empty");
+    expect(screen.getByTestId("host-filtered").props.children).toBe("true");
+  });
+
+  it("filtered, built-in: the filtered words without Clear filters (the filter is the host's)", async () => {
+    await renderWith(<UdcDataView collection="companies" filtered />, { rows: [] });
+    await screen.findByTestId("empty-filtered");
+    expect(screen.queryByTestId("empty-clear-filters")).toBeNull();
   });
 });
 

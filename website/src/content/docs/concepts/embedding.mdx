@@ -1,11 +1,12 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search and stable toolbar parts in 0.19.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0.
 sidebar:
   order: 12
 ---
 
 import { Code } from "@astrojs/starlight/components";
+import hostEmptyTsx from "../../../../snippets/embedding/host-empty.tsx?raw";
 import hostToolbarTsx from "../../../../snippets/embedding/host-toolbar.tsx?raw";
 import inboxPaneTsx from "../../../../snippets/embedding/inbox-pane.tsx?raw";
 import mailTsx from "../../../../snippets/embedding/mail.tsx?raw";
@@ -193,6 +194,40 @@ placeholder makes with `SEARCH_PLACEHOLDER`.
 React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and `SEARCH_LABEL` work the same;
 `toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
 
+## The empty state for a host: emptyState and filtered
+
+New in 0.19.0. Two props of `UdcDataView` decide what the view draws when no row matches. Left
+out, every renderer's empty state is what it was, except that the table now draws it inside the
+table (below).
+
+| Prop         | Type                                                    | What it does |
+| ------------ | ------------------------------------------------------- | ------------ |
+| `emptyState` | `(ctx: { filtered: boolean; clear: () => void }) => ReactNode` | the host's own empty state, drawn in place of the built-in one by every renderer that draws one (table, cards, tree, map, chart; the kanban, calendar and planner's "nothing matches"), in a wrapper `data-testid="table-empty"`, `data-part="empty-state"` |
+| `filtered`   | `boolean`                                               | the host's own `filter` narrows the list ("Mine only"), so it counts as a filter for the empty state |
+
+`ctx.filtered` is true after a search, a chip or a filter tree of the user's, and when the host
+passed `filtered`. `ctx.clear()` clears the view's own search, chips and filter tree, which is
+what the built-in **Clear all filters** does; it never touches the host's `filter`, which the host
+clears in the same handler.
+
+With `filtered` and no `emptyState`, the built-in shows its "No rows match" words and **no** Clear
+all filters button unless the user filtered too: that button cannot clear a filter that is the
+host's. A host that wants a button for its own filter passes `emptyState` and draws one.
+
+<Code code={hostEmptyTsx} lang="tsx" title="Tickets.tsx" />
+
+**The table draws it under its header.** The table's empty state, the built-in or the host's, is
+one row of the table (`data-testid="table-empty-row"`, `data-part="empty-row"`) under the header
+row: its one cell spans every column, the checkbox and row actions columns included, so the
+header's fill and lines run on across the frame, and its content stays centred in the visible
+width. This is a visible change from 0.18.0, where the panel was a block under the `<table>`; the
+panel's own `data-testid="table-empty"`, icon and words did not change.
+
+A renderer of the host's that draws the exported `EmptyState` gets both props for free: the view
+provides them as `DataViewEmptyContext` (`useDataViewEmpty()` and `resolveEmptyState()` in
+`@jsudc/react/headless`). React Native honours `emptyState` (native nodes) and `filtered` the same
+way, through the shared model; the in-table placement is the web table's.
+
 ## URL state: a prefix, or in memory
 
 By default the view's parameters are the page's own (`?q=`, `?sort=`, `?tab=`, …), which is right
@@ -237,7 +272,7 @@ renderer against its published declarations on every build.)
 | `search`                             | `string`                                   | the search box as typed (for highlighting)                                                                        |
 | `sort`, `onSort(field, multi)`       | `SortKey[]`, function                      | the sort and the header click that cycles it                                                                      |
 | `mode`, `page`, `limit`, `onPage(n)` | `"pages" \| "infinite"`, numbers, function | the paging mode, the 1-based page, the page size, go to a page                                                    |
-| `filtered`, `onClearFilters()`       | `boolean`, function                        | did the user filter (the host's `filter` does not count), and "clear filters" for the empty state                 |
+| `filtered`, `onClearFilters()`       | `boolean`, function                        | did the user filter (the host's `filter` and its `filtered` flag do not count), and "clear filters" for the empty state |
 | `resetKey`                           | `string`                                   | changes whenever the rows mean something else (in pages mode, another page too): scroll back to the top on it     |
 | `onCount(count \| null)`             | function                                   | a renderer with `paging: false` reports what the toolbar's "Showing N of M" says (not the host's `onCount` prop)  |
 | `onSchemaAction`                     | function (optional)                        | set when the schema may be edited and the renderer has `editMode`                                                 |

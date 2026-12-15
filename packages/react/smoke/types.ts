@@ -18,6 +18,8 @@ import {
   createCellRegistry,
   createMemoryUrlStateAdapter,
   createRendererRegistry,
+  type DataViewEmptyStateContext,
+  type DataViewEmptyStateRender,
   type DataViewHostCount,
   type FolderNav,
   type KanbanColumnsProp,
@@ -49,6 +51,7 @@ import {
   type ActionConfirm,
   type ActionNotify,
   type BulkActionHandlers,
+  type DataViewEmptyValue,
   type DataViewModel,
   type DataViewModelProps,
   defaultChipLabel,
@@ -318,6 +321,31 @@ export const hostToolbarProps: Equal<
 export const badDebounce: UdcDataViewProps = { collection: "x", searchDebounceMs: "300" };
 // @ts-expect-error onCount hears `{ total, loaded }`, not the renderer's `RendererCount`
 export const badOnCount: UdcDataViewProps = { collection: "x", onCount: (c: RendererCount) => c };
+
+// The host's empty state (0.19.0, J9): its render prop with `{ filtered, clear }` and the host's
+// `filtered` flag. Each listed, so renaming or retyping one fails.
+export const emptyContextShape: Equal<
+  DataViewEmptyStateContext,
+  { filtered: boolean; clear: () => void }
+> = true;
+export const hostEmpty: UdcDataViewProps = {
+  collection: "tickets",
+  filter: { field: "assignee", op: "eq", value: "me" },
+  filtered: true,
+  emptyState: ({ filtered, clear }: DataViewEmptyStateContext) =>
+    createElement("button", { type: "button", onClick: clear }, filtered ? "Start over" : "Add"),
+};
+export const hostEmptyProps: Equal<
+  Pick<UdcDataViewProps, "emptyState" | "filtered">,
+  {
+    emptyState?: DataViewEmptyStateRender | undefined;
+    filtered?: boolean | undefined;
+  }
+> = true;
+// @ts-expect-error `filtered` is a boolean
+export const badFiltered: UdcDataViewProps = { collection: "x", filtered: "yes" };
+// @ts-expect-error `emptyState` is a render function, not a node
+export const badEmptyState: UdcDataViewProps = { collection: "x", emptyState: "Nothing" };
 export const fromHeadless = [headlessMemory(), headlessPrefix(createMemoryUrlStateAdapter(), "a.")];
 // @ts-expect-error a chrome preset is "full" or "embedded"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
@@ -475,6 +503,11 @@ export const modelProps: DataViewModelProps<RendererDefinitionBase<RendererProps
 export const webModelProps: DataViewModelProps = { collection: "mail" } satisfies UdcDataViewProps;
 export type ModelResult = DataViewModel;
 // The renderer's channel and the host's `onCount` have two names in the model's result.
+// J9: the model's two flags and the context a view provides around its renderer.
+export const modelEmpty: Equal<
+  Pick<DataViewModel, "filtered" | "userFiltered" | "emptyContext">,
+  { filtered: boolean; userFiltered: boolean; emptyContext: DataViewEmptyValue }
+> = true;
 export const modelCounts: Equal<
   Pick<DataViewModel, "onRendererCount" | "searchDebounceMs" | "searchLabel">,
   {

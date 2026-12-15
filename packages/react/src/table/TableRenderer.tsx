@@ -1134,18 +1134,30 @@ export function TableRenderer(props: TableRendererProps) {
                   ))
                 : null}
               {bodyRows}
+              {showEmpty ? (
+                // J9 (0.19.0): no row, the empty state as one, under the header and inside the
+                // frame: a cell over every column (the checkbox and actions columns too), so the
+                // header's fill and lines run on. Its content keeps to the visible pane.
+                <tr data-testid="table-empty-row" data-part="empty-row">
+                  <td colSpan={columnCount} className="udc:p-0">
+                    <div
+                      className="udc:sticky udc:left-0"
+                      style={{ width: paneWidth ?? scrollRef.current?.clientWidth }}
+                    >
+                      <EmptyState
+                        collection={collection}
+                        filtered={props.filtered}
+                        onClear={props.onClearFilters}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </UdcLookupBatch>
         </table>
 
         {showError && data.error ? <ErrorState error={data.error} onRetry={data.refetch} /> : null}
-        {showEmpty ? (
-          <EmptyState
-            collection={collection}
-            filtered={props.filtered}
-            onClear={props.onClearFilters}
-          />
-        ) : null}
 
         {mode === "infinite" && data.rows.length > 0 ? (
           <div

@@ -286,6 +286,14 @@ new count is on its way). The search field waits `searchDebounceMs`, else the vi
 `toolbarAfterSearch` and its toolbar `data-part`s are web only: the prop is accepted, so one props
 object serves both platforms, and ignored.
 
+**The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
+nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
+view); `filtered` says the host's own `filter` narrows the list, so `ctx.filtered` and the
+built-in's filtered variant are true without a search. `clear()` clears the view's search, quick
+filters and filter tree, never the host's `filter`; with a host-only filter the built-in shows no
+"Clear filters" button (`empty-clear-filters`), and the ⋯ menu's Clear filters stays disabled.
+The web's in-table placement does not apply: the native list draws the empty state in its place.
+
 Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
 host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it
 draws the header (title, description, the live dot, and the "⋯" menu: the paging mode, Clear

@@ -1690,6 +1690,8 @@ Every prop below is optional; without them the view is what it always was.
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `onCount`                    | `({ total, loaded }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
+| `emptyState`                 | `({ filtered, clear }) => ReactNode`: the host's own empty state, drawn in place of the built-in one by every renderer (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
+| `filtered`                   | `true`: the host's own `filter` narrows the list, so the empty state says "nothing matches" (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
@@ -1845,6 +1847,8 @@ as stable: renamed only with a note in the changelog.
 | `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
 | `[data-part="table-scroll"]` | the table's scroller (see [The table's scroller](#the-tables-scroller-data-parttable-scroll)) |
+| `[data-part="empty-row"]` | the table's empty row (`data-testid="table-empty-row"`), one cell over every column (see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered)) |
+| `[data-part="empty-state"]` | the wrapper of the host's `emptyState` (`data-testid="table-empty"`, `data-host`) |
 
 The library's utilities sit in `@layer utilities`, so a plain rule of the
 host's wins over them without `!important`. The search box's wrapper is
@@ -1965,6 +1969,70 @@ The address bar then reads `/mail?list.q=invoice&list.sort=date:desc`, and a
 parameter the host keeps for itself (`?folder=`, `?q=`) stays untouched.
 Opening a row in the reading pane is
 [row activation](#row-activation-and-keyboard).
+
+### The empty state for a host: emptyState and filtered
+
+When no row matches, the view draws its empty state: "This collection has no
+rows yet", or, when the user searched or filtered, "No rows match the current
+search and filters" with a **Clear all filters** button. Since 0.19.0 a host
+decides it with two props of `UdcDataView`. Left out, the empty state is what
+it was, in every renderer, except where the table draws it (below).
+
+**`emptyState`, the host's own.** `emptyState={(ctx) => …}` is drawn in place
+of the built-in empty state, by every renderer that draws one (the table, the
+cards, the tree, the map, the chart; the kanban, the calendar and the planner,
+which draw their empty board, columns or days when nothing was filtered and the
+empty state when the user's filter leaves nothing). Its result sits in a
+wrapper `data-testid="table-empty"`, `data-part="empty-state"`, `data-host`.
+`ctx` holds:
+
+- `filtered`: the list is narrowed. True after a search, a chip or a filter
+  tree of the user's, and when the host passed `filtered`.
+- `clear()`: clears the view's own search, chips and filter tree, as the
+  built-in "Clear all filters" does. It does not touch the host's `filter`: a
+  host that filters clears its own in the same handler.
+
+**`filtered`, the host's filter counts.** The host's `filter` is a scope by
+default (the open folder), not a filter of the user's: an empty folder says
+"no rows yet". `filtered` says the host's filter narrows the list ("Mine
+only", a saved search): the model's `filtered`, `ctx.filtered`, and the
+built-in's "nothing matches" variant are then true without any search. The
+built-in then shows **no** Clear all filters button unless the user filtered
+too, because that button cannot clear a filter that is the host's; a host that
+wants one passes `emptyState` and draws it. The headless model returns both
+flags: `filtered` (the user's or the host's) and `userFiltered` (the user's
+alone, what Clear filters clears and what a renderer gets as
+`RendererProps.filtered`).
+
+**The table draws it under its header.** The table's empty state (the
+built-in or the host's) is one row of the table, `data-testid=
+"table-empty-row"`, `data-part="empty-row"`, under the header row, whose one
+cell spans every column (the checkbox and the row actions columns included),
+so the header's fill and lines run on across the frame. Its content keeps to
+the visible width when the columns scroll sideways. Before 0.19.0 it was a
+block under the `<table>`; the testids `table-empty` (the panel) did not
+change.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  filter={mineOnly ? { field: "owner", op: "eq", value: me } : undefined}
+  filtered={mineOnly}
+  emptyState={({ filtered, clear }) =>
+    filtered ? (
+      <NoMatch onReset={() => { clear(); setMineOnly(false); }} />
+    ) : (
+      <NoTicketsYet />
+    )
+  }
+/>
+```
+
+A renderer of the host's that draws the exported `EmptyState` honours both
+props as well: the data view provides them in `DataViewEmptyContext` (headless
+`useDataViewEmpty()`, `resolveEmptyState()`). React Native: `emptyState`
+(returning native nodes, in a `testID="empty-host"` view) and `filtered` work
+the same, through the shared model.
 
 ## Row activation and keyboard
 

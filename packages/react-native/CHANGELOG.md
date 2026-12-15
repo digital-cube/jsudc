@@ -20,6 +20,13 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
   asc, and so do a field's tap and its "+" in the sort sheet (both cycle through `onSort`); the
   sheet's "Clear" still clears. Left out: asc → desc → none as before. J8
   (`data-part="table-scroll"`) and J10 (`data-row-activate="false"`) are web only.
+- **J9 from `@jsudc/react` 0.19.0, the host's empty state** (Vivex CRM, TCKCQNC9K7), through the
+  shared model: `UdcDataView emptyState` (`({ filtered, clear }) => ReactNode`, native nodes, in a
+  `testID="empty-host"` view) replaces the built-in empty state in every renderer, and `filtered`
+  says the host's `filter` narrows the list (`ctx.filtered` and the `empty-filtered` variant
+  without a search). With a host-only filter the built-in has no `empty-clear-filters` button and
+  the ⋯ menu's Clear filters stays disabled (both clear only the view's own filters). The web's
+  in-table placement of the table's empty state is web only.
 
 ## [0.18.0] - 2026-12-14
 

@@ -44,6 +44,7 @@ import {
   type ChipValue,
   composeFilter,
   createMemoryUrlStateAdapter,
+  DataViewEmptyContext,
   type DataViewModelProps,
   DOC_TAB,
   defaultUrlStateAdapter,
@@ -293,7 +294,8 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
     key: "clear-filters",
     label: t("APP", "CLEAR_FILTERS"),
     icon: SearchXIcon,
-    disabled: !m.filtered,
+    // Only jsudc's own filters: the host's `filter` (and its `filtered` flag, J9) is the host's.
+    disabled: !m.userFiltered,
     onPress: m.clearFilters,
   });
   const menuButton = (
@@ -519,35 +521,38 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
             selection={m.selecting ? m.selection : undefined}
           >
             <SwipeGroup>
-              <entry.component
-                key={state.tab}
-                collection={collection}
-                describe={live}
-                data={data}
-                filter={m.filter}
-                baseFilter={m.baseFilter}
-                chartWindow={m.chartWindow}
-                unwindowedFilter={m.unwindowedFilter}
-                search={state.search}
-                {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
-                sort={m.sort}
-                onSort={m.onSort}
-                mode={state.mode}
-                page={m.page}
-                limit={m.limit}
-                onPage={state.setPage}
-                filtered={m.filtered}
-                onClearFilters={m.clearFilters}
-                resetKey={m.resetKey}
-                onSchemaAction={undefined}
-                onCount={m.onRendererCount}
-                folder={m.folderNav}
-                {...m.activation}
-                {...(m.rowActions ? { rowActions: m.rowActions } : {})}
-                {...(m.selecting ? { selection: m.selection } : {})}
-                {...(props.calendar ? { calendar: props.calendar } : {})}
-                {...(props.kanban ? { kanban: props.kanban } : {})}
-              />
+              {/* J9: the host's `emptyState` and `filtered`, for every `EmptyState` it draws. */}
+              <DataViewEmptyContext.Provider value={m.emptyContext}>
+                <entry.component
+                  key={state.tab}
+                  collection={collection}
+                  describe={live}
+                  data={data}
+                  filter={m.filter}
+                  baseFilter={m.baseFilter}
+                  chartWindow={m.chartWindow}
+                  unwindowedFilter={m.unwindowedFilter}
+                  search={state.search}
+                  {...(m.listSearch === undefined ? {} : { listSearch: m.listSearch })}
+                  sort={m.sort}
+                  onSort={m.onSort}
+                  mode={state.mode}
+                  page={m.page}
+                  limit={m.limit}
+                  onPage={state.setPage}
+                  filtered={m.userFiltered}
+                  onClearFilters={m.clearFilters}
+                  resetKey={m.resetKey}
+                  onSchemaAction={undefined}
+                  onCount={m.onRendererCount}
+                  folder={m.folderNav}
+                  {...m.activation}
+                  {...(m.rowActions ? { rowActions: m.rowActions } : {})}
+                  {...(m.selecting ? { selection: m.selection } : {})}
+                  {...(props.calendar ? { calendar: props.calendar } : {})}
+                  {...(props.kanban ? { kanban: props.kanban } : {})}
+                />
+              </DataViewEmptyContext.Provider>
             </SwipeGroup>
           </RecordHost>
         ) : live ? (

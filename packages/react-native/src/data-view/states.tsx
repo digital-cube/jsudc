@@ -3,6 +3,7 @@
 // skeletons while the first page loads. The words are the web's (`APP.*`, a collection's own
 // `TBL_<COLLECTION>.EMPTY_*` first).
 import { isUnauthenticated } from "@jsudc/core";
+import { resolveEmptyState, useDataViewEmpty } from "@jsudc/react/headless";
 import { useI18n } from "@jsudc/react/i18n";
 import {
   LogInIcon,
@@ -77,7 +78,10 @@ function Panel({
 }
 
 /**
- * No rows: "Clear filters" when the user filtered.
+ * No rows: "Clear filters" when the user filtered. Inside a data view (J9, 0.19.0) it follows
+ * `DataViewEmptyContext`: the host's `emptyState` (native nodes) is drawn in its place, in a
+ * `testID="empty-host"` wrapper, and the host's `filtered` turns on the filtered variant, whose
+ * "Clear filters" shows only when the user filtered (it never clears the host's filter).
  */
 export function EmptyState({
   filtered,
@@ -85,6 +89,7 @@ export function EmptyState({
   body,
   collection,
 }: {
+  /** The user filtered (`RendererProps.filtered`): the filtered variant, with "Clear filters". */
   filtered: boolean;
   onClear: () => void;
   /** Replaces the default text (a view's `empty_label`). */
@@ -94,21 +99,27 @@ export function EmptyState({
 }) {
   const { Button } = useNativeUiKit();
   const { t, tMaybe } = useI18n();
+  const empty = resolveEmptyState(filtered, onClear, useDataViewEmpty());
+  if (empty.host) {
+    return <View testID="empty-host">{empty.host(empty.hostContext)}</View>;
+  }
   const term = (key: string) =>
     (collection ? tMaybe(`TBL_${collection.toUpperCase()}`, key) : null) ?? t("APP", key);
-  return filtered ? (
+  return empty.filtered ? (
     <Panel
       testID="empty-filtered"
       icon={SearchXIcon}
       title={term("EMPTY_TITLE")}
       body={body ?? term("EMPTY_BODY")}
       action={
-        <Button
-          testID="empty-clear-filters"
-          size="sm"
-          label={t("APP", "CLEAR_FILTERS")}
-          onPress={onClear}
-        />
+        empty.showClear ? (
+          <Button
+            testID="empty-clear-filters"
+            size="sm"
+            label={t("APP", "CLEAR_FILTERS")}
+            onPress={onClear}
+          />
+        ) : undefined
       }
     />
   ) : (

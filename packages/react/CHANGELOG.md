@@ -51,6 +51,31 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the table's `row_link` click), the cards, a kanban card (the host's `renderCardBody`: click and
   Enter do not open it) and any host renderer on `useRowActivation`. The selector is exported as
   `NO_ROW_ACTIVATE`. Without the attribute nothing changes.
+- **J9: an empty state the host decides** (Vivex CRM, TCKCQNC9K7): `UdcDataView emptyState?:
+  ({ filtered, clear }) => ReactNode` is drawn in place of the built-in empty state by every
+  renderer that draws one (table, cards, tree, map, chart, and the kanban, calendar and planner's
+  "nothing matches"), in a wrapper `data-testid="table-empty"`, `data-part="empty-state"`,
+  `data-host`. `clear()` clears the view's own search, chips and filter tree (the built-in "Clear
+  all filters"), never the host's `filter`. `UdcDataView filtered?: boolean` says the host's
+  `filter` narrows the list: `ctx.filtered`, the model's `filtered` and the built-in's "nothing
+  matches" variant are then true without a search. With a host-only filter the built-in shows
+  **no** Clear all filters button (it cannot clear the host's filter; a host that wants one draws
+  it in `emptyState`). The headless model returns `filtered` (the user's or the host's),
+  `userFiltered` (the user's; what renderers get as `RendererProps.filtered`, unchanged) and
+  `emptyContext`, which a view provides as `DataViewEmptyContext` (exported with
+  `useDataViewEmpty`, `resolveEmptyState` and the types `DataViewEmptyStateContext`,
+  `DataViewEmptyStateRender`, `DataViewEmptyValue`). A host renderer drawing the exported
+  `EmptyState` honours both props. README "The empty state for a host".
+
+### Changed
+
+- **J9: the table's empty state sits inside the table, under its header** (TCKCQNC9K7), a
+  visible change with or without the new props: it is one row (`data-testid="table-empty-row"`,
+  `data-part="empty-row"`) whose single cell spans every column, the checkbox and row actions
+  columns included, so the header row stays drawn and its fill and lines run on across the
+  frame. Its content is centred in the visible width, as before. Before, it was a block under the
+  `<table>`. The panel itself (`data-testid="table-empty"`, its icon, words and button) is as it
+  was; the other renderers' empty states are unchanged.
 
 ## [0.18.0] - 2026-12-14
 
