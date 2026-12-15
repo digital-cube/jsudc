@@ -269,12 +269,22 @@ const renderers = createRendererRegistry(cardsRenderer);
 `UdcDataView` takes the web's props (`collection`, `renderers`, `filter`, `chrome`, `pagingMode`,
 `pageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
 `onRowActivate`, `activeRowId`, `onActiveRowChange`, `selectable`, `actions`, `liveIndicator`,
-`filterMatchCount`) over the same model (`useDataViewModel` of `@jsudc/react/headless`), plus:
+`filterMatchCount`, `onCount`, `searchDebounceMs`) over the same model (`useDataViewModel` of
+`@jsudc/react/headless`), plus:
 
 | Prop | |
 |---|---|
 | `defaultRenderer` | The tab to open on when the state has none, instead of the view's `default_renderer` (cards on a phone). Ignored when the view does not offer it or it is not registered. |
 | `initialParams` | The view's own URL state starts with these parameters: the web's keys (`tab q cf f sort mode p board …`), e.g. a menu link's `?tab=kanban&board=…`. |
+
+**The toolbar for a host (0.19.0).** `onCount={({ total, loaded }) => …}` hears the count of rows
+matching the search, the quick filters and the host's `filter`, also with `chrome.toolbar: false`
+(the model calls it, as on the web: `total: null` for a source that does not count, never while a
+new count is on its way). The search field waits `searchDebounceMs`, else the view's
+`search.debounce_ms`, else 300 ms (`0`: every keystroke at once), and its `accessibilityLabel` is
+`TBL_<COLLECTION>.SEARCH_LABEL` when the host's messages have it, else `APP.SEARCH`. The web's
+`toolbarAfterSearch` and its toolbar `data-part`s are web only: the prop is accepted, so one props
+object serves both platforms, and ignored.
 
 Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
 host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it

@@ -108,6 +108,66 @@ describe("UdcDataView: search", () => {
   });
 });
 
+describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () => {
+  it("searchDebounceMs={0} sends every keystroke at once", async () => {
+    const r = await renderWith(<UdcDataView collection="companies" searchDebounceMs={0} />);
+    await ready();
+    const before = lists(r.backend.calls).length;
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Beo");
+    await waitFor(() => expect(lists(r.backend.calls).length).toBeGreaterThan(before));
+    expect(JSON.stringify(lastList(r.backend.calls).filter)).toContain('"value":"Beo"');
+    await screen.findByText("Showing 40 of 40");
+  });
+
+  it("reads the view's search.debounce_ms", async () => {
+    const describe = describeCompanies({ search: { fields: ["city"], debounce_ms: 0 } });
+    const r = await renderWith(<UdcDataView collection="companies" />, { describe });
+    await ready();
+    const before = lists(r.backend.calls).length;
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Niš");
+    await waitFor(() => expect(lists(r.backend.calls).length).toBeGreaterThan(before));
+    expect(JSON.stringify(lastList(r.backend.calls).filter)).toContain('"value":"Niš"');
+  });
+
+  it("names the field with the collection's SEARCH_LABEL, else APP.SEARCH", async () => {
+    await renderWith(<UdcDataView collection="companies" />);
+    await ready();
+    expect(screen.getByTestId("search-input").props.accessibilityLabel).toBe("Search");
+    await renderWith(<UdcDataView collection="companies" />, {
+      messages: { TBL_COMPANIES: { SEARCH_LABEL: { en: "Search companies" } } },
+    });
+    await ready();
+    expect(screen.getByTestId("search-input").props.accessibilityLabel).toBe("Search companies");
+  });
+
+  it("onCount: the host hears the count with toolbar: false, and again after a search", async () => {
+    const onCount = jest.fn();
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        chrome={{ toolbar: false }}
+        onCount={onCount}
+        toolbarAfterSearch="web only, ignored"
+      />,
+    );
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith({ total: 120, loaded: 50 }));
+    expect(onCount).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("row-count")).toBeNull();
+
+    const onSearchCount = jest.fn();
+    await renderWith(
+      <UdcDataView collection="companies" searchDebounceMs={0} onCount={onSearchCount} />,
+    );
+    await ready();
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Beograd");
+    await waitFor(() => expect(onSearchCount).toHaveBeenLastCalledWith({ total: 40, loaded: 40 }));
+    expect(onSearchCount.mock.calls.map(([c]) => c)).toEqual([
+      { total: 120, loaded: 50 },
+      { total: 40, loaded: 40 },
+    ]);
+  });
+});
+
 describe("UdcDataView: the quick-filter sheet", () => {
   it("bool: Active = No filters, shows the chip, and its × clears it", async () => {
     const r = await renderWith(<UdcDataView collection="companies" />);

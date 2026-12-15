@@ -18,6 +18,7 @@ import {
   createCellRegistry,
   createMemoryUrlStateAdapter,
   createRendererRegistry,
+  type DataViewHostCount,
   type FolderNav,
   type KanbanColumnsProp,
   type KanbanHostOptions,
@@ -117,7 +118,7 @@ import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import { defaultUiKit, Toaster } from "@jsudc/react/ui";
 import { Inbox, type LucideIcon } from "lucide-react";
-import { type ComponentType, createElement, type ReactNode } from "react";
+import { type ComponentType, createElement, type ReactNode, type SetStateAction } from "react";
 
 const registry = createRendererRegistry(tableRenderer, cardsRenderer);
 
@@ -294,6 +295,29 @@ export const embedded: UdcDataViewProps = {
   urlState: prefixUrlStateAdapter(windowLocationAdapter, "list."),
 };
 export const inMemory: UdcDataViewProps = { collection: "messages", urlState: "memory" };
+
+// The toolbar for a host (0.19.0, J1-J3): the count it hears, a slot after the search, the
+// search's debounce. Each prop listed here, so renaming or retyping one fails.
+export const hostCount: Equal<DataViewHostCount, { total: number | null; loaded: number }> = true;
+export const hostToolbar: UdcDataViewProps = {
+  collection: "tickets",
+  chrome: { toolbar: false },
+  onCount: (c: DataViewHostCount) => void c.loaded,
+  toolbarAfterSearch: createElement("button", { type: "button" }, "Mine"),
+  searchDebounceMs: 0,
+};
+export const hostToolbarProps: Equal<
+  Pick<UdcDataViewProps, "onCount" | "toolbarAfterSearch" | "searchDebounceMs">,
+  {
+    onCount?: ((count: DataViewHostCount) => void) | undefined;
+    toolbarAfterSearch?: ReactNode;
+    searchDebounceMs?: number | undefined;
+  }
+> = true;
+// @ts-expect-error the debounce is a number of ms, not a string
+export const badDebounce: UdcDataViewProps = { collection: "x", searchDebounceMs: "300" };
+// @ts-expect-error onCount hears `{ total, loaded }`, not the renderer's `RendererCount`
+export const badOnCount: UdcDataViewProps = { collection: "x", onCount: (c: RendererCount) => c };
 export const fromHeadless = [headlessMemory(), headlessPrefix(createMemoryUrlStateAdapter(), "a.")];
 // @ts-expect-error a chrome preset is "full" or "embedded"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
@@ -450,6 +474,15 @@ export const modelProps: DataViewModelProps<RendererDefinitionBase<RendererProps
 };
 export const webModelProps: DataViewModelProps = { collection: "mail" } satisfies UdcDataViewProps;
 export type ModelResult = DataViewModel;
+// The renderer's channel and the host's `onCount` have two names in the model's result.
+export const modelCounts: Equal<
+  Pick<DataViewModel, "onRendererCount" | "searchDebounceMs" | "searchLabel">,
+  {
+    onRendererCount: (value: SetStateAction<RendererCount | null>) => void;
+    searchDebounceMs: number;
+    searchLabel: string;
+  }
+> = true;
 export const modelOptions: Parameters<typeof useDataViewModel>[0] = {
   collection: "mail",
   t: (_s, term) => term,

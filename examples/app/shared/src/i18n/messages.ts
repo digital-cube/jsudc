@@ -627,6 +627,7 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       en: "Search by name, PIB, MB or city",
       sr: "Pretraga po nazivu, PIB-u, MB-u ili gradu",
     },
+    SEARCH_LABEL: { en: "Search companies", sr: "Pretraga preduzeća" },
     PIB: { en: "PIB", sr: "PIB" },
     NAME: { en: "Name", sr: "Naziv" },
     MB: { en: "Reg. no.", sr: "Matični broj" },

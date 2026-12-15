@@ -7,6 +7,15 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **J1 + J3 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKYRKU2E3), through the shared model:
+  `UdcDataView onCount` (`{ total, loaded }`, also with `chrome.toolbar: false`), and
+  `searchDebounceMs` / the view's `search.debounce_ms` for the search field (300 ms by default,
+  `0` sends every keystroke at once); the field's `accessibilityLabel` is the collection's
+  `SEARCH_LABEL`, else `APP.SEARCH`. `SearchField` takes `debounceMs`. The web's
+  `toolbarAfterSearch` is accepted and ignored, and the toolbar `data-part`s are web only.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added

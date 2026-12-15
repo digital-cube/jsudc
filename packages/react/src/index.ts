@@ -78,6 +78,7 @@ export { LiveIndicator } from "./data-view/LiveIndicator.js";
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";
 // One collection: the tabs its view declares, each drawn by a registered renderer.
 export {
+  type DataViewHostCount,
   resolveChrome,
   UdcDataView,
   type UdcDataViewChrome,

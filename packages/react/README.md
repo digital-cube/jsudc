@@ -464,6 +464,9 @@ changelog. The stable selectors:
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
 
+The data view's toolbar has stable `data-part`s of its own (0.19.0): see
+[The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts).
+
 `kanban_options.buckets.show_color_dot: false` (default `true`) draws no
 column dot, on both boards; a lane's dot is the lane's colour and stays. On
 React Native the column head's dot (`testID="kanban-column-dot"`) follows the
@@ -1644,6 +1647,9 @@ Every prop below is optional; without them the view is what it always was.
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
+| `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
@@ -1745,6 +1751,95 @@ under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
 view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
+
+### The toolbar for a host: onCount, a slot after the search, stable parts
+
+Since 0.19.0 a host that builds its screen around the view gets four more
+handles on the toolbar. Left out, each keeps the 0.18.0 look and behaviour; the
+only change to the DOM is the `data-part` attributes below.
+
+**`onCount`, the count for the host.** `onCount={({ total, loaded }) => …}` is
+called with the count of rows that match the search, the chips, the filter
+builder and the host's `filter`: once when it first settles, and again
+whenever it changes (a search, a chip, a new host `filter`, another page). It
+is called with `chrome.toolbar: false` and `chrome.count: false` too, so a host
+that draws its own title can say "Support (71)":
+
+- `total` is every matching row; `null` when the source does not count
+  (`capabilities.total_count: false`, every list answers `total: null`).
+- `loaded` is how many of them the view has: the page in `pages` mode,
+  everything loaded so far in `infinite` mode. With `total: null` it is the
+  only number there is.
+- It is never called while a new count is on its way: not before the first
+  page answers, and not while the previous filter's rows still stand in for
+  the new one's. So it never repeats the old number under the new filter, and
+  a change that leaves both numbers as they were calls nothing.
+- On a renderer that loads its own rows (tree, map, chart, kanban, calendar,
+  planner) it reports what that renderer counts, as the toolbar's count does.
+  On the Doc and Source pages it is not called.
+
+It is not `RendererProps.onCount`: that one is the channel a renderer without
+paging reports *to the view* through. The headless model names the two apart:
+`useDataViewModel(...).onRendererCount` is the renderer's (its old name
+`onCount` stays as a deprecated alias), and the `onCount` you pass in is the
+host's.
+
+**`toolbarAfterSearch`, a slot after the search.** Content right after the
+search box and before the chips and the Filter button ("Mine only", a saved
+search picker), in a wrapper `data-testid="toolbar-after-search"`. Not drawn
+when the prop is left out, nor with `chrome.toolbar: false`.
+
+**Stable parts.** The toolbar row already wraps on a narrow pane, so there is
+no wrap flag; what a host's stylesheet needs is a selector that does not
+change with the utilities. Every group of the toolbar carries a `data-part`,
+listed beside [the kanban's (K4)](#the-kanbans-host-beforemove-candrop-oncardopen)
+as stable: renamed only with a note in the changelog.
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="toolbar"]` | the toolbar row (`data-testid="toolbar"`, class `udc-toolbar`) |
+| `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper (not drawn without it) |
+| `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`; not drawn without the view's `search` or with `chrome.search: false`) |
+| `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper (not drawn without it) |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
+
+The library's utilities sit in `@layer utilities`, so a plain rule of the
+host's wins over them without `!important`. The search box's wrapper is
+`flex-shrink: 0` with `--udc-search-width` (18rem) as its width; a
+`flex-basis` of the host's replaces that width in the row, so the search can
+take a line of its own on a phone:
+
+```css
+@media (max-width: 640px) {
+  .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
+  .my-app [data-part="toolbar-info"] { margin-left: 0; }
+}
+```
+
+**The search's debounce and its name.** The search box reports the text 300 ms
+after the last keystroke, as before. The view's `search.debounce_ms` (a whole
+number ≥ 0) changes that for a collection, and `searchDebounceMs` on
+`UdcDataView` wins over the view (a value that is not a whole number ≥ 0 is
+ignored). `0` reports every keystroke at once: right for a small local
+collection, costly for a large remote one. The input's accessible name
+(`aria-label`) is the collection's `TBL_<COLLECTION>.SEARCH_LABEL` when the
+host's messages have it, else `APP.SEARCH` ("Search"), the same lookup the
+placeholder makes with `SEARCH_PLACEHOLDER`.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  chrome={{ toolbar: false }}
+  filter={{ field: "queue", op: "eq", value: "support" }}
+  onCount={({ total, loaded }) => setTitle(`Support (${total ?? loaded})`)}
+/>
+```
+
+React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and
+`SEARCH_LABEL` work the same (the native view shares the model);
+`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
 
 **URL state per view.** By default the view's parameters are the page's own
 (`?q=`, `?sort=`, …), which is right for a view that is the page. A pane
@@ -3086,8 +3181,8 @@ change with them, for plain-CSS overrides:
 | -------------------- | ------------------------------------------------- |
 | `udc-data-view`      | the whole view (header, toolbar, the renderer)    |
 | `udc-scope`          | a portalled dialog, popover, menu, tooltip, toast |
-| `udc-toolbar`        | the toolbar: search, chips, filter builder, count |
-| `udc-search`         | the search box                                    |
+| `udc-toolbar`        | the toolbar: search, chips, filter builder, count (its groups: `data-part`, see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts)) |
+| `udc-search`         | the search box (`data-part="toolbar-search"`)     |
 | `udc-filter-chip`    | one filter chip                                   |
 | `udc-table`          | the table's `<table>`                             |
 | `udc-row`            | a table row (`<tr>`)                              |
@@ -3154,7 +3249,8 @@ const messages: Messages = {
 
 - Sections are `COLLECTIONS` (titles), `TBL_<COLLECTION>` (a collection's
   field labels — term = field name upper-cased — plus `__DESCRIPTION` under
-  the title, `SEARCH_PLACEHOLDER` and the empty state) and `APP`.
+  the title, `SEARCH_PLACEHOLDER`, `SEARCH_LABEL` (the search input's accessible
+  name, else `APP.SEARCH`; 0.19.0) and the empty state) and `APP`.
 - **One collection's empty state**: `EMPTY_TITLE`, `EMPTY_PLAIN` (no rows) and
   `EMPTY_BODY` (no rows match the user's filters) are looked up in
   `TBL_<COLLECTION>` first, then in `APP`. Reword one collection there and

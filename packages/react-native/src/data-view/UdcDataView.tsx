@@ -115,6 +115,11 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   /** Host content at the end of the chips row. */
   toolbarEnd?: ReactNode;
   /**
+   * Web only (J2, 0.19.0): accepted so one props object serves both platforms, and ignored —
+   * the phone's toolbar has no slot after the search.
+   */
+  toolbarAfterSearch?: ReactNode;
+  /**
    * Where the view keeps its state. Default: a memory store of this view's own (seeded with
    * `initialParams`), unless a `UdcUrlStateProvider` is mounted above it (the expo-router
    * adapter), whose adapter it then uses. `"memory"` always takes its own store; any
@@ -412,7 +417,8 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
                 <SearchField
                   value={state.search}
                   onChange={m.onSearch}
-                  label={t("APP", "SEARCH")}
+                  label={m.searchLabel}
+                  debounceMs={m.searchDebounceMs}
                   placeholder={
                     tMaybe(m.section, "SEARCH_PLACEHOLDER") ??
                     view.search.placeholder ??
@@ -534,7 +540,7 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
                 onClearFilters={m.clearFilters}
                 resetKey={m.resetKey}
                 onSchemaAction={undefined}
-                onCount={m.onCount}
+                onCount={m.onRendererCount}
                 folder={m.folderNav}
                 {...m.activation}
                 {...(m.rowActions ? { rowActions: m.rowActions } : {})}

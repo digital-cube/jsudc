@@ -5,17 +5,26 @@ import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { SEARCH_INPUT, SEARCH_WRAPPER } from "./toolbarTokens.js";
 
+/** The search box's default wait after the last keystroke (`SEARCH_DEBOUNCE_DEFAULT_MS` of core). */
 export const SEARCH_DEBOUNCE_MS = 300;
 
-/** The search input; reports the text upwards 300 ms after the last keystroke. */
+/**
+ * The search input; reports the text upwards `debounceMs` (300 by default) after the last
+ * keystroke, `0`: on every keystroke at once. `label` is the input's accessible name (the
+ * collection's `SEARCH_LABEL`, else `APP.SEARCH`).
+ */
 export function SearchBox({
   value,
   onChange,
   placeholder,
+  label,
+  debounceMs = SEARCH_DEBOUNCE_MS,
 }: {
   value: string;
   onChange: (q: string) => void;
   placeholder: string;
+  label?: string | undefined;
+  debounceMs?: number | undefined;
 }) {
   const { Input } = useUiKit();
   const { t } = useI18n();
@@ -36,9 +45,18 @@ export function SearchBox({
     const timer = setTimeout(() => {
       emitted.current = text;
       onChange(text);
-    }, SEARCH_DEBOUNCE_MS);
+    }, debounceMs);
     return () => clearTimeout(timer);
-  }, [text, onChange]);
+  }, [text, onChange, debounceMs]);
+
+  const type = (next: string) => {
+    setText(next);
+    // No wait (J3): each keystroke goes up at once, in the same event, not a tick later.
+    if (debounceMs <= 0) {
+      emitted.current = next;
+      onChange(next);
+    }
+  };
 
   const clear = () => {
     setText("");
@@ -51,16 +69,21 @@ export function SearchBox({
     // The toolbar tokens (J2, toolbarTokens.ts) are read here, around and on the kit's `Input`,
     // so a host's kit follows them too. `flex`: the wrapper is exactly the input's box, which
     // its shadow is drawn around.
-    <div className={cn("udc-search udc:relative udc:flex udc:shrink-0", SEARCH_WRAPPER)}>
+    // `data-part="toolbar-search"` is a stable hook (J2): the stylesheet's utilities sit in
+    // `@layer utilities`, so a host's plain rule on it (`flex-basis: 100%`, a `width`) wins.
+    <div
+      data-part="toolbar-search"
+      className={cn("udc-search udc:relative udc:flex udc:shrink-0", SEARCH_WRAPPER)}
+    >
       <Search className="udc:pointer-events-none udc:absolute udc:top-1/2 udc:left-2.5 udc:size-4 udc:-translate-y-1/2 udc:text-muted-foreground" />
       <Input
         ref={inputRef}
         type="search"
         data-testid="search-input"
-        aria-label={t("APP", "SEARCH")}
+        aria-label={label ?? t("APP", "SEARCH")}
         value={text}
         placeholder={placeholder}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape" && text) {
             e.preventDefault();

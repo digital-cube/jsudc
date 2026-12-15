@@ -7,6 +7,15 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **J3: `search.debounce_ms`** (Vivex CRM, TCKYRKU2E3): how long the search box waits after the
+  last keystroke before the view searches, in ms, a whole number ≥ 0 (a negative or fractional
+  value fails the view's parse). `0` searches on every keystroke. Absent: 300 ms, as before, and a
+  parsed `search` block carries no new key. `resolveSearchDebounceMs(host, search)` resolves it
+  (the host's value, when it is a whole number ≥ 0, wins over the view's);
+  `SEARCH_DEBOUNCE_DEFAULT_MS` is the 300. Nothing to migrate.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added

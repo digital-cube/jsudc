@@ -100,7 +100,10 @@ Nothing changes for a host: the capability comes from the server. Under it the d
 box's text as `search` (and it is part of the query key, so every text is its own cache entry); a
 blank box sends none. With a search and no sort chosen, no column shows a sort indicator, because
 the rows are in relevance order; clicking a header still sorts, and the sort is sent with the
-search. The debounce, `?q=` in the URL and the clear button are unchanged.
+search. The debounce, `?q=` in the URL and the clear button are unchanged. The debounce is 300 ms
+unless the view's `search.debounce_ms` or the host's `searchDebounceMs` says otherwise (0.19.0; `0`
+searches on every keystroke, which costs a request each with a source that answers search: see
+[Embedding](/concepts/embedding/#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts)).
 
 Renderers that load their own rows (kanban, calendar, map, chart, tree) get the text as
 `listSearch` and pass it on. A renderer of your own does the same:

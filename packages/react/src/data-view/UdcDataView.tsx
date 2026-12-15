@@ -42,6 +42,12 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   renderers?: RendererRegistry;
   /** Host content at the start of the toolbar, before the search box. */
   toolbarStart?: ReactNode;
+  /**
+   * Host content right after the search box, before the chips and the Filter button (J2,
+   * 0.19.0), in a wrapper `data-testid="toolbar-after-search"`, `data-part="toolbar-after-search"`.
+   * Not drawn with `chrome.toolbar: false`.
+   */
+  toolbarAfterSearch?: ReactNode;
   /** Host content at the end of the toolbar, after the row count. */
   toolbarEnd?: ReactNode;
   /**
@@ -111,6 +117,7 @@ export {
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
 } from "./chrome.js";
+export type { DataViewHostCount } from "./useDataViewModel.js";
 
 export function UdcDataView(props: UdcDataViewProps) {
   const { urlState, urlPrefix } = props;
@@ -139,6 +146,7 @@ function DataViewBody(props: UdcDataViewProps) {
   const {
     collection,
     toolbarStart,
+    toolbarAfterSearch,
     toolbarEnd,
     liveIndicator = true,
     virtualize,
@@ -277,11 +285,26 @@ function DataViewBody(props: UdcDataViewProps) {
   // A row of its own (pills, folder bar, bulk bar) outside the frame: a small card of its own.
   const outsideCard = cn(outsideRow, "udc:rounded-lg udc:border udc:border-border");
 
+  // The host's slot after the search (J2): only when it has something to draw.
+  const afterSearch =
+    toolbarAfterSearch != null && toolbarAfterSearch !== false ? (
+      <div
+        data-testid="toolbar-after-search"
+        data-part="toolbar-after-search"
+        className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
+      >
+        {toolbarAfterSearch}
+      </div>
+    ) : null;
+
   // The toolbar and the rows of their own under it: inside the frame by default, before it when
-  // the toolbar stands outside.
+  // the toolbar stands outside. Each group carries a `data-part` (J2), a stable hook for a
+  // host's CSS: `toolbar`, `toolbar-start`, `toolbar-search`, `toolbar-after-search`,
+  // `toolbar-filters`, `toolbar-info`, `toolbar-end`.
   const toolbarRow = chrome.toolbar ? (
     <div
       data-testid="toolbar"
+      data-part="toolbar"
       className={cn(
         "udc-toolbar",
         onPage
@@ -295,7 +318,11 @@ function DataViewBody(props: UdcDataViewProps) {
       )}
     >
       {toolbarStart != null && toolbarStart !== false ? (
-        <div data-testid="toolbar-start" className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}>
+        <div
+          data-testid="toolbar-start"
+          data-part="toolbar-start"
+          className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
+        >
           {toolbarStart}
         </div>
       ) : null}
@@ -306,6 +333,8 @@ function DataViewBody(props: UdcDataViewProps) {
             <SearchBox
               value={state.search}
               onChange={onSearch}
+              label={m.searchLabel}
+              debounceMs={m.searchDebounceMs}
               placeholder={
                 tMaybe(section, "SEARCH_PLACEHOLDER") ??
                 view.search.placeholder ??
@@ -313,8 +342,12 @@ function DataViewBody(props: UdcDataViewProps) {
               }
             />
           ) : null}
+          {afterSearch}
           {/* Its natural width: on a narrow screen the chips wrap as one group, under the search. */}
-          <div className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5">
+          <div
+            data-part="toolbar-filters"
+            className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5"
+          >
             {view.filters?.length && chrome.chips ? (
               <FilterChips
                 configs={view.filters}
@@ -337,6 +370,7 @@ function DataViewBody(props: UdcDataViewProps) {
           </div>
           {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
           <div
+            data-part="toolbar-info"
             className={cn(
               "udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center",
               TOOLBAR_GAP,
@@ -367,6 +401,7 @@ function DataViewBody(props: UdcDataViewProps) {
       ) : (
         <>
           <Skeleton className="udc:h-[var(--udc-toolbar-control-height,2rem)] udc:w-80" />
+          {afterSearch}
           <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
           <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
         </>
@@ -374,6 +409,7 @@ function DataViewBody(props: UdcDataViewProps) {
       {toolbarEnd != null && toolbarEnd !== false ? (
         <div
           data-testid="toolbar-end"
+          data-part="toolbar-end"
           className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
         >
           {toolbarEnd}
@@ -544,7 +580,7 @@ function DataViewBody(props: UdcDataViewProps) {
             onClearFilters={state.clearFilters}
             resetKey={resetKey}
             onSchemaAction={m.schemaEditable ? editor.open : undefined}
-            onCount={m.onCount}
+            onCount={m.onRendererCount}
             folder={folderNav}
             {...activation}
             {...(selecting ? { selection } : {})}

@@ -7,6 +7,33 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **J1: `UdcDataView onCount`** (Vivex CRM, TCKYRKU2E3): `onCount?: ({ total, loaded }) => void`
+  (`DataViewHostCount`) hears the count of rows that match the search, the chips, the filter
+  builder and the host's `filter`, once it settles and again whenever it changes, also with
+  `chrome.toolbar: false` and `chrome.count: false`. `total` is `null` for a source that does not
+  count (`total_count: false`); `loaded` is the rows the view has (the page, or all loaded in
+  infinite mode). Never called while a new count is on its way (the first page, or the previous
+  filter's rows standing in for the new one's), so never a stale number; a change that leaves
+  both numbers alike calls nothing. Not `RendererProps.onCount` (a renderer's report to the view):
+  the headless model returns that one as `onRendererCount` now, with `onCount` kept as a deprecated
+  alias. `UdcCollectionResult` gains an optional `isPlaceholderData` (TanStack's, both modes).
+- **J2: `UdcDataView toolbarAfterSearch`** and stable toolbar parts (TCKYRKU2E3): host content
+  right after the search box and before the chips / Filter button, in a wrapper
+  `data-testid="toolbar-after-search"`; not drawn without the prop nor with `chrome.toolbar:
+  false`. The toolbar and its groups carry `data-part`: `toolbar`, `toolbar-start`,
+  `toolbar-search` (the search box's `udc-search` wrapper), `toolbar-after-search`,
+  `toolbar-filters`, `toolbar-info`, `toolbar-end`, stable beside the kanban's K4 hooks. A host
+  rule on `[data-part="toolbar-search"]` (`flex-basis: 100%` under 640 px) wins over the
+  utilities (`@layer utilities`); README "The toolbar for a host". Without the prop the DOM is
+  0.18.0's plus the `data-part` attributes.
+- **J3: the search box's debounce and accessible name** (TCKYRKU2E3): `UdcDataView
+  searchDebounceMs` (over the view's `search.debounce_ms`, else `SEARCH_DEBOUNCE_MS`, 300) sets
+  the wait after the last keystroke; `0` reports every keystroke at once. The input's
+  `aria-label` is `TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH` as
+  before. The model returns both (`searchDebounceMs`, `searchLabel`) for a native view.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added

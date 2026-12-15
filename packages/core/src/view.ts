@@ -305,9 +305,32 @@ export const SearchConfigSchema = z.looseObject({
   fields: z.array(z.string()),
   placeholder: z.string().optional(),
   case_insensitive: z.boolean().default(true),
+  /**
+   * How long the search box waits after the last keystroke before the view searches, in ms
+   * (J3, 0.19.0): a whole number, at least 0. `0` searches on every keystroke. Absent: 300 ms
+   * (`SEARCH_DEBOUNCE_DEFAULT_MS`). A host's `searchDebounceMs` on `UdcDataView` wins over it.
+   * See `resolveSearchDebounceMs`.
+   */
+  debounce_ms: z.number().int().nonnegative().optional(),
 });
 
 export type SearchConfig = z.infer<typeof SearchConfigSchema>;
+
+/** The search box's wait after the last keystroke when neither the host nor the view sets one. */
+export const SEARCH_DEBOUNCE_DEFAULT_MS = 300;
+
+/**
+ * The search box's debounce in ms: the host's value when it is a whole number ≥ 0, else the
+ * view's `search.debounce_ms`, else `SEARCH_DEBOUNCE_DEFAULT_MS` (300). A host value that is not
+ * a whole number ≥ 0 (a typo, `NaN`, `-1`) is ignored rather than trusted.
+ */
+export function resolveSearchDebounceMs(
+  host: number | undefined,
+  search: { debounce_ms?: number | undefined } | undefined,
+): number {
+  if (host !== undefined && Number.isInteger(host) && host >= 0) return host;
+  return search?.debounce_ms ?? SEARCH_DEBOUNCE_DEFAULT_MS;
+}
 
 const ChipOptionSchema = z.union([z.string(), z.number(), z.boolean()]);
 

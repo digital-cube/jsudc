@@ -64,3 +64,13 @@
   --link: oklch(0.707 0.165 254.624);
   --udc-table-header-bg: color-mix(in oklch, var(--muted) 60%, var(--surface));
 }
+
+/*
+ * `/host-toolbar/companies` (0.19.0, J2): on a phone the search takes a line of its own, by the
+ * toolbar's stable `data-part`s, never by utility class names.
+ */
+@media (max-width: 640px) {
+  .host-toolbar [data-part="toolbar-search"] {
+    flex-basis: 100%;
+  }
+}

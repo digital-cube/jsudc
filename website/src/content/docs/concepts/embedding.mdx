@@ -1,11 +1,12 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search and stable toolbar parts in 0.19.0.
 sidebar:
   order: 12
 ---
 
 import { Code } from "@astrojs/starlight/components";
+import hostToolbarTsx from "../../../../snippets/embedding/host-toolbar.tsx?raw";
 import inboxPaneTsx from "../../../../snippets/embedding/inbox-pane.tsx?raw";
 import mailTsx from "../../../../snippets/embedding/mail.tsx?raw";
 import messageListTsx from "../../../../snippets/embedding/message-list.tsx?raw";
@@ -23,6 +24,9 @@ optional; without them the view is what it always was.
 | `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                     |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                           |
+| `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded }) => void`: how many rows match, also with no toolbar (0.19.0)                                                                                                    |
+| `searchDebounceMs`           | the search box's wait after the last keystroke, over the view's `search.debounce_ms` (else 300); `0`: every keystroke (0.19.0)                                                        |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                               |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                     |
 
@@ -105,6 +109,71 @@ while every other view keeps "This collection has no rows yet."; a term the sect
 comes from `APP`. `EmptyState` takes an optional `collection` for the same lookup in a renderer of
 the host's.
 
+## The toolbar for a host: onCount, a slot after the search, stable parts
+
+New in 0.19.0. Left out, each keeps the 0.18.0 look and behaviour; the only change to the DOM is
+the `data-part` attributes below.
+
+**`onCount`, the count for the host.** `onCount={({ total, loaded }) => …}` is called with the
+count of rows matching the search, the chips, the filter builder and the host's `filter`: once
+when it first settles and again whenever it changes. It is called with `chrome.toolbar: false`
+and `chrome.count: false` too, so a host that draws its own title can say "Support (71)".
+
+- `total` is every matching row, `null` when the source does not count
+  (`capabilities.total_count: false`); `loaded` is how many the view has (the page in `pages`
+  mode, everything loaded so far in `infinite` mode).
+- It is never called while a new count is on its way (the first page, a new search or filter being
+  fetched), so it never repeats the old number under a new filter; a change that leaves both
+  numbers as they were calls nothing.
+- On a renderer that loads its own rows (tree, map, chart, kanban, calendar, planner) it reports
+  what that renderer counts.
+
+It is not `RendererProps.onCount` (the table below): that is the channel a renderer without paging
+reports *to the view* through. The headless model names them apart: `onRendererCount` is the
+renderer's (the old name `onCount` stays as a deprecated alias), the `onCount` prop is the host's.
+
+**`toolbarAfterSearch`.** Content right after the search box and before the chips and the Filter
+button, in a wrapper `data-testid="toolbar-after-search"`. Not drawn without the prop, nor with
+`chrome.toolbar: false`.
+
+<Code code={hostToolbarTsx} lang="tsx" title="Tickets.tsx" />
+
+**Stable parts.** The toolbar row already wraps on a narrow pane. For a host's stylesheet every
+group of it carries a `data-part`, stable as the kanban's (K4, 0.18.0) are: renamed only with a
+note in the changelog. Select by these, never by the utility classes.
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="toolbar"]` | the toolbar row (`data-testid="toolbar"`, class `udc-toolbar`) |
+| `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper |
+| `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`) |
+| `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, the paging toggle in the toolbar |
+| `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper |
+| `[data-part="column-dot"]`, `[data-part="lane-dot"]`, `[data-part="corner-label"]` | the kanban's (K4, 0.18.0) |
+
+The library's utilities sit in `@layer utilities`, so a plain rule of the host's wins without
+`!important`. The search box's wrapper does not shrink and is `--udc-search-width` (18rem) wide; a
+`flex-basis` replaces that width in the row, so the search can take a line of its own on a phone:
+
+```css
+@media (max-width: 640px) {
+  .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
+  .my-app [data-part="toolbar-info"] { margin-left: 0; }
+}
+```
+
+**The search's debounce and name.** The search box reports the text 300 ms after the last
+keystroke, as before. The view's [`search.debounce_ms`](/reference/view-yaml/#searchconfig) (a
+whole number ≥ 0) changes it for a collection, and `searchDebounceMs` wins over the view. `0`
+reports every keystroke at once. The input's accessible name is the collection's
+`TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH`, the lookup the
+placeholder makes with `SEARCH_PLACEHOLDER`.
+
+React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and `SEARCH_LABEL` work the same;
+`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
+
 ## URL state: a prefix, or in memory
 
 By default the view's parameters are the page's own (`?q=`, `?sort=`, `?tab=`, …), which is right
@@ -151,7 +220,7 @@ renderer against its published declarations on every build.)
 | `mode`, `page`, `limit`, `onPage(n)` | `"pages" \| "infinite"`, numbers, function | the paging mode, the 1-based page, the page size, go to a page                                                    |
 | `filtered`, `onClearFilters()`       | `boolean`, function                        | did the user filter (the host's `filter` does not count), and "clear filters" for the empty state                 |
 | `resetKey`                           | `string`                                   | changes whenever the rows mean something else (in pages mode, another page too): scroll back to the top on it     |
-| `onCount(count \| null)`             | function                                   | a renderer with `paging: false` reports what the toolbar's "Showing N of M" says                                  |
+| `onCount(count \| null)`             | function                                   | a renderer with `paging: false` reports what the toolbar's "Showing N of M" says (not the host's `onCount` prop)  |
 | `onSchemaAction`                     | function (optional)                        | set when the schema may be edited and the renderer has `editMode`                                                 |
 | `folder`                             | `FolderNav \| undefined` (optional)        | set when the view has `folder_options`                                                                            |
 | `onRowActivate`, `activeRowId`, `onActiveRowChange` | optional                    | set only when the host turned [row activation](/concepts/views/#row-activation-and-the-keyboard) on               |

@@ -10,10 +10,11 @@ import {
   type FilterChipConfig,
   type FilterNode,
   type Row,
+  resolveSearchDebounceMs,
   type SortKey,
   sourceAnswersSearch,
 } from "@jsudc/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BulkActionHandlers } from "../actions/bulk.js";
 import {
   type ActionConfirm,
@@ -148,6 +149,31 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * `kanban_options.board.buckets_foldable` says. React Native ignores it.
    */
   kanbanColumns?: KanbanColumnsProp | undefined;
+  /**
+   * J1 (0.19.0): the host hears the count of rows that match the search, the chips, the filter
+   * builder and its own `filter` — for a title such as "Support (71)" when the view draws no
+   * count of its own (`chrome.toolbar: false`, `chrome.count: false`; it is called with those
+   * too). `total` is every matching row, `null` when the source does not count
+   * (`total_count: false`); `loaded` is how many of them the view has (the page in `pages`
+   * mode, everything loaded so far in `infinite` mode). Called once the count settles and again
+   * whenever it changes; never while a new count is on its way (the first page, a new search
+   * or filter being fetched), so it never repeats a stale number. Not to be confused with
+   * `RendererProps.onCount`, which a renderer reports to the view; on a renderer without paging
+   * (tree, map, chart, kanban, calendar, planner) this reports what that renderer counts.
+   */
+  onCount?: ((count: DataViewHostCount) => void) | undefined;
+  /**
+   * J3 (0.19.0): how long the search box waits after the last keystroke, in ms, over the view's
+   * `search.debounce_ms` (else 300). `0` searches on every keystroke. A value that is not a
+   * whole number ≥ 0 is ignored.
+   */
+  searchDebounceMs?: number | undefined;
+}
+
+/** What `onCount` hears (J1): every matching row (`null`: the source does not count), and how many are loaded. */
+export interface DataViewHostCount {
+  total: number | null;
+  loaded: number;
 }
 
 /**
@@ -230,6 +256,8 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     selectable,
     actions,
     filterMatchCount = false,
+    onCount: onHostCount,
+    searchDebounceMs: searchDebounceProp,
     t,
     tMaybe,
     locale,
@@ -573,6 +601,31 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
               ? t("APP", "CHART_IN_WINDOW", { shown: fmt(shown), total: fmt(total) })
               : t("APP", "SHOWING", { shown: fmt(shown), total: fmt(total) }),
   };
+  // J1: the host's count, once it settled. Not while the first answer is on its way, nor while
+  // the previous filter's rows stand in for the new one's (`isPlaceholderData`), nor after a
+  // failed first page; a Doc or Source page has no rows to count.
+  const hostCountReady =
+    Boolean(live) &&
+    !onPage &&
+    !count.pending &&
+    (paging
+      ? !data.isLoading && data.isPlaceholderData !== true && !(data.error && shown === 0)
+      : ownCount !== null);
+  const onHostCountRef = useRef(onHostCount);
+  onHostCountRef.current = onHostCount;
+  const reportedCount = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hostCountReady) return;
+    const key = JSON.stringify([collection, total, shown]);
+    if (key === reportedCount.current) return;
+    reportedCount.current = key;
+    onHostCountRef.current?.({ total, loaded: shown });
+  }, [hostCountReady, collection, total, shown]);
+
+  const searchDebounceMs = resolveSearchDebounceMs(searchDebounceProp, view?.search);
+  // The search input's accessible name: the collection's own words, else the app's "Search".
+  const searchLabel = tMaybe(section, "SEARCH_LABEL") ?? t("APP", "SEARCH");
+
   const fetchedAt = paging ? data.fetchedAt : (ownCount?.fetchedAt ?? null);
   const stale = paging ? data.stale : ownCount?.stale === true;
   // Without the renderer tabs, a Doc or Source tab still needs a way back: the renderer in use.
@@ -656,8 +709,17 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     entry,
     /** The open tab reads the paged list. */
     paging,
-    /** What a renderer without paging reports (`RendererProps.onCount`). */
+    /**
+     * What a renderer without paging reports to the view (`RendererProps.onCount`): pass it as
+     * the renderer's `onCount`. Not the host's `onCount` prop (J1), which the model calls itself.
+     */
+    onRendererCount: setOwnCount,
+    /** @deprecated 0.19.0: `onRendererCount`, the same function under a name that is not the host's `onCount`. */
     onCount: setOwnCount,
+    /** The search box's wait after the last keystroke, ms (`searchDebounceMs`, the view's `search.debounce_ms`, else 300). */
+    searchDebounceMs,
+    /** The search input's accessible name: `TBL_<X>.SEARCH_LABEL`, else `APP.SEARCH`. */
+    searchLabel,
     limit,
     page,
     data,

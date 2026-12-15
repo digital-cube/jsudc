@@ -1,6 +1,7 @@
 // A data view under test: a fake UDC backend over an array of rows (filters evaluated as the
 // server does, `evaluateFilter`), the native provider with a synchronous storage, and a query
 // client that does not retry.
+
 import {
   type DescribeResponse,
   evaluateFilter,
@@ -12,6 +13,7 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import type { UdcStorage } from "@jsudc/react/headless";
+import type { UdcI18nProviderProps } from "@jsudc/react/i18n";
 import { QueryClient } from "@tanstack/react-query";
 import { render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
@@ -185,6 +187,7 @@ export async function renderWith(
     locale,
     fail,
     delayMs,
+    messages,
   }: {
     rows?: Row[];
     describe?: DescribeResponse;
@@ -194,6 +197,8 @@ export async function renderWith(
     locale?: "en" | "sr" | "de" | "it";
     fail?: Error;
     delayMs?: number;
+    /** The host's i18n messages (`UdcProvider i18n.messages`). */
+    messages?: NonNullable<UdcI18nProviderProps["messages"]>;
   } = {},
 ) {
   const backend = fakeBackend(rows, describe, {
@@ -215,7 +220,7 @@ export async function renderWith(
       renderers={renderers}
       storage={storage}
       scheme={scheme}
-      i18n={locale ? { locale } : {}}
+      i18n={{ ...(locale ? { locale } : {}), ...(messages ? { messages } : {}) }}
     >
       {ui}
     </UdcProvider>,

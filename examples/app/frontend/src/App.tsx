@@ -16,6 +16,7 @@ import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
+import { HostToolbarRoute } from "./hostToolbar";
 import { EXAMPLE_ICONS } from "./icons";
 import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";
@@ -201,6 +202,7 @@ export function App() {
                             <Route path="density/:collection" element={<DensityRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
+                            <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

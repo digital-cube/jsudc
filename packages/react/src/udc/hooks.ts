@@ -88,6 +88,11 @@ export interface UdcCollectionResult {
   total: number | null;
   isLoading: boolean;
   isFetching: boolean;
+  /**
+   * The rows and `total` are the previous query's, kept on screen while a new filter, sort or
+   * page is fetched (TanStack's `keepPreviousData`). Absent counts as `false`.
+   */
+  isPlaceholderData?: boolean;
   error: Error | null;
   refetch: () => void;
   /** Infinite mode only; always false in pages mode. */
@@ -221,6 +226,7 @@ export function useUdcCollection(args: UseUdcCollectionArgs): UdcCollectionResul
       total: pages[0]?.total ?? null,
       isLoading: infinite.isLoading,
       isFetching: infinite.isFetching,
+      isPlaceholderData: infinite.isPlaceholderData,
       error: infinite.error,
       refetch: () => void infinite.refetch(),
       hasNextPage: infinite.hasNextPage,
@@ -234,6 +240,7 @@ export function useUdcCollection(args: UseUdcCollectionArgs): UdcCollectionResul
     total: paged.data?.total ?? null,
     isLoading: paged.isLoading,
     isFetching: paged.isFetching,
+    isPlaceholderData: paged.isPlaceholderData,
     error: paged.error,
     refetch: () => void paged.refetch(),
     hasNextPage: false,
