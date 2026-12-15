@@ -127,23 +127,39 @@ describe("the toolbar for a host (0.19.0)", () => {
 
   it("J3: searchDebounceMs={0} searches on every keystroke; left out, the 300 ms stay", () => {
     const q = () => cy.location("search").then((search) => new URLSearchParams(search).get("q"));
-    // No wait: each keystroke is the view's search at once (`?q=` follows within 100 ms, which
-    // a 300 ms debounce could not), and the first one already goes out as a list request.
+    // The app's clock is frozen while typing (`cy.clock`): a debounce is a `setTimeout`, so it
+    // cannot fire until `cy.tick`. What reaches the URL with the clock stopped went up without a
+    // timer; and the 300 ms are measured on that clock, not on the runner's, so a slow CI runner
+    // cannot make either half pass or fail by itself (a 100 ms `cy.location` timeout did).
+    // `cy.tick(1000)` at the end of each half runs what the frozen clock held (React Query's
+    // notifications are a `setTimeout(0)` too) before the clock goes back to normal.
     const eager = recordSearches();
     open("?debounce=0");
+    cy.clock();
+    // Each key: its text in the URL at once, and, 50 ms of the app's clock later (150 ms in all,
+    // under the 300 a debounce would need), its own list request.
     for (const text of ["B", "Be", "Beo"]) {
       cy.get(SEARCH).type(text.at(-1) as string);
-      cy.location("search", { timeout: 100 }).should("contain", `q=${text}`);
+      cy.location("search").should("contain", `q=${text}`);
+      cy.tick(50);
+      cy.wrap(eager).should("include", text);
     }
+    cy.tick(1000);
+    cy.clock().then((clock) => clock.restore());
     cy.get('[data-testid="row-count"]').should("not.have.attr", "data-total", "200");
-    cy.wrap(eager).should("include", "B").and("include", "Beo");
 
-    // Left out: nothing while typing, then the whole word once, 300 ms after the last key.
+    // Left out: nothing while typing nor 299 ms (of the app's clock) after the last key, then the
+    // whole word, once.
     const lazy = recordSearches();
     open();
+    cy.clock();
     cy.get(SEARCH).type("Beo", { delay: 60 });
     q().should("eq", null);
+    cy.tick(299);
+    q().should("eq", null);
+    cy.tick(1000);
     cy.location("search").should("contain", "q=Beo");
+    cy.clock().then((clock) => clock.restore());
     cy.get('[data-testid="row-count"]').should("not.have.attr", "data-total", "200");
     cy.wrap(lazy).should("deep.equal", ["Beo"]);
   });
