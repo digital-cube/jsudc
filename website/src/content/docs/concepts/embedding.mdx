@@ -153,7 +153,7 @@ search, chips and filter tree, for "7 of 23 rows match". That is one more count-
 (`page.limit: 1`) keeping the host's `filter`, the open folder and the chart window, cached under
 the collection's lists (a mutation and the change feed refresh it). `null` while it loads, when
 the source does not count and without the opt-in. The built-in count then reads
-`APP.SHOWING_MATCH` ("{shown} of {total} rows match"); otherwise `APP.SHOWING*` as before.
+`APP.SHOWING_MATCH` (`"{shown} of {total} rows match"`); otherwise `APP.SHOWING*` as before.
 
 **`renderCount`** (L7, 0.20.0). `(count) => ReactNode` hears what `onCount` hears and replaces the built-in
 count text wherever the view draws one: the toolbar's count, the pager's range in `pages` mode and
