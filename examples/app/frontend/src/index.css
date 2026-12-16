@@ -74,3 +74,39 @@
     flex-basis: 100%;
   }
 }
+
+/*
+ * `/planner?look=priority` (TCKY7KQ6DX, L3 + L4): Vivex's Work orders design. A bar's edge and
+ * fill are its order's priority (`data-priority`, the page's `barProps` / `cardProps`), not its
+ * status tone, with no `!important` over any `data-tone`; a done order stays on the plain
+ * surface. The Day's cells and day heads on a grey, the weekend's shade over it; the people
+ * column and the corner keep the panel's white.
+ */
+[data-look="priority"] {
+  --udc-planner-bar-padding: 0 2px 0 5px;
+  --udc-planner-bar-gap: 2px;
+  --udc-planner-bar-fg: var(--foreground);
+  --udc-planner-day-cell-bg: oklch(0.967 0.003 264);
+  --udc-planner-day-head-bg: oklch(0.967 0.003 264);
+}
+[data-look="priority"] .udc-planner-bar[data-priority="high"] {
+  --udc-planner-bar-edge: var(--sem-danger);
+  --udc-planner-bar-bg: var(--sem-danger-bg);
+}
+[data-look="priority"] .udc-planner-bar[data-priority="normal"] {
+  --udc-planner-bar-edge: var(--sem-warning);
+  --udc-planner-bar-bg: var(--sem-warning-bg);
+}
+[data-look="priority"] .udc-planner-bar[data-priority="low"] {
+  --udc-planner-bar-edge: var(--sem-info);
+  --udc-planner-bar-bg: var(--sem-info-bg);
+}
+[data-look="priority"] .udc-planner-bar[data-priority="none"] {
+  --udc-planner-bar-edge: var(--border);
+  --udc-planner-bar-bg: var(--surface);
+  --udc-planner-bar-fg: var(--muted-foreground);
+}
+.dark [data-look="priority"] {
+  --udc-planner-day-cell-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
+  --udc-planner-day-head-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
+}

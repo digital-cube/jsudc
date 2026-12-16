@@ -5,6 +5,7 @@ import cardActionsTsx from "../../../../../snippets/planner/card-actions.tsx?raw
 import unplacedOffTsx from "../../../../../snippets/planner/unplaced-off.tsx?raw";
 import focusRangeTsx from "../../../../../snippets/planner/focus-range.tsx?raw";
 import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?raw";
+import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
 
 ## The Week planner
 
@@ -42,7 +43,9 @@ planner_options:
   with the search, the chips and the host's filter. Scrolled to an end, the strip loads
   `load_weeks` more without moving what is on screen.
 - **Bars** run from the first day to the last, packed on as few lines as fit with
-  `label_days` kept free after each for its title; a row is as tall as its lines. The toolbar
+  `label_days` kept free after each for its title; a row is as tall as its lines.
+  `label_days: 0`: no day is kept free; a bar's title is then clipped to the bar unless
+  `renderBar` draws it. The toolbar
   counts **items**, not drawn bars.
 - **Writes.** Drag a bar to another row and / or day (its length kept), or one of its ends. A
   drop on another row replaces the value of the row it was dragged from (the kanban lanes'
@@ -172,6 +175,7 @@ hold.
 | `renderBar(row, ctx)`, `renderRowHead(row, { count })` | the host draws a bar's content, a row's head |
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
 | `renderCardActions(row, ctx)` | a card's own buttons, under its content, outside its button (the Day, the unplaced column) |
+| `barProps(row, ctx)`, `cardProps(row, ctx)` | the host's `className`, `style` and `data-*` on the box of a bar, of a card (see [The box of a bar or a card](#the-box-of-a-bar-or-a-card)) |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 | `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
 
@@ -212,6 +216,70 @@ container for that card, which then looks exactly as without the option.
   buttons then is the host's choice.
 
 <Code code={cardActionsTsx} lang="tsx" title="Dispatch.tsx" />
+
+### The box of a bar or a card
+
+`renderBar` and `renderCard` draw what is inside a bar or a card; its box — the edge, the fill,
+the padding — stays the planner's. `barProps` and `cardProps` put the host's attributes on that
+box, `{ className?, style?, "data-…"? }` (`PlannerBoxProps`), so that the host's stylesheet can
+style it by something of its own, an order's priority rather than its status:
+
+- `className` is added to the planner's classes; `style` goes **under** the planner's own (its
+  width and pointer events win).
+- A `data-*` the planner sets itself — `data-tone`, `data-color`, `data-active`, `data-pending`,
+  `data-drag-source`, `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`,
+  `data-first`, `data-last`, `data-nav-*`, `data-testid` — is not overwritten; a development
+  build warns once per key.
+- The drop preview gets them too (`ctx.dragging`), and so do the unplaced column's cards. With
+  `renderCardActions` a card's box is its frame (`planner-card-frame`), which gets them.
+
+<Code code={boxPropsTsx} lang="tsx" title="WorkOrdersByPriority.tsx" />
+
+The box reads its colours and spacing from variables. The tone of `color_field` is kept in
+private ones, so a public variable a host sets — on the bar, or on any ancestor — wins over any
+`data-tone`, with no `!important`. Unset, every bar is drawn as before.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-bar-edge` | the 3px left edge | `--udc-planner-bar-fg`, else the tone's colour |
+| `--udc-planner-bar-bg` | the fill | the tone's fill |
+| `--udc-planner-bar-fg` | the text | the tone's colour |
+| `--udc-planner-bar-padding` | a bar's padding (a card keeps its own) | `0 0.5rem` |
+| `--udc-planner-bar-gap` | the gap between the parts of the content | `0.25rem` |
+
+```css
+.work-orders {
+  --udc-planner-bar-padding: 0 2px 0 5px;
+  --udc-planner-bar-gap: 2px;
+  --udc-planner-bar-fg: var(--foreground);
+}
+.work-orders .udc-planner-bar[data-priority="high"] {
+  --udc-planner-bar-edge: var(--sem-danger);
+  --udc-planner-bar-bg: var(--sem-danger-bg);
+}
+/* A done order stays on the plain surface. */
+.work-orders .udc-planner-bar[data-priority="none"] {
+  --udc-planner-bar-edge: var(--border);
+  --udc-planner-bar-bg: var(--surface);
+}
+```
+
+### The Day's grounds
+
+In the Day preset — one day or a range — every day cell, an empty one too, stands on
+`--udc-planner-day-cell-bg`, and every day head on `--udc-planner-day-head-bg`; both are
+transparent while unset (the panel shows through, as before). The corner keeps the head's
+ground (`--udc-frame-corner-bg`, else `--udc-frame-head-bg`) and the row heads the panel's
+(`--udc-frame-panel-bg`), so the people column and the corner can stay white over a grey grid.
+A weekend's and a host's day off's shade, `--udc-planner-shade`, lies over those grounds on the
+heads and on the cells, in the Day as in the Week; today's mark and the focus ring stay on top.
+
+```css
+.work-orders {
+  --udc-planner-day-cell-bg: oklch(0.967 0.003 264);
+  --udc-planner-day-head-bg: oklch(0.967 0.003 264);
+}
+```
 
 ### The host's days in the Week
 

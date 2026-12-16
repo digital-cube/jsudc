@@ -17,6 +17,7 @@ import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { addDays, type CivilDay, dayKey, formatDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { boxClassName, boxStyle, hostDataOf } from "./boxProps.js";
 import type {
   PlannerBarContext,
   PlannerCardContext,
@@ -267,6 +268,8 @@ export interface PlannerRowViewProps {
   ) => void;
   onBarClick: (item: PlannerItem) => void;
   renderBar?: PlannerHostOptions["renderBar"];
+  /** The host's attributes on a bar's box (`barProps`). */
+  barProps?: PlannerHostOptions["barProps"];
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   /** The row is a drop target that refuses the dragged bar. */
   refused?: boolean;
@@ -375,6 +378,7 @@ function PlannerBarCell({
   onBarPointerDown,
   onBarClick,
   renderBar,
+  barProps,
   navLine,
   cursor,
   menuId,
@@ -399,6 +403,23 @@ function PlannerBarCell({
     clippedEnd: bar.clippedEnd,
   };
   const style: CSSProperties = { width: `calc(${bar.span} * ${COL} - 0.25rem)` };
+  const hostBox = barProps?.(item.row, ctx);
+  const own = {
+    "data-testid": item.preview ? "planner-bar-preview" : "planner-bar",
+    "data-id": item.id,
+    "data-row": row.key,
+    "data-first": ctx.first,
+    "data-last": ctx.last,
+    "data-tone": look.tone ?? undefined,
+    "data-color": look.color,
+    "data-active": activeRowId === item.id || undefined,
+    "data-drag-source": !item.preview && dragId === item.id ? "" : undefined,
+    "data-pending": item.pending || undefined,
+    "data-clipped-start": bar.clippedStart || undefined,
+    "data-clipped-end": bar.clippedEnd || undefined,
+    "data-draggable": draggable || undefined,
+    ...(item.preview ? {} : navAttrs(navLine, bar.column, item.id)),
+  };
   return (
     <ScrollFrameCell
       column={bar.column}
@@ -409,25 +430,16 @@ function PlannerBarCell({
     >
       <button
         type="button"
-        data-testid={item.preview ? "planner-bar-preview" : "planner-bar"}
-        data-id={item.id}
-        data-row={row.key}
-        data-first={ctx.first}
-        data-last={ctx.last}
-        data-tone={look.tone ?? undefined}
-        data-color={look.color}
-        data-active={activeRowId === item.id || undefined}
-        data-drag-source={!item.preview && dragId === item.id ? "" : undefined}
-        data-pending={item.pending || undefined}
-        data-clipped-start={bar.clippedStart || undefined}
-        data-clipped-end={bar.clippedEnd || undefined}
-        data-draggable={draggable || undefined}
+        {...hostDataOf(hostBox, own, "barProps")}
+        {...own}
         aria-label={ariaLabelOf(item, title, look)}
         aria-keyshortcuts={onMoveTo && draggable ? "M" : undefined}
         tabIndex={!item.preview && cursor?.bar === item.id ? 0 : -1}
-        {...(item.preview ? {} : navAttrs(navLine, bar.column, item.id))}
-        className={cn("udc-planner-bar", look.color !== undefined && "udc-lookup-chip")}
-        style={{ ...style, pointerEvents: item.preview ? "none" : "auto" }}
+        className={boxClassName(
+          cn("udc-planner-bar", look.color !== undefined && "udc-lookup-chip"),
+          hostBox,
+        )}
+        style={boxStyle({ ...style, pointerEvents: item.preview ? "none" : "auto" }, hostBox)}
         onPointerDown={draggable ? (e) => onBarPointerDown(e, item, row, "move") : undefined}
         onClick={() => onBarClick(item)}
       >
@@ -575,6 +587,8 @@ export interface PlannerCardProps {
   onClick: () => void;
   renderCard?: PlannerHostOptions["renderCard"];
   renderBar?: PlannerHostOptions["renderBar"];
+  /** The host's attributes on the card's box (`cardProps`). */
+  cardProps?: PlannerHostOptions["cardProps"];
   /** The host's controls under the card's content, outside its button (`renderCardActions`). */
   renderCardActions?: PlannerHostOptions["renderCardActions"];
   menuOpen: boolean;
@@ -620,30 +634,37 @@ export function PlannerCard(props: PlannerCardProps) {
   const actions =
     props.renderCardActions && !item.preview ? props.renderCardActions(item.row, ctx) : null;
   const hasActions = actions !== null && actions !== undefined && actions !== false;
+  // The host's attributes go on the card's box: the button, or the frame that holds it.
+  const hostBox = props.cardProps?.(item.row, ctx);
+  const own = {
+    "data-testid": item.preview ? "planner-card-preview" : "planner-card",
+    "data-id": item.id,
+    "data-row": props.plannerRow?.key,
+    "data-first": first ?? undefined,
+    "data-last": last ?? undefined,
+    "data-undated": first === null || undefined,
+    "data-tone": look.tone ?? undefined,
+    "data-color": look.color,
+    "data-active": props.active || undefined,
+    "data-drag-source": props.dragSource || undefined,
+    "data-pending": item.pending || undefined,
+    "data-draggable": props.draggable || undefined,
+    ...props.nav,
+  };
+  const buttonBox = hasActions ? undefined : hostBox;
   const button = (
     <button
       type="button"
-      data-testid={item.preview ? "planner-card-preview" : "planner-card"}
-      data-id={item.id}
-      data-row={props.plannerRow?.key}
-      data-first={first ?? undefined}
-      data-last={last ?? undefined}
-      data-undated={first === null || undefined}
-      data-tone={look.tone ?? undefined}
-      data-color={look.color}
-      data-active={props.active || undefined}
-      data-drag-source={props.dragSource || undefined}
-      data-pending={item.pending || undefined}
-      data-draggable={props.draggable || undefined}
+      {...hostDataOf(buttonBox, own, "cardProps")}
+      {...own}
       aria-label={props.ariaLabel}
       aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
       tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
-      {...props.nav}
-      className={cn(
-        "udc-planner-bar udc-planner-card",
-        look.color !== undefined && "udc-lookup-chip",
+      className={boxClassName(
+        cn("udc-planner-bar udc-planner-card", look.color !== undefined && "udc-lookup-chip"),
+        buttonBox,
       )}
-      style={{ pointerEvents: item.preview ? "none" : "auto" }}
+      style={boxStyle({ pointerEvents: item.preview ? "none" : "auto" }, buttonBox)}
       onPointerDown={props.draggable ? props.onPointerDown : undefined}
       onClick={props.onClick}
       onKeyDown={(e) => {
@@ -662,6 +683,15 @@ export function PlannerCard(props: PlannerCardProps) {
       </span>
     </button>
   );
+  const frameOwn = {
+    "data-testid": "planner-card-frame",
+    "data-tone": look.tone ?? undefined,
+    "data-color": look.color,
+    "data-active": props.active || undefined,
+    "data-drag-source": props.dragSource || undefined,
+    "data-pending": item.pending || undefined,
+    "data-undated": first === null || undefined,
+  };
   return (
     <div
       className="udc-planner-card-wrap udc-lanes-reveal-host"
@@ -671,17 +701,16 @@ export function PlannerCard(props: PlannerCardProps) {
         // The frame is the card's box (its tone, border, background), the button and the host's
         // controls side by side in it: a `<button>` may not hold another.
         <div
-          data-testid="planner-card-frame"
-          data-tone={look.tone ?? undefined}
-          data-color={look.color}
-          data-active={props.active || undefined}
-          data-drag-source={props.dragSource || undefined}
-          data-pending={item.pending || undefined}
-          data-undated={first === null || undefined}
-          className={cn(
-            "udc-planner-bar udc-planner-card-frame",
-            look.color !== undefined && "udc-lookup-chip",
+          {...hostDataOf(hostBox, frameOwn, "cardProps")}
+          {...frameOwn}
+          className={boxClassName(
+            cn(
+              "udc-planner-bar udc-planner-card-frame",
+              look.color !== undefined && "udc-lookup-chip",
+            ),
+            hostBox,
           )}
+          style={hostBox?.style}
         >
           {button}
           <PlannerCardActions id={item.id} label={title} tab={props.tab}>
@@ -781,6 +810,8 @@ function PlannerCardActions({
 
 export interface PlannerDayRowViewProps {
   row: PlannerRow;
+  /** The preset's day: its cell is marked as its head (weekend, off, today). */
+  day?: PlannerDayInfo | undefined;
   /** The row's cards in the order drawn (`dayCards`), the dragged one's preview last. */
   cards: readonly DrawnCard[];
   navLine: string;
@@ -810,6 +841,10 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
       <ScrollFrameCell
         column={0}
         data-testid="planner-day-cell"
+        data-day={props.day?.key}
+        data-today={props.day?.today || undefined}
+        data-weekend={props.day?.weekend || undefined}
+        data-off={props.day?.off || undefined}
         aria-label={props.cellLabel}
         tabIndex={cursor && cursor.column >= 0 && cursor.bar === null ? 0 : -1}
         {...navAttrs(navLine, 0)}

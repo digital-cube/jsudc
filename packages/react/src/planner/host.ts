@@ -3,7 +3,7 @@
 // holds what a YAML file cannot: the rows and groups the host knows (people, teams), functions,
 // and the drawing of a bar or a row head.
 import type { Row } from "@jsudc/core";
-import { type ReactNode, useCallback, useRef } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useRef } from "react";
 import type {
   PlannerDay,
   PlannerDayRange,
@@ -105,6 +105,22 @@ export interface PlannerCardContext {
   day: PlannerCardDay | null;
 }
 
+/**
+ * A host's attributes on the box of a bar or a card (`barProps`, `cardProps`): `className` is
+ * added to the planner's classes, `style` goes under the planner's own (its width, its pointer
+ * events win), and each `data-*` is set unless the planner sets it itself (`data-tone`,
+ * `data-color`, `data-active`, `data-pending`, `data-drag-source`, `data-draggable`,
+ * `data-clipped-*`, `data-undated`, `data-id`, `data-row`, `data-first`, `data-last`,
+ * `data-nav-*`, `data-testid`): such a key is dropped, with a warning in a development build.
+ * A host rule keyed on its own attribute then sets the bar's variables, e.g.
+ * `.udc-planner-bar[data-priority="high"] { --udc-planner-bar-edge: …; --udc-planner-bar-bg: … }`.
+ */
+export interface PlannerBoxProps {
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+  [key: `data-${string}`]: string | undefined;
+}
+
 /** What `renderRowHead` gets besides the row. */
 export interface PlannerRowHeadContext {
   /** Items drawn in the row (in the window). */
@@ -185,6 +201,11 @@ export interface PlannerHostOptions {
   nonWorkingDay?: ((day: PlannerDay) => boolean) | undefined;
   /** The bar's content (marks such as "late", "double booked"); the bar's box stays jsudc's. */
   renderBar?: ((row: Row, ctx: PlannerBarContext) => ReactNode) | undefined;
+  /**
+   * Attributes on a bar's own box (the Week's `planner-bar`, and the drop preview's
+   * `planner-bar-preview`): see `PlannerBoxProps`. Called while drawing: keep it cheap.
+   */
+  barProps?: ((row: Row, ctx: PlannerBarContext) => PlannerBoxProps | undefined) | undefined;
   /** A row head's content; default its label and its count. */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
   /**
@@ -193,6 +214,13 @@ export interface PlannerHostOptions {
    * item with no day), else its title.
    */
   renderCard?: ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined;
+  /**
+   * Attributes on a card's own box — the Day preset's and the unplaced column's cards, and the
+   * drop preview's (`ctx.dragging`): see `PlannerBoxProps`. With `renderCardActions` the box is
+   * the card's frame (`planner-card-frame`), which holds the card's button and the controls.
+   * Called while drawing: keep it cheap.
+   */
+  cardProps?: ((row: Row, ctx: PlannerCardContext) => PlannerBoxProps | undefined) | undefined;
   /**
    * A card's own controls — real buttons ("Assign", "Plan") under its content, inside the card's
    * frame but outside its `<button>` (`data-testid="planner-card-actions"`, a `group` named by

@@ -23,9 +23,36 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   12 px gap) and one behind the corner, painted by `--udc-kanban-lane-head-bg` (default
   `var(--background)`) and `--udc-kanban-lane-head-backdrop` (`backdrop-filter`, default `none`):
   a host's frosted glass reads as one pane, cards under the column and the gap blurred.
+- **L3: the host's attributes on a planner bar's and card's box** (Vivex CRM, TCKY7KQ6DX):
+  `planner.barProps(row, ctx)` / `planner.cardProps(row, ctx)` return `PlannerBoxProps`
+  (`{ className?, style?, "data-…"? }`), merged onto the bar's / the card's own element — the
+  drop preview's and the unplaced column's cards too; with `renderCardActions` the card's frame.
+  `className` is appended, `style` goes under the planner's layout, and a `data-*` the planner
+  owns (`data-tone`, `data-color`, `data-active`, `data-pending`, `data-drag-source`,
+  `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`, `data-first`,
+  `data-last`, `data-nav-*`, `data-testid`) is not overwritten (a development build warns once).
+- **L3: bar tokens a host rule sets over any tone**: `--udc-planner-bar-edge` (the 3px left
+  edge; falls back to `--udc-planner-bar-fg`, then the tone's colour), `--udc-planner-bar-bg`,
+  `--udc-planner-bar-fg` (the text), `--udc-planner-bar-padding` (`0 0.5rem`; a card keeps its
+  own) and `--udc-planner-bar-gap` (`0.25rem`). The tone's values are private
+  (`--udc-planner-tone-fg` / `-bg`), so `.udc-planner-bar[data-priority="high"] { … }` or an
+  ancestor's value wins with no `!important`. Unset, a bar per tone computes as in 0.19.0.
+- **L4: the Day's grounds**: `--udc-planner-day-cell-bg` (every Day cell, one day or a range,
+  empty ones too) and `--udc-planner-day-head-bg` (the Day's day heads, not the corner), both
+  transparent by default; the scroll frame's `--udc-frame-corner-bg` (the head's corner; falls
+  back to `--udc-frame-head-bg`). The weekend's / day off's `--udc-planner-shade` is a layer over
+  them, on the heads and the cells. A one-day Day's cell now carries `data-day`, `data-today`,
+  `data-weekend` and `data-off`, and a weekend or a day off shades it as the range's columns.
+- **L5: `label_days: 0` proven**: a bar ending on day N and one starting on N+1 share a line,
+  side by side; the frame carries `data-label-days`, and at `0` a bar's content is clipped to
+  the bar (it no longer runs on over the next one).
 
 ### Changed
 
+- A planner bar no longer declares `--udc-planner-bar-fg` / `-bg` itself (the tone's values
+  moved to `--udc-planner-tone-fg` / `-bg`): a value a host sets for them, on the bar or an
+  ancestor, now wins over every tone. `--udc-planner-bar-fg` is the text and, unless
+  `--udc-planner-bar-edge` is set, still the edge.
 - The lane heads and the corner no longer paint `bg-background` nor their `::before` / `::after`
   strips: the surface does (same look by default).
 - The plain board's drag overlay takes the width of the card it lifts (0.19.0: `min_width_px -

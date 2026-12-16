@@ -1216,7 +1216,7 @@ planner_options:
   week_starts_on: 1 # 0 Sunday … 6 Saturday (or monday / sunday)
   day_width: 3.5rem
   empty_label: "Unassigned" # else the i18n default
-  label_days: 3 # days kept free after a bar for its title
+  label_days: 3 # days kept free after a bar for its title; 0: none
   load_weeks: 4 # weeks added at an end the strip reaches; 0: a fixed window
 ```
 
@@ -1253,9 +1253,28 @@ planner_options:
   `onDayOpen` a day is a button.
 - **Bars** run from the first day to the last, packed on as few lines as fit;
   after each bar `label_days` days stay free for its title, which runs on past
-  a short bar. A row is as tall as its lines. The default bar is the tone of
-  `color_field` and the title of `title_field`; `renderBar(row, ctx)` draws the
-  content (marks such as "late"). A bar is a focusable button named
+  a short bar. `label_days: 0`: no day is kept free; a bar's title is then
+  clipped to the bar unless `renderBar` draws it (a bar ending on day N and one
+  starting on N+1 share a line). A row is as tall as its lines. The default bar
+  is the tone of `color_field` and the title of `title_field`;
+  `renderBar(row, ctx)` draws the content (marks such as "late").
+- **The box of a bar or a card** (Unreleased). `renderBar` / `renderCard` draw
+  the content; `barProps(row, ctx)` / `cardProps(row, ctx)` put the host's
+  attributes on the box itself — `{ className?, style?, "data-…"? }`
+  (`PlannerBoxProps`). `className` is added, `style` goes under the planner's
+  own (its width wins), and a `data-*` the planner sets itself (`data-tone`,
+  `data-color`, `data-active`, `data-pending`, `data-drag-source`,
+  `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`,
+  `data-first`, `data-last`, `data-nav-*`, `data-testid`) is not overwritten (a
+  development build warns once per key). The drop preview and the unplaced
+  column's cards get them too; with `renderCardActions` a card's box is its
+  frame (`planner-card-frame`). The box reads its colours and spacing from
+  variables a host rule sets with no `!important`, over any `data-tone` (the
+  tone's own values are private): `--udc-planner-bar-edge` (the 3px left edge;
+  else `--udc-planner-bar-fg`, else the tone's), `--udc-planner-bar-bg` (the
+  fill), `--udc-planner-bar-fg` (the text), `--udc-planner-bar-padding` (a
+  bar's, `0 0.5rem`; a card keeps its own) and `--udc-planner-bar-gap`
+  (`0.25rem`, inside the content). Unset, every bar is drawn as in 0.19.0. A bar is a focusable button named
   "customer, from … to …, status"; a click is the data view's `onRowActivate`.
 - **Writes.** Drag a bar to another row and / or day (its length kept) or drag
   one of its ends; `Escape` cancels, the strip scrolls near its edges. `canDrag`
@@ -1395,6 +1414,8 @@ planner_options:
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
+    barProps: (row, ctx) => ({ "data-priority": row.priority }), // on the bar's own box
+    cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
   }}
@@ -1417,9 +1438,18 @@ the `focusRange` under each row),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
-`-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
-`--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
-`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+`-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
+`data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
+`data-today`. Tokens:
+`--udc-planner-line-height`, `--udc-planner-shade` (a weekend's and a day
+off's shade, in the Week and the Day, over the grounds below),
+`--udc-planner-today`, `--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+`--udc-planner-bar-edge`, `--udc-planner-bar-bg`, `--udc-planner-bar-fg`,
+`--udc-planner-bar-padding`, `--udc-planner-bar-gap` (above),
+`--udc-planner-day-cell-bg` (the ground of every Day cell, one day or a range,
+empty ones too; transparent), `--udc-planner-day-head-bg` (the Day's day heads,
+not the corner; transparent), the frame's `--udc-frame-corner-bg` (the head's
+corner; `--udc-frame-head-bg`),
 `--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
 a day column of a Day range at least). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
@@ -1636,7 +1666,8 @@ follow the element's lifetime) and the head and panels inside it.
 `--udc-frame-col-width` [3.5rem], `--udc-frame-row-head-width` [12rem],
 `--udc-frame-row-height` [2.5rem, a line], `--udc-frame-gap` [0.5rem],
 `--udc-frame-radius` [1.5 × `--radius`], `--udc-frame-panel-bg`
-[`--surface`], `--udc-frame-head-bg` [the panel's], `--udc-frame-panel-border`
+[`--surface`], `--udc-frame-head-bg` [the panel's], `--udc-frame-corner-bg`
+[the head's: the corner apart from the day heads], `--udc-frame-panel-border`
 [`--border`], `--udc-frame-line` [`--border` at 60 %], `--udc-frame-backdrop`
 [transparent: set it to the page's ground to hide what scrolls up under the
 head]. Light and dark follow the colour tokens. The classes
