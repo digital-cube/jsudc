@@ -25,8 +25,11 @@ jobs:
     services:
       postgres:
         # The image's default collation, en_US.utf8 (linguistic): what catches a text
-        # comparison in the server's SQL compiler without COLLATE "C".
-        image: postgres:16
+        # comparison in the server's SQL compiler without COLLATE "C". The Docker Official
+        # Image from its ECR Public mirror, not Docker Hub: hosted runners share Docker Hub's
+        # anonymous pull limit and "Initialize containers" failed with 429 (PR #24). Same
+        # image in every job here and in publish.yml.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: jsudc
           POSTGRES_PASSWORD: jsudc
@@ -86,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: jsudc
           POSTGRES_PASSWORD: jsudc
@@ -162,7 +165,7 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: jsudc
           POSTGRES_PASSWORD: jsudc
@@ -225,7 +228,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: jsudc
           POSTGRES_PASSWORD: jsudc
