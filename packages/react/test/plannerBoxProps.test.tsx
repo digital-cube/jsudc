@@ -348,7 +348,10 @@ describe("cardProps: the Day's and the unplaced column's cards", () => {
       "data-priority": String(r.title),
       "data-dragged": ctx.dragging ? "yes" : "no",
     }));
-    const mock = renderPlanner({ block: DAY_BLOCK, planner: { cardProps, beforeChange: () => false } });
+    const mock = renderPlanner({
+      block: DAY_BLOCK,
+      planner: { cardProps, beforeChange: () => false },
+    });
     await screen.findAllByTestId("planner-card");
     const release = holdDrag(
       cardIn("2"),
