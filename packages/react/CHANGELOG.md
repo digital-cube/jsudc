@@ -9,6 +9,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **L10: `Calendar`, the month grid inline** (Vivex CRM, TCK7YHRNQT): the grid the date pickers
+  draw, exported from `@jsudc/react/ui` and `@jsudc/react`, with no trigger and no popover, for a
+  popover of the host's (a filter chip's "Custom dates") or a page. `mode: "single" | "range"`,
+  controlled `value` / `onChange` in the pickers' value types (a range in progress is
+  `{ from, to: null }`), `months` 1 (default) or 2, `weekStartsOn`, `min` / `max`,
+  `isDayDisabled`, an optional controlled `month` / `onMonthChange` (`"YYYY-MM"`), a `footer`
+  under the grid (`[data-calendar-footer]`), `autoFocus`, `aria-label`. Today ringed from the
+  host's clock; the pickers' keys, roles and `data-*` parts. A slot of the kit, `Calendar?`
+  (`UiCalendarProps`, `UiCalendarSingleProps`, `UiCalendarRangeProps`), filled by
+  `resolveUiKit` like the pickers'. `DatePicker` and `DateRangePicker` are rebuilt on it: one
+  implementation, the same behaviour and markup hooks.
 - **L9: table columns back to their default** (Vivex CRM, TCKKMJCFD2): `useUdcTableColumns()`
   (and `onTableColumns`) gains `reset()` and `isDefault`, each item `hiddenByDefault`;
   `useHiddenColumns` / `HiddenColumnsState` the same `reset()` and `isDefault`. Uncontrolled,

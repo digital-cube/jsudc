@@ -4,6 +4,7 @@
 // same Button or Dialog on its own pages.
 
 export { Button, type ButtonProps } from "../components/ui/button.js";
+export { Calendar } from "../components/ui/calendar.js";
 export { Checkbox } from "../components/ui/checkbox.js";
 export {
   Command,

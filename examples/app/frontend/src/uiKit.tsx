@@ -1,5 +1,7 @@
+import type { DateRange } from "@jsudc/react";
 import {
   Button,
+  Calendar,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -14,7 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@jsudc/react/ui";
-import { ChevronsUpDown } from "lucide-react";
+import { CalendarRange, ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 
 const PEOPLE = [
@@ -33,17 +35,19 @@ const FRUITS = {
 
 /**
  * `/ui-kit` (0.19.0, J14): `HoverCard` and `Command` from `@jsudc/react/ui` on a host page of
- * their own. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * their own; `Calendar` (L10) inline in a filter chip's popover. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
   return (
     <div className="flex-1 overflow-y-auto" data-testid="ui-kit-page">
-      <div className="mx-auto max-w-3xl space-y-6 px-6 py-6">
-        <h1 className="text-xl font-semibold tracking-tight">HoverCard and Command</h1>
+      {/* Room under the last section: the filter chip's popover opens downwards. */}
+      <div className="mx-auto max-w-3xl space-y-6 px-6 pt-6 pb-[70vh]">
+        <h1 className="text-xl font-semibold tracking-tight">HoverCard, Command and Calendar</h1>
         <HoverCardDemo />
         <CommandDemo />
         <ComboboxDemo />
+        <CalendarDemo />
       </div>
     </div>
   );
@@ -225,6 +229,103 @@ function ComboboxDemo() {
       <p className="mt-3 text-xs text-muted-foreground">
         Owner: <span data-testid="combo-owner-state">{owner ?? "none"}</span> · Crew:{" "}
         <span data-testid="combo-team-state">{team.join(", ")}</span>
+      </p>
+    </Section>
+  );
+}
+
+const WARRANTY = [
+  { id: "any", label: "Any" },
+  { id: "expired", label: "Expired" },
+  { id: "30d", label: "Within 30 days" },
+  { id: "custom", label: "Custom dates" },
+] as const;
+type Warranty = (typeof WARRANTY)[number]["id"];
+
+/** `2026-12-08` → `8 Dec`; the chip is short. */
+const short = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+
+/**
+ * L10: a filter chip whose popover ends with "Custom dates", which opens a `Calendar` INSIDE the
+ * same popover, under the list: range mode, one month, Monday first, a Clear button in its
+ * footer. No trigger of its own and no second popover: the grid is part of the panel.
+ */
+function CalendarDemo() {
+  const [choice, setChoice] = useState<Warranty>("any");
+  const [range, setRange] = useState<DateRange | null>(null);
+  const label =
+    choice === "custom"
+      ? range?.from
+        ? `${short(range.from)} – ${range.to ? short(range.to) : "…"}`
+        : "Custom dates"
+      : (WARRANTY.find((w) => w.id === choice)?.label ?? "");
+  return (
+    <Section title="Calendar in a Popover: a filter chip" id="cal-section">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full border border-border px-3 py-1 text-[13px]">
+          Status: Active
+        </span>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" data-testid="cal-chip" className="rounded-full">
+              <CalendarRange className="size-3.5 opacity-60" />
+              Warranty until: <span data-testid="cal-chip-value">{label}</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto p-2" data-testid="cal-panel">
+            <div className="flex flex-col">
+              {WARRANTY.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  aria-pressed={choice === w.id}
+                  data-testid={`cal-choice-${w.id}`}
+                  onClick={() => setChoice(w.id)}
+                  className="rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover aria-pressed:font-medium aria-pressed:text-primary"
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+            {choice === "custom" ? (
+              <div className="mt-2 border-t border-border px-1 pt-2">
+                <Calendar
+                  data-testid="cal-grid"
+                  mode="range"
+                  months={1}
+                  weekStartsOn={1}
+                  value={range}
+                  onChange={setRange}
+                  footer={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid="cal-clear"
+                      disabled={!range}
+                      onClick={() => setRange(null)}
+                    >
+                      Clear
+                    </Button>
+                  }
+                />
+              </div>
+            ) : null}
+          </PopoverContent>
+        </Popover>
+        <span className="rounded-full border border-border px-3 py-1 text-[13px]">
+          Owner: anyone
+        </span>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Range:{" "}
+        <span data-testid="cal-state">
+          {range ? `${range.from ?? ""} → ${range.to ?? "…"}` : "none"}
+        </span>
       </p>
     </Section>
   );

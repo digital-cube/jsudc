@@ -3349,7 +3349,7 @@ so on). It lists exactly the props the renderers pass, no more:
 | Popover | `Popover` (controlled or not), `PopoverTrigger`, `PopoverContent`, `PopoverAnchor` (a `virtualRef`)                                                 |
 | Tooltip | `TooltipProvider`, `Tip` (`label` on its single child)                                                                                              |
 | Toast   | `Toaster` (the stack and its viewport), `useToast()` → `{ toast({ title, description?, variant? }) }`                                               |
-| Dates   | `DatePicker?`, `DateRangePicker?` (optional: the default ones, drawn with the kit's `Popover` and `Button`, fill a kit without them)                 |
+| Dates   | `DatePicker?`, `DateRangePicker?`, `Calendar?` (optional: the default ones, drawn with the kit's `Popover` and `Button`, fill a kit without them)    |
 
 Three things a kit must honour: a trigger with `asChild` merges into its single
 child instead of drawing a button; `DialogContent`'s `onEscapeKeyDown` /
@@ -3432,6 +3432,47 @@ A kit replaces either one with its own (`DatePicker: MyDatePicker` in the kit ob
 
 Without `format` a picker shows its day in the app's `dateFormat` (`<UdcI18nProvider
 dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
+
+#### Calendar: the month grid inline
+
+`Calendar` (L10) is the grid the two pickers draw in their popover, on its own: no trigger, no
+popover, no portal. Put it inside a popover of your own (a filter chip's "Custom dates" under its
+list of values) or on a page. Exported from `@jsudc/react/ui` (and `@jsudc/react`), and a slot of
+`UiKit` like the pickers (`Calendar?`, typed `UiCalendarProps`); the pickers are built on it.
+
+```tsx
+import { Button, Calendar } from "@jsudc/react/ui";
+
+<Calendar
+  mode="range" // or "single", with value: "YYYY-MM-DD" | null
+  value={range} // { from, to } | null; a range in progress has to: null
+  onChange={setRange}
+  months={1}
+  weekStartsOn={1}
+  footer={
+    <Button variant="ghost" size="sm" onClick={() => setRange(null)}>
+      Clear
+    </Button>
+  }
+/>;
+```
+
+| Prop                                     | Meaning                                                                                                                                                                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                                   | `"single"`: a click calls `onChange("YYYY-MM-DD")`. `"range"`: the first click `onChange({ from, to: null })`, the second the whole range; a click before `from`, or after a whole range, starts again there (`pickRange`) |
+| `value` / `onChange`                     | controlled, the pickers' value types: a day or `null`; `{ from, to }` or `null`                                                                                                                                            |
+| `months`                                 | 1 (default) or 2 side by side                                                                                                                                                                                              |
+| `weekStartsOn`                           | 0 = Sunday … 6 = Saturday; default the UI locale's first day, as in the pickers                                                                                                                                            |
+| `min` / `max`, `isDayDisabled`           | the first and last day that can be picked; more days drawn disabled (`(day: "YYYY-MM-DD") => boolean`), the keys still visit them                                                                                          |
+| `month` / `onMonthChange`                | the first month shown, `"YYYY-MM"`, when the host keeps it; without `month` the calendar keeps its own, starting at the value or today                                                                                     |
+| `footer`                                 | under the grid, in `[data-calendar-footer]` (a Clear or Apply button)                                                                                                                                                      |
+| `autoFocus`                              | the focus to the focused day on mount (the pickers' popover passes it)                                                                                                                                                     |
+| `aria-label`, `data-testid`, `className` | a `role="group"` named so (only with a label); on the root, `[data-calendar="single" \| "range"]`, `[data-months]`                                                                                                         |
+
+The markup is the pickers': `[data-month="YYYY-MM"]` per month, `button[data-date]` per day with
+`data-today`, `data-selected`, `data-outside`, `data-range-start` / `-middle` / `-end`, and the
+month buttons `date-prev-year`, `date-prev-month`, `date-next-month`, `date-next-year`. Today is
+ringed from the host's clock (`UdcClockProvider`); the keys and the grid's roles are the pickers'.
 
 **The default kit's primitives** are exported one by one from
 `@jsudc/react/ui` too (`Button`, `Dialog`, `DialogContent`, `Popover`,
@@ -4129,7 +4170,7 @@ types; `mergeMessages`, `makeT`,
 `UrlStateAdapter` / `MemoryUrlStateAdapter` types; the embedding types
 `UdcDataViewChrome` / `UdcDataViewChromePreset` with `resolveChrome`, and
 `UDC_SCOPE_CLASS` (also on `@jsudc/react/ui`); `UdcUiProvider`, `useUiKit`, `resolveUiKit` and the
-`UiKit` / `ResolvedUiKit` types with its props types; `DatePicker`, `DateRangePicker` (also on
+`UiKit` / `ResolvedUiKit` types with its props types; `DatePicker`, `DateRangePicker`, `Calendar` (also on
 `@jsudc/react/ui`) with the `DateRange` and `Weekday` types; `resolveIcon` (a registered icon first, given the registry)
 with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zone helpers `allZones`, `offsetLabel`,
 `zoneCity`; the lookups: `useUdcLookup`, `useUdcLookups`, `useLookupBatch`,

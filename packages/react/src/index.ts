@@ -70,8 +70,10 @@ export {
   type UdcCellsProviderProps,
   useCellRegistry,
 } from "./cells/registry.js";
-// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
-// `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
+// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit, and the month grid
+// they draw, `Calendar` (L10) (also in `@jsudc/react/ui`, and slots of `UiKit`); their month model
+// is in `@jsudc/react/headless`.
+export { Calendar } from "./components/ui/calendar.js";
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
 // L7: the host's `renderCount` for a renderer's footer (also in headless).
 export {
@@ -383,6 +385,10 @@ export {
   type UdcUiProviderProps,
   type UiBlockProps,
   type UiButtonProps,
+  type UiCalendarBaseProps,
+  type UiCalendarProps,
+  type UiCalendarRangeProps,
+  type UiCalendarSingleProps,
   type UiCheckboxProps,
   type UiDatePickerBaseProps,
   type UiDatePickerProps,
