@@ -33,6 +33,7 @@ import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "./host.js";
 import { KanbanCard, PendingCard, TONE_DOT } from "./KanbanCard.js";
 import type { Landed } from "./landed.js";
 import type { AddWhere, Bucket } from "./model.js";
+import { bucketGrow, bucketWidth, FOLDED_WIDTH } from "./widths.js";
 
 export const bucketDndId = (id: string) => `bucket:${id}`;
 /** The id of a column's card list (dnd-kit's sortable container). */
@@ -118,7 +119,7 @@ export function useEqualHeadHeights(
 }
 
 /** A folded column's width: the lanes board's folded track. */
-export const FOLDED_WIDTH = "8.5rem";
+export { FOLDED_WIDTH };
 
 /** A name of two lines at most, then "…" (`name_overflow: wrap`). */
 const TWO_LINES: CSSProperties = {
@@ -270,7 +271,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly && !folded;
   const addVisibility = addTicketVisibility(opts.buckets, false);
   const head = headHeight(opts);
-  const width = folded ? FOLDED_WIDTH : opts.buckets.min_width_px;
+  // L1: `--udc-kanban-bucket-width` (and `-grow`) decide, the options are the fallback; a
+  // folded column keeps its narrow width whatever they say.
+  const width = folded ? FOLDED_WIDTH : bucketWidth(opts.buckets);
 
   return (
     <section
@@ -288,6 +291,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
         transition,
         width,
         minWidth: width,
+        flexGrow: folded ? 0 : bucketGrow,
       }}
       className={cn(
         "udc-kanban-column",

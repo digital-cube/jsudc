@@ -661,6 +661,7 @@ changelog. The stable selectors:
 | `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+| `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, one behind the corner (L2, see [Kanban widths and the lane-names column](#kanban-widths-and-the-lane-names-column-css-variables)) |
 
 <a id="kanban-drop-states-and-the-drag-overlay"></a>
 **Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
@@ -1117,6 +1118,78 @@ Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
 (`data-card-id` is the row id, `data-lane` the lane), column heads
 `kanban-column-header` (`data-folded`) / `kanban-column-count`. React Native
 ignores lanes.
+
+### Kanban widths and the lane-names column: CSS variables
+
+**A fixed column width (L1).** `kanban_options.buckets.width_px` (an integer
+≥ 160, not set by default) gives every column one width, on the plain board
+and on the lanes board: columns never stretch, the board scrolls sideways, a
+wide screen leaves free space at the right. Without it nothing changes: the
+plain board draws `min_width_px` (default 280), the lanes board's columns share
+the width (`minmax(14rem, 1fr)`). A folded column keeps its `8.5rem` on both
+boards whatever the width or the variables say.
+
+```yaml
+kanban_options:
+  buckets:
+    width_px: 330
+```
+
+The widths are CSS variables: the inline styles hold a `var()` with the
+options as its fallback, so a host's stylesheet (a media query) decides, with
+no `!important`. Set them on the board or on an ancestor.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-kanban-bucket-width` | the plain board's column width (a length); a phone-width lanes board's column, as `min(<it>, 85%)` | `<width_px>px`, else `<min_width_px>px` |
+| `--udc-kanban-bucket-grow` | the plain board's columns' `flex-grow`; `1` with a width is `minmax(<width>, 1fr)` | `0` |
+| `--udc-kanban-bucket-track` | a column's track in the lanes board's grid | `<width_px>px`, else `minmax(14rem, 1fr)` |
+| `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
+| `--udc-kanban-lane-head-bg` | the lane-names column's background (L2) | `var(--background)` |
+| `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2) | `none` |
+
+`--udc-kanban-head-h` is the board's own (its tallest column head), not a
+host's.
+
+```css
+/* Under 768 px a column is minmax(240px, 1fr), on both boards. */
+@media (max-width: 767px) {
+  .my-app {
+    --udc-kanban-bucket-track: minmax(240px, 1fr);
+    --udc-kanban-bucket-width: 240px;
+    --udc-kanban-bucket-grow: 1;
+  }
+}
+```
+
+The lanes grid is `justify-content: start`: with fixed tracks the "+ Add
+bucket" slot keeps its own width and the rest of the row stays empty. The drag
+overlay takes the width of the card it lifts (0.19.0 drew it `min_width_px -
+16` px wide on the plain board).
+
+**The lane-names column as one surface (L2).** The lanes board's sticky left
+column — the lane heads and the corner above them — stands on
+`[data-part="lane-head-surface"]`: one element behind every lane head, from
+the scroller's left edge (the board's 16 px padding) to the first column (the
+12 px gap included), and one behind the corner, over the same span. The heads
+and the corner draw no background of their own. A frosted-glass column:
+
+```css
+.my-app {
+  --udc-kanban-lane-head-bg: color-mix(in oklab, var(--card) 72%, transparent);
+  --udc-kanban-lane-head-backdrop: blur(12px) saturate(1.4);
+}
+```
+
+`--card` is the host's own token (shadcn's, as in the design); jsudc's card
+colour is `--surface`. A variable the page does not define makes the whole
+value invalid, and the column falls back to the opaque `--background`.
+
+One element rather than 0.19.0's `::before` / `::after` strips (gone): each
+element blurs on its own, so strips drew seams, and a pseudo-element of a
+blurred head sees nothing behind the head. The surface sticks with the heads
+(they still do not slide, K4) and takes the pointer where the strips did.
+React Native accepts `width_px` and ignores it; it has no lanes.
 
 ### Planner
 

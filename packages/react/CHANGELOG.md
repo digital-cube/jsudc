@@ -7,6 +7,30 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **L1: a fixed column width, the widths as CSS variables** (Vivex CRM, TCK3JYPHY6):
+  `kanban_options.buckets.width_px` draws every column that wide on both boards; columns never
+  stretch, the board scrolls sideways, a wide screen leaves free space at the right. The widths
+  are CSS variables with the options as fallbacks, so a host's media query changes them with no
+  `!important`: `--udc-kanban-bucket-width` and `--udc-kanban-bucket-grow` (the plain board, and
+  a phone-width lanes board's column as `min(<width>, 85%)`), `--udc-kanban-bucket-track` and
+  `--udc-kanban-lane-head-w` (the lanes grid's tracks). Without the option or a variable every
+  width is 0.19.0's. A folded column keeps its `8.5rem` whatever they say. The lanes grid is
+  `justify-content: start`.
+- **L2: the lane-names column as one surface** (TCK3JYPHY6): `[data-part="lane-head-surface"]`
+  behind every lane head (one element over all the lanes, from the scroller's edge through the
+  12 px gap) and one behind the corner, painted by `--udc-kanban-lane-head-bg` (default
+  `var(--background)`) and `--udc-kanban-lane-head-backdrop` (`backdrop-filter`, default `none`):
+  a host's frosted glass reads as one pane, cards under the column and the gap blurred.
+
+### Changed
+
+- The lane heads and the corner no longer paint `bg-background` nor their `::before` / `::after`
+  strips: the surface does (same look by default).
+- The plain board's drag overlay takes the width of the card it lifts (0.19.0: `min_width_px -
+  16` px).
+
 ## [0.19.0] - 2026-12-15
 
 ### Added

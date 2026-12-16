@@ -7,6 +7,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **L1: `kanban_options.buckets.width_px`** (Vivex CRM, TCK3JYPHY6): an optional fixed column
+  width in px, an integer ≥ 160, for the plain board and the lanes board alike. Not set: as
+  before (`min_width_px` on the plain board). `@jsudc/react` draws it; React Native accepts it
+  and ignores it.
+
 ## [0.19.0] - 2026-12-15
 
 The view config that J3–J7 added. J1, J2 and J8–J14 are in `@jsudc/react` only (what React

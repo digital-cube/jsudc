@@ -9,7 +9,7 @@ import {
   MoreHorizontal,
   MoveRight,
 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
@@ -31,23 +31,58 @@ import { cellKey, type KanbanLane } from "./model.js";
 /** The dnd-kit id of a cell: its droppable, and its cards' sortable container. */
 export const cellDndId = (key: string) => `cell:${key}`;
 
-/** What the lanes board's sticky parts stand on: covers what scrolls under them. */
+/** What the lanes board's sticky header row stands on: covers what scrolls under it. */
 const SURFACE = "udc:bg-background";
 
+/** L2: the lane-names column's paint (a host's glass), and its blur. */
+export const LANE_HEAD_BG_VAR = "--udc-kanban-lane-head-bg";
+export const LANE_HEAD_BACKDROP_VAR = "--udc-kanban-lane-head-backdrop";
+const BACKDROP = `var(${LANE_HEAD_BACKDROP_VAR}, none)`;
 /**
- * K4: where the lane heads and the corner stick, and what they cover. They stick at the board's
- * left padding (`left-4`, the grid's `px-4`), which is where they rest at scroll 0, so they stay
- * put from the first pixel of a sideways scroll instead of sliding 16 px first. Two strips of
- * their surface, from a lane head's top border down, hide what scrolls under them: `before`, the
- * padding to their left (to the scroller's edge); `after`, the gap to the first column (the
- * grid's `gap-x-3`). Pseudo-elements, not a box shadow, so a pointer there meets the head, not a
+ * L2: the paint of the lane-names column (`data-part="lane-head-surface"`): opaque
+ * `--background` by default; a host sets `--udc-kanban-lane-head-bg` (a translucent colour) and
+ * `--udc-kanban-lane-head-backdrop` (`blur(12px) saturate(1.4)`) for frosted glass.
+ */
+export const LANE_HEAD_SURFACE_STYLE: CSSProperties = {
+  background: `var(${LANE_HEAD_BG_VAR}, var(--background))`,
+  backdropFilter: BACKDROP,
+  WebkitBackdropFilter: BACKDROP,
+};
+
+/**
+ * K4: where the lane heads and the corner stick. They stick at the board's left padding
+ * (`left-4`, the grid's `px-4`), which is where they rest at scroll 0, so they stay put from the
+ * first pixel of a sideways scroll instead of sliding 16 px first. They are transparent: what
+ * covers the cards scrolling under them — and under the padding to their left and the gap to
+ * the first column — is ONE surface behind them (L2, `data-part="lane-head-surface"`): the
+ * board's `LaneHeadSurface` behind every lane head, the corner's own behind the corner. One
+ * element, not a strip per side, so a host's `backdrop-filter` reads as one pane of glass (each
+ * element blurs on its own; a child of a blurred element sees nothing behind its parent).
+ */
+const STICKY_LEFT = "udc:sticky udc:left-4 udc:z-10";
+
+/**
+ * L2: the surface behind every lane head, one element over all the lanes' rows of the board's
+ * grid: from the scroller's left edge (the board's 16 px padding) to the first column (the
+ * grid's 12 px `gap-x-3`), sticky at the left like the heads. A pointer there meets it, not a
  * card that has scrolled under it.
  */
-const STICKY_LEFT = cn(
-  "udc:sticky udc:left-4 udc:z-10",
-  "udc:before:absolute udc:before:-top-px udc:before:bottom-0 udc:before:-left-4 udc:before:w-4 udc:before:bg-background udc:before:content-['']",
-  "udc:after:absolute udc:after:-top-px udc:after:bottom-0 udc:after:-right-3 udc:after:w-3 udc:after:bg-background udc:after:content-['']",
-);
+export function LaneHeadSurface({ rows }: { rows: number }) {
+  return (
+    <div
+      aria-hidden
+      data-part="lane-head-surface"
+      className="udc:sticky udc:left-0 udc:z-10"
+      style={{
+        ...LANE_HEAD_SURFACE_STYLE,
+        gridColumn: 1,
+        gridRow: `2 / span ${rows}`,
+        marginLeft: "-1rem",
+        width: "calc(100% + 1.75rem)",
+      }}
+    />
+  );
+}
 
 /** One drawn copy of a card in a cell (a card with two lane values is drawn twice). */
 export function LaneCard({
@@ -473,7 +508,6 @@ export function LaneHead({
         folded
           ? "udc:flex-row udc:items-center udc:justify-between udc:gap-1 udc:py-1.5"
           : "udc:flex-col udc:items-start udc:gap-1 udc:py-2.5",
-        SURFACE,
       )}
     >
       <span
@@ -564,9 +598,16 @@ export function LaneCorner({
         "udc-lanes-reveal-host",
         STICKY_LEFT,
         "udc:flex udc:min-h-11 udc:min-w-0 udc:items-center udc:gap-1 udc:text-xs udc:font-medium udc:text-muted-foreground",
-        SURFACE,
       )}
     >
+      {/* L2: the corner's surface, its 16 px padding to the left and the gap to the right
+          included (the lanes' one is `LaneHeadSurface`); behind the corner's content. */}
+      <span
+        aria-hidden
+        data-part="lane-head-surface"
+        className="udc:absolute udc:-top-px udc:bottom-0 udc:-right-3 udc:-left-4 udc:-z-10"
+        style={LANE_HEAD_SURFACE_STYLE}
+      />
       <span className="udc:-ml-1 udc:flex">
         <FoldButton
           folded={allFolded}

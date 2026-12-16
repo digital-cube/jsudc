@@ -7,6 +7,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- `kanban_options.buckets.width_px` (`@jsudc/core`, TCK3JYPHY6) is accepted and ignored: the
+  columns stay a phone's pages and a tablet's `min_width_px` grid.
+
 ## [0.19.0] - 2026-12-15
 
 ### Added

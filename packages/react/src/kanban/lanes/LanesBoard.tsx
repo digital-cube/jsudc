@@ -45,6 +45,7 @@ import {
   type PendingMove,
   priorityTone,
 } from "../model.js";
+import { lanesTemplate, phoneBucketWidth } from "../widths.js";
 import { foldedNow, useLaneFolds } from "./fold.js";
 import {
   cellDndId,
@@ -54,6 +55,7 @@ import {
   LaneColumnHead,
   LaneCorner,
   LaneHead,
+  LaneHeadSurface,
   LanePicker,
 } from "./LaneParts.js";
 import { MoveToDialog, type MoveToRequest, type MoveToTarget } from "./MoveToDialog.js";
@@ -109,11 +111,6 @@ export interface LanesBoardProps {
   onOpen: (row: Row) => void;
 }
 
-/** The width of the lane heads' column, and of each bucket's (the design's swimlanes). */
-const LANE_HEAD = "8.5rem";
-const BUCKET_TRACK = "minmax(14rem, 1fr)";
-/** A folded column's track (the design's 8.5rem). */
-const FOLDED_TRACK = "8.5rem";
 /** Narrower than this (the board's container, not the viewport): one lane at a time. */
 const PHONE_WIDTH = 640;
 
@@ -482,9 +479,12 @@ export function LanesBoard(props: LanesBoardProps) {
 
   // --- render ----------------------------------------------------------------------
   const addSlot = opts.board.extendable_with_buckets && !readOnly && !narrow;
-  const template = `${LANE_HEAD} ${buckets
-    .map((b) => (folded.columns.has(b.id) ? FOLDED_TRACK : BUCKET_TRACK))
-    .join(" ")}${addSlot ? " auto" : ""}`;
+  // L1: the tracks are CSS variables (`widths.ts`), the options their fallbacks.
+  const template = lanesTemplate({
+    buckets: opts.buckets,
+    folded: buckets.map((b) => folded.columns.has(b.id)),
+    addSlot,
+  });
   const activeCopy = active?.type === "card" ? copies.get(active.id) : undefined;
   const lastLane = lanes.at(-1)?.key;
   const uid = useId();
@@ -630,7 +630,7 @@ export function LanesBoard(props: LanesBoardProps) {
                   <div
                     key={bucket.id}
                     className="udc:flex udc:shrink-0 udc:flex-col"
-                    style={{ width: `min(${opts.buckets.min_width_px}px, 85%)` }}
+                    style={{ width: phoneBucketWidth(opts.buckets) }}
                   >
                     {columnHead(bucket, i, true)}
                     {cellOf(bucket, phoneLane, { last: true })}
@@ -659,7 +659,7 @@ export function LanesBoard(props: LanesBoardProps) {
       role="grid"
       aria-rowcount={lanes.length + 1}
       aria-colcount={buckets.length + 1 + (addSlot ? 1 : 0)}
-      className="udc-kanban-lanes udc:grid udc:min-w-min udc:content-start udc:gap-x-3 udc:px-4 udc:pb-4"
+      className="udc-kanban-lanes udc:grid udc:min-w-min udc:content-start udc:justify-start udc:gap-x-3 udc:px-4 udc:pb-4"
       style={{ gridTemplateColumns: template }}
     >
       <DndContext {...dnd}>
@@ -672,6 +672,7 @@ export function LanesBoard(props: LanesBoardProps) {
             "udc:sticky udc:top-0 udc:z-20 udc:col-span-full udc:grid udc:grid-cols-subgrid udc:pt-3",
             LANES_SURFACE,
           )}
+          style={{ gridRow: 1 }}
           data-testid="kanban-lanes-header"
         >
           <LaneCorner
@@ -694,6 +695,8 @@ export function LanesBoard(props: LanesBoardProps) {
             </div>
           ) : null}
         </div>
+        {/* L2: one surface behind every lane head (the rows are placed: it spans them). */}
+        {lanes.length > 0 ? <LaneHeadSurface rows={lanes.length} /> : null}
         {lanes.map((lane, li) => {
           const laneFolded = folded.lanes.has(lane.key);
           return (
@@ -708,6 +711,7 @@ export function LanesBoard(props: LanesBoardProps) {
               data-folded={laneFolded || undefined}
               aria-label={lane.label}
               className="udc:col-span-full udc:grid udc:grid-cols-subgrid"
+              style={{ gridRow: li + 2 }}
             >
               <LaneHead
                 lane={lane}
