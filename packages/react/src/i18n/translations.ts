@@ -997,6 +997,13 @@ export const TRANSLATIONS: Translations = {
       de: "{from}–{to} angezeigt",
       it: "{from}–{to} mostrati",
     },
+    // L7: the count while the user filters, with the rows there are without the filters.
+    SHOWING_MATCH: {
+      en: "{shown} of {total} rows match",
+      sr: "Odgovara {shown} od {total} redova",
+      de: "{shown} von {total} Zeilen passen",
+      it: "{shown} righe su {total} corrispondono",
+    },
     PAGE_N: { en: "Page {page}", sr: "Strana {page}", de: "Seite {page}", it: "Pagina {page}" },
     ROWS: { en: "rows", sr: "redova", de: "Zeilen", it: "righe" },
     PAGING: { en: "Paging", sr: "Straničenje", de: "Seitenumbruch", it: "Paginazione" },

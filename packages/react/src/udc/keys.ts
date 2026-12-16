@@ -6,8 +6,11 @@ export interface ListKeyParams {
   filter: FilterNode | undefined;
   sort: SortKey[];
   limit: number;
-  /** `all`: every row up to `limit`, fetched page by page into one list (`useUdcAllRows`). */
-  mode: PagingMode | "all";
+  /**
+   * `all`: every row up to `limit`, fetched page by page into one list (`useUdcAllRows`);
+   * `count`: one page of `limit` rows asked for its `total` (the data view's `countUnfiltered`).
+   */
+  mode: PagingMode | "all" | "count";
   page?: number;
   /** The text sent as `ListRequest.search` (a source that answers search); absent otherwise. */
   search?: string;

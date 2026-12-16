@@ -1979,7 +1979,10 @@ Every prop below is optional; without them the view is what it always was.
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `onCount`                    | `({ total, loaded }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `countUnfiltered`            | `true`: while the list is filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (`unfiltered_total`, `APP.SHOWING_MATCH`; L7); off by default |
+| `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
 | `emptyState`                 | `({ filtered, clear }) => ReactNode`: the host's own empty state, drawn in place of the built-in one by every renderer (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
 | `filtered`                   | `true`: the host's own `filter` narrows the list, so the empty state says "nothing matches" (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
@@ -2122,6 +2125,60 @@ search box and before the chips and the Filter button ("Mine only", a saved
 search picker), in a wrapper `data-testid="toolbar-after-search"`. Not drawn
 when the prop is left out, nor with `chrome.toolbar: false`.
 
+**`toolbarBeforePaging`, a slot before the paging toggle** (L6). Content in
+the toolbar's info group after the row count and before the "Table columns"
+menu and the paging toggle ("Overview"), in a wrapper
+`data-testid="toolbar-before-paging"`, `data-part="toolbar-before-paging"`.
+Where both controls show it stands before the columns menu; with the toggle
+above the view (`chrome.pagingTogglePlacement: "above"`) or absent it still
+stands after the count. Not drawn when the prop is left out, nor with
+`chrome.toolbar: false`.
+
+**The count with the unfiltered total** (L7). `onCount` hears two more fields,
+and `renderCount` draws them:
+
+- `filtered`: the list is narrowed, by the user's search, chips or filter tree,
+  or because the host said so (`filtered`, J9).
+- `unfiltered_total`: the rows there are without the user's search, chips and
+  filter tree, for "7 of 23 rows match". Asked only with `countUnfiltered` and
+  while `filtered` is true: one more count-only list (`page.limit: 1`) that
+  keeps the host's `filter`, the open folder and the chart window and leaves
+  the user's filters out. It is cached by the query client under the
+  collection's lists, so a mutation and the change feed refresh it with them,
+  and a new search reuses it. `null` while it loads, when the source does not
+  count (`total_count: false`; nothing is asked then) and without the opt-in.
+  When the host's `filtered` flag is the only filter, it is the list's own
+  `total` and nothing more is asked.
+
+With `countUnfiltered` and a known `unfiltered_total` the built-in count reads
+`APP.SHOWING_MATCH` ("{shown} of {total} rows match", `shown` being the
+matching rows); otherwise the `APP.SHOWING*` text as before. `onCount` waits
+for the unfiltered total, so it is called once with both numbers, not before
+and after it.
+
+**`renderCount`, the count drawn by the host** (L7). `renderCount={(count) => …}`
+hears what `onCount` hears and replaces the built-in count text wherever the
+view draws one: the toolbar's count (inside `data-testid="row-count"`, which
+keeps its `data-total` / `data-shown`), the pager's range in `pages` mode
+("1–50 of 1,234" becomes the host's node, "50 per page" stays) and the
+infinite list's "All N rows loaded" in the table and the cards. The skeleton
+while the first count is on its way stays the view's. A renderer of the host's
+draws the same node in its own footer through `useDataViewCountNode()`
+(`undefined` without `renderCount`).
+
+```tsx
+<UdcDataView
+  collection="clients"
+  countUnfiltered
+  toolbarBeforePaging={<Button size="sm" variant="outline">Overview</Button>}
+  renderCount={({ total, filtered, unfiltered_total }) =>
+    filtered && unfiltered_total !== null
+      ? `${total} of ${unfiltered_total} clients`
+      : `${total ?? "…"} clients`
+  }
+/>
+```
+
 **Stable parts.** The toolbar row already wraps on a narrow pane, so there is
 no wrap flag; what a host's stylesheet needs is a selector that does not
 change with the utilities. Every group of the toolbar carries a `data-part`,
@@ -2135,7 +2192,8 @@ as stable: renamed only with a note in the changelog.
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`; not drawn without the view's `search` or with `chrome.search: false`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper (not drawn without it) |
 | `[data-part="toolbar-filters"]` | the chips and the Filter button |
-| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (not drawn without it; L6) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
 | `[data-part="table-scroll"]` | the table's scroller (see [The table's scroller](#the-tables-scroller-data-parttable-scroll)) |
 | `[data-part="empty-row"]` | the table's empty row (`data-testid="table-empty-row"`), one cell over every column (see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered)) |
@@ -2173,9 +2231,11 @@ placeholder makes with `SEARCH_PLACEHOLDER`.
 />
 ```
 
-React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and
-`SEARCH_LABEL` work the same (the native view shares the model);
-`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
+React Native: `onCount`, `countUnfiltered`, `searchDebounceMs`,
+`search.debounce_ms` and `SEARCH_LABEL` work the same (the native view shares
+the model, so its count reads `APP.SHOWING_MATCH` too); `toolbarAfterSearch`,
+`toolbarBeforePaging`, `renderCount` and the `data-part`s are web only,
+accepted and ignored.
 
 **URL state per view.** By default the view's parameters are the page's own
 (`?q=`, `?sort=`, …), which is right for a view that is the page. A pane

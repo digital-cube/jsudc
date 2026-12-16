@@ -22,6 +22,8 @@ export * from "./chart/useChartWindow.js";
 export * from "./chart/window.js";
 // The data view's state: tab, search, chips, filter tree, sort, paging, in the URL.
 export * from "./data-view/compose.js";
+// L7: the host's `renderCount`, as the web data view hands it to a renderer's footer.
+export * from "./data-view/countContext.js";
 // J9: the host's empty state (`emptyState`, `filtered`), as the data view hands it to `EmptyState`.
 export * from "./data-view/emptyState.js";
 export * from "./data-view/folder.js";

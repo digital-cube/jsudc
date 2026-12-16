@@ -73,6 +73,12 @@ export {
 // The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
 // `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// L7: the host's `renderCount` for a renderer's footer (also in headless).
+export {
+  DataViewCountContext,
+  type DataViewCountValue,
+  useDataViewCountNode,
+} from "./data-view/countContext.js";
 // J9 (0.19.0): the host's empty state, `UdcDataView emptyState` / `filtered` (also in headless).
 export {
   DataViewEmptyContext,

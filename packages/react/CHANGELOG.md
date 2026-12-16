@@ -9,6 +9,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **L6: `toolbarBeforePaging`, a slot before the paging toggle** (Vivex CRM, TCKWW9RCHX): host
+  content in the toolbar's info group after the row count and before the "Table columns" menu and
+  the paging toggle, in a wrapper `data-testid` / `data-part="toolbar-before-paging"` (a new
+  stable part). Drawn also when the toggle is absent or stands above; not with
+  `chrome.toolbar: false`.
+- **L7: the count with the unfiltered total** (TCKWW9RCHX): `DataViewHostCount` (what `onCount`
+  hears) gains `filtered` and `unfiltered_total`. `countUnfiltered` asks, while the list is
+  filtered, one more count-only list with the host's `filter` (and the open folder, the chart
+  window) kept and the user's search, chips and filter tree left out; cached under the
+  collection's lists (`udcKeys.list(…, { mode: "count" })`), refreshed by a mutation and the change
+  feed; `null` while it loads, for a source that does not count and without the opt-in.
+  `renderCount(count)` on `UdcDataView` replaces the built-in count text in the toolbar, the
+  pager's range and the infinite list's "All N rows loaded" (table, cards);
+  `DataViewCountContext` / `useDataViewCountNode()` for a renderer of the host's. New i18n key
+  `APP.SHOWING_MATCH` ("{shown} of {total} rows match", every built-in language), the built-in
+  count while filtered with a known unfiltered total. `APP.FILTER_MATCH`, the name the request
+  used, was already the filter builder's "match".
+
 - **L1: a fixed column width, the widths as CSS variables** (Vivex CRM, TCK3JYPHY6):
   `kanban_options.buckets.width_px` draws every column that wide on both boards; columns never
   stretch, the board scrolls sideways, a wide screen leaves free space at the right. The widths

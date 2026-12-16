@@ -11,6 +11,11 @@ const ACTIVE = { field: "active", op: "eq", value: true } as const;
  * search waits as the URL says: `?debounce=0` searches on every keystroke, left out the
  * view's 300 ms. `?toolbar=off` draws no toolbar at all: the title still counts. Under 640 px
  * the search takes a line of its own (`.host-toolbar` in index.css, by `data-part`).
+ *
+ * L6 + L7: an "Overview" button of the host's stands before the "Table columns" menu and the
+ * paging toggle (`toolbarBeforePaging`); with a search on, the count says how many of all the
+ * companies match ("12 of 200 rows match", `countUnfiltered`). The host's "Active only" is its
+ * scope: "of 174" then.
  */
 export function HostToolbarRoute() {
   const { t } = useI18n();
@@ -18,6 +23,7 @@ export function HostToolbarRoute() {
   const [activeOnly, setActiveOnly] = useState(false);
   const [count, setCount] = useState<DataViewHostCount | null>(null);
   const [calls, setCalls] = useState(0);
+  const [overview, setOverview] = useState(0);
   const debounce = params.get("debounce");
   const toolbarOff = params.get("toolbar") === "off";
   const shown = count ? (count.total ?? count.loaded) : "…";
@@ -46,6 +52,18 @@ export function HostToolbarRoute() {
         chrome={{ header: false, ...(toolbarOff ? { toolbar: false } : {}) }}
         {...(activeOnly ? { filter: ACTIVE } : {})}
         {...(debounce === null ? {} : { searchDebounceMs: Number(debounce) })}
+        countUnfiltered
+        toolbarBeforePaging={
+          <button
+            type="button"
+            data-testid="host-overview"
+            data-opened={overview}
+            className="h-6 rounded-md border border-border px-2 text-xs"
+            onClick={() => setOverview((n) => n + 1)}
+          >
+            Overview
+          </button>
+        }
         onCount={(c) => {
           setCount(c);
           setCalls((n) => n + 1);

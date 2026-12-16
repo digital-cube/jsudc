@@ -15,6 +15,7 @@ import {
   type SortKey,
   sourceAnswersSearch,
 } from "@jsudc/core";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BulkActionHandlers } from "../actions/bulk.js";
 import {
@@ -38,7 +39,7 @@ import { useRowSelection } from "../rows/useRowSelection.js";
 import { useUdcChanges } from "../udc/changes.js";
 import { useUdcClient } from "../udc/client.js";
 import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
-import type { PagingMode } from "../udc/keys.js";
+import { type PagingMode, udcKeys } from "../udc/keys.js";
 import { resolveChrome, type UdcDataViewChrome, type UdcDataViewChromePreset } from "./chrome.js";
 import { composeFilter } from "./compose.js";
 import type { DataViewEmptyStateRender, DataViewEmptyValue } from "./emptyState.js";
@@ -186,12 +187,38 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * button of your own). Default `false`: the host's `filter` is a scope, not a filter.
    */
   filtered?: boolean | undefined;
+  /**
+   * L7: while the list is filtered (`DataViewHostCount.filtered`), ask the source how many rows
+   * there are without the user's search, chips and filter tree, for "7 of 23 rows match": one
+   * more count-only list (`page.limit: 1`) with the host's `filter` (and the open folder and the
+   * chart window) kept. Cached by the query client under the collection's lists, so a mutation
+   * and the change feed refresh it with them. Its answer is `DataViewHostCount.unfiltered_total`
+   * (`onCount`, `renderCount`), and the built-in count then reads `APP.SHOWING_MATCH`. Off by
+   * default: nothing is asked and `unfiltered_total` is `null`.
+   */
+  countUnfiltered?: boolean | undefined;
 }
 
-/** What `onCount` hears (J1): every matching row (`null`: the source does not count), and how many are loaded. */
+/**
+ * What `onCount` hears (J1), and the web's `renderCount` (L7): every matching row (`null`: the
+ * source does not count), how many are loaded, whether the list is filtered and, with
+ * `countUnfiltered`, every row without the user's filters.
+ */
 export interface DataViewHostCount {
   total: number | null;
   loaded: number;
+  /**
+   * L7: the list is narrowed: the user searched, picked a chip or built a filter tree, or the
+   * host said so (`filtered` prop, J9).
+   */
+  filtered: boolean;
+  /**
+   * L7: the rows the list would have without the user's search, chips and filter tree (the
+   * host's `filter`, the open folder and the chart window kept). Only with `countUnfiltered`
+   * and while `filtered`; `null` otherwise, while it is on its way, and when the source does
+   * not count.
+   */
+  unfiltered_total: number | null;
 }
 
 /**
@@ -278,6 +305,7 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     searchDebounceMs: searchDebounceProp,
     emptyState: emptyStateRender,
     filtered: hostFiltered = false,
+    countUnfiltered = false,
     t,
     tMaybe,
     locale,
@@ -592,6 +620,43 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     () => ({ hostFiltered: hostFiltered === true, clear: clearFilters, render: emptyStateRender }),
     [hostFiltered, clearFilters, emptyStateRender],
   );
+  // L7: the rows without the user's filters, for "7 of 23 rows match". What stays is the view's
+  // scope: the host's filter, the open folder, the chart window.
+  const unfilteredFilter = useMemo(
+    () =>
+      andWindow(
+        andAll(
+          hostFilter,
+          (folderOpts ? joinFolder(null, folderOpts.path_field, folder) : null) ?? undefined,
+        ),
+        windowCond,
+      ),
+    [hostFilter, folderOpts, folder, windowCond],
+  );
+  const unfilteredWanted =
+    countUnfiltered && filtered && !onPage && live?.capabilities.total_count !== false;
+  // Only the host's `filtered` flag, or a folder: the scope is the list itself, its own total.
+  const unfilteredIsList =
+    listSearch === undefined &&
+    JSON.stringify(unfilteredFilter ?? null) === JSON.stringify(filter ?? null);
+  const unfilteredQuery = useQuery({
+    queryKey: udcKeys.list(collection, {
+      filter: unfilteredFilter,
+      sort: [],
+      limit: 1,
+      mode: "count",
+    }),
+    queryFn: ({ signal }) =>
+      client.list(
+        {
+          collection,
+          ...(unfilteredFilter ? { filter: unfilteredFilter } : {}),
+          page: { limit: 1 },
+        },
+        { signal },
+      ),
+    enabled: describe.isSuccess && unfilteredWanted && !unfilteredIsList,
+  });
   const fmt = (n: number) => new Intl.NumberFormat(intlLocale).format(n);
   const shown = paging ? data.rows.length : (ownCount?.shown ?? 0);
   const total = paging ? data.total : (ownCount?.total ?? null);
@@ -600,6 +665,11 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   const countPending = paging
     ? data.isLoading
     : ownCount === null || (ownCount.total === null && live?.capabilities.total_count !== false);
+  const unfilteredTotal = !unfilteredWanted
+    ? null
+    : unfilteredIsList
+      ? total
+      : (unfilteredQuery.data?.total ?? null);
   const pageFrom = (Math.max(1, page) - 1) * limit + 1;
   const count: DataViewCount = {
     shown,
@@ -627,8 +697,15 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
             ? t("APP", "MAP_ON_MAP", { shown: fmt(shown), total: fmt(total) })
             : ownCount?.unit === "chart" && !paging
               ? t("APP", "CHART_IN_WINDOW", { shown: fmt(shown), total: fmt(total) })
-              : t("APP", "SHOWING", { shown: fmt(shown), total: fmt(total) }),
+              : unfilteredTotal !== null
+                ? t("APP", "SHOWING_MATCH", { shown: fmt(total), total: fmt(unfilteredTotal) })
+                : t("APP", "SHOWING", { shown: fmt(shown), total: fmt(total) }),
   };
+  // One object while the numbers stand: the web view hands it to the footer through a context.
+  const hostCount = useMemo<DataViewHostCount>(
+    () => ({ total, loaded: shown, filtered, unfiltered_total: unfilteredTotal }),
+    [total, shown, filtered, unfilteredTotal],
+  );
   // J1: the host's count, once it settled. Not while the first answer is on its way, nor while
   // the previous filter's rows stand in for the new one's (`isPlaceholderData`), nor after a
   // failed first page; a Doc or Source page has no rows to count.
@@ -638,17 +715,19 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     !count.pending &&
     (paging
       ? !data.isLoading && data.isPlaceholderData !== true && !(data.error && shown === 0)
-      : ownCount !== null);
+      : ownCount !== null) &&
+    // L7: one call with both numbers, not one before the unfiltered total and one after.
+    !(unfilteredWanted && !unfilteredIsList && unfilteredQuery.isLoading);
   const onHostCountRef = useRef(onHostCount);
   onHostCountRef.current = onHostCount;
   const reportedCount = useRef<string | null>(null);
   useEffect(() => {
     if (!hostCountReady) return;
-    const key = JSON.stringify([collection, total, shown]);
+    const key = JSON.stringify([collection, total, shown, filtered, unfilteredTotal]);
     if (key === reportedCount.current) return;
     reportedCount.current = key;
-    onHostCountRef.current?.({ total, loaded: shown });
-  }, [hostCountReady, collection, total, shown]);
+    onHostCountRef.current?.(hostCount);
+  }, [hostCountReady, collection, total, shown, filtered, unfilteredTotal, hostCount]);
 
   const searchDebounceMs = resolveSearchDebounceMs(searchDebounceProp, view?.search);
   // The search input's accessible name: the collection's own words, else the app's "Search".
@@ -779,6 +858,8 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     emptyContext,
     clearFilters: state.clearFilters,
     count,
+    /** L7: the count as `onCount` hears it, for the web's `renderCount`. */
+    hostCount,
     fetchedAt,
     stale,
     tabs,

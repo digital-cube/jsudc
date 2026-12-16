@@ -125,14 +125,19 @@ describe("J1: onCount", () => {
     mount(<SupportPage onCount={onCount} />);
     expect(screen.queryByTestId("toolbar")).toBeNull();
     await waitFor(() => expect(screen.getByTestId("host-title")).toHaveTextContent("Support (3)"));
-    expect(onCount).toHaveBeenLastCalledWith({ total: 3, loaded: 2 });
+    expect(onCount).toHaveBeenLastCalledWith({
+      total: 3,
+      loaded: 2,
+      filtered: false,
+      unfiltered_total: null,
+    });
 
     fireEvent.click(screen.getByText("sales"));
     await waitFor(() => expect(screen.getByTestId("host-title")).toHaveTextContent("Sales (4)"));
     // Never the stale count under the new filter: one call per settled count.
     expect(onCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 3, loaded: 2 },
-      { total: 4, loaded: 2 },
+      { total: 3, loaded: 2, filtered: false, unfiltered_total: null },
+      { total: 4, loaded: 2, filtered: false, unfiltered_total: null },
     ]);
   });
 
@@ -146,17 +151,38 @@ describe("J1: onCount", () => {
         onCount={onCount}
       />,
     );
-    await waitFor(() => expect(onCount).toHaveBeenCalledWith({ total: 8, loaded: 2 }));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenCalledWith({
+        total: 8,
+        loaded: 2,
+        filtered: false,
+        unfiltered_total: null,
+      }),
+    );
     expect(screen.queryByTestId("row-count")).toBeNull();
 
     fireEvent.change(screen.getByTestId("search-input"), { target: { value: "Invoice" } });
-    await waitFor(() => expect(onCount).toHaveBeenLastCalledWith({ total: 3, loaded: 2 }));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith({
+        total: 3,
+        loaded: 2,
+        filtered: true,
+        unfiltered_total: null,
+      }),
+    );
     fireEvent.change(screen.getByTestId("search-input"), { target: { value: "Lunch" } });
-    await waitFor(() => expect(onCount).toHaveBeenLastCalledWith({ total: 1, loaded: 1 }));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith({
+        total: 1,
+        loaded: 1,
+        filtered: true,
+        unfiltered_total: null,
+      }),
+    );
     expect(onCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 8, loaded: 2 },
-      { total: 3, loaded: 2 },
-      { total: 1, loaded: 1 },
+      { total: 8, loaded: 2, filtered: false, unfiltered_total: null },
+      { total: 3, loaded: 2, filtered: true, unfiltered_total: null },
+      { total: 1, loaded: 1, filtered: true, unfiltered_total: null },
     ]);
   });
 
@@ -167,7 +193,12 @@ describe("J1: onCount", () => {
     const drawn = screen.getByTestId("row-count");
     expect(drawn).toHaveAttribute("data-total", "8");
     expect(drawn).toHaveAttribute("data-shown", "2");
-    expect(onCount).toHaveBeenCalledWith({ total: 8, loaded: 2 });
+    expect(onCount).toHaveBeenCalledWith({
+      total: 8,
+      loaded: 2,
+      filtered: false,
+      unfiltered_total: null,
+    });
   });
 
   it("says total: null for a source that does not count, with what is loaded", async () => {
@@ -179,7 +210,14 @@ describe("J1: onCount", () => {
       ),
       uncounted: true,
     });
-    await waitFor(() => expect(onCount).toHaveBeenCalledWith({ total: null, loaded: 2 }));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenCalledWith({
+        total: null,
+        loaded: 2,
+        filtered: false,
+        unfiltered_total: null,
+      }),
+    );
     expect(onCount).toHaveBeenCalledTimes(1);
   });
 

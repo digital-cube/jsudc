@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- `countUnfiltered` (L7, TCKWW9RCHX) works as on the web through the shared model: `onCount` hears
+  `filtered` and `unfiltered_total`, and the count reads `APP.SHOWING_MATCH` ("12 of 120 rows
+  match") while filtered. The web's `toolbarBeforePaging` and `renderCount` are accepted and
+  ignored.
+
 - `kanban_options.buckets.width_px` (`@jsudc/core`, TCK3JYPHY6) is accepted and ignored: the
   columns stay a phone's pages and a tablet's `min_width_px` grid.
 

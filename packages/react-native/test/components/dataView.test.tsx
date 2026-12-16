@@ -148,9 +148,18 @@ describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () =>
         chrome={{ toolbar: false }}
         onCount={onCount}
         toolbarAfterSearch="web only, ignored"
+        toolbarBeforePaging="web only, ignored"
+        renderCount={() => "web only, ignored"}
       />,
     );
-    await waitFor(() => expect(onCount).toHaveBeenCalledWith({ total: 120, loaded: 50 }));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenCalledWith({
+        total: 120,
+        loaded: 50,
+        filtered: false,
+        unfiltered_total: null,
+      }),
+    );
     expect(onCount).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("row-count")).toBeNull();
 
@@ -160,11 +169,41 @@ describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () =>
     );
     await ready();
     await fireEvent.changeText(screen.getByTestId("search-input"), "Beograd");
-    await waitFor(() => expect(onSearchCount).toHaveBeenLastCalledWith({ total: 40, loaded: 40 }));
+    await waitFor(() =>
+      expect(onSearchCount).toHaveBeenLastCalledWith({
+        total: 40,
+        loaded: 40,
+        filtered: true,
+        unfiltered_total: null,
+      }),
+    );
     expect(onSearchCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 120, loaded: 50 },
-      { total: 40, loaded: 40 },
+      { total: 120, loaded: 50, filtered: false, unfiltered_total: null },
+      { total: 40, loaded: 40, filtered: true, unfiltered_total: null },
     ]);
+  });
+
+  it("countUnfiltered (L7): the model's text and onCount carry the rows without the search", async () => {
+    const onCount = jest.fn();
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        countUnfiltered
+        searchDebounceMs={0}
+        onCount={onCount}
+        renderCount={() => "web only, ignored"}
+      />,
+    );
+    await ready();
+    await fireEvent.changeText(screen.getByTestId("search-input"), "Beograd");
+    await screen.findByText("40 of 120 rows match");
+    expect(screen.queryByText("web only, ignored")).toBeNull();
+    expect(onCount).toHaveBeenLastCalledWith({
+      total: 40,
+      loaded: 40,
+      filtered: true,
+      unfiltered_total: 120,
+    });
   });
 });
 

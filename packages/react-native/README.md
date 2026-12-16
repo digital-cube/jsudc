@@ -284,7 +284,10 @@ new count is on its way). The search field waits `searchDebounceMs`, else the vi
 `search.debounce_ms`, else 300 ms (`0`: every keystroke at once), and its `accessibilityLabel` is
 `TBL_<COLLECTION>.SEARCH_LABEL` when the host's messages have it, else `APP.SEARCH`. The web's
 `toolbarAfterSearch` and its toolbar `data-part`s are web only: the prop is accepted, so one props
-object serves both platforms, and ignored.
+object serves both platforms, and ignored. `countUnfiltered` (L7) works as on the web: `onCount`
+also hears `filtered` and `unfiltered_total`, and while filtered the count reads
+`APP.SHOWING_MATCH` ("12 of 120 rows match"); the web's `toolbarBeforePaging` and `renderCount`
+(L6, L7) are accepted and ignored.
 
 **The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
 nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
