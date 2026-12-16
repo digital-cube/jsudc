@@ -328,7 +328,11 @@ export const inMemory: UdcDataViewProps = { collection: "messages", urlState: "m
 
 // The toolbar for a host (0.19.0, J1-J3): the count it hears, a slot after the search, the
 // search's debounce. Each prop listed here, so renaming or retyping one fails.
-export const hostCount: Equal<DataViewHostCount, { total: number | null; loaded: number }> = true;
+export const hostCount: Equal<
+  DataViewHostCount,
+  // L7: `filtered` and `unfiltered_total` beside the two counts.
+  { total: number | null; loaded: number; filtered: boolean; unfiltered_total: number | null }
+> = true;
 export const hostToolbar: UdcDataViewProps = {
   collection: "tickets",
   chrome: { toolbar: false },
