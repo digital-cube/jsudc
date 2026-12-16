@@ -9,6 +9,11 @@ export interface UdcStorage {
   /** The stored value, `null` when there is none. */
   get(key: string): string | null;
   set(key: string, value: string): void;
+  /**
+   * Remove the key (a preference back to its default). Optional: a storage without it gets an
+   * empty value instead, which the library reads as "nothing stored".
+   */
+  remove?(key: string): void;
 }
 
 /** localStorage that never throws (private mode, disabled storage, SSR). */
@@ -27,6 +32,13 @@ const localStorageBackend: UdcStorage = {
       // Not persisted; the in-memory state still applies.
     }
   },
+  remove(key) {
+    try {
+      globalThis.localStorage?.removeItem(key);
+    } catch {
+      // Not removed; the in-memory state still applies.
+    }
+  },
 };
 
 let backend: UdcStorage = localStorageBackend;
@@ -34,7 +46,7 @@ let backend: UdcStorage = localStorageBackend;
 /**
  * Replace the storage every preference of the library is read from and written to, for a
  * platform without `localStorage` (React Native: an in-memory copy of AsyncStorage, MMKV).
- * Both calls must be synchronous and should not throw. `null` restores `localStorage`. Call it
+ * Its calls must be synchronous and should not throw. `null` restores `localStorage`. Call it
  * before the first render that reads a preference: what is already on screen is not re-read.
  */
 export function setUdcStorage(next: UdcStorage | null): void {
@@ -63,6 +75,14 @@ export const storage: UdcStorage = {
       backend.set(key, value);
     } catch {
       // Not persisted; the in-memory state still applies.
+    }
+  },
+  remove(key) {
+    try {
+      if (backend.remove) backend.remove(key);
+      else backend.set(key, "");
+    } catch {
+      // Not removed; the in-memory state still applies.
     }
   },
 };

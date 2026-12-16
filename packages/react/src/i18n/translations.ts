@@ -1732,6 +1732,13 @@ export const TRANSLATIONS: Translations = {
       de: "Alle Spalten anzeigen",
       it: "Mostra tutte le colonne",
     },
+    // L9: back to the first-visit set.
+    COLUMNS_RESET: {
+      en: "Reset to default",
+      sr: "Vrati podrazumevano",
+      de: "Auf Standard zurücksetzen",
+      it: "Ripristina predefinite",
+    },
     COLUMNS_NOT_HIDEABLE: {
       en: "This column cannot be hidden",
       sr: "Ova kolona ne može da se sakrije",

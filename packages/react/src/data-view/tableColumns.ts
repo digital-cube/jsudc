@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import {
   type ColumnVisibilityProp,
+  columnHiddenByDefault,
   columnHideable,
   type HiddenColumnsState,
   type OrderColumn,
@@ -69,10 +70,13 @@ export function useDataViewTableColumns(args: DataViewTableColumnsArgs): {
         label: fieldLabel(c.field),
         hidden: set.has(c.id),
         hideable: columnHideable(c.config),
+        hiddenByDefault: columnHiddenByDefault(c.config),
       })),
       hidden: hidden.hidden,
       setHidden: hidden.setHidden,
       showAll: hidden.showAll,
+      reset: hidden.reset,
+      isDefault: hidden.isDefault,
     };
   }, [hidden, onTable, columns, options.enabled, fieldLabel]);
 

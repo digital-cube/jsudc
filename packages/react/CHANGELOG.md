@@ -9,6 +9,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **L9: table columns back to their default** (Vivex CRM, TCKKMJCFD2): `useUdcTableColumns()`
+  (and `onTableColumns`) gains `reset()` and `isDefault`, each item `hiddenByDefault`;
+  `useHiddenColumns` / `HiddenColumnsState` the same `reset()` and `isDefault`. Uncontrolled,
+  `reset()` removes the stored choices of the collection (`udc:table:hidden:<collection>`), so
+  every column follows its `hidden_by_default` again; controlled, it calls
+  `onHiddenColumnsChange` with the default set. The built-in `<UdcColumnsMenu />` gets a
+  "Reset to default" item after "Show every column" (`data-testid="columns-menu-reset"`, disabled
+  while the default set is shown) and the new i18n key `APP.COLUMNS_RESET` in every built-in
+  language. Column widths (`column_resize`) are not reset. `UdcStorage` gains an optional
+  `remove(key)` (a storage without it gets an empty value, read as nothing stored);
+  `clearColumnChoices` and `defaultHiddenColumnIds` are exported from `@jsudc/react/headless` and
+  `@jsudc/react/table`.
 - **L6: `toolbarBeforePaging`, a slot before the paging toggle** (Vivex CRM, TCKWW9RCHX): host
   content in the toolbar's info group after the row count and before the "Table columns" menu and
   the paging toggle, in a wrapper `data-testid` / `data-part="toolbar-before-paging"` (a new

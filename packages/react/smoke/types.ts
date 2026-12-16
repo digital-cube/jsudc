@@ -400,11 +400,20 @@ export const tableColumnsShape: Equal<
     hidden: string[];
     setHidden: (id: string, hidden: boolean) => void;
     showAll: () => void;
+    reset: () => void;
+    isDefault: boolean;
   }
 > = true;
 export const tableColumnItemShape: Equal<
   UdcTableColumnItem,
-  { id: string; field: string; label: string; hidden: boolean; hideable: boolean }
+  {
+    id: string;
+    field: string;
+    label: string;
+    hidden: boolean;
+    hideable: boolean;
+    hiddenByDefault: boolean;
+  }
 > = true;
 export const hostHides: UdcDataViewProps = {
   collection: "companies",

@@ -17,8 +17,8 @@ export interface UdcColumnsMenuProps {
 
 /**
  * The "Table columns" menu (J4): a toolbar button that opens a list of the table's columns in
- * order, one checkbox each (a column that may not be hidden is ticked and disabled), and "Show
- * every column" at the end. Ticking does not close it. `UdcDataView` draws it in its toolbar's
+ * order, one checkbox each (a column that may not be hidden is ticked and disabled), then "Show
+ * every column" and "Reset to default" (the first-visit set; disabled while it is the one shown). Ticking does not close it. `UdcDataView` draws it in its toolbar's
  * right-hand group while the view's `column_visibility` is on; place it yourself in a slot with
  * `chrome.columnsMenu: false`.
  */
@@ -100,6 +100,16 @@ export function UdcColumnsMenu(props: UdcColumnsMenuProps) {
               className="udc:w-full udc:justify-start"
             >
               {t("APP", "COLUMNS_SHOW_ALL")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              data-testid="columns-menu-reset"
+              disabled={state.isDefault}
+              onClick={state.reset}
+              className="udc:w-full udc:justify-start"
+            >
+              {t("APP", "COLUMNS_RESET")}
             </Button>
           </div>
         </PopoverContent>

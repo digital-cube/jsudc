@@ -10,6 +10,8 @@ import { setUdcStorage, type UdcStorage } from "../src/lib/storage";
 import { UdcColumnsMenu } from "../src/table/ColumnsMenu";
 import { layoutColumnWidths, visibleColumns } from "../src/table/columnLayout";
 import {
+  clearColumnChoices,
+  defaultHiddenColumnIds,
   hiddenColumnIds,
   hiddenColumnsStorageKey,
   loadColumnChoices,
@@ -29,6 +31,9 @@ const memoryStorage = (): UdcStorage => ({
   get: (k) => store.get(k) ?? null,
   set: (k, v) => {
     store.set(k, v);
+  },
+  remove: (k) => {
+    store.delete(k);
   },
 });
 afterEach(() => at("/"));
@@ -131,6 +136,31 @@ describe("the kept choices", () => {
   });
 });
 
+describe("the default set (L9)", () => {
+  it("defaultHiddenColumnIds: the hidden_by_default columns that may be hidden, table order", () => {
+    expect(defaultHiddenColumnIds(COLS)).toEqual(["notes"]);
+    expect(
+      defaultHiddenColumnIds([
+        { id: "x", config: { hideable: false, hidden_by_default: true } },
+        { id: "y", config: { hidden_by_default: true } },
+      ]),
+    ).toEqual(["y"]);
+  });
+
+  it("clearColumnChoices removes the entry; a storage without remove gets an empty value", () => {
+    saveColumnChoices("boards", { owner: true });
+    clearColumnChoices("boards");
+    expect(store.has(hiddenColumnsStorageKey("boards"))).toBe(false);
+    expect(loadColumnChoices("boards")).toEqual({});
+
+    setUdcStorage({ get: (k) => store.get(k) ?? null, set: (k, v) => void store.set(k, v) });
+    saveColumnChoices("boards", { owner: true });
+    clearColumnChoices("boards");
+    expect(store.get(hiddenColumnsStorageKey("boards"))).toBe("");
+    expect(loadColumnChoices("boards")).toEqual({});
+  });
+});
+
 describe("useHiddenColumns", () => {
   const on = { enabled: true, persist: "local" as const };
 
@@ -196,6 +226,101 @@ describe("useHiddenColumns", () => {
     act(() => result.current.setHidden("key", true));
     expect(result.current.hidden).toEqual(["key", "notes"]);
     expect(store.size).toBe(0);
+  });
+
+  it("reset, local: the stored entry removed, back to hidden_by_default; isDefault", () => {
+    const onChange = vi.fn();
+    const { result } = renderHook(() =>
+      useHiddenColumns({
+        collection: "boards",
+        columns: COLS,
+        options: on,
+        onHiddenColumnsChange: onChange,
+      }),
+    );
+    expect(result.current.isDefault).toBe(true);
+    act(() => result.current.setHidden("owner", true));
+    act(() => result.current.setHidden("notes", false));
+    expect(result.current.hidden).toEqual(["owner"]);
+    expect(result.current.isDefault).toBe(false);
+    act(() => result.current.reset());
+    expect(result.current.hidden).toEqual(["notes"]);
+    expect(result.current.isDefault).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith(["notes"]);
+    // No all-default map written: the entry is gone.
+    expect(store.has(hiddenColumnsStorageKey("boards"))).toBe(false);
+
+    // A column the view later marks hidden by default follows it.
+    const later = COLS.map((c) =>
+      c.id === "owner" ? { ...c, config: { hidden_by_default: true } } : c,
+    );
+    expect(
+      renderHook(() => useHiddenColumns({ collection: "boards", columns: later, options: on }))
+        .result.current.hidden,
+    ).toEqual(["notes", "owner"]);
+  });
+
+  it("reset after showAll; the hidden set equal to the default one is isDefault", () => {
+    const { result } = renderHook(() =>
+      useHiddenColumns({ collection: "boards", columns: COLS, options: on }),
+    );
+    act(() => result.current.showAll());
+    expect(result.current.isDefault).toBe(false);
+    act(() => result.current.setHidden("notes", true));
+    // Choices stored, but the same set as the defaults.
+    expect(result.current.isDefault).toBe(true);
+    act(() => result.current.showAll());
+    act(() => result.current.reset());
+    expect(result.current.hidden).toEqual(["notes"]);
+  });
+
+  it("reset, none: state only, nothing stored", () => {
+    const { result } = renderHook(() =>
+      useHiddenColumns({
+        collection: "boards",
+        columns: COLS,
+        options: { enabled: true, persist: "none" },
+      }),
+    );
+    act(() => result.current.setHidden("key", true));
+    act(() => result.current.reset());
+    expect(result.current.hidden).toEqual(["notes"]);
+    expect(store.size).toBe(0);
+  });
+
+  it("reset, off and uncontrolled: does nothing", () => {
+    saveColumnChoices("boards", { owner: true });
+    const { result } = renderHook(() =>
+      useHiddenColumns({
+        collection: "boards",
+        columns: COLS,
+        options: { enabled: false, persist: "local" },
+      }),
+    );
+    act(() => result.current.reset());
+    expect(loadColumnChoices("boards")).toEqual({ owner: true });
+  });
+
+  it("reset, controlled: the handler gets the default set, nothing stored; isDefault from the prop", () => {
+    const onChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ ids }: { ids: string[] }) =>
+        useHiddenColumns({
+          collection: "boards",
+          columns: COLS,
+          options: on,
+          hiddenColumns: ids,
+          onHiddenColumnsChange: onChange,
+        }),
+      { initialProps: { ids: ["key"] } },
+    );
+    expect(result.current.isDefault).toBe(false);
+    act(() => result.current.reset());
+    expect(onChange).toHaveBeenLastCalledWith(["notes"]);
+    expect(result.current.hidden).toEqual(["key"]);
+    expect(store.size).toBe(0);
+    rerender({ ids: ["notes"] });
+    expect(result.current.isDefault).toBe(true);
   });
 
   it("controlled: follows the prop, stores nothing, only calls onHiddenColumnsChange", () => {
@@ -394,6 +519,41 @@ describe("the Table columns menu in the data view", () => {
     expect(headers()).toEqual(["th-subject", "th-from", "th-folder", "th-read"]);
   });
 
+  it("Reset to default: after Show every column, disabled on the first-visit set (L9)", async () => {
+    mountWith(<UdcDataView collection="messages" />, { rows: ROWS, describe: ENABLED });
+    await screen.findAllByTestId("row");
+    const panel = await openMenu();
+    const reset = within(panel).getByTestId("columns-menu-reset");
+    const footer = within(panel).getByTestId("columns-menu-show-all").parentElement as HTMLElement;
+    expect([...footer.children].map((el) => el.getAttribute("data-testid"))).toEqual([
+      "columns-menu-show-all",
+      "columns-menu-reset",
+    ]);
+    expect(reset.textContent).toBe("Reset to default");
+    expect(reset).toHaveProperty("disabled", true);
+
+    fireEvent.click(box(panel, "from"));
+    fireEvent.click(box(panel, "folder"));
+    expect(headers()).toEqual(["th-subject", "th-folder", "th-read"]);
+    expect(reset).toHaveProperty("disabled", false);
+    fireEvent.click(reset);
+    expect(headers()).toEqual(["th-subject", "th-from", "th-read"]);
+    expect(store.has("udc:table:hidden:messages")).toBe(false);
+    expect(reset).toHaveProperty("disabled", true);
+    // Show every column is still there to press.
+    expect(within(panel).getByTestId("columns-menu-show-all")).toHaveProperty("disabled", false);
+  });
+
+  it("controlled: Reset to default calls onHiddenColumnsChange with the default set", async () => {
+    const onChange = vi.fn();
+    mountWith(<ControlledHost onChange={onChange} />, { rows: ROWS, describe: ENABLED });
+    await screen.findAllByTestId("row");
+    const panel = await openMenu();
+    fireEvent.click(within(panel).getByTestId("columns-menu-reset"));
+    expect(onChange).toHaveBeenLastCalledWith(["folder"]);
+    expect(store.size).toBe(0);
+  });
+
   it("a non-hideable column cannot be hidden, by the menu or by the host", async () => {
     mountWith(<UdcDataView collection="messages" hiddenColumns={["subject", "from"]} />, {
       rows: ROWS,
@@ -444,6 +604,34 @@ describe("the Table columns menu in the data view", () => {
     expect(item(panel, "from").textContent).toContain("From");
     fireEvent.click(box(panel, "from"));
     expect(headers()).toEqual(["th-subject", "th-read"]);
+  });
+
+  it("onTableColumns: each item says whether it is hidden by default; isDefault and reset", async () => {
+    let state: UdcTableColumns | null = null;
+    mountWith(
+      <UdcDataView
+        collection="messages"
+        onTableColumns={(c) => {
+          state = c;
+        }}
+      />,
+      { rows: ROWS, describe: ENABLED },
+    );
+    await screen.findAllByTestId("row");
+    await waitFor(() => expect(state).not.toBeNull());
+    const now = () => state as unknown as UdcTableColumns;
+    expect(now().columns.map((c) => [c.id, c.hiddenByDefault])).toEqual([
+      ["subject", false],
+      ["from", false],
+      ["folder", true],
+      ["read", false],
+    ]);
+    expect(now().isDefault).toBe(true);
+    act(() => now().setHidden("read", true));
+    await waitFor(() => expect(now().isDefault).toBe(false));
+    act(() => now().reset());
+    await waitFor(() => expect(now().hidden).toEqual(["folder"]));
+    expect(now().isDefault).toBe(true);
   });
 
   it("the empty state's cell spans the visible columns only", async () => {
