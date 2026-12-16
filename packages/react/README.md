@@ -1135,7 +1135,7 @@ ignores lanes.
 
 ### Kanban widths and the lane-names column: CSS variables
 
-**A fixed column width (L1).** `kanban_options.buckets.width_px` (an integer
+**A fixed column width (L1, 0.20.0).** `kanban_options.buckets.width_px` (an integer
 ≥ 160, not set by default) gives every column one width, on the plain board
 and on the lanes board: columns never stretch, the board scrolls sideways, a
 wide screen leaves free space at the right. Without it nothing changes: the
@@ -1159,8 +1159,8 @@ no `!important`. Set them on the board or on an ancestor.
 | `--udc-kanban-bucket-grow` | the plain board's columns' `flex-grow`; `1` with a width is `minmax(<width>, 1fr)` | `0` |
 | `--udc-kanban-bucket-track` | a column's track in the lanes board's grid | `<width_px>px`, else `minmax(14rem, 1fr)` |
 | `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
-| `--udc-kanban-lane-head-bg` | the lane-names column's background (L2) | `var(--background)` |
-| `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2) | `none` |
+| `--udc-kanban-lane-head-bg` | the lane-names column's background (L2, 0.20.0) | `var(--background)` |
+| `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2, 0.20.0) | `none` |
 
 `--udc-kanban-head-h` is the board's own (its tallest column head), not a
 host's.
@@ -1181,7 +1181,7 @@ bucket" slot keeps its own width and the rest of the row stays empty. The drag
 overlay takes the width of the card it lifts (0.19.0 drew it `min_width_px -
 16` px wide on the plain board).
 
-**The lane-names column as one surface (L2).** The lanes board's sticky left
+**The lane-names column as one surface (L2, 0.20.0).** The lanes board's sticky left
 column — the lane heads and the corner above them — stands on
 `[data-part="lane-head-surface"]`: one element behind every lane head, from
 the scroller's left edge (the board's 16 px padding) to the first column (the
@@ -1272,7 +1272,7 @@ planner_options:
   starting on N+1 share a line). A row is as tall as its lines. The default bar
   is the tone of `color_field` and the title of `title_field`;
   `renderBar(row, ctx)` draws the content (marks such as "late").
-- **The box of a bar or a card** (Unreleased). `renderBar` / `renderCard` draw
+- **The box of a bar or a card** (L3, 0.20.0). `renderBar` / `renderCard` draw
   the content; `barProps(row, ctx)` / `cardProps(row, ctx)` put the host's
   attributes on the box itself — `{ className?, style?, "data-…"? }`
   (`PlannerBoxProps`). `className` is added, `style` goes under the planner's
@@ -1312,7 +1312,7 @@ planner_options:
   reload when the view keeps its state in the URL). **A day of the Week's head
   opens the Day on that day** when `day` is among `presets` and the host gives
   no `onDayOpen`; with `onDayOpen` the host's handler runs instead.
-- **The Day over a range of days** (Unreleased). `&to=` makes the Day a range:
+- **The Day over a range of days** (0.17.0). `&to=` makes the Day a range:
   `?preset=day&date=2026-12-08&to=2026-12-12` draws **a column per day** inside
   each row, under a head with each day's weekday and date (today marked,
   weekends and `nonWorkingDay` shaded as in the Week). `to` absent, unparsable
@@ -1996,10 +1996,10 @@ Every prop below is optional; without them the view is what it always was.
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `countUnfiltered`            | `true`: while the list is filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (`unfiltered_total`, `APP.SHOWING_MATCH`; L7); off by default |
-| `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
 | `emptyState`                 | `({ filtered, clear }) => ReactNode`: the host's own empty state, drawn in place of the built-in one by every renderer (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
 | `filtered`                   | `true`: the host's own `filter` narrows the list, so the empty state says "nothing matches" (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
@@ -2142,7 +2142,7 @@ search box and before the chips and the Filter button ("Mine only", a saved
 search picker), in a wrapper `data-testid="toolbar-after-search"`. Not drawn
 when the prop is left out, nor with `chrome.toolbar: false`.
 
-**`toolbarBeforePaging`, a slot before the paging toggle** (L6). Content in
+**`toolbarBeforePaging`, a slot before the paging toggle** (L6, 0.20.0). Content in
 the toolbar's info group after the row count and before the "Table columns"
 menu and the paging toggle ("Overview"), in a wrapper
 `data-testid="toolbar-before-paging"`, `data-part="toolbar-before-paging"`.
@@ -2151,7 +2151,7 @@ above the view (`chrome.pagingTogglePlacement: "above"`) or absent it still
 stands after the count. Not drawn when the prop is left out, nor with
 `chrome.toolbar: false`.
 
-**The count with the unfiltered total** (L7). `onCount` hears two more fields,
+**The count with the unfiltered total** (L7, 0.20.0). `onCount` hears two more fields,
 and `renderCount` draws them:
 
 - `filtered`: the list is narrowed, by the user's search, chips or filter tree,
@@ -2173,7 +2173,7 @@ matching rows); otherwise the `APP.SHOWING*` text as before. `onCount` waits
 for the unfiltered total, so it is called once with both numbers, not before
 and after it.
 
-**`renderCount`, the count drawn by the host** (L7). `renderCount={(count) => …}`
+**`renderCount`, the count drawn by the host** (L7, 0.20.0). `renderCount={(count) => …}`
 hears what `onCount` hears and replaces the built-in count text wherever the
 view draws one: the toolbar's count (inside `data-testid="row-count"`, which
 keeps its `data-total` / `data-shown`), the pager's range in `pages` mode
@@ -3487,7 +3487,7 @@ dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
 
 #### Calendar: the month grid inline
 
-`Calendar` (L10) is the grid the two pickers draw in their popover, on its own: no trigger, no
+`Calendar` (L10, 0.20.0) is the grid the two pickers draw in their popover, on its own: no trigger, no
 popover, no portal. Put it inside a popover of your own (a filter chip's "Custom dates" under its
 list of values) or on a page. Exported from `@jsudc/react/ui` (and `@jsudc/react`), and a slot of
 `UiKit` like the pickers (`Calendar?`, typed `UiCalendarProps`); the pickers are built on it.

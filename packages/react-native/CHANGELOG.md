@@ -7,17 +7,32 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
+The L series of `@jsudc/core` / `@jsudc/react` 0.20.0 (Vivex CRM, L1–L10), item by item.
+**Additive only: a 0.19.0 app needs no change.** Most of the series is web styling and web
+components with nothing to draw on a phone; the new options and props are accepted, so one
+props object and one view serve both platforms.
+
 ### Added
 
-- `useUdcFieldValues` (L8, TCK2DKK25M) is re-exported from `@jsudc/react/headless`, with its
+- **L1** (TCK3JYPHY6): `kanban_options.buckets.width_px` (`@jsudc/core`) is accepted and
+  ignored: the columns stay a phone's pages and a tablet's `min_width_px` grid. The web's
+  `--udc-kanban-bucket-*` variables are CSS and do not apply.
+- **L2** (TCK3JYPHY6): web only (the lane-names surface and its tokens); nothing changes here.
+- **L3, L4, L5** (TCKY7KQ6DX): web only; this package has no planner (a view that lists
+  `planner` draws its table here, as before).
+- **L6** (TCKWW9RCHX): the web's `toolbarBeforePaging` is accepted and ignored.
+- **L7** (TCKWW9RCHX): `countUnfiltered` works as on the web through the shared model: `onCount`
+  hears `filtered` and `unfiltered_total`, and the count reads `APP.SHOWING_MATCH` ("12 of 120
+  rows match") while filtered. The web's `renderCount` is accepted and ignored.
+  Usage: `<UdcDataView collection="tickets" countUnfiltered onCount={(c) => setCount(c)} />`.
+- **L8** (TCK2DKK25M): `useUdcFieldValues` is re-exported from `@jsudc/react/headless`, with its
   types, for a host's own filter chip; no UI.
-- `countUnfiltered` (L7, TCKWW9RCHX) works as on the web through the shared model: `onCount` hears
-  `filtered` and `unfiltered_total`, and the count reads `APP.SHOWING_MATCH` ("12 of 120 rows
-  match") while filtered. The web's `toolbarBeforePaging` and `renderCount` are accepted and
-  ignored.
-
-- `kanban_options.buckets.width_px` (`@jsudc/core`, TCK3JYPHY6) is accepted and ignored: the
-  columns stay a phone's pages and a tablet's `min_width_px` grid.
+  Usage: `import { useUdcFieldValues } from "@jsudc/react-native"`.
+- **L9** (TCKKMJCFD2): web only (there is no columns menu here); `UdcStorage`'s new optional
+  `remove(key)` needs nothing of a native storage.
+- **L10** (TCK7YHRNQT): web only (`Calendar` is in `@jsudc/react/ui`).
 
 ## [0.19.0] - 2026-12-15
 
@@ -733,7 +748,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0

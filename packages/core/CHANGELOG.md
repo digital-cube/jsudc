@@ -7,8 +7,20 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
+The L series for Vivex CRM (L1–L10): the view config L1 added and the `distinct` action of L8.
+L2–L7, L9 and L10 are in `@jsudc/react` only (what React Native does for each is in its
+CHANGELOG; the answer to each request is in `@jsudc/react`'s). **Additive only: both keys are
+optional, a 0.19.0 view parses and means what it meant, and no 0.19.0 host needs a change.**
+
 ### Added
 
+- **L1: `kanban_options.buckets.width_px`** (Vivex CRM, TCK3JYPHY6): an optional fixed column
+  width in px, an integer ≥ 160, for the plain board and the lanes board alike. Not set: as
+  before (`min_width_px` on the plain board). `@jsudc/react` draws it; React Native accepts it
+  and ignores it.
+  Usage: `kanban_options: { buckets: { width_px: 330 } }`.
 - **L8: the `distinct` action, the values found in a field** (Vivex CRM, TCK2DKK25M):
   `udc.distinct` `{ collection, field, filter?, search?, limit?, counts? }` →
   `{ values: [{ value, count? }], has_null, null_count?, truncated }` (`DistinctRequestSchema`,
@@ -20,10 +32,7 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   `distinctProblem` / `assertDistinctField` say which fields may be asked (not `json`, `text`,
   `image`; `search` only on `string`, `enum`, `relation`, `string_array`).
   `compareFieldValues` is the server's array order, now in core. Nothing to migrate.
-- **L1: `kanban_options.buckets.width_px`** (Vivex CRM, TCK3JYPHY6): an optional fixed column
-  width in px, an integer ≥ 160, for the plain board and the lanes board alike. Not set: as
-  before (`min_width_px` on the plain board). `@jsudc/react` draws it; React Native accepts it
-  and ignores it.
+  Usage: `await client.distinct({ collection: "deals", field: "stage", counts: true })`.
 
 ## [0.19.0] - 2026-12-15
 
@@ -582,7 +591,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0

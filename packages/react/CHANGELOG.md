@@ -7,46 +7,70 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
+The L series for Vivex CRM (L1–L10, design round 2: the Support Kanban, the list pages, the Work
+orders planner), all ten in, ordered by L number. **Everything in this release is additive:
+every new option, prop, token and export is optional, and a 0.19.0 host needs no change.**
+Without them the views draw and behave as in 0.19.0; the three items under Changed keep the
+default look. What React Native does for each item is in its CHANGELOG; the answer to each
+request is at the end of this entry.
+
 ### Added
 
-- **L8: `useUdcFieldValues`** (Vivex CRM, TCK2DKK25M): the values found in a column for a
-  host's filter chip, from the server's `udc.distinct` instead of reading every row:
-  `useUdcFieldValues({ collection, field, filter?, search?, limit?, counts?, enabled? })` →
-  `{ values, truncated, hasNull, nullCount, isLoading, isFetching, error, supported, refetch }`.
-  A lookup field's values carry `label`, `color` and `row`, resolved as its cells are.
-  `supported: false` (and no request) when `describe` lacks `capabilities.distinct`. Cached
-  under the new `udcKeys.fieldValues(collection)` / `fieldValuesOf(collection, params)`,
-  invalidated wherever the collection's lists are (mutate, mutate_many, schema edits,
-  `useUdcAction` `invalidates`, the bulk actions, the change feed). Also in
-  `@jsudc/react/headless`.
-- **L10: `Calendar`, the month grid inline** (Vivex CRM, TCK7YHRNQT): the grid the date pickers
-  draw, exported from `@jsudc/react/ui` and `@jsudc/react`, with no trigger and no popover, for a
-  popover of the host's (a filter chip's "Custom dates") or a page. `mode: "single" | "range"`,
-  controlled `value` / `onChange` in the pickers' value types (a range in progress is
-  `{ from, to: null }`), `months` 1 (default) or 2, `weekStartsOn`, `min` / `max`,
-  `isDayDisabled`, an optional controlled `month` / `onMonthChange` (`"YYYY-MM"`), a `footer`
-  under the grid (`[data-calendar-footer]`), `autoFocus`, `aria-label`. Today ringed from the
-  host's clock; the pickers' keys, roles and `data-*` parts. A slot of the kit, `Calendar?`
-  (`UiCalendarProps`, `UiCalendarSingleProps`, `UiCalendarRangeProps`), filled by
-  `resolveUiKit` like the pickers'. `DatePicker` and `DateRangePicker` are rebuilt on it: one
-  implementation, the same behaviour and markup hooks.
-- **L9: table columns back to their default** (Vivex CRM, TCKKMJCFD2): `useUdcTableColumns()`
-  (and `onTableColumns`) gains `reset()` and `isDefault`, each item `hiddenByDefault`;
-  `useHiddenColumns` / `HiddenColumnsState` the same `reset()` and `isDefault`. Uncontrolled,
-  `reset()` removes the stored choices of the collection (`udc:table:hidden:<collection>`), so
-  every column follows its `hidden_by_default` again; controlled, it calls
-  `onHiddenColumnsChange` with the default set. The built-in `<UdcColumnsMenu />` gets a
-  "Reset to default" item after "Show every column" (`data-testid="columns-menu-reset"`, disabled
-  while the default set is shown) and the new i18n key `APP.COLUMNS_RESET` in every built-in
-  language. Column widths (`column_resize`) are not reset. `UdcStorage` gains an optional
-  `remove(key)` (a storage without it gets an empty value, read as nothing stored);
-  `clearColumnChoices` and `defaultHiddenColumnIds` are exported from `@jsudc/react/headless` and
-  `@jsudc/react/table`.
+- **L1: a fixed column width, the widths as CSS variables** (Vivex CRM, TCK3JYPHY6):
+  `kanban_options.buckets.width_px` draws every column that wide on both boards; columns never
+  stretch, the board scrolls sideways, a wide screen leaves free space at the right. The widths
+  are CSS variables with the options as fallbacks, so a host's media query changes them with no
+  `!important`: `--udc-kanban-bucket-width` and `--udc-kanban-bucket-grow` (the plain board, and
+  a phone-width lanes board's column as `min(<width>, 85%)`), `--udc-kanban-bucket-track` and
+  `--udc-kanban-lane-head-w` (the lanes grid's tracks). Without the option or a variable every
+  width is 0.19.0's. A folded column keeps its `8.5rem` whatever they say. The lanes grid is
+  `justify-content: start`.
+  Usage: `kanban_options: { buckets: { width_px: 330 } }`, and in the host's CSS
+  `@media (max-width: 767px) { .board { --udc-kanban-bucket-width: 280px } }`.
+- **L2: the lane-names column as one surface** (TCK3JYPHY6): `[data-part="lane-head-surface"]`
+  behind every lane head (one element over all the lanes, from the scroller's edge through the
+  12 px gap) and one behind the corner, painted by `--udc-kanban-lane-head-bg` (default
+  `var(--background)`) and `--udc-kanban-lane-head-backdrop` (`backdrop-filter`, default `none`):
+  a host's frosted glass reads as one pane, cards under the column and the gap blurred.
+  Usage: `.board { --udc-kanban-lane-head-bg: rgb(255 255 255 / 0.6);
+  --udc-kanban-lane-head-backdrop: blur(12px) }`.
+- **L3: the host's attributes on a planner bar's and card's box** (Vivex CRM, TCKY7KQ6DX):
+  `planner.barProps(row, ctx)` / `planner.cardProps(row, ctx)` return `PlannerBoxProps`
+  (`{ className?, style?, "data-…"? }`), merged onto the bar's / the card's own element — the
+  drop preview's and the unplaced column's cards too; with `renderCardActions` the card's frame.
+  `className` is appended, `style` goes under the planner's layout, and a `data-*` the planner
+  owns (`data-tone`, `data-color`, `data-active`, `data-pending`, `data-drag-source`,
+  `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`, `data-first`,
+  `data-last`, `data-nav-*`, `data-testid`) is not overwritten (a development build warns once).
+  Usage: `planner={{ barProps: (row) => ({ "data-priority": row.data.priority }) }}`.
+- **L3: bar tokens a host rule sets over any tone**: `--udc-planner-bar-edge` (the 3px left
+  edge; falls back to `--udc-planner-bar-fg`, then the tone's colour), `--udc-planner-bar-bg`,
+  `--udc-planner-bar-fg` (the text), `--udc-planner-bar-padding` (`0 0.5rem`; a card keeps its
+  own) and `--udc-planner-bar-gap` (`0.25rem`). The tone's values are private
+  (`--udc-planner-tone-fg` / `-bg`), so `.udc-planner-bar[data-priority="high"] { … }` or an
+  ancestor's value wins with no `!important`. Unset, a bar per tone computes as in 0.19.0.
+  Usage: `.udc-planner-bar[data-priority="high"] { --udc-planner-bar-edge: var(--destructive) }`.
+- **L4: the Day's grounds**: `--udc-planner-day-cell-bg` (every Day cell, one day or a range,
+  empty ones too) and `--udc-planner-day-head-bg` (the Day's day heads, not the corner), both
+  transparent by default; the scroll frame's `--udc-frame-corner-bg` (the head's corner; falls
+  back to `--udc-frame-head-bg`). The weekend's / day off's `--udc-planner-shade` is a layer over
+  them, on the heads and the cells. A one-day Day's cell now carries `data-day`, `data-today`,
+  `data-weekend` and `data-off`, and a weekend or a day off shades it as the range's columns.
+  Usage: `.planner { --udc-planner-day-cell-bg: var(--muted); --udc-frame-corner-bg: var(--card) }`.
+- **L5: `label_days: 0` proven**: it already worked in 0.19.0 (no day is kept free after a bar);
+  now a test proves it (`plannerBoxProps.test.tsx` › "label_days: 0 (L5)": a bar ending on day N
+  and one starting on N+1 share a line, side by side; `planner-box.cy.ts` › "L5: label_days: 0"
+  on the example's data). New: the frame carries `data-label-days`, and at `0` a bar's content
+  is clipped to the bar (it no longer runs on over the next one).
+  Usage: `planner_options: { label_days: 0 }` in the view.
 - **L6: `toolbarBeforePaging`, a slot before the paging toggle** (Vivex CRM, TCKWW9RCHX): host
   content in the toolbar's info group after the row count and before the "Table columns" menu and
   the paging toggle, in a wrapper `data-testid` / `data-part="toolbar-before-paging"` (a new
   stable part). Drawn also when the toggle is absent or stands above; not with
   `chrome.toolbar: false`.
+  Usage: `<UdcDataView collection="tickets" toolbarBeforePaging={<OverviewButton />} />`.
 - **L7: the count with the unfiltered total** (TCKWW9RCHX): `DataViewHostCount` (what `onCount`
   hears) gains `filtered` and `unfiltered_total`. `countUnfiltered` asks, while the list is
   filtered, one more count-only list with the host's `filter` (and the open folder, the chart
@@ -59,55 +83,80 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `APP.SHOWING_MATCH` ("{shown} of {total} rows match", every built-in language), the built-in
   count while filtered with a known unfiltered total. `APP.FILTER_MATCH`, the name the request
   used, was already the filter builder's "match".
-
-- **L1: a fixed column width, the widths as CSS variables** (Vivex CRM, TCK3JYPHY6):
-  `kanban_options.buckets.width_px` draws every column that wide on both boards; columns never
-  stretch, the board scrolls sideways, a wide screen leaves free space at the right. The widths
-  are CSS variables with the options as fallbacks, so a host's media query changes them with no
-  `!important`: `--udc-kanban-bucket-width` and `--udc-kanban-bucket-grow` (the plain board, and
-  a phone-width lanes board's column as `min(<width>, 85%)`), `--udc-kanban-bucket-track` and
-  `--udc-kanban-lane-head-w` (the lanes grid's tracks). Without the option or a variable every
-  width is 0.19.0's. A folded column keeps its `8.5rem` whatever they say. The lanes grid is
-  `justify-content: start`.
-- **L2: the lane-names column as one surface** (TCK3JYPHY6): `[data-part="lane-head-surface"]`
-  behind every lane head (one element over all the lanes, from the scroller's edge through the
-  12 px gap) and one behind the corner, painted by `--udc-kanban-lane-head-bg` (default
-  `var(--background)`) and `--udc-kanban-lane-head-backdrop` (`backdrop-filter`, default `none`):
-  a host's frosted glass reads as one pane, cards under the column and the gap blurred.
-- **L3: the host's attributes on a planner bar's and card's box** (Vivex CRM, TCKY7KQ6DX):
-  `planner.barProps(row, ctx)` / `planner.cardProps(row, ctx)` return `PlannerBoxProps`
-  (`{ className?, style?, "data-…"? }`), merged onto the bar's / the card's own element — the
-  drop preview's and the unplaced column's cards too; with `renderCardActions` the card's frame.
-  `className` is appended, `style` goes under the planner's layout, and a `data-*` the planner
-  owns (`data-tone`, `data-color`, `data-active`, `data-pending`, `data-drag-source`,
-  `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`, `data-first`,
-  `data-last`, `data-nav-*`, `data-testid`) is not overwritten (a development build warns once).
-- **L3: bar tokens a host rule sets over any tone**: `--udc-planner-bar-edge` (the 3px left
-  edge; falls back to `--udc-planner-bar-fg`, then the tone's colour), `--udc-planner-bar-bg`,
-  `--udc-planner-bar-fg` (the text), `--udc-planner-bar-padding` (`0 0.5rem`; a card keeps its
-  own) and `--udc-planner-bar-gap` (`0.25rem`). The tone's values are private
-  (`--udc-planner-tone-fg` / `-bg`), so `.udc-planner-bar[data-priority="high"] { … }` or an
-  ancestor's value wins with no `!important`. Unset, a bar per tone computes as in 0.19.0.
-- **L4: the Day's grounds**: `--udc-planner-day-cell-bg` (every Day cell, one day or a range,
-  empty ones too) and `--udc-planner-day-head-bg` (the Day's day heads, not the corner), both
-  transparent by default; the scroll frame's `--udc-frame-corner-bg` (the head's corner; falls
-  back to `--udc-frame-head-bg`). The weekend's / day off's `--udc-planner-shade` is a layer over
-  them, on the heads and the cells. A one-day Day's cell now carries `data-day`, `data-today`,
-  `data-weekend` and `data-off`, and a weekend or a day off shades it as the range's columns.
-- **L5: `label_days: 0` proven**: a bar ending on day N and one starting on N+1 share a line,
-  side by side; the frame carries `data-label-days`, and at `0` a bar's content is clipped to
-  the bar (it no longer runs on over the next one).
+  Usage: `<UdcDataView countUnfiltered renderCount={(c) => <MyCount {...c} />} />`; `c.filtered`,
+  `c.total`, `c.unfiltered_total` give "7 of 23 clients".
+- **L8: `useUdcFieldValues`** (Vivex CRM, TCK2DKK25M): the values found in a column for a
+  host's filter chip, from the server's `udc.distinct` instead of reading every row:
+  `useUdcFieldValues({ collection, field, filter?, search?, limit?, counts?, enabled? })` →
+  `{ values, truncated, hasNull, nullCount, isLoading, isFetching, error, supported, refetch }`.
+  A lookup field's values carry `label`, `color` and `row`, resolved as its cells are.
+  `supported: false` (and no request) when `describe` lacks `capabilities.distinct`. Cached
+  under the new `udcKeys.fieldValues(collection)` / `fieldValuesOf(collection, params)`,
+  invalidated wherever the collection's lists are (mutate, mutate_many, schema edits,
+  `useUdcAction` `invalidates`, the bulk actions, the change feed). Also in
+  `@jsudc/react/headless`. Needs a server on `@jsudc/server` 0.20.0 (or a source with
+  `distinct`); an older one reads as `supported: false`.
+  Usage: `const stages = useUdcFieldValues({ collection: "deals", field: "stage", counts: true })`.
+- **L9: table columns back to their default** (Vivex CRM, TCKKMJCFD2): `useUdcTableColumns()`
+  (and `onTableColumns`) gains `reset()` and `isDefault`, each item `hiddenByDefault`;
+  `useHiddenColumns` / `HiddenColumnsState` the same `reset()` and `isDefault`. Uncontrolled,
+  `reset()` removes the stored choices of the collection (`udc:table:hidden:<collection>`), so
+  every column follows its `hidden_by_default` again; controlled, it calls
+  `onHiddenColumnsChange` with the default set. The built-in `<UdcColumnsMenu />` gets a
+  "Reset to default" item after "Show every column" (`data-testid="columns-menu-reset"`, disabled
+  while the default set is shown) and the new i18n key `APP.COLUMNS_RESET` in every built-in
+  language. Column widths (`column_resize`) are not reset. `UdcStorage` gains an optional
+  `remove(key)` (a storage without it gets an empty value, read as nothing stored);
+  `clearColumnChoices` and `defaultHiddenColumnIds` are exported from `@jsudc/react/headless` and
+  `@jsudc/react/table`.
+  Usage: `const cols = useUdcTableColumns(); <button disabled={cols.isDefault}
+  onClick={cols.reset}>Reset</button>`.
+- **L10: `Calendar`, the month grid inline** (Vivex CRM, TCK7YHRNQT): the grid the date pickers
+  draw, exported from `@jsudc/react/ui` and `@jsudc/react`, with no trigger and no popover, for a
+  popover of the host's (a filter chip's "Custom dates") or a page. `mode: "single" | "range"`,
+  controlled `value` / `onChange` in the pickers' value types (a range in progress is
+  `{ from, to: null }`), `months` 1 (default) or 2, `weekStartsOn`, `min` / `max`,
+  `isDayDisabled`, an optional controlled `month` / `onMonthChange` (`"YYYY-MM"`), a `footer`
+  under the grid (`[data-calendar-footer]`), `autoFocus`, `aria-label`. Today ringed from the
+  host's clock; the pickers' keys, roles and `data-*` parts. A slot of the kit, `Calendar?`
+  (`UiCalendarProps`, `UiCalendarSingleProps`, `UiCalendarRangeProps`), filled by
+  `resolveUiKit` like the pickers'. `DatePicker` and `DateRangePicker` are rebuilt on it: one
+  implementation, the same behaviour and markup hooks.
+  Usage: `import { Calendar } from "@jsudc/react/ui"; <Calendar mode="range" value={range}
+  onChange={setRange} months={2} />`.
 
 ### Changed
 
-- A planner bar no longer declares `--udc-planner-bar-fg` / `-bg` itself (the tone's values
-  moved to `--udc-planner-tone-fg` / `-bg`): a value a host sets for them, on the bar or an
+None of these needs a change in a 0.19.0 host; the default look is the same.
+
+- **L3:** a planner bar no longer declares `--udc-planner-bar-fg` / `-bg` itself (the tone's
+  values moved to `--udc-planner-tone-fg` / `-bg`): a value a host sets for them, on the bar or an
   ancestor, now wins over every tone. `--udc-planner-bar-fg` is the text and, unless
   `--udc-planner-bar-edge` is set, still the edge.
-- The lane heads and the corner no longer paint `bg-background` nor their `::before` / `::after`
-  strips: the surface does (same look by default).
-- The plain board's drag overlay takes the width of the card it lifts (0.19.0: `min_width_px -
-  16` px).
+- **L2:** the lane heads and the corner no longer paint `bg-background` nor their `::before` /
+  `::after` strips: the surface does (same look by default).
+- **L1:** the plain board's drag overlay takes the width of the card it lifts (0.19.0:
+  `min_width_px - 16` px).
+
+### The answer to Vivex CRM (L1–L10)
+
+Each request of 16 Dec 2026, what it became and where. All ten ship in 0.20.0; nothing is
+deferred. "RN" is `@jsudc/react-native` 0.20.0.
+
+| L | Answer | Version | Name as shipped |
+|---|---|---|---|
+| L1 | accepted | 0.20.0 | `kanban_options.buckets.width_px` (core; integer ≥ 160, both boards); CSS variables `--udc-kanban-bucket-width`, `--udc-kanban-bucket-grow`, `--udc-kanban-bucket-track`, `--udc-kanban-lane-head-w`. RN: accepted and ignored |
+| L2 | accepted | 0.20.0 | `[data-part="lane-head-surface"]`, `--udc-kanban-lane-head-bg`, `--udc-kanban-lane-head-backdrop`. Web only |
+| L3 | accepted | 0.20.0 | `planner.barProps(row, ctx)` / `planner.cardProps(row, ctx)` → `PlannerBoxProps`; `--udc-planner-bar-edge`, `--udc-planner-bar-bg`, `--udc-planner-bar-fg`, `--udc-planner-bar-padding`, `--udc-planner-bar-gap`. Web only (RN has no planner) |
+| L4 | accepted | 0.20.0 | `--udc-planner-day-cell-bg`, `--udc-planner-day-head-bg`, `--udc-frame-corner-bg`; a one-day Day's cell carries `data-day` / `data-today` / `data-weekend` / `data-off`. Web only |
+| L5 | works since 0.19.0 | 0.19.0 (proven in 0.20.0) | `label_days: 0` reserves no day: a bar ending on day N and one starting on N+1 share a line. Proven by `packages/react/test/plannerBoxProps.test.tsx` › "label_days: 0 (L5)" and `examples/app/frontend/cypress/e2e/planner-box.cy.ts` › "L5: label_days: 0". New in 0.20.0: `data-label-days` on the frame, the bar's content clipped at `0` |
+| L6 | accepted | 0.20.0 | `UdcDataView toolbarBeforePaging` (`data-part="toolbar-before-paging"`). RN: accepted and ignored |
+| L7 | different shape: the new string is `APP.SHOWING_MATCH`, not `APP.FILTER_MATCH`, which is already the filter builder's "match" | 0.20.0 | `DataViewHostCount.filtered` / `.unfiltered_total`, `UdcDataView countUnfiltered`, `renderCount(count)`, `useDataViewCountNode()`, i18n `APP.SHOWING_MATCH`. RN: `countUnfiltered` and `APP.SHOWING_MATCH` as on the web; `renderCount` accepted and ignored |
+| L8 | accepted (a new `distinct` action, not an option of `list`) | 0.20.0 | `udc.distinct` (core, server; `capabilities.distinct`, `UdcClient.distinct`), `useUdcFieldValues({ collection, field, filter?, search?, limit?, counts? })`. RN: re-exported, no UI |
+| L9 | accepted | 0.20.0 | `useUdcTableColumns().reset()` / `.isDefault`, each item's `hiddenByDefault`; "Reset to default" in `UdcColumnsMenu` (`data-testid="columns-menu-reset"`, `APP.COLUMNS_RESET`). Column widths are not reset. Web only (RN has no columns menu) |
+| L10 | accepted | 0.20.0 | `Calendar` in `@jsudc/react/ui` (`mode`, `value` / `onChange`, `months`, `footer`, …), kit slot `Calendar?` (`UiCalendarProps`). Web only |
+
+Not planned: none.
 
 ## [0.19.0] - 2026-12-15
 
@@ -2261,7 +2310,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
