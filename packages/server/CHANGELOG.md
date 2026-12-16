@@ -7,6 +7,19 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **L8: `udc.distinct`** (Vivex CRM, TCK2DKK25M): the values found in one field under a filter
+  and the caller's row scope, for a filter chip. Every built-in source answers it and reports
+  `capabilities.distinct: true`: `postgres_jsonb`, `postgres_table` and `sqlite_table` in one
+  `GROUP BY … LIMIT n+1` (array fields by element, once per row) plus a null count;
+  `memory`, `filesystem`, `http_api` (its fetched copy) and `yaml_menu` in memory over the
+  rows `list` serves. `Source.distinct?(req, sctx)` (`SourceDistinctRequest`) for a host's own
+  source; without it the collection reports `distinct: false` and the action answers
+  `unsupported_op`. Refused with `validation_error`: a field not in the schema, not
+  filterable, a hidden scope field, a `json` / `text` / `image` field, a `search` on a field
+  that is not text-like. `withSearchIndex` passes `distinct` through. Nothing to migrate.
+
 ## [0.19.0] - 2026-12-15
 
 No change; released with core, react and react-native.

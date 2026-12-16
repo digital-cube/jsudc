@@ -20,6 +20,7 @@ const NO_DB_SUITES = [
   "test/columns.test.ts",
   "test/describe-columns.test.ts",
   "test/dispatcher.test.ts",
+  "test/distinct.test.ts",
   "test/filesystem.test.ts",
   "test/filterable.test.ts",
   "test/host-action.test.ts",
@@ -41,6 +42,7 @@ const TABLE_SUITES = [
   "test/pg-parity.test.ts",
   "test/pg-array.test.ts",
   "test/pg-allowlist.test.ts",
+  "test/pg-distinct.test.ts",
 ];
 
 /** The swap of `PostgresJsonbSource` for the double that serves a `postgres_table`. */
@@ -61,6 +63,7 @@ const SQLITE_SUITES = [
   "test/pg-parity.test.ts",
   "test/pg-array.test.ts",
   "test/pg-allowlist.test.ts",
+  "test/pg-distinct.test.ts",
 ];
 
 const sqliteDouble = [

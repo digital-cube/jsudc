@@ -1,5 +1,6 @@
 import {
   type Capabilities,
+  type DistinctResponse,
   type FieldDef,
   type FilterNode,
   type ListResponse,
@@ -31,6 +32,21 @@ export interface SourceListRequest {
    * passes it trimmed, never empty.
    */
   search?: string | undefined;
+}
+
+/**
+ * A `distinct` request as a source sees it: the field checked (a live,
+ * filterable field of a type with a distinct, `def` its definition), the
+ * filter with the row scope ANDed in for a source without
+ * `enforcesRowScope`, `search` trimmed and never blank, the defaults applied.
+ */
+export interface SourceDistinctRequest {
+  field: string;
+  def: FieldDef;
+  filter?: FilterNode | undefined;
+  search?: string | undefined;
+  limit: number;
+  counts: boolean;
 }
 
 export interface SourceMutation {
@@ -166,6 +182,14 @@ export interface Source {
    * and calls `mutate` for each.
    */
   mutateMany?(req: SourceMutateMany, sctx?: SourceContext): Promise<MutateManyResult>;
+  /**
+   * The values found in `req.field` over the rows `list` would serve for
+   * `req.filter` (and the row scope, when the source applies it itself):
+   * in the field's order, `null` reported as `has_null` only, at most
+   * `limit` of them with `truncated` when there are more. Present when
+   * `capabilities.distinct`.
+   */
+  distinct?(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse>;
   /** The file the rows are read from, as written (`source.read`). Present when `capabilities.source_yaml`. */
   readSource?(sctx?: SourceContext): Promise<SourceReadResponse>;
   /** How the source reaches its rows now (an http_api credential, its cache TTL), for `describe`. */

@@ -1,5 +1,6 @@
 import {
   type Capabilities,
+  type DistinctResponse,
   FIELD_NAME_RE,
   type FilterNode,
   type ListResponse,
@@ -16,6 +17,7 @@ import { andFilters } from "../scope.js";
 import { idArray, missing, tooManyRows } from "./bulk.js";
 import { type CursorValue, decodeCursor, encodeCursor, isUuid } from "./cursor.js";
 import {
+  allowedField,
   assertQueryFields,
   assertValidRow,
   cycleError,
@@ -35,6 +37,7 @@ import {
   type Source,
   type SourceAddField,
   type SourceContext,
+  type SourceDistinctRequest,
   type SourceListRequest,
   type SourceMutateMany,
   type SourceMutation,
@@ -48,9 +51,16 @@ import {
   compileSort,
   cursorPredicate,
   fieldExpr,
+  jsonbResolver,
   orderBy,
   sortKeyColumns,
 } from "./sql.js";
+import {
+  type DistinctSqlRow,
+  distinctAnswer,
+  distinctNullsSql,
+  distinctValuesSql,
+} from "./sql-distinct.js";
 
 interface DbRow extends Record<string, unknown> {
   id: string;
@@ -98,6 +108,7 @@ export class PostgresJsonbSource implements Source {
     source_yaml: false,
     paging: ["cursor", "offset"],
     mutate_many: true,
+    distinct: true,
     supported_filter_ops: ALL_FILTER_OPS,
   };
 
@@ -165,6 +176,30 @@ export class PostgresJsonbSource implements Source {
         ? encodeCursor([...terms.map((_, i) => (last[`__k${i}`] ?? null) as CursorValue), last.id])
         : null;
     return { rows: page.map(serialize), next_cursor, total: count.rows[0]?.total ?? 0 };
+  }
+
+  /** `distinct` in one `GROUP BY` over `data->>'field'` (and a null count), the row scope ANDed in. */
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    const schema = await this.describe();
+    assertQueryFields(schema, req.filter, undefined);
+    const def = allowedField(schema, req.field, "distinct");
+    const args = {
+      from: sql`${this.table}`,
+      where: compileFilter(andFilters(sctx?.rowScope, req.filter), schema),
+      field: req.field,
+      def,
+      resolve: jsonbResolver,
+      out: sql.raw(`(data->'${req.field}')`),
+      search: req.search,
+      limit: req.limit,
+      counts: req.counts,
+    };
+    const [values, nulls] = await Promise.all([
+      this.db.execute<DistinctSqlRow>(distinctValuesSql(args)),
+      // A search never matches a missing value.
+      req.search === undefined ? this.db.execute<{ n: number }>(distinctNullsSql(args)) : null,
+    ]);
+    return distinctAnswer(values.rows, nulls?.rows[0]?.n ?? 0, args);
   }
 
   async read(id: string, sctx?: SourceContext): Promise<Row> {

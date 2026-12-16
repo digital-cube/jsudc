@@ -9,6 +9,17 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- **L8: the `distinct` action, the values found in a field** (Vivex CRM, TCK2DKK25M):
+  `udc.distinct` `{ collection, field, filter?, search?, limit?, counts? }` →
+  `{ values: [{ value, count? }], has_null, null_count?, truncated }` (`DistinctRequestSchema`,
+  `DistinctResponseSchema`, in `ACTIONS`; `UdcClient.distinct`). `limit` default 200
+  (`DEFAULT_DISTINCT_LIMIT`), at most 1000 (`MAX_DISTINCT_LIMIT`). `capabilities.distinct`
+  (optional; absent is `false`, so an older server reads as "cannot"), `supportsDistinct(caps)`.
+  `distinctOf(rows, { field, type, filter?, search?, limit?, counts? })` is the in-memory
+  answer (values in `compareFieldValues` order, array fields by element, `null` apart);
+  `distinctProblem` / `assertDistinctField` say which fields may be asked (not `json`, `text`,
+  `image`; `search` only on `string`, `enum`, `relation`, `string_array`).
+  `compareFieldValues` is the server's array order, now in core. Nothing to migrate.
 - **L1: `kanban_options.buckets.width_px`** (Vivex CRM, TCK3JYPHY6): an optional fixed column
   width in px, an integer ≥ 160, for the plain board and the lanes board alike. Not set: as
   before (`min_width_px` on the plain board). `@jsudc/react` draws it; React Native accepts it

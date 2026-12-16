@@ -124,6 +124,7 @@ export {
   useUdcChanges,
 } from "./udc/changes.js";
 export * from "./udc/client.js";
+export * from "./udc/fieldValues.js";
 export * from "./udc/hooks.js";
 export * from "./udc/keys.js";
 export * from "./url-state/adapter.js";

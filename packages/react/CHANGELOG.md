@@ -9,6 +9,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **L8: `useUdcFieldValues`** (Vivex CRM, TCK2DKK25M): the values found in a column for a
+  host's filter chip, from the server's `udc.distinct` instead of reading every row:
+  `useUdcFieldValues({ collection, field, filter?, search?, limit?, counts?, enabled? })` →
+  `{ values, truncated, hasNull, nullCount, isLoading, isFetching, error, supported, refetch }`.
+  A lookup field's values carry `label`, `color` and `row`, resolved as its cells are.
+  `supported: false` (and no request) when `describe` lacks `capabilities.distinct`. Cached
+  under the new `udcKeys.fieldValues(collection)` / `fieldValuesOf(collection, params)`,
+  invalidated wherever the collection's lists are (mutate, mutate_many, schema edits,
+  `useUdcAction` `invalidates`, the bulk actions, the change feed). Also in
+  `@jsudc/react/headless`.
 - **L10: `Calendar`, the month grid inline** (Vivex CRM, TCK7YHRNQT): the grid the date pickers
   draw, exported from `@jsudc/react/ui` and `@jsudc/react`, with no trigger and no popover, for a
   popover of the host's (a filter chip's "Custom dates") or a page. `mode: "single" | "range"`,

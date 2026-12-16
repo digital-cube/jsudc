@@ -9,6 +9,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- `useUdcFieldValues` (L8, TCK2DKK25M) is re-exported from `@jsudc/react/headless`, with its
+  types, for a host's own filter chip; no UI.
 - `countUnfiltered` (L7, TCKWW9RCHX) works as on the web through the shared model: `onCount` hears
   `filtered` and `unfiltered_total`, and the count reads `APP.SHOWING_MATCH` ("12 of 120 rows
   match") while filtered. The web's `toolbarBeforePaging` and `renderCount` are accepted and

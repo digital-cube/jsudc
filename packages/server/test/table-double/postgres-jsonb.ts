@@ -18,13 +18,14 @@
  * reads the jsonb table with raw SQL (pg-mutate) sees the write.
  */
 import { createHash } from "node:crypto";
-import type { FieldDef, ListResponse, Row, SchemaDoc } from "@jsudc/core";
+import type { DistinctResponse, FieldDef, ListResponse, Row, SchemaDoc } from "@jsudc/core";
 import { sql } from "drizzle-orm";
 import { afterAll } from "vitest";
 import { connect, type Db } from "../../src/db/client.js";
 import { PostgresTableSource } from "../../src/sources/postgres-table.js";
 import type {
   SourceContext,
+  SourceDistinctRequest,
   SourceListRequest,
   SourceMutation,
   SourceReindex,
@@ -119,6 +120,11 @@ export class PostgresJsonbSource {
   async list(req: SourceListRequest, sctx?: SourceContext): Promise<ListResponse> {
     await this.sync();
     return this.source.list(req, sctx);
+  }
+
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    await this.sync();
+    return this.source.distinct(req, sctx);
   }
 
   async read(id: string, sctx?: SourceContext): Promise<Row> {

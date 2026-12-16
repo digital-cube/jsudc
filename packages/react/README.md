@@ -14,8 +14,8 @@ What is in the package:
 - **`UdcProvider`** and **`createUdcQueryClient`**, and TanStack Query hooks over
   the transport client of [`@jsudc/core`](https://github.com/digital-cube/jsudc/tree/main/packages/core)
   (`useUdcCollections`, `useUdcDescribe`, `useUdcCollection`, `useUdcAllRows`,
-  `useUdcMutate`, `useUdcMutateMany`, `useUdcAction`, `useUdcSchema`,
-  `useUdcSource`);
+  `useUdcFieldValues`, `useUdcMutate`, `useUdcMutateMany`, `useUdcAction`,
+  `useUdcSchema`, `useUdcSource`);
 - **`UdcDataView`** and **`createRendererRegistry`**; each renderer is a
   subpath of its own (`@jsudc/react/table`, `/cards`, `/kanban`, `/calendar`,
   `/tree`, `/map`, `/chart`), so a page bundles, and a host installs the peers
@@ -1700,7 +1700,8 @@ plain HTML builds its own renderer on it and gets the same queries, filters and
 URL state.
 
 - the client context and the hooks: `useUdcClient`, `useUdcDescribe`,
-  `useUdcCollection`, `useUdcAllRows`, `useUdcMutate`, `useUdcSchema`, `udcKeys`,
+  `useUdcCollection`, `useUdcAllRows`, `useUdcFieldValues`, `useUdcMutate`,
+  `useUdcSchema`, `udcKeys`,
   and the change feed's `useUdcChanges` (see [Live updates](#live-updates));
 - the data view's state: `useDataViewState` (tab, search, chips, filter tree,
   sort, paging in the URL), `composeFilter`, the URL codecs of `urlState.ts`,
@@ -2551,6 +2552,57 @@ function MessageList({ data, onRowActivate, activeRowId, onActiveRowChange }: Re
 `nav.activeRowId` is the active row (when it is loaded), `nav.move("next")`
 and `nav.activate(row)` drive it from the host's own buttons, and `ownsKeys`
 says whether a key belongs to the element it was pressed on.
+
+## The values found in a column: `useUdcFieldValues`
+
+A host's own filter chip ("Any + every value found in that column", sorted) asks the server
+for the values instead of reading every row (`udc.distinct`, `capabilities.distinct`):
+
+```tsx
+import type { FilterNode } from "@jsudc/core";
+import { useUdcFieldValues } from "@jsudc/react";
+
+function StageChip(props: {
+  filter?: FilterNode;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { filter, value, onChange } = props;
+  const stages = useUdcFieldValues({ collection: "deals", field: "stage", filter, counts: true });
+  // A source without distinct: fall back to a free-text chip.
+  if (stages.supported === false) {
+    return <input value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
+  }
+  return (
+    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Any</option>
+      {stages.values.map((v) => (
+        <option key={String(v.value)} value={String(v.value)}>
+          {v.label ?? String(v.value)} ({v.count})
+        </option>
+      ))}
+      {stages.hasNull ? <option value="__empty">(empty)</option> : null}
+    </select>
+  );
+}
+```
+
+- Arguments: `collection`, `field`, `filter?` (the caller's row scope always applies),
+  `search?` (narrows the values, text-like fields only), `limit?` (server default 200, at most
+  1000), `counts?`, `enabled?`.
+- Answer: `values` (`{ value, count?, label?, color?, row? }` in the field's order; `null` is
+  never one), `truncated` (more than `limit` exist), `hasNull` (what `is_null` selects),
+  `nullCount`, `isLoading`, `isFetching`, `error`, `refetch`, and `supported`: `false` when
+  `describe` lacks `capabilities.distinct` (nothing is asked; fall back), `undefined` while
+  `describe` loads.
+- A lookup field's values carry `label` and `color` (and the target `row`), resolved through
+  the same lookup batch as its cells.
+- Cached under `udcKeys.fieldValues(collection)` and refetched wherever the collection's lists
+  are: `useUdcMutate`, `useUdcMutateMany`, `useUdcSchema`, `useUdcAction`'s `invalidates`, the
+  bulk actions and the change feed. Exported from `@jsudc/react/headless` and
+  `@jsudc/react-native` too.
+
+The example app's `/host-toolbar/companies` has an "Industry" chip built on it.
 
 ## Search answered by the source
 

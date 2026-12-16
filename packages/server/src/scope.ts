@@ -1,6 +1,11 @@
 import {
+  assertDistinctField,
   type Capabilities,
   type Condition,
+  type DistinctRequest,
+  type DistinctResponse,
+  distinctLimit,
+  distinctSearch,
   evaluateFilter,
   type FilterNode,
   isCondition,
@@ -237,6 +242,8 @@ export class ScopedCollection {
     const own = this.source.capabilities;
     // `mutate_many` wherever `mutate` is (natively, or by the generic layer) unless the source says no.
     const caps: Capabilities = { ...own, mutate_many: own.mutate_many ?? own.mutate };
+    // `distinct` only from a source that has the method; a host's own source without it says no.
+    caps.distinct = own.distinct === true && typeof this.source.distinct === "function";
     // The feed is the server's, not the source's: every collection pushes once one is configured.
     if (this.feed) caps.changes = true;
     if (!this.rowScope) return caps;
@@ -299,6 +306,47 @@ export class ScopedCollection {
     // that drops a condition (the filesystem's `path` selector) cannot leak a row.
     const rows = this.native ? res.rows : await this.onlyInScope(res.rows);
     return { ...res, rows: rows.map((r) => this.strip(r)) };
+  }
+
+  /**
+   * A `distinct` under the row scope: `unsupported_op` for a source that
+   * cannot (`capabilities.distinct`), `validation_error` for a field the
+   * caller may not filter by (not in the schema, a hidden scope field, one
+   * the source keeps out of filters) or of a type with no distinct. The
+   * scope is ANDed into the filter as in `list`; a source that applies it
+   * itself gets it through `sctx`.
+   */
+  async distinct(req: Omit<DistinctRequest, "collection">): Promise<DistinctResponse> {
+    const { source } = this;
+    const name = this.collection.name;
+    if (!this.capabilities().distinct || !source.distinct) {
+      throw new UdcError(
+        "unsupported_op",
+        `collection ${name} does not support distinct (distinct: false)`,
+        { collection: name },
+      );
+    }
+    const { field } = req;
+    if (this.hidden.has(field) || source.notFilterable?.includes(field)) {
+      throw unknownField(field, "distinct");
+    }
+    this.refuseHidden(req.filter, undefined);
+    const schema = await this.schema();
+    const def = Object.hasOwn(schema.fields, field) ? schema.fields[field] : undefined;
+    assertDistinctField(field, def, { search: req.search });
+    const search = distinctSearch(req.search);
+    const filter = this.native ? req.filter : andFilters(this.rowScope, req.filter);
+    return source.distinct(
+      {
+        field,
+        def,
+        limit: distinctLimit(req.limit),
+        counts: req.counts === true,
+        ...(filter === undefined ? {} : { filter }),
+        ...(search === undefined ? {} : { search }),
+      },
+      this.sctx,
+    );
   }
 
   async read(id: string): Promise<Row> {

@@ -331,6 +331,12 @@ export {
   useUdcChangeFeed,
   useUdcChanges,
 } from "./udc/changes.js";
+export {
+  type UdcFieldValue,
+  type UdcFieldValuesResult,
+  type UseUdcFieldValuesArgs,
+  useUdcFieldValues,
+} from "./udc/fieldValues.js";
 // The hooks over @jsudc/core's client, the client context and the TanStack Query client.
 export {
   ALL_ROWS_MAX,
@@ -360,7 +366,12 @@ export {
   useUdcSchema,
   useUdcSource,
 } from "./udc/hooks.js";
-export { type ListKeyParams, type PagingMode, udcKeys } from "./udc/keys.js";
+export {
+  type FieldValuesKeyParams,
+  type ListKeyParams,
+  type PagingMode,
+  udcKeys,
+} from "./udc/keys.js";
 export {
   createUdcQueryClient,
   shouldRetry,

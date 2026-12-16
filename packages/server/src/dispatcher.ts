@@ -1,6 +1,7 @@
 import {
   ACTIONS,
   type CollectionsResponse,
+  type DistinctResponse,
   errKind,
   type HostAction,
   type HostActionReply,
@@ -366,5 +367,11 @@ export function createDispatcher<Ctx = unknown>(
       ACTIONS.mutate_many.request,
       ({ collection, ...req }, ctx): Promise<MutateManyResponse> =>
         bulkMutable(open("mutate_many", collection, ctx)).mutateMany({ ...req, limit: bulkLimit }),
+    )
+    .register(
+      "distinct",
+      ACTIONS.distinct.request,
+      ({ collection, ...req }, ctx): Promise<DistinctResponse> =>
+        open("distinct", collection, ctx).distinct(req),
     );
 }

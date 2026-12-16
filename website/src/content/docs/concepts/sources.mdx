@@ -67,6 +67,21 @@ New in 0.5.0:
 - **`changes`**: the server pushes the collection's changes over the change feed; see
   [Live updates](/concepts/live-updates/).
 
+New in 0.20.0 (L8):
+
+- **`distinct`**: the source answers [`udc.distinct`](/reference/actions/distinct/), the values
+  found in one field (a filter chip's "Any + every value"), under a filter and the caller's row
+  scope, in the field's own order, at most `limit` (default 200, at most 1000) with `truncated`
+  when there are more, `null` apart as `has_null`. Every built-in source says `true`:
+  `postgres_jsonb`, `postgres_table` and `sqlite_table` in one `GROUP BY` (array fields by their
+  elements); `memory`, `filesystem`, `http_api` and `yaml_menu` in memory over exactly the rows
+  `list` serves (for `http_api` the fetched copy). A host's own source says `true` only with a
+  `distinct` method; without one the action answers `unsupported_op` and
+  `useUdcFieldValues` reports `supported: false`. Refused with `validation_error`: a field
+  that is not in the schema, not filterable, a hidden row-scope field, or of type `json`,
+  `text` or `image`; a `search` on a field that is not text-like (`string`, `enum`,
+  `relation`, `string_array`).
+
 ## postgres_jsonb
 
 One table per collection, every field inside a `data jsonb` column next to `id`, `version` and
