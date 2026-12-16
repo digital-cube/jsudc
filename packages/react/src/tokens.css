@@ -85,6 +85,7 @@
  *   --udc-frame-radius            the panels' corners [calc(var(--radius) * 1.5)]
  *   --udc-frame-panel-bg          a panel's ground, and its row heads' [var(--surface)]
  *   --udc-frame-head-bg           the head's ground [var(--udc-frame-panel-bg)]
+ *   --udc-frame-corner-bg         the head's corner, over the row heads [var(--udc-frame-head-bg)]
  *   --udc-frame-panel-border      a panel's border colour [var(--border)]
  *   --udc-frame-line              the lines between rows and columns [var(--border)] at 60%
  *   --udc-frame-backdrop          the gap under the sticky head: set it to the page's ground
@@ -490,7 +491,10 @@
     align-items: flex-end;
     padding: 0.375rem 0.75rem;
     border-right: 1px solid var(--udc-frame-line-color);
-    background: var(--udc-frame-head-bg, var(--udc-frame-panel-bg, var(--surface)));
+    background: var(
+      --udc-frame-corner-bg,
+      var(--udc-frame-head-bg, var(--udc-frame-panel-bg, var(--surface)))
+    );
     border-top-left-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
     border-bottom-left-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
     font-size: 0.75rem;
@@ -710,19 +714,37 @@
   .udc-planner-bar-cell {
     padding: 0.1875rem 0.125rem;
   }
+  /*
+   * A bar's (and a card's) box. The tone of `color_field` lives in private variables
+   * (`--udc-planner-tone-fg` / `-bg`); the public ones win over it wherever a host sets them — on
+   * the bar (`.udc-planner-bar[data-priority="high"]`, an attribute of `barProps`) or on an
+   * ancestor —, with no `!important` and over any `data-tone`:
+   *   --udc-planner-bar-edge     the 3px left edge [--udc-planner-bar-fg, else the tone's fg]
+   *   --udc-planner-bar-bg       the fill [the tone's bg]
+   *   --udc-planner-bar-fg       the text [the tone's fg]
+   *   --udc-planner-bar-padding  a bar's padding (not a card's) [0 0.5rem]
+   *   --udc-planner-bar-gap      the gap between the content's parts [0.25rem]
+   * The resolved values are `--udc-planner-bar-*-color`, for the parts drawn in them.
+   */
   .udc-planner-bar {
-    --udc-planner-bar-fg: var(--sem-accent);
-    --udc-planner-bar-bg: var(--sem-accent-bg);
+    --udc-planner-tone-fg: var(--sem-accent);
+    --udc-planner-tone-bg: var(--sem-accent-bg);
+    --udc-planner-bar-fg-color: var(--udc-planner-bar-fg, var(--udc-planner-tone-fg));
+    --udc-planner-bar-bg-color: var(--udc-planner-bar-bg, var(--udc-planner-tone-bg));
+    --udc-planner-bar-edge-color: var(
+      --udc-planner-bar-edge,
+      var(--udc-planner-bar-fg, var(--udc-planner-tone-fg))
+    );
     position: relative;
     display: flex;
     align-items: center;
     height: 100%;
     min-width: 0.75rem;
-    padding: 0 0.5rem;
+    padding: var(--udc-planner-bar-padding, 0 0.5rem);
     border-radius: calc(var(--radius) * 0.75);
-    border-left: 3px solid var(--udc-planner-bar-fg);
-    background: var(--udc-planner-bar-bg);
-    color: var(--udc-planner-bar-fg);
+    border-left: 3px solid var(--udc-planner-bar-edge-color);
+    background: var(--udc-planner-bar-bg-color);
+    color: var(--udc-planner-bar-fg-color);
     font-size: 0.75rem;
     font-weight: 500;
     text-align: left;
@@ -740,33 +762,33 @@
     box-shadow: 0 0 0 2px var(--ring);
   }
   .udc-planner-bar[data-tone="success"] {
-    --udc-planner-bar-fg: var(--sem-success);
-    --udc-planner-bar-bg: var(--sem-success-bg);
+    --udc-planner-tone-fg: var(--sem-success);
+    --udc-planner-tone-bg: var(--sem-success-bg);
   }
   .udc-planner-bar[data-tone="warning"] {
-    --udc-planner-bar-fg: var(--sem-warning);
-    --udc-planner-bar-bg: var(--sem-warning-bg);
+    --udc-planner-tone-fg: var(--sem-warning);
+    --udc-planner-tone-bg: var(--sem-warning-bg);
   }
   .udc-planner-bar[data-tone="danger"] {
-    --udc-planner-bar-fg: var(--sem-danger);
-    --udc-planner-bar-bg: var(--sem-danger-bg);
+    --udc-planner-tone-fg: var(--sem-danger);
+    --udc-planner-tone-bg: var(--sem-danger-bg);
   }
   .udc-planner-bar[data-tone="info"] {
-    --udc-planner-bar-fg: var(--sem-info);
-    --udc-planner-bar-bg: var(--sem-info-bg);
+    --udc-planner-tone-fg: var(--sem-info);
+    --udc-planner-tone-bg: var(--sem-info-bg);
   }
   .udc-planner-bar[data-tone="default"] {
-    --udc-planner-bar-fg: var(--foreground);
-    --udc-planner-bar-bg: var(--muted);
+    --udc-planner-tone-fg: var(--foreground);
+    --udc-planner-tone-bg: var(--muted);
   }
   .udc-planner-bar[data-tone="muted"] {
-    --udc-planner-bar-fg: var(--muted-foreground);
-    --udc-planner-bar-bg: var(--muted);
+    --udc-planner-tone-fg: var(--muted-foreground);
+    --udc-planner-tone-bg: var(--muted);
   }
   /* A lookup colour that is no tone: the lookup chip's variables, as its chip. */
   .udc-planner-bar[data-color] {
-    --udc-planner-bar-fg: var(--udc-chip-fg, var(--foreground));
-    --udc-planner-bar-bg: var(--udc-chip-bg, var(--muted));
+    --udc-planner-tone-fg: var(--udc-chip-fg, var(--foreground));
+    --udc-planner-tone-bg: var(--udc-chip-bg, var(--muted));
   }
   .udc-planner-bar[data-drag-source] {
     opacity: 0.35;
@@ -775,7 +797,7 @@
     opacity: 0.7;
   }
   [data-testid="planner-bar-preview"].udc-planner-bar {
-    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline: 2px dashed var(--udc-planner-bar-edge-color);
     outline-offset: 1px;
     opacity: 0.85;
   }
@@ -791,7 +813,7 @@
   .udc-planner-bar-content {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--udc-planner-bar-gap, 0.25rem);
     min-width: 0;
     overflow: visible;
   }
@@ -862,6 +884,13 @@
     font-size: 0.8125rem;
     font-weight: 600;
   }
+  /*
+   * The Day preset's grounds, one day and a range of days alike: every day cell (an empty one
+   * too) on `--udc-planner-day-cell-bg`, every day head on `--udc-planner-day-head-bg` (not the
+   * corner, which keeps `--udc-frame-corner-bg` / `--udc-frame-head-bg`, nor the row heads, on
+   * `--udc-frame-panel-bg`); both transparent while unset. A weekend's and a day off's
+   * `--udc-planner-shade` lies over them as a layer, today's mark and the focus ring on top.
+   */
   .udc-planner-day-cards {
     display: flex;
     flex-wrap: wrap;
@@ -869,6 +898,14 @@
     gap: 0.375rem;
     padding: 0.375rem 0.5rem;
     min-height: var(--udc-frame-row-height, 2.25rem);
+    background-color: var(--udc-planner-day-cell-bg, transparent);
+  }
+  .udc-planner-day-cards[data-weekend],
+  .udc-planner-day-cards[data-off] {
+    background-image: linear-gradient(
+      var(--udc-planner-shade-color),
+      var(--udc-planner-shade-color)
+    );
   }
   .udc-planner-day-cards:focus-visible,
   .udc-planner-cell-cursor:focus-visible,
@@ -901,6 +938,29 @@
   .udc-planner-card .udc-planner-bar-content {
     overflow: hidden;
   }
+  /* `label_days: 0`: no day is kept free, so the title is clipped to its bar (`renderBar`'s
+     content too: the box no longer runs on). */
+  .udc-planner-frame[data-label-days="0"] .udc-planner-bar-cell .udc-planner-bar-content {
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .udc-planner-frame[data-label-days="0"] .udc-planner-bar-cell .udc-planner-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The Day's day heads on their ground (see `.udc-planner-day-cards`). */
+  .udc-planner-head-day .udc-planner-day,
+  .udc-planner-head-range .udc-planner-day {
+    background-color: var(--udc-planner-day-head-bg, transparent);
+  }
+  .udc-planner-head-day .udc-planner-day:is([data-weekend], [data-off]),
+  .udc-planner-head-range .udc-planner-day:is([data-weekend], [data-off]) {
+    background-image: linear-gradient(
+      var(--udc-planner-shade-color),
+      var(--udc-planner-shade-color)
+    );
+  }
   .udc-planner-card-title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -910,7 +970,7 @@
     border-left-style: dashed;
   }
   [data-testid="planner-card-preview"].udc-planner-card {
-    outline: 2px dashed var(--udc-planner-bar-fg);
+    outline: 2px dashed var(--udc-planner-bar-edge-color);
     outline-offset: 1px;
     opacity: 0.85;
   }
@@ -937,10 +997,6 @@
   }
   .udc-planner-day-column:first-child {
     border-left: 0;
-  }
-  .udc-planner-day-column[data-weekend],
-  .udc-planner-day-column[data-off] {
-    background: var(--udc-planner-shade-color);
   }
   .udc-planner-day-column[data-today] {
     box-shadow: inset 2px 0 0 color-mix(in oklch, var(--udc-planner-today-color) 70%, transparent);
@@ -1017,7 +1073,7 @@
     gap: 0.25rem;
     min-width: 0;
     padding: 0.25rem 0.5rem;
-    border-top: 1px solid color-mix(in oklch, var(--udc-planner-bar-fg) 20%, transparent);
+    border-top: 1px solid color-mix(in oklch, var(--udc-planner-bar-fg-color) 20%, transparent);
   }
   .udc-planner-card-wrap[data-card-actions] > .udc-planner-card-menu {
     top: 0.875rem;

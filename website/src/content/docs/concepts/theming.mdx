@@ -11,6 +11,7 @@ import { region } from "../../../snippet";
 import stylesTs from "../../../../snippets/theming/styles.ts?raw";
 import kitTsx from "../../../../snippets/theming/kit.tsx?raw";
 import hoverCommandTsx from "../../../../snippets/theming/hover-command.tsx?raw";
+import calendarTsx from "../../../../snippets/theming/calendar.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -117,20 +118,32 @@ The full table is in the `@jsudc/react` README, "Table tokens".
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI
 kit** in context (`useUiKit()`): `Button`, `Input`, `Checkbox`, `Select`, `Dialog`,
 `DropdownMenu`, `Popover`, `Tooltip`, `Toast`, `Segmented`, `Spinner`, `DatePicker`,
-`DateRangePicker`. The kit the package ships,
+`DateRangePicker`, `Calendar`. The kit the package ships,
 Radix primitives styled with Tailwind in the shadcn pattern, is `defaultUiKit` from
 `@jsudc/react/ui`. Hand another one to the provider and the same data view draws with Material,
 Ant Design or your own shadcn components:
 
 <Code code={region(kitTsx, "provider")} lang="tsx" />
 
-The kit also has two optional date slots, `DatePicker` and `DateRangePicker`. jsudc's own date
+The kit also has optional date slots, `DatePicker`, `DateRangePicker` and `Calendar`. jsudc's own date
 fields draw with them: the table's inline `date` / `datetime` editors, the filter builder's dates
 and the chart's custom window. A kit without them gets the default ones, drawn with the kit's own
 `Popover` and `Button`; a kit that has them replaces every date field of the view at once. The
 default ones show the value in a `date_format` pattern (`format="DD/MM/YYYY"`) or the UI locale's
 medium date, never in the browser's own format, and their values are ISO `YYYY-MM-DD` strings. The
 props and the keyboard are in the `@jsudc/react` README, "Date pickers".
+
+**`Calendar`** is the month grid the two pickers draw in their popover, on its own: no trigger, no
+popover, no portal, so it goes inside a popover of the host's (a filter chip's "Custom dates"
+under its list of values) or on a page. `mode="single"` picks a day; `mode="range"` is controlled
+to the half-picked step, the first click calling `onChange({ from, to: null })` and the second the
+whole range, a click before the start starting again there. `months` (1 or 2), `weekStartsOn`,
+`min` / `max` and `isDayDisabled` as the pickers take them; `month` / `onMonthChange` when the
+host keeps the shown month; a `footer` under the grid (a Clear button). Today is ringed from the
+host's clock and the keys are the pickers' ones. The pickers are built on it, so they look the
+same and a kit's `Calendar` slot replaces it like the pickers' slots:
+
+<Code code={region(calendarTsx, "calendar")} lang="tsx" />
 
 Kits for MUI and Ant Design are planned as `@jsudc/ui-mui` and `@jsudc/ui-antd` (phase 2).
 

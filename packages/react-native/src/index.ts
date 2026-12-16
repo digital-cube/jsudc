@@ -22,8 +22,13 @@ export {
   type RowSelection,
   UdcActionsProvider,
   UdcCellsProvider,
+  type UdcFieldValue,
+  type UdcFieldValuesResult,
+  type UseUdcFieldValuesArgs,
   useCellRegistry,
   useUdcAction,
+  // L8: the values found in a column (`distinct`), for a host's own filter chip; no UI here.
+  useUdcFieldValues,
 } from "@jsudc/react/headless";
 // i18n: the web's provider and dictionary (`@jsudc/react/i18n`) and the kit's own words.
 export {

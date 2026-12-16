@@ -7,6 +7,26 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
+L8 of the L series for Vivex CRM; L1–L7, L9 and L10 need nothing of the server. **Additive
+only: a 0.19.0 host and a host's own 0.19.0 source need no change** (a source without
+`distinct` reports `distinct: false`).
+
+### Added
+
+- **L8: `udc.distinct`** (Vivex CRM, TCK2DKK25M): the values found in one field under a filter
+  and the caller's row scope, for a filter chip. Every built-in source answers it and reports
+  `capabilities.distinct: true`: `postgres_jsonb`, `postgres_table` and `sqlite_table` in one
+  `GROUP BY … LIMIT n+1` (array fields by element, once per row) plus a null count;
+  `memory`, `filesystem`, `http_api` (its fetched copy) and `yaml_menu` in memory over the
+  rows `list` serves. `Source.distinct?(req, sctx)` (`SourceDistinctRequest`) for a host's own
+  source; without it the collection reports `distinct: false` and the action answers
+  `unsupported_op`. Refused with `validation_error`: a field not in the schema, not
+  filterable, a hidden scope field, a `json` / `text` / `image` field, a `search` on a field
+  that is not text-like. `withSearchIndex` passes `distinct` through. Nothing to migrate.
+  Usage: nothing to call; a host's own source adds `distinct(req, sctx)` to answer it.
+
 ## [0.19.0] - 2026-12-15
 
 No change; released with core, react and react-native.
@@ -703,7 +723,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0

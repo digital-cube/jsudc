@@ -14,8 +14,8 @@ What is in the package:
 - **`UdcProvider`** and **`createUdcQueryClient`**, and TanStack Query hooks over
   the transport client of [`@jsudc/core`](https://github.com/digital-cube/jsudc/tree/main/packages/core)
   (`useUdcCollections`, `useUdcDescribe`, `useUdcCollection`, `useUdcAllRows`,
-  `useUdcMutate`, `useUdcMutateMany`, `useUdcAction`, `useUdcSchema`,
-  `useUdcSource`);
+  `useUdcFieldValues`, `useUdcMutate`, `useUdcMutateMany`, `useUdcAction`,
+  `useUdcSchema`, `useUdcSource`);
 - **`UdcDataView`** and **`createRendererRegistry`**; each renderer is a
   subpath of its own (`@jsudc/react/table`, `/cards`, `/kanban`, `/calendar`,
   `/tree`, `/map`, `/chart`), so a page bundles, and a host installs the peers
@@ -292,8 +292,10 @@ A person can hide and show a table's columns (J4, 0.19.0) when the view turns it
 on with `column_visibility` (off by default: a view without it looks and behaves
 as before). The toolbar's right-hand group then draws a **Columns** button that
 opens the "Table columns" menu: one checkbox per column in the order the table
-draws them (pinned left, the rest, pinned right), labelled as its header is, and
-**Show every column** at the end. The menu stays open while you tick; unticking a
+draws them (pinned left, the rest, pinned right), labelled as its header is, then
+**Show every column** and **Reset to default** (L9: back to the first-visit set,
+the `hidden_by_default` columns hidden and every other shown; disabled while that
+is the set shown). The menu stays open while you tick; unticking a
 column removes its header and cells at once. The button shows how many columns
 are hidden. The menu is drawn while the table tab is shown.
 
@@ -307,7 +309,9 @@ columns:
 - **`persist: local`** keeps the choice through `UdcStorage` (`setUdcStorage`)
   under `udc:table:hidden:<collection>`, a map of column id → hidden, and it comes
   back on the next mount. A stored choice wins over `hidden_by_default` both ways;
-  a column the person never touched follows the view. `none`: until the view
+  a column the person never touched follows the view. "Reset to default" removes
+  the stored entry rather than writing the defaults into it, so a column the view
+  later marks `hidden_by_default` follows the view again. `none`: until the view
   unmounts. The state belongs to the view, so switching to another tab and back
   keeps it.
 - **Layout.** A hidden column leaves the table as a narrow pane's `hide_below`
@@ -337,15 +341,24 @@ The host's props, all optional:
   `onHiddenColumnsChange` with the new hidden ids in table order. A host that
   controls them gets hiding even where the view leaves `column_visibility` off;
   the built-in menu is drawn only where it is on. Left out, the view keeps the
-  choice itself; `onHiddenColumnsChange` still hears each change.
+  choice itself; `onHiddenColumnsChange` still hears each change. Controlled,
+  "Reset to default" calls `onHiddenColumnsChange` with the default set (the
+  `hidden_by_default` ids in table order), as "Show every column" calls it with
+  `[]`.
+- **Column widths are not reset.** The widths a person dragged (`column_resize`)
+  are a separate state, kept under their own key; "Reset to default" leaves them
+  as they are.
 
 **Placing the menu yourself.** `<UdcColumnsMenu />` (from `@jsudc/react` and
 `@jsudc/react/table`) draws the same menu anywhere inside the view, its toolbar
 slots included; `chrome={{ columnsMenu: false }}` drops the built-in one so it
 does not show twice. `useUdcTableColumns()` returns the data instead, for a menu
-of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable }],
-hidden, setHidden(id, hidden), showAll() }`, `null` outside a view or while
-hiding is off. A host whose toolbar stands **outside** the view (say
+of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable,
+hiddenByDefault }], hidden, setHidden(id, hidden), showAll(), reset(), isDefault }`,
+`null` outside a view or while hiding is off. `hiddenByDefault` is the column's
+`hidden_by_default` (on a column that may be hidden); `reset()` goes back to the
+first-visit set and `isDefault` says the hidden set already is it, so a menu can
+disable its reset item. A host whose toolbar stands **outside** the view (say
 `chrome={{ toolbar: false }}`) hears the same object through `onTableColumns`
 and hands it to the menu:
 
@@ -357,12 +370,13 @@ const [columns, setColumns] = useState<UdcTableColumns | null>(null);
 
 `TableRenderer` takes `hiddenColumns` directly. The settings and the storage
 (`resolveTableColumnVisibility`, `hiddenColumnIds`, `useHiddenColumns`,
-`loadColumnChoices`, …) are in `@jsudc/react/headless` and `@jsudc/react/table`.
-The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`
-and `COLUMNS_NOT_HIDEABLE` (every shipped locale). Its button and panel carry
+`loadColumnChoices`, `clearColumnChoices`, `defaultHiddenColumnIds`, …) are in `@jsudc/react/headless` and `@jsudc/react/table`.
+The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`,
+`COLUMNS_RESET` and `COLUMNS_NOT_HIDEABLE` (every shipped locale). Its button and panel carry
 `data-testid="columns-menu"` / `"columns-menu-panel"`, each entry
 `columns-menu-item-<id>` (with `data-hidden`, and `data-hideable="false"` on a
-column that may not be hidden), "Show every column" `columns-menu-show-all`; the
+column that may not be hidden), "Show every column" `columns-menu-show-all`, "Reset to default"
+`columns-menu-reset`; the
 wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
 table leaves a `hidden_by_default` column out while `column_visibility` is on and
 accepts the rest without acting on it.
@@ -661,6 +675,7 @@ changelog. The stable selectors:
 | `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+| `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, one behind the corner (L2, see [Kanban widths and the lane-names column](#kanban-widths-and-the-lane-names-column-css-variables)) |
 
 <a id="kanban-drop-states-and-the-drag-overlay"></a>
 **Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
@@ -1118,6 +1133,78 @@ Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
 `kanban-column-header` (`data-folded`) / `kanban-column-count`. React Native
 ignores lanes.
 
+### Kanban widths and the lane-names column: CSS variables
+
+**A fixed column width (L1, 0.20.0).** `kanban_options.buckets.width_px` (an integer
+≥ 160, not set by default) gives every column one width, on the plain board
+and on the lanes board: columns never stretch, the board scrolls sideways, a
+wide screen leaves free space at the right. Without it nothing changes: the
+plain board draws `min_width_px` (default 280), the lanes board's columns share
+the width (`minmax(14rem, 1fr)`). A folded column keeps its `8.5rem` on both
+boards whatever the width or the variables say.
+
+```yaml
+kanban_options:
+  buckets:
+    width_px: 330
+```
+
+The widths are CSS variables: the inline styles hold a `var()` with the
+options as its fallback, so a host's stylesheet (a media query) decides, with
+no `!important`. Set them on the board or on an ancestor.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-kanban-bucket-width` | the plain board's column width (a length); a phone-width lanes board's column, as `min(<it>, 85%)` | `<width_px>px`, else `<min_width_px>px` |
+| `--udc-kanban-bucket-grow` | the plain board's columns' `flex-grow`; `1` with a width is `minmax(<width>, 1fr)` | `0` |
+| `--udc-kanban-bucket-track` | a column's track in the lanes board's grid | `<width_px>px`, else `minmax(14rem, 1fr)` |
+| `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
+| `--udc-kanban-lane-head-bg` | the lane-names column's background (L2, 0.20.0) | `var(--background)` |
+| `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2, 0.20.0) | `none` |
+
+`--udc-kanban-head-h` is the board's own (its tallest column head), not a
+host's.
+
+```css
+/* Under 768 px a column is minmax(240px, 1fr), on both boards. */
+@media (max-width: 767px) {
+  .my-app {
+    --udc-kanban-bucket-track: minmax(240px, 1fr);
+    --udc-kanban-bucket-width: 240px;
+    --udc-kanban-bucket-grow: 1;
+  }
+}
+```
+
+The lanes grid is `justify-content: start`: with fixed tracks the "+ Add
+bucket" slot keeps its own width and the rest of the row stays empty. The drag
+overlay takes the width of the card it lifts (0.19.0 drew it `min_width_px -
+16` px wide on the plain board).
+
+**The lane-names column as one surface (L2, 0.20.0).** The lanes board's sticky left
+column — the lane heads and the corner above them — stands on
+`[data-part="lane-head-surface"]`: one element behind every lane head, from
+the scroller's left edge (the board's 16 px padding) to the first column (the
+12 px gap included), and one behind the corner, over the same span. The heads
+and the corner draw no background of their own. A frosted-glass column:
+
+```css
+.my-app {
+  --udc-kanban-lane-head-bg: color-mix(in oklab, var(--card) 72%, transparent);
+  --udc-kanban-lane-head-backdrop: blur(12px) saturate(1.4);
+}
+```
+
+`--card` is the host's own token (shadcn's, as in the design); jsudc's card
+colour is `--surface`. A variable the page does not define makes the whole
+value invalid, and the column falls back to the opaque `--background`.
+
+One element rather than 0.19.0's `::before` / `::after` strips (gone): each
+element blurs on its own, so strips drew seams, and a pseudo-element of a
+blurred head sees nothing behind the head. The surface sticks with the heads
+(they still do not slide, K4) and takes the pointer where the strips did.
+React Native accepts `width_px` and ignores it; it has no lanes.
+
 ### Planner
 
 `@jsudc/react/planner`'s `plannerRenderer` (J8b) draws a collection as a
@@ -1143,7 +1230,7 @@ planner_options:
   week_starts_on: 1 # 0 Sunday … 6 Saturday (or monday / sunday)
   day_width: 3.5rem
   empty_label: "Unassigned" # else the i18n default
-  label_days: 3 # days kept free after a bar for its title
+  label_days: 3 # days kept free after a bar for its title; 0: none
   load_weeks: 4 # weeks added at an end the strip reaches; 0: a fixed window
 ```
 
@@ -1180,9 +1267,28 @@ planner_options:
   `onDayOpen` a day is a button.
 - **Bars** run from the first day to the last, packed on as few lines as fit;
   after each bar `label_days` days stay free for its title, which runs on past
-  a short bar. A row is as tall as its lines. The default bar is the tone of
-  `color_field` and the title of `title_field`; `renderBar(row, ctx)` draws the
-  content (marks such as "late"). A bar is a focusable button named
+  a short bar. `label_days: 0`: no day is kept free; a bar's title is then
+  clipped to the bar unless `renderBar` draws it (a bar ending on day N and one
+  starting on N+1 share a line). A row is as tall as its lines. The default bar
+  is the tone of `color_field` and the title of `title_field`;
+  `renderBar(row, ctx)` draws the content (marks such as "late").
+- **The box of a bar or a card** (L3, 0.20.0). `renderBar` / `renderCard` draw
+  the content; `barProps(row, ctx)` / `cardProps(row, ctx)` put the host's
+  attributes on the box itself — `{ className?, style?, "data-…"? }`
+  (`PlannerBoxProps`). `className` is added, `style` goes under the planner's
+  own (its width wins), and a `data-*` the planner sets itself (`data-tone`,
+  `data-color`, `data-active`, `data-pending`, `data-drag-source`,
+  `data-draggable`, `data-clipped-*`, `data-undated`, `data-id`, `data-row`,
+  `data-first`, `data-last`, `data-nav-*`, `data-testid`) is not overwritten (a
+  development build warns once per key). The drop preview and the unplaced
+  column's cards get them too; with `renderCardActions` a card's box is its
+  frame (`planner-card-frame`). The box reads its colours and spacing from
+  variables a host rule sets with no `!important`, over any `data-tone` (the
+  tone's own values are private): `--udc-planner-bar-edge` (the 3px left edge;
+  else `--udc-planner-bar-fg`, else the tone's), `--udc-planner-bar-bg` (the
+  fill), `--udc-planner-bar-fg` (the text), `--udc-planner-bar-padding` (a
+  bar's, `0 0.5rem`; a card keeps its own) and `--udc-planner-bar-gap`
+  (`0.25rem`, inside the content). Unset, every bar is drawn as in 0.19.0. A bar is a focusable button named
   "customer, from … to …, status"; a click is the data view's `onRowActivate`.
 - **Writes.** Drag a bar to another row and / or day (its length kept) or drag
   one of its ends; `Escape` cancels, the strip scrolls near its edges. `canDrag`
@@ -1206,7 +1312,7 @@ planner_options:
   reload when the view keeps its state in the URL). **A day of the Week's head
   opens the Day on that day** when `day` is among `presets` and the host gives
   no `onDayOpen`; with `onDayOpen` the host's handler runs instead.
-- **The Day over a range of days** (Unreleased). `&to=` makes the Day a range:
+- **The Day over a range of days** (0.17.0). `&to=` makes the Day a range:
   `?preset=day&date=2026-12-08&to=2026-12-12` draws **a column per day** inside
   each row, under a head with each day's weekday and date (today marked,
   weekends and `nonWorkingDay` shaded as in the Week). `to` absent, unparsable
@@ -1322,6 +1428,8 @@ planner_options:
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
+    barProps: (row, ctx) => ({ "data-priority": row.priority }), // on the bar's own box
+    cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
   }}
@@ -1344,9 +1452,18 @@ the `focusRange` under each row),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
-`-first`, `-last`, `-confirm`, `-cancel`, `-refused`). Tokens:
-`--udc-planner-line-height`, `--udc-planner-shade`, `--udc-planner-today`,
-`--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+`-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
+`data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
+`data-today`. Tokens:
+`--udc-planner-line-height`, `--udc-planner-shade` (a weekend's and a day
+off's shade, in the Week and the Day, over the grounds below),
+`--udc-planner-today`, `--udc-planner-focus-bg`, `--udc-planner-focus-border`,
+`--udc-planner-bar-edge`, `--udc-planner-bar-bg`, `--udc-planner-bar-fg`,
+`--udc-planner-bar-padding`, `--udc-planner-bar-gap` (above),
+`--udc-planner-day-cell-bg` (the ground of every Day cell, one day or a range,
+empty ones too; transparent), `--udc-planner-day-head-bg` (the Day's day heads,
+not the corner; transparent), the frame's `--udc-frame-corner-bg` (the head's
+corner; `--udc-frame-head-bg`),
 `--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
 a day column of a Day range at least). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
@@ -1563,7 +1680,8 @@ follow the element's lifetime) and the head and panels inside it.
 `--udc-frame-col-width` [3.5rem], `--udc-frame-row-head-width` [12rem],
 `--udc-frame-row-height` [2.5rem, a line], `--udc-frame-gap` [0.5rem],
 `--udc-frame-radius` [1.5 × `--radius`], `--udc-frame-panel-bg`
-[`--surface`], `--udc-frame-head-bg` [the panel's], `--udc-frame-panel-border`
+[`--surface`], `--udc-frame-head-bg` [the panel's], `--udc-frame-corner-bg`
+[the head's: the corner apart from the day heads], `--udc-frame-panel-border`
 [`--border`], `--udc-frame-line` [`--border` at 60 %], `--udc-frame-backdrop`
 [transparent: set it to the page's ground to hide what scrolls up under the
 head]. Light and dark follow the colour tokens. The classes
@@ -1582,7 +1700,8 @@ plain HTML builds its own renderer on it and gets the same queries, filters and
 URL state.
 
 - the client context and the hooks: `useUdcClient`, `useUdcDescribe`,
-  `useUdcCollection`, `useUdcAllRows`, `useUdcMutate`, `useUdcSchema`, `udcKeys`,
+  `useUdcCollection`, `useUdcAllRows`, `useUdcFieldValues`, `useUdcMutate`,
+  `useUdcSchema`, `udcKeys`,
   and the change feed's `useUdcChanges` (see [Live updates](#live-updates));
 - the data view's state: `useDataViewState` (tab, search, chips, filter tree,
   sort, paging in the URL), `composeFilter`, the URL codecs of `urlState.ts`,
@@ -1629,7 +1748,9 @@ headless like the rest of it (they were experimental until
 
 - `setUdcStorage({ get, set })`: where preferences are kept (the paging mode,
   a tree's expanded nodes, the time zone, the theme, the locale). Synchronous;
-  `localStorage` by default, `null` restores it.
+  `localStorage` by default, `null` restores it. An optional `remove(key)` is
+  used to forget a preference (the columns menu's "Reset to default"); without
+  it the key gets an empty value, read as nothing stored.
 - `defaultUrlStateAdapter`: without `window.location` the data view's URL
   state lives in memory instead of throwing; pass an adapter of your own
   (`UdcUrlStateProvider`, `createMemoryUrlStateAdapter`) for one per screen.
@@ -1875,7 +1996,10 @@ Every prop below is optional; without them the view is what it always was.
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `onCount`                    | `({ total, loaded }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `countUnfiltered`            | `true`: while the list is filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (`unfiltered_total`, `APP.SHOWING_MATCH`; L7); off by default |
+| `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
 | `emptyState`                 | `({ filtered, clear }) => ReactNode`: the host's own empty state, drawn in place of the built-in one by every renderer (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
 | `filtered`                   | `true`: the host's own `filter` narrows the list, so the empty state says "nothing matches" (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
@@ -2018,6 +2142,60 @@ search box and before the chips and the Filter button ("Mine only", a saved
 search picker), in a wrapper `data-testid="toolbar-after-search"`. Not drawn
 when the prop is left out, nor with `chrome.toolbar: false`.
 
+**`toolbarBeforePaging`, a slot before the paging toggle** (L6, 0.20.0). Content in
+the toolbar's info group after the row count and before the "Table columns"
+menu and the paging toggle ("Overview"), in a wrapper
+`data-testid="toolbar-before-paging"`, `data-part="toolbar-before-paging"`.
+Where both controls show it stands before the columns menu; with the toggle
+above the view (`chrome.pagingTogglePlacement: "above"`) or absent it still
+stands after the count. Not drawn when the prop is left out, nor with
+`chrome.toolbar: false`.
+
+**The count with the unfiltered total** (L7, 0.20.0). `onCount` hears two more fields,
+and `renderCount` draws them:
+
+- `filtered`: the list is narrowed, by the user's search, chips or filter tree,
+  or because the host said so (`filtered`, J9).
+- `unfiltered_total`: the rows there are without the user's search, chips and
+  filter tree, for "7 of 23 rows match". Asked only with `countUnfiltered` and
+  while `filtered` is true: one more count-only list (`page.limit: 1`) that
+  keeps the host's `filter`, the open folder and the chart window and leaves
+  the user's filters out. It is cached by the query client under the
+  collection's lists, so a mutation and the change feed refresh it with them,
+  and a new search reuses it. `null` while it loads, when the source does not
+  count (`total_count: false`; nothing is asked then) and without the opt-in.
+  When the host's `filtered` flag is the only filter, it is the list's own
+  `total` and nothing more is asked.
+
+With `countUnfiltered` and a known `unfiltered_total` the built-in count reads
+`APP.SHOWING_MATCH` ("{shown} of {total} rows match", `shown` being the
+matching rows); otherwise the `APP.SHOWING*` text as before. `onCount` waits
+for the unfiltered total, so it is called once with both numbers, not before
+and after it.
+
+**`renderCount`, the count drawn by the host** (L7, 0.20.0). `renderCount={(count) => …}`
+hears what `onCount` hears and replaces the built-in count text wherever the
+view draws one: the toolbar's count (inside `data-testid="row-count"`, which
+keeps its `data-total` / `data-shown`), the pager's range in `pages` mode
+("1–50 of 1,234" becomes the host's node, "50 per page" stays) and the
+infinite list's "All N rows loaded" in the table and the cards. The skeleton
+while the first count is on its way stays the view's. A renderer of the host's
+draws the same node in its own footer through `useDataViewCountNode()`
+(`undefined` without `renderCount`).
+
+```tsx
+<UdcDataView
+  collection="clients"
+  countUnfiltered
+  toolbarBeforePaging={<Button size="sm" variant="outline">Overview</Button>}
+  renderCount={({ total, filtered, unfiltered_total }) =>
+    filtered && unfiltered_total !== null
+      ? `${total} of ${unfiltered_total} clients`
+      : `${total ?? "…"} clients`
+  }
+/>
+```
+
 **Stable parts.** The toolbar row already wraps on a narrow pane, so there is
 no wrap flag; what a host's stylesheet needs is a selector that does not
 change with the utilities. Every group of the toolbar carries a `data-part`,
@@ -2031,7 +2209,8 @@ as stable: renamed only with a note in the changelog.
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`; not drawn without the view's `search` or with `chrome.search: false`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper (not drawn without it) |
 | `[data-part="toolbar-filters"]` | the chips and the Filter button |
-| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (not drawn without it; L6) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
 | `[data-part="table-scroll"]` | the table's scroller (see [The table's scroller](#the-tables-scroller-data-parttable-scroll)) |
 | `[data-part="empty-row"]` | the table's empty row (`data-testid="table-empty-row"`), one cell over every column (see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered)) |
@@ -2069,9 +2248,11 @@ placeholder makes with `SEARCH_PLACEHOLDER`.
 />
 ```
 
-React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and
-`SEARCH_LABEL` work the same (the native view shares the model);
-`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
+React Native: `onCount`, `countUnfiltered`, `searchDebounceMs`,
+`search.debounce_ms` and `SEARCH_LABEL` work the same (the native view shares
+the model, so its count reads `APP.SHOWING_MATCH` too); `toolbarAfterSearch`,
+`toolbarBeforePaging`, `renderCount` and the `data-part`s are web only,
+accepted and ignored.
 
 **URL state per view.** By default the view's parameters are the page's own
 (`?q=`, `?sort=`, …), which is right for a view that is the page. A pane
@@ -2371,6 +2552,57 @@ function MessageList({ data, onRowActivate, activeRowId, onActiveRowChange }: Re
 `nav.activeRowId` is the active row (when it is loaded), `nav.move("next")`
 and `nav.activate(row)` drive it from the host's own buttons, and `ownsKeys`
 says whether a key belongs to the element it was pressed on.
+
+## The values found in a column: `useUdcFieldValues`
+
+A host's own filter chip ("Any + every value found in that column", sorted) asks the server
+for the values instead of reading every row (`udc.distinct`, `capabilities.distinct`):
+
+```tsx
+import type { FilterNode } from "@jsudc/core";
+import { useUdcFieldValues } from "@jsudc/react";
+
+function StageChip(props: {
+  filter?: FilterNode;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { filter, value, onChange } = props;
+  const stages = useUdcFieldValues({ collection: "deals", field: "stage", filter, counts: true });
+  // A source without distinct: fall back to a free-text chip.
+  if (stages.supported === false) {
+    return <input value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
+  }
+  return (
+    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Any</option>
+      {stages.values.map((v) => (
+        <option key={String(v.value)} value={String(v.value)}>
+          {v.label ?? String(v.value)} ({v.count})
+        </option>
+      ))}
+      {stages.hasNull ? <option value="__empty">(empty)</option> : null}
+    </select>
+  );
+}
+```
+
+- Arguments: `collection`, `field`, `filter?` (the caller's row scope always applies),
+  `search?` (narrows the values, text-like fields only), `limit?` (server default 200, at most
+  1000), `counts?`, `enabled?`.
+- Answer: `values` (`{ value, count?, label?, color?, row? }` in the field's order; `null` is
+  never one), `truncated` (more than `limit` exist), `hasNull` (what `is_null` selects),
+  `nullCount`, `isLoading`, `isFetching`, `error`, `refetch`, and `supported`: `false` when
+  `describe` lacks `capabilities.distinct` (nothing is asked; fall back), `undefined` while
+  `describe` loads.
+- A lookup field's values carry `label` and `color` (and the target `row`), resolved through
+  the same lookup batch as its cells.
+- Cached under `udcKeys.fieldValues(collection)` and refetched wherever the collection's lists
+  are: `useUdcMutate`, `useUdcMutateMany`, `useUdcSchema`, `useUdcAction`'s `invalidates`, the
+  bulk actions and the change feed. Exported from `@jsudc/react/headless` and
+  `@jsudc/react-native` too.
+
+The example app's `/host-toolbar/companies` has an "Industry" chip built on it.
 
 ## Search answered by the source
 
@@ -3169,7 +3401,7 @@ so on). It lists exactly the props the renderers pass, no more:
 | Popover | `Popover` (controlled or not), `PopoverTrigger`, `PopoverContent`, `PopoverAnchor` (a `virtualRef`)                                                 |
 | Tooltip | `TooltipProvider`, `Tip` (`label` on its single child)                                                                                              |
 | Toast   | `Toaster` (the stack and its viewport), `useToast()` → `{ toast({ title, description?, variant? }) }`                                               |
-| Dates   | `DatePicker?`, `DateRangePicker?` (optional: the default ones, drawn with the kit's `Popover` and `Button`, fill a kit without them)                 |
+| Dates   | `DatePicker?`, `DateRangePicker?`, `Calendar?` (optional: the default ones, drawn with the kit's `Popover` and `Button`, fill a kit without them)    |
 
 Three things a kit must honour: a trigger with `asChild` merges into its single
 child instead of drawing a button; `DialogContent`'s `onEscapeKeyDown` /
@@ -3252,6 +3484,47 @@ A kit replaces either one with its own (`DatePicker: MyDatePicker` in the kit ob
 
 Without `format` a picker shows its day in the app's `dateFormat` (`<UdcI18nProvider
 dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
+
+#### Calendar: the month grid inline
+
+`Calendar` (L10, 0.20.0) is the grid the two pickers draw in their popover, on its own: no trigger, no
+popover, no portal. Put it inside a popover of your own (a filter chip's "Custom dates" under its
+list of values) or on a page. Exported from `@jsudc/react/ui` (and `@jsudc/react`), and a slot of
+`UiKit` like the pickers (`Calendar?`, typed `UiCalendarProps`); the pickers are built on it.
+
+```tsx
+import { Button, Calendar } from "@jsudc/react/ui";
+
+<Calendar
+  mode="range" // or "single", with value: "YYYY-MM-DD" | null
+  value={range} // { from, to } | null; a range in progress has to: null
+  onChange={setRange}
+  months={1}
+  weekStartsOn={1}
+  footer={
+    <Button variant="ghost" size="sm" onClick={() => setRange(null)}>
+      Clear
+    </Button>
+  }
+/>;
+```
+
+| Prop                                     | Meaning                                                                                                                                                                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                                   | `"single"`: a click calls `onChange("YYYY-MM-DD")`. `"range"`: the first click `onChange({ from, to: null })`, the second the whole range; a click before `from`, or after a whole range, starts again there (`pickRange`) |
+| `value` / `onChange`                     | controlled, the pickers' value types: a day or `null`; `{ from, to }` or `null`                                                                                                                                            |
+| `months`                                 | 1 (default) or 2 side by side                                                                                                                                                                                              |
+| `weekStartsOn`                           | 0 = Sunday … 6 = Saturday; default the UI locale's first day, as in the pickers                                                                                                                                            |
+| `min` / `max`, `isDayDisabled`           | the first and last day that can be picked; more days drawn disabled (`(day: "YYYY-MM-DD") => boolean`), the keys still visit them                                                                                          |
+| `month` / `onMonthChange`                | the first month shown, `"YYYY-MM"`, when the host keeps it; without `month` the calendar keeps its own, starting at the value or today                                                                                     |
+| `footer`                                 | under the grid, in `[data-calendar-footer]` (a Clear or Apply button)                                                                                                                                                      |
+| `autoFocus`                              | the focus to the focused day on mount (the pickers' popover passes it)                                                                                                                                                     |
+| `aria-label`, `data-testid`, `className` | a `role="group"` named so (only with a label); on the root, `[data-calendar="single" \| "range"]`, `[data-months]`                                                                                                         |
+
+The markup is the pickers': `[data-month="YYYY-MM"]` per month, `button[data-date]` per day with
+`data-today`, `data-selected`, `data-outside`, `data-range-start` / `-middle` / `-end`, and the
+month buttons `date-prev-year`, `date-prev-month`, `date-next-month`, `date-next-year`. Today is
+ringed from the host's clock (`UdcClockProvider`); the keys and the grid's roles are the pickers'.
 
 **The default kit's primitives** are exported one by one from
 `@jsudc/react/ui` too (`Button`, `Dialog`, `DialogContent`, `Popover`,
@@ -3949,7 +4222,7 @@ types; `mergeMessages`, `makeT`,
 `UrlStateAdapter` / `MemoryUrlStateAdapter` types; the embedding types
 `UdcDataViewChrome` / `UdcDataViewChromePreset` with `resolveChrome`, and
 `UDC_SCOPE_CLASS` (also on `@jsudc/react/ui`); `UdcUiProvider`, `useUiKit`, `resolveUiKit` and the
-`UiKit` / `ResolvedUiKit` types with its props types; `DatePicker`, `DateRangePicker` (also on
+`UiKit` / `ResolvedUiKit` types with its props types; `DatePicker`, `DateRangePicker`, `Calendar` (also on
 `@jsudc/react/ui`) with the `DateRange` and `Weekday` types; `resolveIcon` (a registered icon first, given the registry)
 with the `lucide:<name>` icons the package bundles (`LUCIDE_ICONS`); and the zone helpers `allZones`, `offsetLabel`,
 `zoneCity`; the lookups: `useUdcLookup`, `useUdcLookups`, `useLookupBatch`,

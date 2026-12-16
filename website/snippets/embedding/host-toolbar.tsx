@@ -39,6 +39,27 @@ export function MyTickets({ mine, onMine }: { mine: boolean; onMine: (on: boolea
   );
 }
 
+// An "Overview" button before the paging toggle (L6), and the count drawn by the host with the
+// rows there are without the user's search (L7): "7 of 23 clients".
+export function Clients({ onOverview }: { onOverview: () => void }) {
+  return (
+    <UdcDataView
+      collection="clients"
+      countUnfiltered
+      toolbarBeforePaging={
+        <button type="button" onClick={onOverview}>
+          Overview
+        </button>
+      }
+      renderCount={({ total, filtered, unfiltered_total }) =>
+        filtered && unfiltered_total !== null
+          ? `${total} of ${unfiltered_total} clients`
+          : `${total ?? "…"} clients`
+      }
+    />
+  );
+}
+
 // The input's accessible name: `TBL_<COLLECTION>.SEARCH_LABEL`, else the app's "Search".
 const messages: Messages = {
   TBL_TICKETS: {

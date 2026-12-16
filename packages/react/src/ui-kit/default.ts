@@ -1,4 +1,5 @@
 import { Button } from "../components/ui/button.js";
+import { Calendar } from "../components/ui/calendar.js";
 import { Checkbox } from "../components/ui/checkbox.js";
 import { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "../components/ui/dialog.js";
@@ -55,4 +56,5 @@ export const defaultUiKit: ResolvedUiKit = {
   useToast,
   DatePicker,
   DateRangePicker,
+  Calendar,
 };

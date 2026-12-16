@@ -365,6 +365,14 @@ export class UdcClient {
     return this.call("mutate_many", req);
   }
 
+  /**
+   * The values found in one field (`capabilities.distinct`), under `filter`
+   * and the caller's row scope: `{ values, has_null, truncated }`.
+   */
+  distinct(req: ActionRequest<"distinct">, opts?: CallOptions) {
+    return this.call("distinct", req, opts);
+  }
+
   reindex(req: ActionRequest<"reindex">) {
     return this.call("reindex", req);
   }

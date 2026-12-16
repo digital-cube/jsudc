@@ -526,6 +526,45 @@ describe("KanbanRenderer: lanes", () => {
     expect(within(corner).getByTestId("kanban-fold-all")).toBeInTheDocument();
   });
 
+  it("L2: the lane-names column stands on one surface, the corner on its own, both read the two variables", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const surfaces = [...document.querySelectorAll<HTMLElement>('[data-part="lane-head-surface"]')];
+    expect(surfaces).toHaveLength(2);
+    const [corner, lanes] = surfaces;
+    expect(corner?.parentElement).toBe(screen.getByTestId("kanban-lanes-corner"));
+    // The lanes' one: a grid item over every lane's row, from the scroller's edge to the gap's end.
+    expect(lanes?.parentElement).toBe(screen.getByRole("grid"));
+    expect(lanes?.style.gridRow).toBe("2 / span 5");
+    expect(lanes?.style.gridColumn).toBe("1");
+    expect(lanes?.style.width).toBe("calc(100% + 1.75rem)");
+    expect(lanes?.style.marginLeft).toBe("-1rem");
+    for (const s of surfaces) {
+      expect(s).toHaveAttribute("aria-hidden", "true");
+      expect(s.style.background).toBe("var(--udc-kanban-lane-head-bg, var(--background))");
+      expect(s.style.getPropertyValue("backdrop-filter")).toBe(
+        "var(--udc-kanban-lane-head-backdrop, none)",
+      );
+    }
+    // The heads and the corner draw no paint of their own, and no strips.
+    for (const el of [
+      screen.getByTestId("kanban-lanes-corner"),
+      ...screen.getAllByTestId("kanban-lane-header"),
+    ]) {
+      expect(el.className).not.toMatch(/bg-background|before:|after:/);
+      expect(el).toHaveClass("udc:sticky", "udc:left-4");
+    }
+    // The rows are placed, so the surface's span does not push them.
+    expect(screen.getByTestId("kanban-lanes-header").style.gridRow).toBe("1");
+    expect(screen.getAllByTestId("kanban-lane").map((l) => l.style.gridRow)).toEqual([
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+    ]);
+  });
+
   it("hide_empty leaves out the lanes without a card", async () => {
     renderBoard({ lanes: { field: "priority", hide_empty: true } });
     await screen.findByText("c1");
@@ -839,6 +878,48 @@ describe("KanbanRenderer: lanes as a grid (TCK672TUCJ)", () => {
     expect(gridcell).toBe(cell("b2", "critical"));
     expect(within(gridcell).getByTestId("kanban-card")).toHaveAttribute("role", "button");
     expect(screen.getAllByRole("gridcell")).toHaveLength(10);
+  });
+});
+
+describe("KanbanRenderer: column widths as CSS variables (L1)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the lanes grid's tracks are variables; width_px is their fallback; the grid does not stretch", async () => {
+    renderBoard({ lanes: { field: "priority" } });
+    await screen.findByText("c1");
+    const grid = screen.getByRole("grid");
+    expect(grid.style.gridTemplateColumns).toBe(
+      "var(--udc-kanban-lane-head-w, 8.5rem) var(--udc-kanban-bucket-track, minmax(14rem, 1fr)) var(--udc-kanban-bucket-track, minmax(14rem, 1fr)) auto",
+    );
+    expect(grid).toHaveClass("udc:justify-start");
+    cleanup();
+    renderBoard({ lanes: { field: "priority" }, buckets: { width_px: 330 } });
+    await screen.findByText("c1");
+    expect(screen.getByRole("grid").style.gridTemplateColumns).toBe(
+      "var(--udc-kanban-lane-head-w, 8.5rem) var(--udc-kanban-bucket-track, 330px) var(--udc-kanban-bucket-track, 330px) auto",
+    );
+  });
+
+  it("the plain board's column: --udc-kanban-bucket-width (width_px, else min_width_px) and -grow", async () => {
+    renderBoard();
+    const [col] = await screen.findAllByTestId("kanban-column");
+    expect(col?.style.width).toBe("var(--udc-kanban-bucket-width, 280px)");
+    expect(col?.style.minWidth).toBe("var(--udc-kanban-bucket-width, 280px)");
+    expect(col?.style.flexGrow).toBe("var(--udc-kanban-bucket-grow, 0)");
+    cleanup();
+    renderBoard({ buckets: { width_px: 330, min_width_px: 200 } });
+    const [fixed] = await screen.findAllByTestId("kanban-column");
+    expect(fixed?.style.width).toBe("var(--udc-kanban-bucket-width, 330px)");
+  });
+
+  it("a phone-width lanes board's column: min(<bucket width>, 85%)", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    renderBoard({ lanes: { field: "priority" }, buckets: { width_px: 330 } });
+    await screen.findByText("c3");
+    const head = screen.getAllByTestId("kanban-column-header")[0];
+    expect(head?.parentElement?.style.width).toBe(
+      "min(var(--udc-kanban-bucket-width, 330px), 85%)",
+    );
   });
 });
 

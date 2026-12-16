@@ -3,7 +3,7 @@
  * view sets `column_visibility: {enabled: true, persist: local}`; `name` says `hideable: false`
  * and `legal_form` `hidden_by_default: true`. The "Table columns" menu stands in the toolbar's
  * right-hand group; the choice is kept in localStorage (`udc:table:hidden:companies`) and
- * survives a reload. With columns hidden the table still resizes, keeps its header stuck, windows
+ * survives a reload. "Reset to default" (L9, TCKKMJCFD2) removes it. With columns hidden the table still resizes, keeps its header stuck, windows
  * its rows and scrolls sideways.
  */
 
@@ -121,6 +121,38 @@ describe("table columns hidden at run time", () => {
     cy.reload();
     cy.get(ROWS, { timeout: 15_000 }).should("have.length.greaterThan", 0);
     th("legal_form").should("exist");
+  });
+
+  it("Reset to default brings the first-visit set back, and a reload keeps it (L9)", () => {
+    open();
+    openMenu();
+    cy.get('[data-testid="columns-menu-reset"]')
+      .should("have.text", "Reset to default")
+      .and("be.disabled");
+    // After Show every column, in the menu's footer.
+    cy.get('[data-testid="columns-menu-show-all"]')
+      .next()
+      .should("have.attr", "data-testid", "columns-menu-reset");
+    box("industry").click();
+    box("legal_form").click();
+    th("industry").should("not.exist");
+    th("legal_form").should("exist");
+
+    cy.get('[data-testid="columns-menu-reset"]').should("be.enabled").click();
+    th("industry").should("exist");
+    th("legal_form").should("not.exist");
+    cy.get('[data-testid="columns-menu-count"]').should("have.text", "1");
+    cy.get('[data-testid="columns-menu-reset"]').should("be.disabled");
+    // The stored choice is removed, not overwritten with the defaults.
+    cy.window().then((win) =>
+      expect(win.localStorage.getItem("udc:table:hidden:companies")).to.eq(null),
+    );
+    cy.screenshot("columns-menu-reset", { capture: "viewport" });
+
+    cy.reload();
+    cy.get(ROWS, { timeout: 15_000 }).should("have.length.greaterThan", 0);
+    th("industry").should("exist");
+    th("legal_form").should("not.exist");
   });
 
   it("a non-hideable column cannot be hidden", () => {

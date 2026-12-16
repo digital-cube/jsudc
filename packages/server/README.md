@@ -1445,6 +1445,40 @@ match" a source search cannot be named in a bulk request yet, and
 facets and suggestions are not part of the protocol; no OpenSearch client
 ships with jsudc.
 
+## `distinct`: the values found in a field
+
+`udc.distinct` answers the values one field holds over the rows a filter selects, for a filter
+chip ("Any + every value", sorted) without reading every row:
+
+```ts
+await client.distinct({ collection: "deals", field: "stage", counts: true });
+// { values: [{ value: "lead", count: 12 }, { value: "won", count: 4 }],
+//   has_null: true, null_count: 3, truncated: false }
+```
+
+- **Shape.** Request `{ collection, field, filter?, search?, limit?, counts? }`; `limit`
+  defaults to 200 (`DEFAULT_DISTINCT_LIMIT`), at most 1000 (`MAX_DISTINCT_LIMIT`). Answer
+  `{ values: [{ value, count? }], has_null, null_count?, truncated }`. Each value is one a
+  filter selects again (`eq`, on an array field `in: [value]`); `has_null` is what `is_null`
+  selects, never a value. `search` narrows the values (case-insensitive substring), never
+  matches a missing one.
+- **Order.** Numbers numerically, `date` / `datetime` by instant, `bool` false first, text
+  `lower()` first then by the text itself in SQL, `localeCompare` in memory.
+- **Scope.** The row scope applies as in `list`: a row the caller may not list contributes no
+  value, no count and no null. A source with `enforcesRowScope` gets it in its SQL; any other
+  gets it ANDed into the filter and evaluates it on each row as well.
+- **Per source.** `capabilities.distinct: true` for every built-in source. The SQL sources run
+  one `GROUP BY … ORDER BY … LIMIT n+1` (array fields through `jsonb_array_elements`,
+  `unnest` or `json_each`, each element counted once per row) and one null count; the
+  array-backed ones (`memory`, `filesystem`, `http_api`, `yaml_menu`) compute it with
+  `distinctOf` of `@jsudc/core` over the rows their `list` filters. A host's own `Source`
+  implements `distinct?(req, sctx)` and sets `capabilities.distinct`; the generic layer has
+  done the checks (the field, its type, a hidden scope field, `notFilterable`) by then.
+- **Refusals.** `unsupported_op` when the source cannot; `validation_error` for a field not in
+  the schema, deleted, not filterable, hidden by the scope, or of type `json`, `text` or
+  `image`, and for a `search` on a field that is not `string`, `enum`, `relation` or
+  `string_array`.
+
 ## Host actions
 
 A host serves actions of its own next to the built-in ones. Define each once

@@ -45,6 +45,7 @@ import {
   composeFilter,
   createMemoryUrlStateAdapter,
   DataViewEmptyContext,
+  type DataViewHostCount,
   type DataViewModelProps,
   DOC_TAB,
   defaultUrlStateAdapter,
@@ -120,6 +121,16 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * the phone's toolbar has no slot after the search.
    */
   toolbarAfterSearch?: ReactNode;
+  /**
+   * Web only (L6): accepted so one props object serves both platforms, and ignored — the phone's
+   * toolbar has no paging toggle or columns menu to stand before.
+   */
+  toolbarBeforePaging?: ReactNode;
+  /**
+   * Web only (L7): accepted and ignored — the phone draws the model's count text, which reads
+   * `APP.SHOWING_MATCH` with `countUnfiltered` while filtered. `onCount` hears the same numbers.
+   */
+  renderCount?: ((count: DataViewHostCount) => ReactNode) | undefined;
   /**
    * Where the view keeps its state. Default: a memory store of this view's own (seeded with
    * `initialParams`), unless a `UdcUrlStateProvider` is mounted above it (the expo-router

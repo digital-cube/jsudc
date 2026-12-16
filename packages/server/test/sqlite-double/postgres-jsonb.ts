@@ -15,12 +15,16 @@
  * The connection registers a Unicode `lower()` (`String#toLowerCase`), as the
  * dialect's notes tell a host to: SQLite's own folds ASCII only.
  */
-import type { FieldDef, ListResponse, SchemaDoc } from "@jsudc/core";
+import type { DistinctResponse, FieldDef, ListResponse, SchemaDoc } from "@jsudc/core";
 import { sql } from "drizzle-orm";
 import { afterAll } from "vitest";
 import { connect, type Db } from "../../src/db/client.js";
 import { assertQueryFields } from "../../src/sources/fields.js";
-import type { SourceContext, SourceListRequest } from "../../src/sources/source.js";
+import type {
+  SourceContext,
+  SourceDistinctRequest,
+  SourceListRequest,
+} from "../../src/sources/source.js";
 import { sqliteDateTime } from "../../src/sources/sqlite-sql.js";
 import { SqliteTableSource } from "../../src/sources/sqlite-table.js";
 import type { SqliteDatabase } from "../../src/sqlite-database.js";
@@ -134,6 +138,17 @@ export class PostgresJsonbSource {
     assertQueryFields(this.schema, req.filter, req.sort);
     await this.sync();
     return this.source.list(req, sctx);
+  }
+
+  get capabilities() {
+    return this.source.capabilities;
+  }
+
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    // Refused before the copy reads the jsonb table, as `list` is.
+    assertQueryFields(this.schema, req.filter, undefined);
+    await this.sync();
+    return this.source.distinct(req, sctx);
   }
 
   /** Copy the jsonb rows into the SQLite table when they changed since the last copy. */

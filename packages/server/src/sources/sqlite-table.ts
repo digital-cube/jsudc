@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type Capabilities,
+  type DistinctResponse,
   type FieldDef,
   type ListResponse,
   ORDER_GAP,
@@ -17,6 +18,7 @@ import type { SqliteDatabase, SqliteExecutor } from "../sqlite-database.js";
 import { missing, tooManyRows } from "./bulk.js";
 import { type CursorValue, decodeCursor, encodeCursor, isIdOfType, isUuid } from "./cursor.js";
 import {
+  allowedField,
   assertQueryFields,
   notFound,
   reindexPlan,
@@ -33,6 +35,7 @@ import {
   type Source,
   type SourceAddField,
   type SourceContext,
+  type SourceDistinctRequest,
   type SourceListRequest,
   type SourceMutateMany,
   type SourceMutation,
@@ -49,6 +52,12 @@ import {
   type SqlIdType,
   sortKeyColumns,
 } from "./sql.js";
+import {
+  type DistinctSqlRow,
+  distinctAnswer,
+  distinctNullsSql,
+  distinctValuesSql,
+} from "./sql-distinct.js";
 import { reindexColumn, reindexUpdate } from "./sql-reindex.js";
 import { sqliteColumnResolver, sqliteDateTime, sqliteDialect } from "./sqlite-sql.js";
 
@@ -468,6 +477,7 @@ export class SqliteTableSource implements Source {
       source_yaml: false,
       paging: ["cursor", "offset"],
       ...(this.search ? { search: "source" as const } : {}),
+      distinct: true,
       supported_filter_ops: ALL_FILTER_OPS,
     };
   }
@@ -530,6 +540,43 @@ export class SqliteTableSource implements Source {
           ])
         : null;
     return { rows: page.map((row) => this.serialize(row)), next_cursor, total };
+  }
+
+  /**
+   * `distinct` in one `GROUP BY` over the field's column (and a null count),
+   * on one snapshot, under the base `where` and the row scope as `list`; a
+   * field `filterable: false` is refused like an unknown one.
+   */
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    assertQueryFields(this.filterSchema, req.filter, undefined);
+    const def = allowedField(this.filterSchema, req.field, "distinct");
+    const selected = this.selected.find((s) => s.field === req.field);
+    if (!selected)
+      throw new UdcError("validation_error", `unknown field in distinct: ${req.field}`);
+    const r = this.resolver;
+    const args = {
+      from: this.from,
+      where: sql`${this.baseWhere} AND ${this.scopeSql(sctx)} AND ${compileFilter(
+        req.filter,
+        this.filterSchema,
+        r,
+      )}`,
+      field: req.field,
+      def,
+      resolve: r,
+      out: selected.expr,
+      search: req.search,
+      limit: req.limit,
+      counts: req.counts,
+    };
+    const { values, nulls } = await this.db.read((q) => ({
+      values: q.all<DistinctSqlRow>(distinctValuesSql(args)),
+      // A search never matches a missing value.
+      nulls: req.search === undefined ? (q.get<{ n: number }>(distinctNullsSql(args))?.n ?? 0) : 0,
+    }));
+    // An array's elements come out of json_each as plain values; a scalar as the column stores it.
+    const storage: Storage = selected.storage === "json" ? "plain" : selected.storage;
+    return distinctAnswer(values, Number(nulls), args, (v) => served(v, storage));
   }
 
   /**

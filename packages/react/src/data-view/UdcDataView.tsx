@@ -25,6 +25,7 @@ import type { UrlStateAdapter } from "../url-state/adapter.js";
 import { createMemoryUrlStateAdapter, prefixUrlStateAdapter } from "../url-state/adapters.js";
 import { UdcUrlStateProvider, useUrlStateAdapter } from "../url-state/UrlState.js";
 import { BulkBar } from "./BulkBar.js";
+import { DataViewCountContext } from "./countContext.js";
 import { DocTab } from "./DocTab.js";
 import { DataViewEmptyContext } from "./emptyState.js";
 import { FilePreview } from "./FilePreview.js";
@@ -37,7 +38,11 @@ import { SearchBox } from "./SearchBox.js";
 import { SourceTab } from "./SourceTab.js";
 import { useDataViewTableColumns } from "./tableColumns.js";
 import { COUNT_TEXT, TOOLBAR_GAP, TOOLBAR_TOGGLE } from "./toolbarTokens.js";
-import { type DataViewModelProps, useDataViewModel } from "./useDataViewModel.js";
+import {
+  type DataViewHostCount,
+  type DataViewModelProps,
+  useDataViewModel,
+} from "./useDataViewModel.js";
 import { SOURCE_TAB } from "./useDataViewState.js";
 
 /**
@@ -56,8 +61,23 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * Not drawn with `chrome.toolbar: false`.
    */
   toolbarAfterSearch?: ReactNode;
+  /**
+   * L6: host content in the toolbar's info group, after the row count and before the "Table
+   * columns" menu and the paging toggle (where those show), in a wrapper
+   * `data-testid="toolbar-before-paging"`, `data-part="toolbar-before-paging"`. Drawn also when
+   * the toggle is absent or stands above (`chrome.pagingTogglePlacement: "above"`); not drawn
+   * with `chrome.toolbar: false`.
+   */
+  toolbarBeforePaging?: ReactNode;
   /** Host content at the end of the toolbar, after the row count. */
   toolbarEnd?: ReactNode;
+  /**
+   * L7: draws the row count in place of the built-in text, wherever the view draws one: the
+   * toolbar's count, and the table's and the cards' footer (the pager's range, "All N rows
+   * loaded"). It hears what `onCount` hears (`DataViewHostCount`). The skeleton while the first
+   * count is on its way stays the view's. Left out, the text is the built-in one.
+   */
+  renderCount?: ((count: DataViewHostCount) => ReactNode) | undefined;
   /**
    * Where the view keeps its state (search, chips, filter, sort, paging, tab, and
    * the kanban board, chart window and calendar range of its renderers):
@@ -178,7 +198,9 @@ function DataViewBody(props: UdcDataViewProps) {
     collection,
     toolbarStart,
     toolbarAfterSearch,
+    toolbarBeforePaging,
     toolbarEnd,
+    renderCount,
     liveIndicator = true,
     virtualize,
     columnResize,
@@ -246,6 +268,7 @@ function DataViewBody(props: UdcDataViewProps) {
     onSearch,
     userFiltered,
     count,
+    hostCount,
     fetchedAt,
     stale,
     tabs,
@@ -254,6 +277,11 @@ function DataViewBody(props: UdcDataViewProps) {
     resetKey,
   } = m;
   const folderOpts = view?.folder_options;
+  // L7: the host's `renderCount` for the renderer's footer; none, no context (today's footer).
+  const countValue = useMemo(
+    () => (renderCount ? { count: hostCount, render: renderCount } : null),
+    [renderCount, hostCount],
+  );
 
   // Labels typed in the field form live in the schema; the headers read them through i18n.
   useEffect(() => {
@@ -339,11 +367,23 @@ function DataViewBody(props: UdcDataViewProps) {
         {toolbarAfterSearch}
       </div>
     ) : null;
+  // The host's slot before the columns menu and the paging toggle (L6).
+  const beforePaging =
+    toolbarBeforePaging != null && toolbarBeforePaging !== false ? (
+      <div
+        data-testid="toolbar-before-paging"
+        data-part="toolbar-before-paging"
+        className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
+      >
+        {toolbarBeforePaging}
+      </div>
+    ) : null;
 
   // The toolbar and the rows of their own under it: inside the frame by default, before it when
   // the toolbar stands outside. Each group carries a `data-part` (J2), a stable hook for a
   // host's CSS: `toolbar`, `toolbar-start`, `toolbar-search`, `toolbar-after-search`,
-  // `toolbar-filters`, `toolbar-info`, `toolbar-end`.
+  // `toolbar-filters`, `toolbar-info`, `toolbar-before-paging` (inside the info group),
+  // `toolbar-end`.
   const toolbarRow = chrome.toolbar ? (
     <div
       data-testid="toolbar"
@@ -435,9 +475,16 @@ function DataViewBody(props: UdcDataViewProps) {
                 data-total={count.total ?? undefined}
                 data-loading={count.pending ? true : undefined}
               >
-                {count.pending ? <Skeleton className="udc:h-3 udc:w-24" /> : count.text}
+                {count.pending ? (
+                  <Skeleton className="udc:h-3 udc:w-24" />
+                ) : renderCount ? (
+                  renderCount(hostCount)
+                ) : (
+                  count.text
+                )}
               </span>
             ) : null}
+            {beforePaging}
             {columnsMenu?.enabled && chrome.columnsMenu ? <UdcColumnsMenu /> : null}
             {toggleInBar ? pagingToggle : null}
           </div>
@@ -448,13 +495,18 @@ function DataViewBody(props: UdcDataViewProps) {
           {afterSearch}
           <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
           <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
+          {beforePaging}
         </>
       )}
       {toolbarEnd != null && toolbarEnd !== false ? (
         <div
           data-testid="toolbar-end"
           data-part="toolbar-end"
-          className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
+          className={cn(
+            "udc:flex udc:items-center",
+            TOOLBAR_GAP,
+            !view && !beforePaging && "udc:ml-auto",
+          )}
         >
           {toolbarEnd}
         </div>
@@ -606,43 +658,45 @@ function DataViewBody(props: UdcDataViewProps) {
         ) : live && entry ? (
           // J9: the host's `emptyState` and `filtered`, for every `EmptyState` the renderer draws.
           <DataViewEmptyContext.Provider value={m.emptyContext}>
-            <entry.component
-              key={state.tab}
-              collection={collection}
-              describe={live}
-              data={data}
-              filter={filter}
-              baseFilter={baseFilter}
-              chartWindow={chartWindow}
-              unwindowedFilter={unwindowedFilter}
-              search={state.search}
-              {...(listSearch === undefined ? {} : { listSearch })}
-              sort={sort}
-              onSort={m.onSort}
-              mode={state.mode}
-              page={page}
-              limit={limit}
-              onPage={state.setPage}
-              filtered={userFiltered}
-              onClearFilters={state.clearFilters}
-              resetKey={resetKey}
-              onSchemaAction={m.schemaEditable ? editor.open : undefined}
-              onCount={m.onRendererCount}
-              folder={folderNav}
-              {...activation}
-              {...(selecting ? { selection } : {})}
-              {...(rowActions ? { rowActions } : {})}
-              {...(virtualize === undefined ? {} : { virtualize })}
-              {...(columnResize === undefined ? {} : { columnResize })}
-              {...(sortIndicator === undefined ? {} : { sortIndicator })}
-              {...(columnDividers === undefined ? {} : { columnDividers })}
-              {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
-              {...(props.calendar ? { calendar: props.calendar } : {})}
-              {...(props.kanban ? { kanban: props.kanban } : {})}
-              {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
-              {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
-              {...(props.planner ? { planner: props.planner } : {})}
-            />
+            <DataViewCountContext.Provider value={countValue}>
+              <entry.component
+                key={state.tab}
+                collection={collection}
+                describe={live}
+                data={data}
+                filter={filter}
+                baseFilter={baseFilter}
+                chartWindow={chartWindow}
+                unwindowedFilter={unwindowedFilter}
+                search={state.search}
+                {...(listSearch === undefined ? {} : { listSearch })}
+                sort={sort}
+                onSort={m.onSort}
+                mode={state.mode}
+                page={page}
+                limit={limit}
+                onPage={state.setPage}
+                filtered={userFiltered}
+                onClearFilters={state.clearFilters}
+                resetKey={resetKey}
+                onSchemaAction={m.schemaEditable ? editor.open : undefined}
+                onCount={m.onRendererCount}
+                folder={folderNav}
+                {...activation}
+                {...(selecting ? { selection } : {})}
+                {...(rowActions ? { rowActions } : {})}
+                {...(virtualize === undefined ? {} : { virtualize })}
+                {...(columnResize === undefined ? {} : { columnResize })}
+                {...(sortIndicator === undefined ? {} : { sortIndicator })}
+                {...(columnDividers === undefined ? {} : { columnDividers })}
+                {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
+                {...(props.calendar ? { calendar: props.calendar } : {})}
+                {...(props.kanban ? { kanban: props.kanban } : {})}
+                {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+                {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
+                {...(props.planner ? { planner: props.planner } : {})}
+              />
+            </DataViewCountContext.Provider>
           </DataViewEmptyContext.Provider>
         ) : live ? (
           <NoRendererState name={state.tab} />

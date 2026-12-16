@@ -1,6 +1,7 @@
 import type { Row } from "@jsudc/core";
 import { UdcDataView, useUdcClient, useUdcMutate } from "@jsudc/react";
 import type {
+  PlannerBoxProps,
   PlannerCardContext,
   PlannerChange,
   PlannerDayRange,
@@ -52,6 +53,13 @@ import { useMemo, useState } from "react";
  * `unplaced: false` draws no column (no strip, no undated query), and the orders with nobody are
  * drawn nowhere — not in a no-value row — nor counted. Its side is the view's
  * (`planner_options.unplaced.side` in `view.yaml`: `end` here, `start` puts it before the people).
+ *
+ * "Priority look" is Vivex's Work orders design (`?look=priority`): every bar and card carries the
+ * order's priority as `data-priority` (`barProps` / `cardProps`; a work order has no priority
+ * field, so the page derives one from its id), and the page's stylesheet (`index.css`,
+ * `[data-look="priority"]`) colours a bar's edge and fill by it over the status tone, sets its
+ * padding and gap, and puts the Day's cells and day heads on a grey — the people and the corner
+ * stay white.
  */
 
 type Writes = "jsudc" | "host";
@@ -78,6 +86,19 @@ function plannedFromUrl(): PlannerDayRange | null {
   );
   return m?.[1] ? { from: m[1], to: m[2] ?? m[1] } : null;
 }
+
+/** An order's priority: a done one has none (the plain surface); else one of three, by its id. */
+const PRIORITIES = ["high", "normal", "low"] as const;
+function priorityOf(row: Row): string {
+  if (row.status === "done") return "none";
+  let h = 0;
+  for (const ch of String(row.__meta.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PRIORITIES[h % PRIORITIES.length] as string;
+}
+const priorityBox = (row: Row): PlannerBoxProps => ({ "data-priority": priorityOf(row) });
+
+/** The page's look from a link (`?look=priority`). */
+const lookFromUrl = () => new URLSearchParams(window.location.search).get("look") === "priority";
 
 /** Saturday or Sunday, of a `YYYY-MM-DD`. */
 const weekend = (day: string) => {
@@ -149,6 +170,7 @@ export function WorkOrdersPlanner() {
   const [unplaced, setUnplaced] = useState(true);
   const [assigned, setAssigned] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  const [priorityLook, setPriorityLook] = useState(lookFromUrl);
 
   const planner = useMemo<PlannerHostOptions>(
     () => ({
@@ -160,6 +182,9 @@ export function WorkOrdersPlanner() {
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
       canDrop: (_row, target) => !weekend(target.day),
+      // The order's priority on the box of its bar and its cards, for the page's stylesheet.
+      barProps: priorityBox,
+      cardProps: priorityBox,
       // The page's filter: the Day's days, and the Week's range to scroll to and mark.
       ...(plannedDays
         ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays, focusRange: plannedDays }
@@ -231,7 +256,11 @@ export function WorkOrdersPlanner() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5" data-testid="planner-page">
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5"
+      data-testid="planner-page"
+      data-look={priorityLook ? "priority" : undefined}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold tracking-tight">Work orders</h1>
         <p className="text-[13px] text-muted-foreground">
@@ -264,6 +293,15 @@ export function WorkOrdersPlanner() {
             onCheckedChange={(v) => setUnplaced(v === true)}
           />
           <label htmlFor="planner-unplaced-switch">Unassigned column</label>
+        </div>
+        <div className="flex items-center gap-2 text-[13px]">
+          <Checkbox
+            id="planner-priority-look"
+            data-testid="planner-priority-look"
+            checked={priorityLook}
+            onCheckedChange={(v) => setPriorityLook(v === true)}
+          />
+          <label htmlFor="planner-priority-look">Priority look</label>
         </div>
         <div className="w-56" data-testid="planner-planned-days">
           <DateRangePicker

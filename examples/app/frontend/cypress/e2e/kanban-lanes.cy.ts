@@ -980,8 +980,9 @@ describe("kanban lanes: the lane heads stay put sideways (K4)", () => {
         cy.wrap(box).should(() => {
           for (const h of heads()) expect(xOf(h), `lane head x at ${by}`).to.eq(x0);
           expect(xOf(corner()), `corner x at ${by}`).to.eq(corner0);
-          // What a pointer meets left of a head and between it and the first column: the head
-          // (its covering strips), never a card, a cell or a column head under it.
+          // What a pointer meets left of a head and between it and the first column: the head or
+          // the surface it stands on (L2, `lane-head-surface`, which replaced its strips), never a
+          // card, a cell or a column head under it.
           const view = box.getBoundingClientRect();
           for (const el of [...heads(), corner()] as Element[]) {
             const r = el.getBoundingClientRect();
@@ -996,8 +997,9 @@ describe("kanban lanes: the lane heads stay put sideways (K4)", () => {
               r.right + 11,
             ]) {
               const hit = doc.elementFromPoint(x, y);
+              const surface = hit?.getAttribute("data-part") === "lane-head-surface";
               expect(
-                hit && el.contains(hit),
+                hit && (el.contains(hit) || surface),
                 `${by}px: (${x}, ${y}) is ${el.getAttribute("data-testid")}`,
               ).to.eq(true);
             }

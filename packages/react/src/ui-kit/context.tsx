@@ -1,4 +1,5 @@
 import { type ReactNode, useContext, useMemo } from "react";
+import { Calendar } from "../components/ui/calendar.js";
 import { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 import { defaultUiKit } from "./default.js";
 import { UiKitContext } from "./kitContext.js";
@@ -11,14 +12,15 @@ export interface UdcUiProviderProps {
 }
 
 /**
- * The kit with its optional slots filled: a kit written before the date pickers (0.16.0) gets
- * the default ones, drawn with its own `Popover` and `Button`.
+ * The kit with its optional slots filled: a kit written before the date pickers (0.16.0) or the
+ * calendar (L10) gets the default ones, drawn with its own `Popover` and `Button`.
  */
 export function resolveUiKit(kit: UiKit): ResolvedUiKit {
   return {
     ...kit,
     DatePicker: kit.DatePicker ?? DatePicker,
     DateRangePicker: kit.DateRangePicker ?? DateRangePicker,
+    Calendar: kit.Calendar ?? Calendar,
   };
 }
 

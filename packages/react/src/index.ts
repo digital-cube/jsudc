@@ -70,9 +70,17 @@ export {
   type UdcCellsProviderProps,
   useCellRegistry,
 } from "./cells/registry.js";
-// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
-// `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
+// The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit, and the month grid
+// they draw, `Calendar` (L10) (also in `@jsudc/react/ui`, and slots of `UiKit`); their month model
+// is in `@jsudc/react/headless`.
+export { Calendar } from "./components/ui/calendar.js";
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// L7: the host's `renderCount` for a renderer's footer (also in headless).
+export {
+  DataViewCountContext,
+  type DataViewCountValue,
+  useDataViewCountNode,
+} from "./data-view/countContext.js";
 // J9 (0.19.0): the host's empty state, `UdcDataView emptyState` / `filtered` (also in headless).
 export {
   DataViewEmptyContext,
@@ -323,6 +331,12 @@ export {
   useUdcChangeFeed,
   useUdcChanges,
 } from "./udc/changes.js";
+export {
+  type UdcFieldValue,
+  type UdcFieldValuesResult,
+  type UseUdcFieldValuesArgs,
+  useUdcFieldValues,
+} from "./udc/fieldValues.js";
 // The hooks over @jsudc/core's client, the client context and the TanStack Query client.
 export {
   ALL_ROWS_MAX,
@@ -352,7 +366,12 @@ export {
   useUdcSchema,
   useUdcSource,
 } from "./udc/hooks.js";
-export { type ListKeyParams, type PagingMode, udcKeys } from "./udc/keys.js";
+export {
+  type FieldValuesKeyParams,
+  type ListKeyParams,
+  type PagingMode,
+  udcKeys,
+} from "./udc/keys.js";
 export {
   createUdcQueryClient,
   shouldRetry,
@@ -377,6 +396,10 @@ export {
   type UdcUiProviderProps,
   type UiBlockProps,
   type UiButtonProps,
+  type UiCalendarBaseProps,
+  type UiCalendarProps,
+  type UiCalendarRangeProps,
+  type UiCalendarSingleProps,
   type UiCheckboxProps,
   type UiDatePickerBaseProps,
   type UiDatePickerProps,

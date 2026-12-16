@@ -54,7 +54,20 @@ export const KanbanBucketsSchema = z.looseObject({
    * (`show_add_ticket_button`, read-only).
    */
   add_ticket_visibility: z.enum(["always", "hover"]).optional(),
+  /**
+   * The plain board's column width in px, when `width_px` is not set. The lanes board does not
+   * read it (its columns share the width, `minmax(14rem, 1fr)`); a phone-width lanes board
+   * draws a column `min(<this>px, 85%)` wide.
+   */
   min_width_px: z.number().int().min(160).default(280),
+  /**
+   * L1: a fixed column width in px, on the plain board and on the lanes board alike: columns
+   * never stretch, the board scrolls sideways and a wide screen leaves free space at the right.
+   * Not set: as before (`min_width_px` on the plain board, shared widths on the lanes board).
+   * A host's stylesheet (a media query) changes it through `--udc-kanban-bucket-width` and
+   * `--udc-kanban-bucket-track`, which fall back to it. A folded column keeps its narrow width.
+   */
+  width_px: z.number().int().min(160).optional(),
   /**
    * How a column header's count is drawn (with `show_count`): `pill` (default) — the number in
    * a small rounded badge; `plain` — muted text after the name ("In progress 6"). On the plain

@@ -257,6 +257,7 @@ not, and change in any refactor without notice.
 | `[data-part="lane-dot"]` | a lane head's colour dot |
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads |
 | `[data-part="corner-label"]` | the corner's text |
+| `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, and one behind the corner (see [The lane-names column as glass](#the-lane-names-column-as-glass)) |
 
 ```yaml
 kanban_options:
@@ -276,4 +277,77 @@ kanban_options:
   board's left padding, where they rest, so they stay put from the first pixel
   of a sideways scroll; what scrolls under them is covered, to their left and
   in the gap to the first column. At scroll 0 the board is drawn as before.
+
+## A fixed column width, and the widths as CSS variables
+
+`buckets.width_px` gives every column one fixed width, on the plain board and
+on the lanes board: columns never stretch, the board scrolls sideways, and a
+wide screen leaves free space at the right. Without it nothing changes: the
+plain board draws `min_width_px`, the lanes board's columns share the width
+(`minmax(14rem, 1fr)`). A folded column keeps its narrow `8.5rem` on both
+boards, whatever the width.
+
+```yaml
+kanban_options:
+  buckets:
+    width_px: 330   # ≥ 160; not set: as before
+```
+
+The widths are CSS variables, read by the board's inline styles with the
+options as their fallbacks, so a host's stylesheet — a media query — decides
+without `!important`. Set them on the board or on any ancestor (`:root`, the
+app's layout):
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-kanban-bucket-width` | the plain board's column width (a length); a phone-width lanes board's column too, as `min(<it>, 85%)` | `<width_px>px`, else `<min_width_px>px` |
+| `--udc-kanban-bucket-grow` | the plain board's columns' `flex-grow`: `1` with a width is `minmax(<width>, 1fr)` | `0` |
+| `--udc-kanban-bucket-track` | a column's track in the lanes board's grid (`grid-template-columns`) | `<width_px>px`, else `minmax(14rem, 1fr)` |
+| `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
+| `--udc-kanban-head-h` | set by the board itself: its tallest column head (see above) | — |
+
+```css
+/* Under 768 px a column is minmax(240px, 1fr), on both boards. */
+@media (max-width: 767px) {
+  .my-app {
+    --udc-kanban-bucket-track: minmax(240px, 1fr);
+    --udc-kanban-bucket-width: 240px;
+    --udc-kanban-bucket-grow: 1;
+  }
+}
+```
+
+The drag overlay takes the width of the card it lifts. React Native accepts
+`width_px` and ignores it (its columns are a phone's pages).
+
+## The lane-names column as glass
+
+The lanes board's sticky left column — the lane heads and the corner above
+them — stands on one surface, `data-part="lane-head-surface"`: one element
+behind every lane head, from the scroller's left edge (the board's padding)
+to the first column (the 12 px gap included), and one behind the corner. The
+heads themselves draw no background. Two variables paint it:
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-kanban-lane-head-bg` | its `background` | `var(--background)` (opaque, as before) |
+| `--udc-kanban-lane-head-backdrop` | its `backdrop-filter` (and `-webkit-backdrop-filter`) | `none` |
+
+```css
+.my-app {
+  --udc-kanban-lane-head-bg: color-mix(in oklab, var(--card) 72%, transparent);
+  --udc-kanban-lane-head-backdrop: blur(12px) saturate(1.4);
+}
+```
+
+`--card` is the host's own token (shadcn's, as in the design); jsudc's card
+colour is `--surface`. A variable the page does not define makes the whole
+value invalid, and the column falls back to the opaque `--background`.
+
+One element, not a strip per side: every element blurs on its own, so strips
+would draw seams, and a child of a blurred element sees nothing behind its
+parent. The cards that scroll under the column, its padding and the gap are
+blurred as one pane. The surface sticks with the heads (they still do not
+slide) and takes the pointer, so a card under the gap cannot be grabbed
+there. The `::before` / `::after` strips of 0.19.0 are gone.
 

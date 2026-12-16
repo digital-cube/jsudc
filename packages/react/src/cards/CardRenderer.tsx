@@ -8,6 +8,7 @@ import {
 } from "../actions/RowActionsMenu.js";
 import type { RowActions } from "../actions/row.js";
 import { useCellRegistry } from "../cells/registry.js";
+import { useDataViewCountNode } from "../data-view/countContext.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
@@ -91,6 +92,8 @@ export function CardRenderer(props: CardRendererProps) {
   const { collection, describe, data, mode, selection } = props;
   const { view } = describe;
   const { t, intlLocale } = useI18n();
+  // L7: the host's `renderCount`, in place of the footer's count text.
+  const hostCount = useDataViewCountNode();
   const slots = useMemo(() => cardSlots(view), [view]);
   const section = tableSection(collection);
 
@@ -195,7 +198,9 @@ export function CardRenderer(props: CardRendererProps) {
                 <Spinner />
                 {t("APP", "LOADING_MORE")}
               </>
-            ) : data.hasNextPage ? null : (
+            ) : data.hasNextPage ? null : hostCount !== undefined ? (
+              hostCount
+            ) : (
               t("APP", "ALL_LOADED", { total: new Intl.NumberFormat(intlLocale).format(total) })
             )}
           </div>

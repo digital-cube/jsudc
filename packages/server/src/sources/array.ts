@@ -1,5 +1,8 @@
 import {
   type Capabilities,
+  compareFieldValues,
+  type DistinctResponse,
+  distinctOf,
   evaluateFilter,
   type FieldType,
   type FilterNode,
@@ -18,6 +21,7 @@ import {
   type Source,
   type SourceAddField,
   type SourceContext,
+  type SourceDistinctRequest,
   type SourceListRequest,
   type SourceMutation,
   type SourceUpdateField,
@@ -25,38 +29,14 @@ import {
 
 const isMissing = (v: unknown) => v === null || v === undefined;
 
-const NUMBER_TYPES = new Set<FieldType>(["integer", "decimal", "year", "rating"]);
-const INSTANT_TYPES = new Set<FieldType>(["date", "datetime"]);
-
-function asNumber(v: unknown): number {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : Number.NaN;
-}
-
-function asInstant(v: unknown): number {
-  return typeof v === "number" ? v : Date.parse(String(v));
-}
-
-function byNumber(x: number, y: number): number {
-  // An unparseable value sorts after every parseable one, as a NULL would.
-  if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) ? (Number.isNaN(y) ? 0 : 1) : -1;
-  return x - y;
-}
-
 /**
  * Two non-missing values of a field of `type`: numbers numerically, dates
  * and datetimes by instant (`+02:00` and `Z` spellings of one moment are
  * equal), bools false first, everything else as text with `localeCompare`.
+ * `compareFieldValues` of `@jsudc/core`, under its old name.
  */
 export function compareByType(type: FieldType | undefined, a: unknown, b: unknown): number {
-  if (type && NUMBER_TYPES.has(type)) return byNumber(asNumber(a), asNumber(b));
-  if (type && INSTANT_TYPES.has(type)) return byNumber(asInstant(a), asInstant(b));
-  if (type === "bool" || (typeof a === "boolean" && typeof b === "boolean")) {
-    return Number(a === true) - Number(b === true);
-  }
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  const text = (v: unknown) => (typeof v === "object" ? JSON.stringify(v) : String(v));
-  return text(a).localeCompare(text(b));
+  return compareFieldValues(type, a, b);
 }
 
 /** `rows` in `sort` order: NULLS LAST both ways, then `__meta.id` ascending, as the SQL source. */
@@ -131,6 +111,7 @@ export const READ_ONLY_ARRAY_CAPABILITIES: Capabilities = {
   tree_reparent: false,
   source_yaml: false,
   paging: ["offset"],
+  distinct: true,
   supported_filter_ops: ALL_FILTER_OPS,
 };
 
@@ -182,6 +163,33 @@ export abstract class ArraySource implements Source {
       keepOrder: this.keepOrder,
     });
     return { ...loaded.extra, rows: page.rows, next_cursor: null, total: page.total };
+  }
+
+  /**
+   * `distinct` over exactly the rows `list` filters (what `load` gives for
+   * this filter, the head row left out), in memory (`distinctOf`). The row
+   * scope of `sctx` is evaluated on every row as well: the generic layer
+   * cannot check values row by row, and a subclass may drop a condition
+   * from the filter (the filesystem's `path` selector).
+   */
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    assertQueryFields(this.schema, req.filter, undefined);
+    const loaded = await this.load({ filter: req.filter }, sctx);
+    const filter = "filter" in loaded ? loaded.filter : req.filter;
+    const scope = sctx?.rowScope;
+    // `id` in a filter is the row id when the schema stores no such field (as in `list`).
+    const byId = isRowIdField(this.schema, ROW_ID);
+    const rows = loaded.rows
+      .map((r) => (byId ? { ...r, [ROW_ID]: r.__meta.id } : r))
+      .filter((r) => evaluateFilter(scope, r));
+    return distinctOf(rows, {
+      field: req.field,
+      type: req.def.type,
+      filter,
+      search: req.search,
+      limit: req.limit,
+      counts: req.counts,
+    });
   }
 
   async read(id: string, sctx?: SourceContext): Promise<Row> {

@@ -837,7 +837,6 @@ function Board({
                           : null,
                         opts,
                       )} udc:rotate-2 udc:cursor-grabbing udc:shadow-xl udc:shadow-black/15`}
-                      style={{ width: opts.buckets.min_width_px - 16 }}
                     >
                       <KanbanCardBody row={activeRow} opts={opts} schema={schema} />
                     </div>

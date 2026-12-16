@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { useDataViewCountNode } from "../data-view/countContext.js";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
@@ -29,6 +30,8 @@ export function Pager({
 }) {
   const { Button, Tip } = useUiKit();
   const { t, intlLocale } = useI18n();
+  // L7: inside a data view whose host passed `renderCount`, that in place of the range text.
+  const hostCount = useDataViewCountNode();
   const counted = total !== null;
   const hasMore = !counted && shown >= limit;
   const pages = counted ? Math.max(1, Math.ceil(total / limit)) : hasMore ? page + 1 : page;
@@ -58,7 +61,12 @@ export function Pager({
       className="udc-pager udc:flex udc:h-11 udc:shrink-0 udc:items-center udc:justify-between udc:gap-4 udc:border-t udc:border-border udc:bg-surface udc:px-3 udc:text-xs udc:text-muted-foreground"
     >
       <div className="udc:tabular-nums">
-        {counted ? (
+        {hostCount !== undefined ? (
+          <>
+            {hostCount}
+            <span className="udc:mx-2 udc:text-border-strong">·</span>
+          </>
+        ) : counted ? (
           <>
             {t("APP", "SHOWING_RANGE", { from: fmt(from), to: fmt(to), total: fmt(total) })}
             <span className="udc:mx-2 udc:text-border-strong">·</span>

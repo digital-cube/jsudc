@@ -26,7 +26,10 @@ optional; without them the view is what it always was.
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                           |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `onCount`                    | `({ total, loaded }) => void`: how many rows match, also with no toolbar (0.19.0)                                                                                                    |
+| `toolbarBeforePaging`        | the host's own controls after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: how many rows match, also with no toolbar (0.19.0; `filtered`, `unfiltered_total` L7) |
+| `countUnfiltered`            | `true`: while filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (L7, 0.20.0) |
+| `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and the footer (L7, 0.20.0) |
 | `searchDebounceMs`           | the search box's wait after the last keystroke, over the view's `search.debounce_ms` (else 300); `0`: every keystroke (0.19.0)                                                        |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                               |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                     |
@@ -137,6 +140,26 @@ renderer's (the old name `onCount` stays as a deprecated alias), the `onCount` p
 button, in a wrapper `data-testid="toolbar-after-search"`. Not drawn without the prop, nor with
 `chrome.toolbar: false`.
 
+**`toolbarBeforePaging`** (L6, 0.20.0). Content in the toolbar's info group after the row count and before
+the "Table columns" menu and the paging toggle ("Overview"), in a wrapper
+`data-testid="toolbar-before-paging"`, `data-part="toolbar-before-paging"`. With the toggle above
+the view (`chrome.pagingTogglePlacement: "above"`) or absent it still stands after the count. Not
+drawn without the prop, nor with `chrome.toolbar: false`.
+
+**The count with the unfiltered total** (L7, 0.20.0). `onCount` hears `filtered` (the user searched,
+picked a chip or built a filter tree, or the host's `filtered` flag says so) and
+`unfiltered_total`: with `countUnfiltered`, while `filtered`, the rows there are without the user's
+search, chips and filter tree, for "7 of 23 rows match". That is one more count-only list
+(`page.limit: 1`) keeping the host's `filter`, the open folder and the chart window, cached under
+the collection's lists (a mutation and the change feed refresh it). `null` while it loads, when
+the source does not count and without the opt-in. The built-in count then reads
+`APP.SHOWING_MATCH` (`"{shown} of {total} rows match"`); otherwise `APP.SHOWING*` as before.
+
+**`renderCount`** (L7, 0.20.0). `(count) => ReactNode` hears what `onCount` hears and replaces the built-in
+count text wherever the view draws one: the toolbar's count, the pager's range in `pages` mode and
+the infinite list's "All N rows loaded" (table and cards). A renderer of the host's draws the same
+node through `useDataViewCountNode()`.
+
 <Code code={hostToolbarTsx} lang="tsx" title="Tickets.tsx" />
 
 **Stable parts.** The toolbar row already wraps on a narrow pane. For a host's stylesheet every
@@ -150,7 +173,8 @@ note in the changelog. Select by these, never by the utility classes.
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper |
 | `[data-part="toolbar-filters"]` | the chips and the Filter button |
-| `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, the paging toggle in the toolbar |
+| `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle in the toolbar |
+| `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (L6, 0.20.0) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper |
 | `[data-part="table-scroll"]` | the table's scroller, the box that scrolls the rows both ways (`data-testid="table-scroll"`, class `udc-scroll-thin`; 0.19.0) |
 | `[data-part="column-dot"]`, `[data-part="lane-dot"]`, `[data-part="corner-label"]` | the kanban's (K4, 0.18.0) |
@@ -191,8 +215,9 @@ reports every keystroke at once. The input's accessible name is the collection's
 `TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH`, the lookup the
 placeholder makes with `SEARCH_PLACEHOLDER`.
 
-React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and `SEARCH_LABEL` work the same;
-`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
+React Native: `onCount`, `countUnfiltered`, `searchDebounceMs`, `search.debounce_ms` and
+`SEARCH_LABEL` work the same; `toolbarAfterSearch`, `toolbarBeforePaging`, `renderCount` and the
+`data-part`s are web only, accepted and ignored.
 
 ## The empty state for a host: emptyState and filtered
 

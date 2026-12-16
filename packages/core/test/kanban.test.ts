@@ -80,6 +80,21 @@ describe("KanbanOptions", () => {
     ).toBe(false);
   });
 
+  it("L1: leaves buckets.width_px unset by default, takes an integer ≥ 160, refuses less", () => {
+    expect(KanbanOptionsSchema.parse(minimal).buckets).not.toHaveProperty("width_px");
+    const opts = KanbanOptionsSchema.parse({ ...minimal, buckets: { width_px: 330 } });
+    expect(opts.buckets.width_px).toBe(330);
+    expect(opts.buckets.min_width_px).toBe(280);
+    expect(
+      KanbanOptionsSchema.parse({ ...minimal, buckets: { width_px: 160 } }).buckets.width_px,
+    ).toBe(160);
+    for (const bad of [159, 0, -1, 330.5, "330"]) {
+      expect(
+        KanbanOptionsSchema.safeParse({ ...minimal, buckets: { width_px: bad } }).success,
+      ).toBe(false);
+    }
+  });
+
   it("resolves the effective add_ticket_visibility per board kind", () => {
     expect(addTicketVisibility({}, false)).toBe("always");
     expect(addTicketVisibility({}, true)).toBe("hover");

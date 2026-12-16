@@ -162,6 +162,7 @@ export function withSearchIndex(source: Source, opts: SearchIndexOptions): Sourc
     ...bound("reparent"),
     ...bound("mutateMany"),
     ...bound("readSource"),
+    ...bound("distinct"),
     ...bound("info"),
     async list(req: SourceListRequest, sctx?: SourceContext): Promise<ListResponse> {
       const text = searchText(req.search);

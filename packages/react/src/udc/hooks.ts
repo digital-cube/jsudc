@@ -479,6 +479,7 @@ export function useUdcMutate(collection: string) {
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: udcKeys.lists(collection) }),
+        qc.invalidateQueries({ queryKey: udcKeys.fieldValues(collection) }),
         qc.invalidateQueries({ queryKey: udcKeys.lookups(collection) }),
         qc.invalidateQueries({ queryKey: ["udc", "lookup-options", collection] }),
       ]),
@@ -495,6 +496,7 @@ export function useUdcSchema(collection: string) {
   const onSuccess = async () => {
     await qc.invalidateQueries({ queryKey: udcKeys.describe(collection) });
     await qc.invalidateQueries({ queryKey: udcKeys.lists(collection) });
+    await qc.invalidateQueries({ queryKey: udcKeys.fieldValues(collection) });
   };
 
   const addField = useMutation({
@@ -578,6 +580,7 @@ export function useUdcMutateMany(collection: string) {
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: udcKeys.lists(collection) }),
+        qc.invalidateQueries({ queryKey: udcKeys.fieldValues(collection) }),
         qc.invalidateQueries({ queryKey: udcKeys.lookups(collection) }),
         qc.invalidateQueries({ queryKey: ["udc", "lookup-options", collection] }),
       ]),
@@ -620,6 +623,7 @@ export function useUdcAction(
       await Promise.all(
         (invalidates ?? []).flatMap((c) => [
           qc.invalidateQueries({ queryKey: udcKeys.lists(c) }),
+          qc.invalidateQueries({ queryKey: udcKeys.fieldValues(c) }),
           qc.invalidateQueries({ queryKey: udcKeys.lookups(c) }),
         ]),
       );

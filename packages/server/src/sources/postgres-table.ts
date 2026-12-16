@@ -1,5 +1,6 @@
 import {
   type Capabilities,
+  type DistinctResponse,
   type FieldDef,
   type ListResponse,
   ORDER_GAP,
@@ -16,6 +17,7 @@ import { rowScopePins, withoutFields } from "../scope.js";
 import { idArray, missing, tooManyRows } from "./bulk.js";
 import { type CursorValue, decodeCursor, encodeCursor, isIdOfType } from "./cursor.js";
 import {
+  allowedField,
   assertQueryFields,
   notFound,
   reindexPlan,
@@ -32,6 +34,7 @@ import {
   type Source,
   type SourceAddField,
   type SourceContext,
+  type SourceDistinctRequest,
   type SourceListRequest,
   type SourceMutateMany,
   type SourceMutation,
@@ -51,6 +54,12 @@ import {
   sortKeyColumns,
 } from "./sql.js";
 import { postgresDialect } from "./sql-dialect.js";
+import {
+  type DistinctSqlRow,
+  distinctAnswer,
+  distinctNullsSql,
+  distinctValuesSql,
+} from "./sql-distinct.js";
 import { reindexColumn, reindexUpdate } from "./sql-reindex.js";
 
 const ARRAY_TYPES: ReadonlySet<FieldDef["type"]> = new Set(["string_array", "lookup_array"]);
@@ -383,6 +392,7 @@ export class PostgresTableSource implements Source {
       source_yaml: false,
       paging: ["cursor", "offset"],
       ...(this.search ? { search: "source" as const } : {}),
+      distinct: true,
       supported_filter_ops: ALL_FILTER_OPS,
     };
   }
@@ -446,6 +456,38 @@ export class PostgresTableSource implements Source {
         : null;
     const total = count ? (count.rows[0]?.total ?? 0) : null;
     return { rows: page.map((row) => this.serialize(row)), next_cursor, total };
+  }
+
+  /**
+   * `distinct` in one `GROUP BY` over the field's expression (and a null
+   * count), under the base `where` and the row scope as `list`; a field
+   * `filterable: false` is refused like an unknown one.
+   */
+  async distinct(req: SourceDistinctRequest, sctx?: SourceContext): Promise<DistinctResponse> {
+    assertQueryFields(this.filterSchema, req.filter, undefined);
+    const def = allowedField(this.filterSchema, req.field, "distinct");
+    const r = this.resolver;
+    const args = {
+      from: this.from,
+      where: sql`${this.baseWhere} AND ${this.scopeSql(sctx)} AND ${compileFilter(
+        req.filter,
+        this.filterSchema,
+        r,
+      )}`,
+      field: req.field,
+      def,
+      resolve: r,
+      out: sql`to_jsonb(${this.exprs[req.field] as SQL})`,
+      search: req.search,
+      limit: req.limit,
+      counts: req.counts,
+    };
+    const [values, nulls] = await Promise.all([
+      this.db.execute<DistinctSqlRow>(distinctValuesSql(args)),
+      // A search never matches a missing value.
+      req.search === undefined ? this.db.execute<{ n: number }>(distinctNullsSql(args)) : null,
+    ]);
+    return distinctAnswer(values.rows, nulls?.rows[0]?.n ?? 0, args);
   }
 
   /** One page of a search in relevance order (ties by id), by offset or the cursor of the previous page. */

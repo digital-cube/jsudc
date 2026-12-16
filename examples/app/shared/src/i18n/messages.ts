@@ -211,12 +211,12 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     },
     PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
     UI_KIT_TITLE: {
-      en: "9. HoverCard and Command",
-      sr: "9. HoverCard i Command",
+      en: "9. HoverCard, Command and Calendar",
+      sr: "9. HoverCard, Command i Calendar",
     },
     UI_KIT_BODY: {
-      en: '`/ui-kit` shows two primitives of `@jsudc/react/ui` a host page uses outside the view: a `HoverCard` on a `tabindex="0"` name (it opens after a rest of the pointer, at once on keyboard focus, and closes 300 ms after the pointer left the name and the card), and `Command`, a search row over a filtered list, on its own with several ticks and in the kit\'s `Popover` as a combobox.',
-      sr: '`/ui-kit` prikazuje dva primitiva iz `@jsudc/react/ui` koje stranica domaćina koristi van prikaza: `HoverCard` na imenu sa `tabindex="0"` (otvara se kad pokazivač zastane, odmah na fokus tastaturom, a zatvara 300 ms pošto pokazivač napusti ime i karticu) i `Command`, red za pretragu nad filtriranom listom, samostalno sa više izbora i u `Popover`-u kao combobox.',
+      en: "`/ui-kit` shows two primitives of `@jsudc/react/ui` a host page uses outside the view: a `HoverCard` on a `tabindex=\"0\"` name (it opens after a rest of the pointer, at once on keyboard focus, and closes 300 ms after the pointer left the name and the card), and `Command`, a search row over a filtered list, on its own with several ticks and in the kit's `Popover` as a combobox, and `Calendar`, the date pickers' month grid inline, in a filter chip's popover under its list of values: a range over one month, Monday first, with a Clear button in its footer.",
+      sr: '`/ui-kit` prikazuje dva primitiva iz `@jsudc/react/ui` koje stranica domaćina koristi van prikaza: `HoverCard` na imenu sa `tabindex="0"` (otvara se kad pokazivač zastane, odmah na fokus tastaturom, a zatvara 300 ms pošto pokazivač napusti ime i karticu) i `Command`, red za pretragu nad filtriranom listom, samostalno sa više izbora i u `Popover`-u kao combobox, i `Calendar`, mrežu meseca iz izbornika datuma, u popoveru filter čipa ispod liste vrednosti: opseg na jednom mesecu, ponedeljak prvi, sa dugmetom Clear u podnožju.',
     },
     UI_KIT_LINK: { en: "Open the UI kit page", sr: "Otvori stranicu UI kompleta" },
   },

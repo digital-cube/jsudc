@@ -294,6 +294,56 @@ export interface UiDateRangePickerProps extends UiDatePickerBaseProps {
   onChange: (value: DateRange | null) => void;
 }
 
+/** What a `Calendar` takes in either mode (L10, 0.20.0). */
+export interface UiCalendarBaseProps extends Base {
+  /** How many months side by side. Default 1. */
+  months?: 1 | 2;
+  /** 0 = Sunday … 6 = Saturday. Default: the locale's first day where `Intl` tells it, else Monday. */
+  weekStartsOn?: Weekday;
+  /** The first and last day that can be picked, ISO `YYYY-MM-DD`. */
+  min?: string | null;
+  max?: string | null;
+  /** More days that cannot be picked (ISO `YYYY-MM-DD`): drawn disabled, the keys still visit them. */
+  isDayDisabled?: (day: string) => boolean;
+  /**
+   * The first month shown, `YYYY-MM`, with `onMonthChange`: the month buttons and the keys ask
+   * for another one. Leave it out and the calendar keeps its own, starting at the value or today.
+   */
+  month?: string;
+  onMonthChange?: (month: string) => void;
+  /** Under the grid: a Clear or Apply button, a note. */
+  footer?: ReactNode;
+  /** Move the focus to the focused day on mount (the pickers' popover does). */
+  autoFocus?: boolean;
+  /** Names the calendar (a `role="group"`) where nothing around it does. */
+  "aria-label"?: string;
+}
+
+/** One day: a click picks it. */
+export interface UiCalendarSingleProps extends UiCalendarBaseProps {
+  mode: "single";
+  /** ISO `YYYY-MM-DD`, `null` when nothing is picked. */
+  value: string | null;
+  onChange: (value: string | null) => void;
+}
+
+/**
+ * A span of days, controlled to the half-picked step: the first click calls `onChange` with
+ * `{ from, to: null }`, the second with the whole range; a click before `from`, or after a whole
+ * range, starts a new one (`pickRange`).
+ */
+export interface UiCalendarRangeProps extends UiCalendarBaseProps {
+  mode: "range";
+  value: DateRange | null;
+  onChange: (value: DateRange | null) => void;
+}
+
+/**
+ * The month grid with its navigation, inline: no trigger, no popover (L10). The pickers draw it in
+ * their popover; a host puts it in its own popover or on a page.
+ */
+export type UiCalendarProps = UiCalendarSingleProps | UiCalendarRangeProps;
+
 // ---------- Toasts ----------
 
 export type ToastVariant = "info" | "success" | "warning" | "danger";
@@ -358,7 +408,10 @@ export interface UiKit {
   DatePicker?: ComponentType<UiDatePickerProps>;
   /** A range of dates over two months (0.16.0). Optional, like `DatePicker`. */
   DateRangePicker?: ComponentType<UiDateRangePickerProps>;
+  /** The month grid inline, single or range (L10, 0.20.0). Optional, like `DatePicker`. */
+  Calendar?: ComponentType<UiCalendarProps>;
 }
 
 /** The kit as the renderers read it (`useUiKit()`): the optional slots filled with the defaults. */
-export type ResolvedUiKit = UiKit & Required<Pick<UiKit, "DatePicker" | "DateRangePicker">>;
+export type ResolvedUiKit = UiKit &
+  Required<Pick<UiKit, "DatePicker" | "DateRangePicker" | "Calendar">>;

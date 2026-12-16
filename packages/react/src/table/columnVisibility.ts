@@ -103,6 +103,14 @@ export function saveColumnChoices(collection: string, choices: ColumnChoices): v
 }
 
 /**
+ * Forget a collection's choices: the entry is removed, not overwritten with the defaults, so
+ * every column follows its `hidden_by_default` again, one the view marks later included.
+ */
+export function clearColumnChoices(collection: string): void {
+  storage.remove?.(hiddenColumnsStorageKey(collection));
+}
+
+/**
  * The ids hidden now, in the order of `columns`: the host's list when it controls them
  * (`controlled`), else the choices over each column's `hidden_by_default`. A column that may not
  * be hidden is never among them, and an id the table does not have is ignored.
@@ -122,6 +130,10 @@ export function hiddenColumnIds(
     })
     .map((c) => c.id);
 }
+
+/** The ids hidden on a first visit (no choice made), in the order of `columns`. */
+export const defaultHiddenColumnIds = (columns: readonly VisibilityColumn[]): string[] =>
+  hiddenColumnIds(columns, {});
 
 /** The choices that show every column: an explicit "shown" for each, so none starts hidden. */
 export function showEveryColumn(columns: readonly VisibilityColumn[]): Record<string, boolean> {
@@ -159,6 +171,14 @@ export interface HiddenColumnsState {
   setHidden: (id: string, hidden: boolean) => void;
   /** Show every column, the `hidden_by_default` ones included. */
   showAll: () => void;
+  /**
+   * Back to the first-visit set (`hidden_by_default`). Uncontrolled: the stored choices of the
+   * collection are removed. Controlled: `onHiddenColumnsChange` gets the default set. Column
+   * widths (`column_resize`) are a separate state and are not touched.
+   */
+  reset: () => void;
+  /** The ids hidden now are exactly the default set (a menu disables its reset then). */
+  isDefault: boolean;
 }
 
 const NO_IDS: string[] = [];
@@ -189,6 +209,9 @@ export function useHiddenColumns(args: UseHiddenColumnsArgs): HiddenColumnsState
     () => (on ? hiddenColumnIds(columns, choices, hiddenColumns) : NO_IDS),
     [on, columns, choices, hiddenColumns],
   );
+
+  const defaults = useMemo(() => defaultHiddenColumnIds(columns), [columns]);
+  const isDefault = !on || sameIds(hidden, defaults);
 
   const commit = useCallback(
     (nextChoices: Record<string, boolean>, nextHidden: string[]) => {
@@ -224,7 +247,21 @@ export function useHiddenColumns(args: UseHiddenColumnsArgs): HiddenColumnsState
     commit({ ...choices, ...showEveryColumn(columns) }, []);
   }, [on, choices, columns, commit]);
 
-  return useMemo(() => ({ on, hidden, setHidden, showAll }), [on, hidden, setHidden, showAll]);
+  const reset = useCallback(() => {
+    if (!on) return;
+    if (!controlled) {
+      setState((prev) => {
+        if (persist === "local") clearColumnChoices(prev.collection);
+        return { ...prev, choices: {} };
+      });
+    }
+    if (!sameIds(defaults, hidden)) onHiddenColumnsChange?.(defaults);
+  }, [on, controlled, persist, defaults, hidden, onHiddenColumnsChange]);
+
+  return useMemo(
+    () => ({ on, hidden, setHidden, showAll, reset, isDefault }),
+    [on, hidden, setHidden, showAll, reset, isDefault],
+  );
 }
 
 /** One entry of the columns menu (`useUdcTableColumns`), in table order. */
@@ -237,6 +274,8 @@ export interface UdcTableColumnItem {
   hidden: boolean;
   /** `false`: the column may not be hidden (`hideable: false`); the menu draws it disabled. */
   hideable: boolean;
+  /** The column starts hidden (`hidden_by_default: true` on a column that may be hidden). */
+  hiddenByDefault: boolean;
 }
 
 /**
@@ -251,6 +290,13 @@ export interface UdcTableColumns {
   hidden: string[];
   setHidden: (id: string, hidden: boolean) => void;
   showAll: () => void;
+  /**
+   * Back to the first-visit set: the stored choices removed, or (controlled) the host's handler
+   * called with the default set. Column widths are not reset.
+   */
+  reset: () => void;
+  /** The hidden set is the default one: nothing to reset. */
+  isDefault: boolean;
 }
 
 /** The view's columns state, provided by `UdcDataView` around its toolbar and its renderer. */

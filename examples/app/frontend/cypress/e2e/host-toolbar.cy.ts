@@ -4,6 +4,9 @@
  * switch of the host's right after the search (`toolbarAfterSearch`), takes the search's
  * debounce from `?debounce=` and draws no toolbar with `?toolbar=off`. The seed has 200
  * companies, 174 of them active.
+ *
+ * L6 + L7 (TCKWW9RCHX): an "Overview" button before the columns menu and the paging toggle
+ * (`toolbarBeforePaging`), and "N of M rows match" while a search is on (`countUnfiltered`).
  */
 
 const TITLE = '[data-testid="host-title"]';
@@ -167,5 +170,67 @@ describe("the toolbar for a host (0.19.0)", () => {
   it("J3: the search input is named by the collection's SEARCH_LABEL", () => {
     open();
     cy.get(SEARCH).should("have.attr", "aria-label", "Search companies");
+  });
+
+  it("L6: toolbarBeforePaging stands after the count, before the columns menu", () => {
+    open();
+    cy.get('[data-part="toolbar-info"]').within(() => {
+      cy.get('[data-testid="toolbar-before-paging"]')
+        .should("have.attr", "data-part", "toolbar-before-paging")
+        .and("contain.text", "Overview")
+        .prev()
+        .should("have.attr", "data-testid", "row-count");
+      cy.get('[data-testid="toolbar-before-paging"]')
+        .next()
+        .should("have.attr", "data-part", "columns-menu");
+    });
+    // The paging toggle stands above the view (its default placement): the slot is still drawn.
+    cy.get('[data-testid="paging-toggle"]').should("be.visible");
+    cy.get('[data-testid="toolbar"]').find('[data-testid="paging-toggle"]').should("not.exist");
+    // On one line, left to right: the count, the button, the menu.
+    cy.get('[data-testid="host-overview"]').then(($b) => {
+      const button = ($b.get(0) as HTMLElement).getBoundingClientRect();
+      const count = one('[data-testid="row-count"]').getBoundingClientRect();
+      const menu = one('[data-testid="columns-menu"]').getBoundingClientRect();
+      expect(button.left, "after the count").to.be.gte(count.right);
+      expect(menu.left, "before the columns menu").to.be.gte(button.right);
+      expect(Math.abs(button.top + button.height / 2 - (menu.top + menu.height / 2))).to.be.lt(4);
+    });
+    cy.get('[data-testid="host-overview"]').click();
+    cy.get('[data-testid="host-overview"]').should("have.attr", "data-opened", "1");
+  });
+
+  it("L7: with a search on the count reads N of M rows match; cleared, the plain count", () => {
+    const counts: unknown[] = [];
+    cy.intercept("POST", "**/udc/list", (req) => {
+      const body = req.body as { page?: { limit?: number } };
+      if (body.page?.limit === 1) counts.push(req.body);
+    });
+    open("?debounce=0");
+    cy.get('[data-testid="row-count"]').should("have.text", "Showing 50 of 200");
+    cy.wrap(counts).should("have.length", 0);
+
+    cy.get(SEARCH).type("Beograd");
+    cy.get('[data-testid="row-count"]')
+      .should("have.attr", "data-total")
+      .and("not.eq", "200")
+      .then((total) =>
+        cy.get('[data-testid="row-count"]').should("have.text", `${total} of 200 rows match`),
+      );
+    // One count-only list, without the search.
+    cy.wrap(counts).should("have.length", 1);
+    cy.wrap(counts).its(0).should("not.have.property", "filter");
+
+    // The host's own filter is kept in the unfiltered count: "of 174".
+    cy.get('[data-testid="host-active-only"] input').check();
+    cy.get('[data-testid="row-count"]').should("contain.text", "of 174 rows match");
+    cy.wrap(counts).its(1).its("filter").should("deep.equal", {
+      field: "active",
+      op: "eq",
+      value: true,
+    });
+
+    cy.get(SEARCH).clear();
+    cy.get('[data-testid="row-count"]').should("have.text", "Showing 50 of 174");
   });
 });

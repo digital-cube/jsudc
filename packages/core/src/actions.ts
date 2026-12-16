@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DistinctRequestSchema, DistinctResponseSchema } from "./distinct.js";
 import { ErrorCodeSchema } from "./envelope.js";
 import { FilterNodeSchema, FilterOpSchema } from "./filter.js";
 import { PageRequestSchema, SortKeySchema } from "./query.js";
@@ -51,6 +52,12 @@ export const CapabilitiesSchema = z.looseObject({
    * `subscribe`, which promises udc-py's WebSocket subscription actions.
    */
   changes: z.boolean().optional(),
+  /**
+   * The source answers `distinct`: the values found in one field, under a
+   * filter and the row scope. Absent means `false` (a server before the
+   * action, or a source that cannot): a client then reads the rows itself.
+   */
+  distinct: z.boolean().optional(),
   supported_filter_ops: z.array(FilterOpSchema),
 });
 
@@ -448,6 +455,7 @@ export const ACTIONS = {
   "tree.reparent": { request: TreeReparentRequestSchema, response: TreeReparentResponseSchema },
   "source.read": { request: SourceReadRequestSchema, response: SourceReadResponseSchema },
   mutate_many: { request: MutateManyRequestSchema, response: MutateManyResponseSchema },
+  distinct: { request: DistinctRequestSchema, response: DistinctResponseSchema },
 } as const satisfies Record<string, { request: z.ZodType; response: z.ZodType }>;
 
 export type ActionName = keyof typeof ACTIONS;

@@ -40,6 +40,7 @@ describe("ACTIONS registry", () => {
       "tree.reparent",
       "source.read",
       "mutate_many",
+      "distinct",
     ]);
     expect(isActionName("list")).toBe(true);
     expect(isActionName("toString")).toBe(false);

@@ -22,6 +22,8 @@ export * from "./chart/useChartWindow.js";
 export * from "./chart/window.js";
 // The data view's state: tab, search, chips, filter tree, sort, paging, in the URL.
 export * from "./data-view/compose.js";
+// L7: the host's `renderCount`, as the web data view hands it to a renderer's footer.
+export * from "./data-view/countContext.js";
 // J9: the host's empty state (`emptyState`, `filtered`), as the data view hands it to `EmptyState`.
 export * from "./data-view/emptyState.js";
 export * from "./data-view/folder.js";
@@ -122,6 +124,7 @@ export {
   useUdcChanges,
 } from "./udc/changes.js";
 export * from "./udc/client.js";
+export * from "./udc/fieldValues.js";
 export * from "./udc/hooks.js";
 export * from "./udc/keys.js";
 export * from "./url-state/adapter.js";
@@ -206,9 +209,11 @@ export {
   type ColumnVisibilityKeys,
   type ColumnVisibilityOptions,
   type ColumnVisibilityProp,
+  clearColumnChoices,
   columnHiddenByDefault,
   columnHideable,
   DEFAULT_COLUMN_VISIBILITY,
+  defaultHiddenColumnIds,
   type HiddenColumnsState,
   hiddenColumnIds,
   hiddenColumnsStorageKey,

@@ -1399,6 +1399,7 @@ function Planner({
         onClick={() => onItemClick(c.row)}
         renderCard={hostOpts?.renderCard}
         renderBar={hostOpts?.renderBar}
+        cardProps={hostOpts?.cardProps}
         renderCardActions={hostOpts?.renderCardActions}
         menuOpen={menu === c.id}
         onMenuChange={moveTo && draggable ? (open) => onMenuChange(c, row, open) : undefined}
@@ -1543,6 +1544,7 @@ function Planner({
       aria-rowcount={shownRows.length + (isDay ? 1 : 3)}
       data-testid="planner-frame"
       data-preset={preset}
+      data-label-days={opts.label_days}
       className="udc-planner-frame"
       style={frameStyle}
       // One tab stop inside the grid (the roving focus), not the grid itself.
@@ -1647,6 +1649,7 @@ function Planner({
                   <PlannerDayRowView
                     key={r.key === NO_ROW ? "\u0000none" : r.key}
                     row={r}
+                    day={dayInfo}
                     cards={cards}
                     navLine={navLine}
                     cursor={rowCursor}
@@ -1684,6 +1687,7 @@ function Planner({
                   onBarPointerDown={onBarPointerDown}
                   onBarClick={onBarClick}
                   renderBar={hostOpts?.renderBar}
+                  barProps={hostOpts?.barProps}
                   renderRowHead={rowHead}
                   refused={refused}
                   navLine={navLine}

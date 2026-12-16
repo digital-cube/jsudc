@@ -38,6 +38,7 @@ import {
 import type { RowActions } from "../actions/row.js";
 import { effectiveRowActionsDisplay, useCanHover } from "../actions/useCanHover.js";
 import { useCellRegistry } from "../cells/registry.js";
+import { useDataViewCountNode } from "../data-view/countContext.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
 import { columnSortable, sourceSortable } from "../data-view/liveView.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
@@ -199,6 +200,8 @@ export function TableRenderer(props: TableRendererProps) {
   const { collection, describe, data, mode, sort } = props;
   const { view, schema, capabilities } = describe;
   const { t, locale, intlLocale } = useI18n();
+  // L7: the host's `renderCount`, in place of the footer's count text.
+  const hostCount = useDataViewCountNode();
   const { timeZone } = useTimezone();
   const { toast } = useToast();
   const mutate = useUdcMutate(collection);
@@ -1337,7 +1340,9 @@ export function TableRenderer(props: TableRendererProps) {
                 <Spinner />
                 {t("APP", "LOADING_MORE")}
               </>
-            ) : hasNextPage ? null : (
+            ) : hasNextPage ? null : hostCount !== undefined ? (
+              hostCount
+            ) : (
               t("APP", "ALL_LOADED", { total: new Intl.NumberFormat(intlLocale).format(total) })
             )}
           </div>

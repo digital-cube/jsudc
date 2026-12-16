@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type DescribeResponse,
+  type FieldDef,
   type FilterNode,
   type ListResponse,
   type Row,
@@ -721,5 +722,74 @@ describe("source.yaml", () => {
   it("refuses an SQL expression where a column name goes", () => {
     const dir = collectionsDir("kind: postgres_table\ncolumns:\n  subject: lower(subject_line)\n");
     expect(() => loadRegistry(dir, (asset) => makeSource(asset, { db }))).toThrow(/source\.yaml/);
+  });
+});
+
+describe("distinct", () => {
+  const req = (field: string, more: Record<string, unknown> = {}) => ({
+    field,
+    def: messageSchema.fields[field] as FieldDef,
+    limit: 200,
+    counts: false,
+    ...more,
+  });
+  const values = (res: { values: { value: unknown }[] }) => res.values.map((v) => v.value);
+
+  it("is a capability", () => {
+    expect(messages().capabilities.distinct).toBe(true);
+  });
+
+  it("lists a text[] column's elements, once per row, over the joined FROM", async () => {
+    const res = await messages().distinct(req("labels", { counts: true }));
+    expect(res).toEqual({
+      values: [
+        { value: "inbox", count: 3 },
+        { value: "sent", count: 1 },
+        { value: "Work", count: 1 },
+        { value: "x_y", count: 1 },
+      ],
+      has_null: true,
+      null_count: 1,
+      truncated: false,
+    });
+    const searched = await messages().distinct(req("labels", { search: "_" }));
+    expect(values(searched)).toEqual(["x_y"]);
+  });
+
+  it("orders text case-insensitively and serves typed values as rows do", async () => {
+    expect(values(await messages().distinct(req("subject")))).toEqual([
+      "alpha",
+      "Beta",
+      "delta",
+      "Epsilon",
+      "gamma",
+    ]);
+    const at = await messages().distinct(req("sent_at", { limit: 2 }));
+    const row = await messages().read(uuid(4));
+    expect(at.values[0]?.value).toBe(row.sent_at);
+    expect(at.truncated).toBe(true);
+    expect(values(await messages().distinct(req("unread")))).toEqual([false, true]);
+    expect(values(await messages().distinct(req("score")))).toEqual([-1, 0, 1.5, 2.25, 10.125]);
+  });
+
+  it("reads a computed array from the join", async () => {
+    const res = await messages().distinct(req("attachment_names"));
+    expect(values(res)).toEqual(["a.pdf", "b.png", "c.txt", "d", "e", "f"]);
+    expect(res.has_null).toBe(true);
+  });
+
+  it("holds to the base where and the row scope", async () => {
+    const based = await messages({ where: "m.tenant = 'b'" }).distinct(req("subject"));
+    expect(values(based)).toEqual(["alpha", "delta", "Epsilon"]);
+    const scoped = await messages().distinct(req("labels"), {
+      ctx: undefined,
+      collection: "messages",
+      rowScope: { field: "tenant", op: "eq", value: "a" },
+    });
+    expect(values(scoped)).toEqual(["inbox", "Work"]);
+  });
+
+  it("refuses a field that is not filterable like an unknown one", async () => {
+    await rejectsWith(messages().distinct(req("secret")), "validation_error");
   });
 });

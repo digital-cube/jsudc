@@ -284,7 +284,10 @@ new count is on its way). The search field waits `searchDebounceMs`, else the vi
 `search.debounce_ms`, else 300 ms (`0`: every keystroke at once), and its `accessibilityLabel` is
 `TBL_<COLLECTION>.SEARCH_LABEL` when the host's messages have it, else `APP.SEARCH`. The web's
 `toolbarAfterSearch` and its toolbar `data-part`s are web only: the prop is accepted, so one props
-object serves both platforms, and ignored.
+object serves both platforms, and ignored. `countUnfiltered` (L7, 0.20.0) works as on the web: `onCount`
+also hears `filtered` and `unfiltered_total`, and while filtered the count reads
+`APP.SHOWING_MATCH` ("12 of 120 rows match"); the web's `toolbarBeforePaging` and `renderCount`
+(L6, L7) are accepted and ignored.
 
 **The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
 nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
@@ -913,6 +916,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Cards: taps, actions, selection | differs: one column under 600 dp; the meta fields two side by side on a card at least 300 dp wide, their labels above the values; a card tap follows rules 1 to 5 (toggle while selecting, activate, `row_link`, else the record sheet, which the web's cards do not have); the "⋮", the `inline` buttons or the selection checkbox in the corner; a swipe left shows the row's actions; a long-press starts selecting or opens the row menu; in a folder listing (rule 2) a folder card opens the folder and a file card its preview, the title carrying the folder or file icon |
 | Renderers | Kanban: columns from the bucket rows, the board's colour dot, `bucket_*` and `ticket_*` fields | differs: the columns snap sideways at about 85 % of the pane (the next one peeking), with a page indicator; the web lays them side by side and scrolls freely |
 | Renderers | Kanban: `buckets.min_width_px` | differs: read as dp on a tablet, where as many columns of at least that width as fit share the pane; a phone's column is 85 % of it |
+| Renderers | Kanban: `buckets.width_px` and the `--udc-kanban-*` CSS variables | ignored: accepted in the view, no fixed column width (web only) |
 | Renderers | Kanban: `buckets.show_count`, `buckets.max_visible_tickets` ("Show N more") | done |
 | Renderers | Kanban: `buckets.show_add_ticket_button` (quick-add) | differs: at the foot of a column only (the web also has one at the top; "Move to… → Top" puts a card there); a title and the return key, a blank title adds nothing |
 | Renderers | Kanban: `buckets.add_ticket_visibility` | ignored: no hover and no lanes on a phone, so "+ Add ticket" is always visible (the web, too, shows every row on a touch device) |

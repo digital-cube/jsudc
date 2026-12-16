@@ -46,6 +46,8 @@ import {
   UdcProvider,
   type UdcTableColumnItem,
   type UdcTableColumns,
+  type UiCalendarProps,
+  type UiKit,
   useRowMenu,
   type useUdcAllRows,
   type useUdcCollection,
@@ -127,6 +129,7 @@ import {
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
 import {
+  Calendar,
   Command,
   CommandEmpty,
   type CommandFilter,
@@ -328,7 +331,11 @@ export const inMemory: UdcDataViewProps = { collection: "messages", urlState: "m
 
 // The toolbar for a host (0.19.0, J1-J3): the count it hears, a slot after the search, the
 // search's debounce. Each prop listed here, so renaming or retyping one fails.
-export const hostCount: Equal<DataViewHostCount, { total: number | null; loaded: number }> = true;
+export const hostCount: Equal<
+  DataViewHostCount,
+  // L7: `filtered` and `unfiltered_total` beside the two counts.
+  { total: number | null; loaded: number; filtered: boolean; unfiltered_total: number | null }
+> = true;
 export const hostToolbar: UdcDataViewProps = {
   collection: "tickets",
   chrome: { toolbar: false },
@@ -400,11 +407,20 @@ export const tableColumnsShape: Equal<
     hidden: string[];
     setHidden: (id: string, hidden: boolean) => void;
     showAll: () => void;
+    reset: () => void;
+    isDefault: boolean;
   }
 > = true;
 export const tableColumnItemShape: Equal<
   UdcTableColumnItem,
-  { id: string; field: string; label: string; hidden: boolean; hideable: boolean }
+  {
+    id: string;
+    field: string;
+    label: string;
+    hidden: boolean;
+    hideable: boolean;
+    hiddenByDefault: boolean;
+  }
 > = true;
 export const hostHides: UdcDataViewProps = {
   collection: "companies",
@@ -543,6 +559,31 @@ export const commandParts = [
   commandFilter,
   usePopoverClose,
 ];
+
+// L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
+export const rangeCalendar: UiCalendarProps = {
+  mode: "range",
+  value: { from: "2026-12-08", to: null },
+  onChange: (v) => void v?.to,
+  months: 1,
+  weekStartsOn: 1,
+  footer: createElement("button", { type: "button" }, "Clear"),
+};
+export const singleCalendar = createElement(Calendar, {
+  mode: "single",
+  value: "2026-12-08",
+  onChange: (v: string | null) => void v,
+  month: "2026-12",
+  onMonthChange: (m: string) => void m,
+  isDayDisabled: (d: string) => d.endsWith("-25"),
+});
+// @ts-expect-error a single calendar's value is one day, not a range
+export const calendarWrong: UiCalendarProps = {
+  mode: "single",
+  value: { from: null, to: null },
+  onChange: () => {},
+};
+export const calendarSlot: UiKit["Calendar"] = Calendar;
 
 // Search answered by the source (0.5.0): `search` on the list hooks, `listSearch` on a renderer.
 export const allRowsWithSearch: Parameters<typeof useUdcAllRows>[0] = {

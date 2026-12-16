@@ -358,6 +358,7 @@ function failure(name: string, err: unknown, plan: BulkActionPlan, t: Translate)
 function invalidate(qc: ReturnType<typeof useQueryClient>, collection: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: udcKeys.lists(collection) }),
+    qc.invalidateQueries({ queryKey: udcKeys.fieldValues(collection) }),
     qc.invalidateQueries({ queryKey: udcKeys.lookups(collection) }),
   ]);
 }

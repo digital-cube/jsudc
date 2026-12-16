@@ -395,10 +395,11 @@ export class UdcChangeFeed {
   }
 }
 
-/** What a change of `collection` makes stale: its lists, the lookups into it, its picker options. */
+/** What a change of `collection` makes stale: its lists and field values, the lookups into it, its picker options. */
 export function invalidatedKeys(collection: string): (readonly unknown[])[] {
   return [
     udcKeys.lists(collection),
+    udcKeys.fieldValues(collection),
     udcKeys.lookups(collection),
     ["udc", "lookup-options", collection],
   ];

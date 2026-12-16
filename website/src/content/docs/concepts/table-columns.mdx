@@ -194,7 +194,7 @@ React Native accepts both keys and ignores them: its table keeps its fixed width
 
 New in 0.19.0, off by default: with `column_visibility` the toolbar's right-hand group gets a
 **Columns** button, and its "Table columns" menu lists the table's columns in the order the table
-draws them, one checkbox each, with **Show every column** at the end. Unticking a column takes its
+draws them, one checkbox each, then **Show every column** and **Reset to default**. Unticking a column takes its
 header and cells away at once, and the menu stays open for the next one. The choice is kept in the
 browser per collection (`udc:table:hidden:<collection>`), so a reload brings it back.
 
@@ -210,14 +210,21 @@ columns:
   host list hides it.
 - **`hidden_by_default: true`**: the column is absent on a first visit and comes back when ticked.
   A stored choice wins, both ways; a column with both keys is refused when the view loads.
+- **Reset to default** (new after 0.19.0) brings the first-visit set back: the stored choice is
+  removed, so every column follows its `hidden_by_default` again, one the view marks later
+  included. It is disabled while that set is the one shown. The widths a person dragged
+  (`column_resize`) are a separate state and stay as they are.
 - A hidden column leaves the layout as a `hide_below` one does: a `fill` column takes the width it
   freed, and `hide_below` still applies to what is left. Sorting by a column you then hide keeps
   the sort.
 
 A host decides in code with `UdcDataView`'s props: `columnVisibility` (over the view's block),
 `hiddenColumns` with `onHiddenColumnsChange` to control the hidden ids (nothing is stored then),
-and `chrome.columnsMenu: false` to drop the built-in menu. `<UdcColumnsMenu />` draws the menu in
-any of the view's toolbar slots, and `useUdcTableColumns()` gives its data for a menu of your own.
+and `chrome.columnsMenu: false` to drop the built-in menu. Controlled, "Reset to default" calls
+`onHiddenColumnsChange` with the `hidden_by_default` ids. `<UdcColumnsMenu />` draws the menu in
+any of the view's toolbar slots, and `useUdcTableColumns()` gives its data for a menu of your own: the columns in order (each
+with `hidden`, `hideable` and `hiddenByDefault`), `setHidden`, `showAll`, `reset` and
+`isDefault`.
 A toolbar outside the view gets the same data through `onTableColumns`:
 
 <Code code={columnsMenuTsx} lang="tsx" title="Companies.tsx" />
