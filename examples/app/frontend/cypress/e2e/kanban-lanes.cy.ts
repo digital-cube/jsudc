@@ -46,8 +46,8 @@ function seeded(): Cypress.Chainable<Seeded> {
 const idOf = (buckets: Row[], name: string) =>
   (buckets.find((b) => b.name === name) as Row).__meta.id;
 
-function openBoard() {
-  cy.visit("/udc/tickets");
+function openBoard(query = "") {
+  cy.visit(`/udc/tickets${query}`);
   cy.get('[data-testid="kanban-column"]', { timeout: 15_000 }).should("have.length", 5);
   cy.get('[data-testid="kanban-card"]').should("have.length.at.least", 1);
 }
@@ -102,6 +102,8 @@ function drag(
   source: Cypress.Chainable<JQuery<HTMLElement>>,
   target: () => Cypress.Chainable<JQuery<HTMLElement>>,
   dy: number | "middle" = 12,
+  /** Checks run while the card is held over the target, before it is released. */
+  during?: () => void,
 ) {
   source.then(($s) => {
     const r = $s[0]?.getBoundingClientRect() as DOMRect;
@@ -118,6 +120,7 @@ function drag(
       cy.wait(50);
       cy.document().trigger("pointermove", pointer(tx, ty));
       cy.wait(150);
+      during?.();
       cy.document().trigger("pointerup", pointer(tx, ty));
     });
   });
@@ -635,6 +638,128 @@ const rects = (sel: string) =>
       return [r.left, r.top, r.width, r.height].map(Math.round).join(",");
     }),
   );
+
+describe("kanban lanes: while the host decides (J11, J12, J13)", () => {
+  beforeEach(() => {
+    cy.reseed();
+    cy.viewport(1600, 1000);
+  });
+
+  const idsIn = (bucketId: string, lane: string) =>
+    cell(bucketId, lane).then(($c) =>
+      [...$c.find('[data-testid="kanban-card"]')].map((c) => c.getAttribute("data-card-id")),
+    );
+
+  it('J11: pendingMove "origin" keeps the card in its Review cell while the Done dialog is open; cancel changes nothing, confirm moves it', () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ buckets }) => {
+      const review = idOf(buckets, "Review");
+      const done = idOf(buckets, "Done");
+      openBoard("?pending=origin");
+      lanesBy("priority");
+      cardsIn(review, "normal")
+        .first()
+        .invoke("attr", "data-card-id")
+        .then((id) => {
+          idsIn(review, "normal").then((before) => {
+            idsIn(done, "normal").then((doneBefore) => {
+              centre(done, "normal");
+              drag(cardsIn(review, "normal").first(), () => cell(done, "normal"), "middle");
+              cy.get('[data-testid="tickets-done-confirm"]').should("be.visible");
+              idsIn(review, "normal").should("deep.eq", before);
+              idsIn(done, "normal").should("deep.eq", doneBefore);
+              // From here on, no card may be added to or taken from the board.
+              cy.get('[data-testid="kanban-scroll"]').then(($scroll) => {
+                const box = $scroll[0] as HTMLElement;
+                const win = box.ownerDocument.defaultView as unknown as typeof globalThis & {
+                  __cardMoves?: number;
+                };
+                win.__cardMoves = 0;
+                const isCard = (n: Node) =>
+                  n.nodeType === 1 &&
+                  ((n as Element).matches('[data-testid="kanban-card"]') ||
+                    !!(n as Element).querySelector('[data-testid="kanban-card"]'));
+                new win.MutationObserver((records: MutationRecord[]) => {
+                  for (const r of records) {
+                    for (const n of [...r.addedNodes, ...r.removedNodes]) {
+                      if (isCard(n)) win.__cardMoves = (win.__cardMoves ?? 0) + 1;
+                    }
+                  }
+                }).observe(box, { childList: true, subtree: true });
+              });
+              cy.get('[data-testid="tickets-done-cancel"]').click();
+              cy.get('[data-testid="tickets-done-confirm"]').should("not.exist");
+              cy.wait(400);
+              cy.window().its("__cardMoves").should("eq", 0);
+              idsIn(review, "normal").should("deep.eq", before);
+              idsIn(done, "normal").should("deep.eq", doneBefore);
+              cy.get("@mutate.all").should("have.length", 0);
+              landedCards().should("not.exist");
+
+              centre(done, "normal");
+              drag(cardsIn(review, "normal").first(), () => cell(done, "normal"), "middle");
+              cy.get('[data-testid="tickets-done-confirm"]').should("be.visible");
+              cell(done, "normal").find(`[data-card-id="${id}"]`).should("not.exist");
+              cy.get('[data-testid="tickets-done-ok"]').click();
+              cy.wait("@mutate").its("request.body").should("deep.include", { op: "update", id });
+              cardsIn(done, "normal")
+                .filter(`[data-card-id="${id}"]`)
+                .should("have.attr", "data-landed", "");
+              cell(review, "normal").find(`[data-card-id="${id}"]`).should("not.exist");
+            });
+          });
+        });
+    });
+  });
+
+  it('J12 + J13: canDrop "warn" marks every Review cell for the whole drag, data-drop-target on the hovered one, takes the drop; the overlay is data-part="drag-overlay"', () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ buckets }) => {
+      const backlog = idOf(buckets, "Backlog");
+      const ready = idOf(buckets, "Ready");
+      const review = idOf(buckets, "Review");
+      openBoard(`?warn=${review}`);
+      lanesBy("priority");
+      cy.get("[data-drop-warning]").should("not.exist");
+      cardsIn(backlog, "normal")
+        .first()
+        .then(($card) => {
+          const id = $card.attr("data-card-id") as string;
+          const title = $card.find('[data-testid="kanban-card-title"]').text();
+          centre(review, "normal");
+          drag(
+            cardsIn(backlog, "normal").first(),
+            () => cell(review, "normal"),
+            "middle",
+            () => {
+              for (const lane of PRIORITIES) {
+                cell(review, lane).should("have.attr", "data-drop-warning", "");
+                cell(ready, lane).should("not.have.attr", "data-drop-warning");
+              }
+              cy.get("[data-drop-warning][data-drop-target]")
+                .should("have.length", 1)
+                .and("have.attr", "data-bucket-id", review)
+                .and("have.attr", "data-lane", "normal");
+              cell(review, "high").should("not.have.attr", "data-drop-target");
+              cy.get("[data-drop-refused]").should("not.exist");
+              cy.get('[data-part="drag-overlay"]')
+                .should("have.length", 1)
+                .and("contain.text", title);
+            },
+          );
+          cy.wait("@mutate")
+            .its("request.body")
+            .should("deep.include", { op: "update", id })
+            .its("row")
+            .should("include", { bucket_id: review });
+          cardsIn(review, "normal").filter(`[data-card-id="${id}"]`).should("have.length", 1);
+          cy.get("[data-drop-warning]").should("not.exist");
+          cy.get("[data-drop-target]").should("not.exist");
+          cy.get('[data-part="drag-overlay"]').should("not.exist");
+        });
+    });
+  });
+});
 
 describe("kanban lanes: + Add ticket on hover", () => {
   beforeEach(() => {

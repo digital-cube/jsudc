@@ -326,27 +326,39 @@ export const bucketOrders = (rows: readonly Row[], orderField: string) =>
   rows.map((r) => orderOf(r, orderField));
 
 /**
- * The cells a dragged card may not be dropped in: a lane with `droppable: false` refuses a card
- * from another lane (its own lane's other buckets stay open), and `canDrop` is asked once per
- * other cell. The card's own cell is always open and never asked.
+ * The cells a dragged card may not be dropped in (`refused`) and those `canDrop` answered `"warn"`
+ * for (`warned`, J12: still a target): a lane with `droppable: false` refuses a card from another
+ * lane (its own lane's other buckets stay open), and `canDrop` is asked once per other cell that
+ * lane rule leaves open. The card's own cell is always open and never asked.
  */
-export function refusedCells(args: {
+export function dropCells(args: {
   row: Row;
   ownBucket: string;
   ownLane: string;
   bucketIds: readonly string[];
   lanes: readonly KanbanLane[];
-  canDrop?: ((row: Row, target: { bucket: string; lane: string | null }) => boolean) | undefined;
-}): ReadonlySet<string> {
-  const out = new Set<string>();
+  canDrop?:
+    | ((row: Row, target: { bucket: string; lane: string | null }) => boolean | "warn")
+    | undefined;
+}): { refused: ReadonlySet<string>; warned: ReadonlySet<string> } {
+  const refused = new Set<string>();
+  const warned = new Set<string>();
   for (const lane of args.lanes) {
     for (const bucket of args.bucketIds) {
       if (bucket === args.ownBucket && lane.key === args.ownLane) continue;
-      const refused =
-        (lane.key !== args.ownLane && !lane.droppable) ||
-        (args.canDrop ? !args.canDrop(args.row, { bucket, lane: lane.value }) : false);
-      if (refused) out.add(cellKey(bucket, lane.key));
+      const key = cellKey(bucket, lane.key);
+      if (lane.key !== args.ownLane && !lane.droppable) {
+        refused.add(key);
+        continue;
+      }
+      const answer = args.canDrop ? args.canDrop(args.row, { bucket, lane: lane.value }) : true;
+      if (answer === "warn") warned.add(key);
+      else if (!answer) refused.add(key);
     }
   }
-  return out;
+  return { refused, warned };
 }
+
+/** `dropCells`' refused cells alone ("Move to…" offers the others, warned ones included). */
+export const refusedCells = (args: Parameters<typeof dropCells>[0]): ReadonlySet<string> =>
+  dropCells(args).refused;

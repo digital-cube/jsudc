@@ -147,3 +147,25 @@ describe("@jsudc/react/planner", () => {
     expect([...moduleGraph("planner/useScrollFrame.ts").packages.keys()]).toEqual(["react"]);
   });
 });
+
+// J14: HoverCard and Command are standalone exports of ./ui, outside the UiKit: no other entry
+// and not the default kit reach their modules, so a host that imports neither ships neither.
+describe("@jsudc/react/ui HoverCard and Command", () => {
+  const J14 = ["components/ui/hover-card.tsx", "components/ui/command.tsx"];
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} reaches neither`, () => {
+      expect(moduleGraph(src).modules.filter((m) => J14.includes(m))).toEqual([]);
+    });
+  }
+
+  it("./ui reaches both", () => {
+    const g = moduleGraph("ui-kit/ui.ts");
+    expect(J14.every((m) => g.modules.includes(m))).toBe(true);
+  });
+});

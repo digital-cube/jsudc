@@ -460,3 +460,81 @@ describe("editors and selection across the window", () => {
     expect(screen.getByTestId("udc-table")).toHaveAttribute("aria-rowcount", "120");
   });
 });
+
+// J7 (0.19.0): a column's `row_height` raises every row's height while the column is drawn.
+describe("a column's row_height", () => {
+  const FIVE_K = rowsOf(5000);
+  const TALL = 52;
+  const tallView = (view: Record<string, unknown> = {}) =>
+    describeWith({ columns: [{ field: "subject" }, { field: "from", row_height: TALL }], ...view });
+  const heights = () =>
+    new Set(screen.queryAllByTestId("row").map((r) => Number.parseFloat(r.style.height)));
+  const rootVar = () =>
+    (document.querySelector('[data-part="table"]') as HTMLElement).style.getPropertyValue(
+      "--udc-table-row-height",
+    );
+
+  it("leaves a view without one at the view's height, exposed read only on the root", () => {
+    mountTable(rowsOf(30), { mode: "pages" });
+    expect(heights()).toEqual(new Set([ROW_HEIGHT]));
+    expect(rootVar()).toBe(`${ROW_HEIGHT}px`);
+  });
+
+  it("makes every row as high as the tallest drawn column, the person's hiding gives it back", () => {
+    const { rerender } = mountTable(rowsOf(30), { mode: "pages", describe: tallView() });
+    expect(heights()).toEqual(new Set([TALL]));
+    expect(rootVar()).toBe(`${TALL}px`);
+    rerender({ hiddenColumns: ["from"] });
+    expect(heights()).toEqual(new Set([ROW_HEIGHT]));
+    expect(rootVar()).toBe(`${ROW_HEIGHT}px`);
+    rerender({ hiddenColumns: [] });
+    expect(heights()).toEqual(new Set([TALL]));
+  });
+
+  it("never lowers the view's row_height", () => {
+    mountTable(rowsOf(5), { mode: "pages", describe: tallView({ row_height: 64 }) });
+    expect(heights()).toEqual(new Set([64]));
+  });
+
+  it("gives the skeleton rows the same height", () => {
+    mountTable([], { describe: tallView(), data: dataOf([], { isLoading: true }) });
+    const skeleton = screen.getAllByTestId("skeleton-row");
+    expect(skeleton.length).toBeGreaterThan(0);
+    for (const tr of skeleton) expect(tr.style.height).toBe(`${TALL}px`);
+  });
+
+  it("windowed, a height change mid-scroll keeps the top row at the top and leaves no gap", () => {
+    const { rerender } = mountTable(FIVE_K, { describe: tallView(), hiddenColumns: ["from"] });
+    scrollTo(2000 * ROW_HEIGHT + 10);
+    expect(mountedIds()).toContain("m2000");
+    expect(bodyHeight()).toBe(5000 * ROW_HEIGHT);
+
+    // Shown: the rows are 52 px, the scroll position scaled by 52 / 40, row 2000 still on top
+    // (and the quarter of it already scrolled past), the window placed again around it.
+    rerender({ hiddenColumns: [] });
+    expect(heights()).toEqual(new Set([TALL]));
+    expect(scroller().scrollTop).toBe(Math.round((2000 * ROW_HEIGHT + 10) * (TALL / ROW_HEIGHT)));
+    expect(Math.floor(scroller().scrollTop / TALL)).toBe(2000);
+    expect(bodyHeight()).toBe(5000 * TALL);
+    const ids = mountedIds();
+    expect(ids.length).toBeLessThanOrEqual(MAX_MOUNTED);
+    // Every row of the viewport is mounted: no band of spacer where rows should be.
+    const first = Math.floor(scroller().scrollTop / TALL);
+    const last = Math.ceil((scroller().scrollTop + VIEWPORT) / TALL) - 1;
+    for (let i = first; i <= last; i++) expect(ids).toContain(`m${i}`);
+
+    // Hidden again: back to 40 px and to the position it came from.
+    rerender({ hiddenColumns: ["from"] });
+    expect(heights()).toEqual(new Set([ROW_HEIGHT]));
+    expect(scroller().scrollTop).toBe(2000 * ROW_HEIGHT + 10);
+    expect(bodyHeight()).toBe(5000 * ROW_HEIGHT);
+    expect(mountedIds()).toContain("m2000");
+  });
+
+  it("windowed, a scroll after the change windows by the new height", () => {
+    mountTable(FIVE_K, { describe: tallView() });
+    scrollTo(3000 * TALL);
+    expect(mountedIds()).toContain("m3000");
+    expect(bodyHeight()).toBe(5000 * TALL);
+  });
+});

@@ -66,6 +66,8 @@ function drag(
   source: Cypress.Chainable<JQuery<HTMLElement>>,
   target: () => Cypress.Chainable<JQuery<HTMLElement>>,
   dy = 6,
+  /** Checks run while the card is held over the target, before it is released. */
+  during?: () => void,
 ) {
   source.then(($s) => {
     const r = $s[0]?.getBoundingClientRect() as DOMRect;
@@ -82,6 +84,7 @@ function drag(
       cy.wait(50);
       cy.document().trigger("pointermove", pointer(tx, ty));
       cy.wait(150);
+      during?.();
       cy.document().trigger("pointerup", pointer(tx, ty));
     });
   });
@@ -527,5 +530,132 @@ describe("kanban", () => {
     cy.get('[data-testid="card"]').should("have.length", 50);
     cy.get('[data-testid="tab-kanban"]').click();
     cy.get('[data-testid="kanban-column"]').should("have.length", 5);
+  });
+});
+
+/**
+ * Records every kanban card added to or taken from the board from now on (`cardMoves()`): a move
+ * `beforeMove` cancelled under `pendingMove: "origin"` must leave the board's DOM as it was.
+ */
+function watchCardMoves() {
+  cy.get('[data-testid="kanban-scroll"]').then(($scroll) => {
+    const box = $scroll[0] as HTMLElement;
+    const win = box.ownerDocument.defaultView as unknown as typeof globalThis & {
+      __cardMoves?: string[];
+    };
+    const seen: string[] = [];
+    win.__cardMoves = seen;
+    const isCard = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).matches('[data-testid="kanban-card"]') ||
+        !!(n as Element).querySelector('[data-testid="kanban-card"]'));
+    new win.MutationObserver((records: MutationRecord[]) => {
+      for (const r of records) {
+        for (const n of [...r.addedNodes, ...r.removedNodes]) if (isCard(n)) seen.push(r.type);
+      }
+    }).observe(box, { childList: true, subtree: true });
+  });
+}
+const cardMoves = () => cy.window().its("__cardMoves");
+const idsIn = (name: string) =>
+  cardsIn(name).then(($c) => [...$c].map((c) => c.getAttribute("data-card-id")));
+
+describe("kanban: while the host decides (J11, J12, J13)", () => {
+  beforeEach(() => {
+    cy.reseed();
+    cy.viewport(1600, 1000);
+  });
+
+  it('J11: pendingMove "origin" keeps the card in Review while the Done dialog is open; cancel changes nothing, confirm moves it', () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    openBoard("?pending=origin");
+    cardsIn("Review")
+      .first()
+      .invoke("attr", "data-card-id")
+      .then((id) => {
+        idsIn("Review").then((review) => {
+          idsIn("Done").then((done) => {
+            drag(cardsIn("Review").first(), () => column("Done"), 60);
+            cy.get('[data-testid="tickets-done-confirm"]').should("be.visible");
+            // Pending: still in its old place, not in Done.
+            idsIn("Review").should("deep.eq", review);
+            idsIn("Done").should("deep.eq", done);
+            watchCardMoves();
+            cy.get('[data-testid="tickets-done-cancel"]').click();
+            cy.get('[data-testid="tickets-done-confirm"]').should("not.exist");
+            cy.wait(400);
+            cardMoves().should("deep.eq", []);
+            idsIn("Review").should("deep.eq", review);
+            idsIn("Done").should("deep.eq", done);
+            cy.get("@mutate.all").should("have.length", 0);
+            landedCards().should("not.exist");
+
+            drag(cardsIn("Review").first(), () => column("Done"), 60);
+            cy.get('[data-testid="tickets-done-confirm"]').should("be.visible");
+            column("Done").find(`[data-card-id="${id}"]`).should("not.exist");
+            cy.get('[data-testid="tickets-done-ok"]').click();
+            cy.wait("@mutate").its("request.body").should("deep.include", { op: "update", id });
+            column("Done").find(`[data-card-id="${id}"]`).should("have.attr", "data-landed", "");
+            column("Review").find(`[data-card-id="${id}"]`).should("not.exist");
+          });
+        });
+      });
+  });
+
+  it('J12 + J13: canDrop "warn" marks Review for the whole drag, data-drop-target while hovered, takes the drop; the overlay is data-part="drag-overlay"', () => {
+    cy.intercept("POST", "/udc/mutate").as("mutate");
+    seeded().then(({ first }) => {
+      const review = first.find((b) => b.name === "Review") as Row;
+      openBoard(`?warn=${review.__meta.id}`);
+      column("Review").should("not.have.attr", "data-drop-warning");
+      cy.get("[data-drop-target]").should("not.exist");
+      cy.get('[data-part="drag-overlay"]').should("not.exist");
+      cardsIn("Backlog")
+        .first()
+        .then(($card) => {
+          const id = $card.attr("data-card-id") as string;
+          const title = $card.find('[data-testid="kanban-card-title"]').text();
+          // Over In progress first: Review is warned, not hovered.
+          drag(
+            cardsIn("Backlog").first(),
+            () => column("In progress"),
+            60,
+            () => {
+              column("Review").should("have.attr", "data-drop-warning", "");
+              column("Review").should("not.have.attr", "data-drop-target");
+              column("In progress").should("have.attr", "data-drop-target");
+              column("In progress").should("not.have.attr", "data-drop-warning");
+              cy.get('[data-part="drag-overlay"]')
+                .should("have.length", 1)
+                .and("contain.text", title);
+            },
+          );
+          cy.wait("@mutate");
+          cy.get("[data-drop-warning]").should("not.exist");
+          cy.get("[data-drop-target]").should("not.exist");
+          cy.get('[data-part="drag-overlay"]').should("not.exist");
+
+          // Into Review: the hovered warning column, and the drop is taken.
+          drag(
+            column("In progress").find(`[data-card-id="${id}"]`),
+            () => column("Review"),
+            60,
+            () => {
+              cy.get("[data-drop-warning][data-drop-target]")
+                .should("have.length", 1)
+                .and("have.attr", "data-bucket-name", "Review");
+              column("Backlog").should("not.have.attr", "data-drop-warning");
+              column("Backlog").should("not.have.attr", "data-drop-refused");
+            },
+          );
+          cy.wait("@mutate")
+            .its("request.body")
+            .should("deep.include", { op: "update", id })
+            .its("row")
+            .should("include", { bucket_id: review.__meta.id });
+          column("Review").find(`[data-card-id="${id}"]`).should("exist");
+          column("Review").should("not.have.attr", "data-drop-warning");
+        });
+    });
   });
 });

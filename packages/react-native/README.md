@@ -269,12 +269,30 @@ const renderers = createRendererRegistry(cardsRenderer);
 `UdcDataView` takes the web's props (`collection`, `renderers`, `filter`, `chrome`, `pagingMode`,
 `pageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
 `onRowActivate`, `activeRowId`, `onActiveRowChange`, `selectable`, `actions`, `liveIndicator`,
-`filterMatchCount`) over the same model (`useDataViewModel` of `@jsudc/react/headless`), plus:
+`filterMatchCount`, `onCount`, `searchDebounceMs`) over the same model (`useDataViewModel` of
+`@jsudc/react/headless`), plus:
 
 | Prop | |
 |---|---|
 | `defaultRenderer` | The tab to open on when the state has none, instead of the view's `default_renderer` (cards on a phone). Ignored when the view does not offer it or it is not registered. |
 | `initialParams` | The view's own URL state starts with these parameters: the web's keys (`tab q cf f sort mode p board …`), e.g. a menu link's `?tab=kanban&board=…`. |
+
+**The toolbar for a host (0.19.0).** `onCount={({ total, loaded }) => …}` hears the count of rows
+matching the search, the quick filters and the host's `filter`, also with `chrome.toolbar: false`
+(the model calls it, as on the web: `total: null` for a source that does not count, never while a
+new count is on its way). The search field waits `searchDebounceMs`, else the view's
+`search.debounce_ms`, else 300 ms (`0`: every keystroke at once), and its `accessibilityLabel` is
+`TBL_<COLLECTION>.SEARCH_LABEL` when the host's messages have it, else `APP.SEARCH`. The web's
+`toolbarAfterSearch` and its toolbar `data-part`s are web only: the prop is accepted, so one props
+object serves both platforms, and ignored.
+
+**The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
+nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
+view); `filtered` says the host's own `filter` narrows the list, so `ctx.filtered` and the
+built-in's filtered variant are true without a search. `clear()` clears the view's search, quick
+filters and filter tree, never the host's `filter`; with a host-only filter the built-in shows no
+"Clear filters" button (`empty-clear-filters`), and the ⋯ menu's Clear filters stays disabled.
+The web's in-table placement does not apply: the native list draws the empty state in its place.
 
 Every view keeps its state in a memory store of its own (`createMemoryUrlStateAdapter`) unless the
 host passes `urlState` (an adapter) or mounts a `UdcUrlStateProvider` above it. Top to bottom it
@@ -323,16 +341,29 @@ The cards (`@jsudc/react-native/cards`): every key of `card_options` through hea
 meta fields, the metric, the sparkline and the `row_color` edge.
 
 The table (`@jsudc/react-native/table`): one recycling `FlashList` of fixed-height rows
-(`row_height`, read as dp; 44 by default) inside one horizontal scroll view, so the header and the
+(`row_height`, read as dp; 44 by default; a shown column's `row_height` raises every row while
+that column is drawn, as on the web) inside one horizontal scroll view, so the header and the
 body move sideways together. The pinned columns stay while the rest scrolls under them, with an
 edge shadow once something is under them. The widths are the web's (`width`, `fill`, `grow`,
 `min_width`, `hide_below`, `default_column_width`, `hidden`) against the measured pane, with
 `tableLayout` (headless' `layoutColumnWidths` and `hiddenAtWidth`). On a narrow pane the pinned
 columns together take at most 60 % of it (`PIN_SHARE`): the widest gives way first, down to 88 dp
 (`PIN_FLOOR`), and a pinned column that still does not fit scrolls with the rest. A tap on a
-sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position);
-the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
+sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position),
+or asc → desc → asc with the view's `sort_cycle: toggle` (0.19.0; the sort sheet's taps follow it
+too); the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
 (`defaultRenderer`), with the table one tab away.
+
+Hiding columns at run time (J4, 0.19.0): the native table has no "Table columns" menu. While the
+view's `column_visibility` is on it leaves a column with `hidden_by_default: true` out (nobody can
+show it here, so it stays out); `hideable: false` keeps a column in, as on the web, which here
+only matters against `hidden_by_default`. With `column_visibility` off both keys are accepted and
+ignored. `UdcDataView` takes no `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility`
+on native, and the web's stored choice (`udc:table:hidden:<collection>`) is not read.
+
+Content-sized columns (J5, 0.19.0) are web only: the view's `column_resize.layout` and a column's
+`max_width` are accepted and ignored here, and the native table keeps the widths the view gives
+it (`tableLayout` drops `max_width` before laying out).
 
 The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
 header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
@@ -427,8 +458,12 @@ in it). Move left / right read the web's strings (`KANBAN_MOVE_LEFT`, `KANBAN_MO
 The host's `kanban` prop is the web's (`KanbanHostOptions`, from `@jsudc/react/headless`):
 `beforeMove` is asked once before a dragged or "Move to…" card is written (a patch to send instead,
 `false` to put the card back, `"handled"` when the host wrote it; the card stays where it was
-dropped while the answer is pending); `canDrop` is asked when a card is lifted or "Move to…" opens,
-and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; `onCardOpen`
+dropped while the answer is pending); `pendingMove: "origin"` (J11, 0.19.0) leaves the card in its
+old column until `beforeMove` answers instead, for "Move to…" and a drag alike (no effect without
+`beforeMove`); `canDrop` is asked when a card is lifted or "Move to…" opens,
+and a refused column is dimmed and takes no drop, and is not offered by "Move to…"; a `"warn"`
+answer (J12) is treated as allowed, with no drawing of its own (the web's `data-drop-warning` has
+no native counterpart), and the drag overlay's `data-part="drag-overlay"` (J13) is web only; `onCardOpen`
 replaces the read-only detail on a tap and on "Details". `bucketActions(bucket)` (K2) answers
 `{ rename?, move?, delete? }` per column: an action answered `false` is drawn disabled in the column
 menu (a disabled Delete says why in its label, `KANBAN_DELETE_NOT_ALLOWED`), and `move: false` keeps
@@ -831,7 +866,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Data view | Search (client and source-answered) | done (300 ms debounce, clear button) |
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | differs: a pushed screen ("Advanced" in the filter sheet) instead of a popover; conditions stacked field / operator / value (the web's narrowest layout); row and group actions in a "⋯" menu; a tap on a group lights its part of "Reads as" (the web's hover); the text mode's next tokens are chips above the keyboard (the web's Tab), no Ctrl+Enter; a pill's whole text on a long-press (the web's tooltip). Same model, words, rules and `f` |
-| Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone; the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
+| Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone (asc → desc → asc with `sort_cycle: toggle`, as on the web); the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
 | Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
 | Data view | Count | done (the footer, the web's units) |
 | Data view | Empty, loading and error states | done (the empty state's words are read from `TBL_<COLLECTION>` before `APP`, in every renderer, as on the web) |
@@ -865,7 +900,8 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); the "⋮" button (a narrow pinned-right column, the card's corner) and a long-press open the row menu, whose "Details" opens the record sheet; without `links` the tap opens the record sheet (no `window.history` to fall back on); no middle-click |
 | Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
-| Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` | done (against the measured pane; px read as dp; 44 dp rows by default) |
+| Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
+| Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
@@ -895,6 +931,9 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Kanban: drag and drop of cards | differs: a long-press lifts the card (a mouse drag on the web); the drop slot is a bar between the cards; resting at the screen's edge turns the board one column; a column does not scroll by itself while a card is held over its top or bottom. The plan, the reindex on a collision, the conflict toast and the own-slot no-op are the web's. "Move to…" in the card menu is the no-drag path (the web's keyboard move: Space, arrows, Space) |
 | Renderers | Kanban: card detail | differs: a read-only bottom sheet (the web's dialog), the same fields and names |
 | Renderers | Kanban: `UdcDataView kanban` (`beforeMove`, `canDrop`, `onCardOpen`) | done: `beforeMove` around a drop and "Move to…"; `canDrop` dims a refused column while a card is lifted (an opacity, no `data-drop-refused`) and leaves it out of "Move to…"; `onCardOpen` on a tap and on "Details" |
+| Renderers | Kanban: `kanban.pendingMove` (J11) | done: `"origin"` keeps the card in its column until `beforeMove` answers, for "Move to…" and a drag |
+| Renderers | Kanban: `canDrop` answering `"warn"` (J12) | differs: allowed, with no warning drawn (no `data-drop-warning`) |
+| Renderers | Kanban: `[data-part="drag-overlay"]` (J13) | not done (web only): a DOM attribute |
 | Renderers | Kanban: `UdcDataView kanban` `bucketActions` (K2) | done: Rename, Move left / right and Delete drawn disabled where it answers `false` (Delete's reason in its label: no hover); `move: false` keeps the header from lifting the column |
 | Renderers | Kanban: the column menu's Collapse column (K2) | not done (web only, with K1's folding) |
 | Renderers | Kanban: `board.buckets_editable` | done (no Rename and no Delete in the column menu; no menu when Move left / right are off too) |

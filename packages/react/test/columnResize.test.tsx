@@ -99,6 +99,7 @@ describe("resolveTableResize and columnResizeBounds", () => {
       persist: "local",
       keyboard_step: 16,
       reset_on_double_click: true,
+      layout: "fixed",
     });
   });
 

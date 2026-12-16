@@ -4,6 +4,7 @@ import { FieldDefSchema, KanbanOptionsSchema, type Row } from "@jsudc/core";
 import { describe, expect, it } from "vitest";
 import {
   cellKey,
+  dropCells,
   groupCells,
   type KanbanLane,
   laneQuickAddRow,
@@ -383,5 +384,25 @@ describe("refusedCells", () => {
     });
     expect(out.has(cellKey("b2", "critical"))).toBe(false);
     expect(out.size).toBe(0);
+  });
+
+  it('J12: "warn" is a warned cell, not a refused one; a non-droppable lane is refused unasked', () => {
+    const asked: string[] = [];
+    const out = dropCells({
+      row: c,
+      ownBucket: "b1",
+      ownLane: "high",
+      bucketIds: ["b1", "b2"],
+      lanes,
+      canDrop: (_r, t) => {
+        asked.push(`${t.bucket}/${t.lane}`);
+        return t.bucket === "b2" && t.lane === "high" ? "warn" : true;
+      },
+    });
+    expect([...out.warned]).toEqual([cellKey("b2", "high")]);
+    expect([...out.refused].sort()).toEqual(
+      [cellKey("b1", "critical"), cellKey("b2", "critical")].sort(),
+    );
+    expect(asked).not.toContain("b2/critical");
   });
 });

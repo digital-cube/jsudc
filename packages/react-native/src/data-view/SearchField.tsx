@@ -1,5 +1,7 @@
 // The search field (spec 2026-11-30 §5.1): the text goes to the view 300 ms after the last
-// keystroke, as on the web; a change from outside (Clear filters, another tab) replaces it.
+// keystroke, as on the web (`debounceMs`: the host's `searchDebounceMs`, the view's
+// `search.debounce_ms`; `0` sends every keystroke at once); a change from outside (Clear
+// filters, another tab) replaces it.
 import { useEffect, useRef, useState } from "react";
 import { useNativeUiKit } from "../kit/context.js";
 
@@ -11,11 +13,13 @@ export function SearchField({
   onChange,
   placeholder,
   label,
+  debounceMs = SEARCH_DEBOUNCE_MS,
 }: {
   value: string;
   onChange: (q: string) => void;
   placeholder: string;
   label: string;
+  debounceMs?: number | undefined;
 }) {
   const { TextField } = useNativeUiKit();
   const [text, setText] = useState(value);
@@ -46,8 +50,8 @@ export function SearchField({
       sent.current = q;
       onChangeRef.current(q);
     };
-    if (now) send();
-    else timer.current = setTimeout(send, SEARCH_DEBOUNCE_MS);
+    if (now || debounceMs <= 0) send();
+    else timer.current = setTimeout(send, debounceMs);
   };
 
   return (

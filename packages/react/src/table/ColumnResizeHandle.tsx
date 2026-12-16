@@ -20,6 +20,11 @@ export interface ColumnResizeHandleProps {
   label: string;
   /** The column's width now, in px. */
   width: number;
+  /**
+   * The column's width as drawn, read when a drag or a key press starts (J5: a content-sized
+   * column has no width of its own until the first drag). Absent: `width`.
+   */
+  measure?: (() => number) | undefined;
   min: number;
   /** `Infinity`: no ceiling. */
   max: number;
@@ -74,6 +79,7 @@ export function ColumnResizeHandle(props: ColumnResizeHandleProps) {
     }
     const doc = el.ownerDocument;
     const win = doc.defaultView ?? window;
+    const start = props.measure?.() ?? width;
     const body = doc.body.style;
     const before = { cursor: body.cursor, userSelect: body.userSelect };
     body.cursor = "col-resize";
@@ -123,8 +129,8 @@ export function ColumnResizeHandle(props: ColumnResizeHandleProps) {
     drag.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
-      startWidth: width,
-      width,
+      startWidth: start,
+      width: start,
       stop,
     };
     win.addEventListener("pointermove", move);
@@ -136,8 +142,10 @@ export function ColumnResizeHandle(props: ColumnResizeHandleProps) {
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     let next: number | null = null;
-    if (e.key === "ArrowLeft") next = width - props.step;
-    else if (e.key === "ArrowRight") next = width + props.step;
+    const now =
+      e.key === "ArrowLeft" || e.key === "ArrowRight" ? (props.measure?.() ?? width) : width;
+    if (e.key === "ArrowLeft") next = now - props.step;
+    else if (e.key === "ArrowRight") next = now + props.step;
     else if (e.key === "Home") next = min;
     else if (e.key === "End" && Number.isFinite(max)) next = max;
     else if (e.key === "Enter" && props.resettable) {
@@ -149,7 +157,7 @@ export function ColumnResizeHandle(props: ColumnResizeHandleProps) {
     e.preventDefault();
     e.stopPropagation();
     const w = clampColumnWidth(next, bounds);
-    if (w !== width) props.onCommit(w);
+    if (w !== now) props.onCommit(w);
   };
 
   const onDoubleClick = (e: MouseEvent<HTMLDivElement>) => {

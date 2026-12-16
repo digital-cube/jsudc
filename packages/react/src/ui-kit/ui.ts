@@ -5,6 +5,24 @@
 
 export { Button, type ButtonProps } from "../components/ui/button.js";
 export { Checkbox } from "../components/ui/checkbox.js";
+export {
+  Command,
+  CommandEmpty,
+  type CommandFilter,
+  type CommandFilterItem,
+  CommandGroup,
+  type CommandGroupProps,
+  CommandInput,
+  type CommandInputProps,
+  CommandItem,
+  type CommandItemProps,
+  CommandList,
+  type CommandMultipleProps,
+  type CommandProps,
+  CommandSeparator,
+  type CommandSingleProps,
+  commandFilter,
+} from "../components/ui/command.js";
 export { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
 export {
   Dialog,
@@ -22,6 +40,14 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+export {
+  HoverCard,
+  HoverCardContent,
+  type HoverCardContentProps,
+  type HoverCardProps,
+  HoverCardTrigger,
+  type HoverCardTriggerProps,
+} from "../components/ui/hover-card.js";
 export { Input, inputClass, NativeSelect } from "../components/ui/input.js";
 export { Kbd, Skeleton, Spinner } from "../components/ui/misc.js";
 export {
@@ -30,6 +56,7 @@ export {
   PopoverClose,
   PopoverContent,
   PopoverTrigger,
+  usePopoverClose,
 } from "../components/ui/popover.js";
 export { Segmented, type SegmentedOption } from "../components/ui/segmented.js";
 export { Select, type SelectOption } from "../components/ui/select.js";

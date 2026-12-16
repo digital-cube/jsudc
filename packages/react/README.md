@@ -255,6 +255,147 @@ still overrides. `resolveTableResize`, `columnResizeBounds`,
 `@jsudc/react/headless` and `@jsudc/react/table`; `ColumnResizeHandle` in
 `@jsudc/react/table`.
 
+### Columns sized by their content: `column_resize.layout: "auto"`, a column's `max_width`
+
+J5 (0.19.0). With `column_resize: { layout: auto }` (the host's `columnResize={{ layout: "auto" }}`
+too) the table lays its columns out by their content (`table-layout: auto`, `width: max-content`,
+at least the pane): each column is as wide as its widest cell or header, and the table scrolls
+sideways in a narrow frame. The first drag of a handle (its first move: a press alone changes
+nothing), or the first arrow key on one, measures every drawn column, keeps all of them as widths
+(`freezeColumnWidths`: whole px, never under the floor) and switches to the fixed layout; no
+column moves at the switch, and from then on the table resizes as above. Escape during that first
+drag puts the dragged column back, the others stay frozen.
+
+- Kept widths start a reload fixed. Enter or a double click on a handle drops that column's width;
+  the table returns to `auto` when the last kept width is gone.
+- While sized by content a px `width` is a minimum (the server's columns for unlisted fields carry
+  `width: default_column_width`); `fill` means nothing (the column is sized by
+  its content, its `min_width` the floor); every column is held to the lower of its `max_width`
+  and the table's `column_resize.max_width` (800 by default), so the freeze never narrows one.
+- The room the columns do not need goes to the empty last column. The header, the checkbox and
+  the actions columns are cells of the same table and stay aligned; the pinned columns' offsets
+  come from the widths as drawn.
+- With the row window on (`virtualize`), the widths are measured once after the first rows are
+  drawn and held, not kept, until the data set changes (`resetKey`: filter, sort, search,
+  collection).
+- A column shown after the freeze (the columns menu, `hide_below`) gets the view's width for it.
+- `table[data-layout="auto" | "fixed"]` says which layout is on.
+
+A column's `max_width` (px) caps it in both layouts, the content cut with an ellipsis; a drag
+stops there and a kept width over it is held to it. Without `layout` and `max_width` the table
+renders exactly as in 0.18.0. `autoColumnFloor`, `columnCap` and `freezeColumnWidths` are in
+`@jsudc/react/headless` and `@jsudc/react/table`.
+
+### Hiding columns: the "Table columns" menu
+
+A person can hide and show a table's columns (J4, 0.19.0) when the view turns it
+on with `column_visibility` (off by default: a view without it looks and behaves
+as before). The toolbar's right-hand group then draws a **Columns** button that
+opens the "Table columns" menu: one checkbox per column in the order the table
+draws them (pinned left, the rest, pinned right), labelled as its header is, and
+**Show every column** at the end. The menu stays open while you tick; unticking a
+column removes its header and cells at once. The button shows how many columns
+are hidden. The menu is drawn while the table tab is shown.
+
+```yaml
+column_visibility: { enabled: true, persist: local } # persist: local (default) | none
+columns:
+  - { field: name, hideable: false }         # ticked and disabled in the menu; never hidden
+  - { field: legal_form, hidden_by_default: true } # absent until the person ticks it
+```
+
+- **`persist: local`** keeps the choice through `UdcStorage` (`setUdcStorage`)
+  under `udc:table:hidden:<collection>`, a map of column id → hidden, and it comes
+  back on the next mount. A stored choice wins over `hidden_by_default` both ways;
+  a column the person never touched follows the view. `none`: until the view
+  unmounts. The state belongs to the view, so switching to another tab and back
+  keeps it.
+- **Layout.** A hidden column leaves the table as a narrow pane's `hide_below`
+  column does: out of the frozen widths, so `fill` columns share the width it
+  freed; `hide_below` still applies on top. Every `colSpan` (the empty state, the
+  windowed rows' spacers, the skeleton rows) counts the visible columns only. A
+  dragged width of a hidden column is kept for when it comes back. Sorting by a
+  column that is then hidden keeps the sort (`?sort=` is untouched).
+
+The host's props, all optional:
+
+```tsx
+<UdcDataView collection="companies" columnVisibility />              // on in code, whatever the view says
+<UdcDataView collection="companies" columnVisibility={{ persist: "none" }} />
+<UdcDataView
+  collection="companies"
+  hiddenColumns={hidden}                       // controlled: exactly these ids are hidden
+  onHiddenColumnsChange={(ids) => setHidden(ids)}
+/>
+```
+
+- `columnVisibility` is laid over the view's `column_visibility`, the host's word
+  winning (`true` / `false` set `enabled`).
+- `hiddenColumns` + `onHiddenColumnsChange` work as `kanbanColumns` does:
+  given, the table draws exactly those ids (a `hideable: false` column and an id
+  the table does not have are ignored), stores nothing and only calls
+  `onHiddenColumnsChange` with the new hidden ids in table order. A host that
+  controls them gets hiding even where the view leaves `column_visibility` off;
+  the built-in menu is drawn only where it is on. Left out, the view keeps the
+  choice itself; `onHiddenColumnsChange` still hears each change.
+
+**Placing the menu yourself.** `<UdcColumnsMenu />` (from `@jsudc/react` and
+`@jsudc/react/table`) draws the same menu anywhere inside the view, its toolbar
+slots included; `chrome={{ columnsMenu: false }}` drops the built-in one so it
+does not show twice. `useUdcTableColumns()` returns the data instead, for a menu
+of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable }],
+hidden, setHidden(id, hidden), showAll() }`, `null` outside a view or while
+hiding is off. A host whose toolbar stands **outside** the view (say
+`chrome={{ toolbar: false }}`) hears the same object through `onTableColumns`
+and hands it to the menu:
+
+```tsx
+const [columns, setColumns] = useState<UdcTableColumns | null>(null);
+<MyToolbar><UdcColumnsMenu columns={columns} /></MyToolbar>
+<UdcDataView collection="companies" chrome={{ toolbar: false }} onTableColumns={setColumns} />
+```
+
+`TableRenderer` takes `hiddenColumns` directly. The settings and the storage
+(`resolveTableColumnVisibility`, `hiddenColumnIds`, `useHiddenColumns`,
+`loadColumnChoices`, …) are in `@jsudc/react/headless` and `@jsudc/react/table`.
+The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`
+and `COLUMNS_NOT_HIDEABLE` (every shipped locale). Its button and panel carry
+`data-testid="columns-menu"` / `"columns-menu-panel"`, each entry
+`columns-menu-item-<id>` (with `data-hidden`, and `data-hideable="false"` on a
+column that may not be hidden), "Show every column" `columns-menu-show-all`; the
+wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
+table leaves a `hidden_by_default` column out while `column_visibility` is on and
+accepts the rest without acting on it.
+
+### Row height that follows the columns: a column's `row_height`
+
+Every row of the table has one height (J7, 0.19.0): the largest of the view's
+`row_height` (40 px when it sets none) and the `row_height` of every column drawn
+now. A column with a tall cell (an avatar, two lines of text) asks for its height
+only while it is shown: hidden by `hidden`, by `hide_below` on a narrow pane or by
+the person in the "Table columns" menu, it gives the rows their height back.
+
+```yaml
+row_height: 40
+column_visibility: true
+columns:
+  - { field: name }
+  - { field: avatar, row_height: 52 } # 52 px rows while shown, 40 px when the person hides it
+```
+
+Showing or hiding such a column changes every row at once, the skeleton rows
+too; the empty state is drawn as before. In infinite mode with windowed rows the
+window is placed again in the same frame, and the scroll position is scaled by
+the change, so the row at the top of the viewport stays at the top: no band of
+empty spacer, no jump. A view whose columns set no `row_height` renders exactly
+as in 0.18.0. The resolved height is the number the table and its row window
+compute with; it is also set, **read only**, as `--udc-table-row-height` on the
+table's root (`data-part="table"`), for a host's own styling (a cell content
+centred to it, say). Setting the variable does not change the rows' height: set
+`row_height` in the view. The rule is `resolveTableRowHeight` in `@jsudc/core`;
+`useRowWindow` takes `nominalHeight` and `measureRow` for a host renderer that
+changes its row height. React Native honours the key (see its README).
+
 ### Table header: the sort icon at rest, column dividers
 
 Two view keys (see `@jsudc/core`'s README) and two props laid over them, the
@@ -288,6 +429,46 @@ host's word winning, as with `columnResize`:
 `@jsudc/react`, `@jsudc/react/headless` and `@jsudc/react/table`;
 `ColumnDivider` from `@jsudc/react/table`. `@jsudc/react-native`'s table
 ignores both options.
+
+### What a header click does: `sort_cycle`
+
+A click on a sortable header goes asc → desc → none (unsorted), around again.
+The view's `sort_cycle: toggle` (0.19.0) makes it asc → desc → asc: the first
+click sorts ascending, further clicks alternate, and a sorted column never
+returns to unsorted by a click. `aria-sort` and `?sort=` follow either way.
+Shift-click (multi sort) follows the same rule per field: the clicked key flips
+in place, the others stay. Left out, or `cycle`: as before.
+
+```yaml
+sort_cycle: toggle # cycle (default) | toggle
+```
+
+The step itself is `cycleSort(sort, field, multi, mode)` of
+`@jsudc/react/headless` (`mode` defaults to `"cycle"`); the view model passes
+the view's `sort_cycle`, so a native view and a host renderer calling
+`onSort(field, multi)` get the same rule.
+
+### The table's scroller: `[data-part="table-scroll"]`
+
+The box that scrolls the table's rows (both ways; `data-testid="table-scroll"`,
+class `udc-scroll-thin`) carries `data-part="table-scroll"` (0.19.0), stable as
+the toolbar's and the kanban's parts are: renamed only with a note in the
+changelog. The view has no option for its scrollbar; a host that wants no
+visible vertical bar on a device with a mouse hides it by a rule (the wheel and
+the trackpad still scroll):
+
+```css
+@media (hover: hover) {
+  /* Firefox, and Chromium from 121: hides both bars of the box. */
+  .my-app [data-part="table-scroll"] { scrollbar-width: none; }
+  /* Older WebKit / Chromium, which read only this: the vertical bar alone. */
+  .my-app [data-part="table-scroll"]::-webkit-scrollbar:vertical { display: none; width: 0; }
+}
+```
+
+`scrollbar-width` has no per-axis form: where a browser honours it, the
+horizontal bar goes too. A host that needs that bar on a wide table keeps only
+the `::-webkit-scrollbar:vertical` rule (Chromium and Safari).
 
 ### The calendar's host: `beforeChange` and series
 
@@ -389,7 +570,9 @@ same prop on React Native's `UdcDataView`):
       }
       return { ...patch, won_reason: reason.text }; // sent in place of the kanban's
     },
-    canDrop: (row, { bucket }) => bucket !== LOST || row.amount === 0,
+    pendingMove: "origin", // the card waits in its old column while the dialog is open
+    canDrop: (row, { bucket }) =>
+      bucket === LOST ? row.amount === 0 : bucket === WON && !row.contact ? "warn" : true,
     onCardOpen: (row) => navigate(`/deals/${row.__meta.id}`),
   }}
 />
@@ -407,13 +590,28 @@ same prop on React Native's `UdcDataView`):
 - It answers (or resolves to) a **patch**, sent in place of the kanban's
   with the row's id and `expected_version`, in one `update`; **`false`**,
   nothing is sent and the card goes back; or **`"handled"`**, nothing is
-  sent and the cards are listed again. While it is pending the card stays
-  where it was dropped. A rejection, or any other answer, is shown as a
-  failed move.
+  sent and the cards are listed again. While it is pending the card is
+  drawn as `pendingMove` says. A rejection, or any other answer, is shown as
+  a failed move.
+- `pendingMove: "origin" | "target"` (J11, 0.19.0; default `"target"`):
+  where the card is drawn while `beforeMove` is pending. `"target"` draws it
+  where it was dropped, as before. `"origin"` leaves it in its old place
+  until `beforeMove` answers: a patch or `"handled"` then moves it (and it
+  gets `data-landed`), `false` leaves the board exactly as it was — nothing
+  moves, nothing flickers. That suits a `beforeMove` that opens a dialog: the
+  card does not sit in a column it may never reach. It holds for a pointer
+  drop, a keyboard move and "Move to…", on the plain board and the lanes
+  board; without `beforeMove` it has no effect. It is the one entry of the
+  `kanban` prop that is not a function: it only says how `beforeMove` is
+  waited on, so it lives next to it rather than in `kanban_options`.
 - `canDrop(row, { bucket, lane })` is asked when a drag starts, once for
-  each other column: one it refuses is no drop target (no placeholder, no
-  drop) and is drawn dimmed, with `data-drop-refused` on its
-  `kanban-column`. The card's own column always takes it back (a reorder).
+  each other column, and answers `true`, `false` or (J12, 0.19.0) `"warn"`.
+  A column it refuses is no drop target (no placeholder, no drop) and is
+  drawn dimmed, with `data-drop-refused` on its `kanban-column`. A column it
+  answers `"warn"` takes the drop as `true` does, and carries
+  `data-drop-warning=""` for the whole drag (see
+  [Drop states](#kanban-drop-states-and-the-drag-overlay)). The card's own
+  column always takes it back (a reorder) and is not asked.
 - `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
   own read-only card dialog does not open.
 - `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
@@ -463,6 +661,36 @@ changelog. The stable selectors:
 | `[data-part="lane-dot"]` | a lane head's colour dot (`kanban-lane-header`) |
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
+
+<a id="kanban-drop-states-and-the-drag-overlay"></a>
+**Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
+dragged, every column (plain board, `kanban-column`) and every cell (lanes
+board, `kanban-cell`) says what a drop there would do; these attributes are
+stable, on both boards:
+
+| Selector | What it is |
+| --- | --- |
+| `[data-drop-refused]` | `canDrop` answered `false` (or, lanes board, a lane's `droppable: false`): no target, drawn dimmed |
+| `[data-drop-warning]` | `canDrop` answered `"warn"`: a target, set for the whole drag (`""`) |
+| `[data-drop-target]` | the column or cell the dragged card is over now (never a refused one) |
+| `[data-drop-warning][data-drop-target]` | the hovered warning column or cell |
+| `[data-part="drag-overlay"]` | the dragged card under the pointer (dnd-kit's overlay; web only) |
+
+All of them go when the drag ends. jsudc draws a modest default for the
+warning, from the theme's warning tokens (`--sem-warning`,
+`--sem-warning-bg`): a warning-tinted outline for the whole drag, and a
+warning ring and fill while hovered. The plain board's hovered column gains
+`data-drop-target` with no drawing of its own (as before), the lanes board's
+hovered cell keeps its ring. A host restyles them by the attributes:
+
+```css
+.my-app [data-testid="kanban-column"][data-drop-warning][data-drop-target],
+.my-app [data-testid="kanban-cell"][data-drop-warning][data-drop-target] { outline: 2px dashed var(--sem-warning); }
+.my-app [data-part="drag-overlay"] { rotate: 0deg; }
+```
+
+The data view's toolbar has stable `data-part`s of its own (0.19.0): see
+[The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts).
 
 `kanban_options.buckets.show_color_dot: false` (default `true`) draws no
 column dot, on both boards; a lane's dot is the lane's colour and stays. On
@@ -692,7 +920,9 @@ changed, and the lane field when the lane did (an enum's value, a lookup's key,
 `fromLane` / `toLane` set to the lane values (`null` for the no-value lane),
 and `patch` holding the whole new value. `canDrop(row, { bucket, lane })` is
 asked at drag start for every cell but the card's own; a refused cell takes no
-drop and carries `data-drop-refused`.
+drop and carries `data-drop-refused`, a cell it answers `"warn"` takes it and
+carries `data-drop-warning` (and `data-drop-target` while hovered, as every
+open cell does).
 
 **A card with several lane values** (a `lookup_array` / `string_array`, e.g.
 two assignees) is drawn once in each of those lanes, same bucket and order. A
@@ -1644,11 +1874,16 @@ Every prop below is optional; without them the view is what it always was.
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
+| `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
+| `emptyState`                 | `({ filtered, clear }) => ReactNode`: the host's own empty state, drawn in place of the built-in one by every renderer (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
+| `filtered`                   | `true`: the host's own `filter` narrows the list, so the empty state says "nothing matches" (0.19.0); see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered) |
 | `urlPrefix`                  | a prefix for every parameter the view and its renderers read and write                                                                                                                          |
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
-| `kanban`                     | `{ beforeMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, which columns a dragged card may land in, the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 | `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
@@ -1746,6 +1981,98 @@ view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
 
+### The toolbar for a host: onCount, a slot after the search, stable parts
+
+Since 0.19.0 a host that builds its screen around the view gets four more
+handles on the toolbar. Left out, each keeps the 0.18.0 look and behaviour; the
+only change to the DOM is the `data-part` attributes below.
+
+**`onCount`, the count for the host.** `onCount={({ total, loaded }) => …}` is
+called with the count of rows that match the search, the chips, the filter
+builder and the host's `filter`: once when it first settles, and again
+whenever it changes (a search, a chip, a new host `filter`, another page). It
+is called with `chrome.toolbar: false` and `chrome.count: false` too, so a host
+that draws its own title can say "Support (71)":
+
+- `total` is every matching row; `null` when the source does not count
+  (`capabilities.total_count: false`, every list answers `total: null`).
+- `loaded` is how many of them the view has: the page in `pages` mode,
+  everything loaded so far in `infinite` mode. With `total: null` it is the
+  only number there is.
+- It is never called while a new count is on its way: not before the first
+  page answers, and not while the previous filter's rows still stand in for
+  the new one's. So it never repeats the old number under the new filter, and
+  a change that leaves both numbers as they were calls nothing.
+- On a renderer that loads its own rows (tree, map, chart, kanban, calendar,
+  planner) it reports what that renderer counts, as the toolbar's count does.
+  On the Doc and Source pages it is not called.
+
+It is not `RendererProps.onCount`: that one is the channel a renderer without
+paging reports *to the view* through. The headless model names the two apart:
+`useDataViewModel(...).onRendererCount` is the renderer's (its old name
+`onCount` stays as a deprecated alias), and the `onCount` you pass in is the
+host's.
+
+**`toolbarAfterSearch`, a slot after the search.** Content right after the
+search box and before the chips and the Filter button ("Mine only", a saved
+search picker), in a wrapper `data-testid="toolbar-after-search"`. Not drawn
+when the prop is left out, nor with `chrome.toolbar: false`.
+
+**Stable parts.** The toolbar row already wraps on a narrow pane, so there is
+no wrap flag; what a host's stylesheet needs is a selector that does not
+change with the utilities. Every group of the toolbar carries a `data-part`,
+listed beside [the kanban's (K4)](#the-kanbans-host-beforemove-candrop-oncardopen)
+as stable: renamed only with a note in the changelog.
+
+| Selector | What it is |
+| --- | --- |
+| `[data-part="toolbar"]` | the toolbar row (`data-testid="toolbar"`, class `udc-toolbar`) |
+| `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper (not drawn without it) |
+| `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`; not drawn without the view's `search` or with `chrome.search: false`) |
+| `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper (not drawn without it) |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, the paging toggle when it stands in the toolbar |
+| `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
+| `[data-part="table-scroll"]` | the table's scroller (see [The table's scroller](#the-tables-scroller-data-parttable-scroll)) |
+| `[data-part="empty-row"]` | the table's empty row (`data-testid="table-empty-row"`), one cell over every column (see [The empty state for a host](#the-empty-state-for-a-host-emptystate-and-filtered)) |
+| `[data-part="empty-state"]` | the wrapper of the host's `emptyState` (`data-testid="table-empty"`, `data-host`) |
+
+The library's utilities sit in `@layer utilities`, so a plain rule of the
+host's wins over them without `!important`. The search box's wrapper is
+`flex-shrink: 0` with `--udc-search-width` (18rem) as its width; a
+`flex-basis` of the host's replaces that width in the row, so the search can
+take a line of its own on a phone:
+
+```css
+@media (max-width: 640px) {
+  .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
+  .my-app [data-part="toolbar-info"] { margin-left: 0; }
+}
+```
+
+**The search's debounce and its name.** The search box reports the text 300 ms
+after the last keystroke, as before. The view's `search.debounce_ms` (a whole
+number ≥ 0) changes that for a collection, and `searchDebounceMs` on
+`UdcDataView` wins over the view (a value that is not a whole number ≥ 0 is
+ignored). `0` reports every keystroke at once: right for a small local
+collection, costly for a large remote one. The input's accessible name
+(`aria-label`) is the collection's `TBL_<COLLECTION>.SEARCH_LABEL` when the
+host's messages have it, else `APP.SEARCH` ("Search"), the same lookup the
+placeholder makes with `SEARCH_PLACEHOLDER`.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  chrome={{ toolbar: false }}
+  filter={{ field: "queue", op: "eq", value: "support" }}
+  onCount={({ total, loaded }) => setTitle(`Support (${total ?? loaded})`)}
+/>
+```
+
+React Native: `onCount`, `searchDebounceMs`, `search.debounce_ms` and
+`SEARCH_LABEL` work the same (the native view shares the model);
+`toolbarAfterSearch` and the `data-part`s are web only, accepted and ignored.
+
 **URL state per view.** By default the view's parameters are the page's own
 (`?q=`, `?sort=`, …), which is right for a view that is the page. A pane
 shares the query string with its host and maybe with other views, so:
@@ -1830,6 +2157,70 @@ parameter the host keeps for itself (`?folder=`, `?q=`) stays untouched.
 Opening a row in the reading pane is
 [row activation](#row-activation-and-keyboard).
 
+### The empty state for a host: emptyState and filtered
+
+When no row matches, the view draws its empty state: "This collection has no
+rows yet", or, when the user searched or filtered, "No rows match the current
+search and filters" with a **Clear all filters** button. Since 0.19.0 a host
+decides it with two props of `UdcDataView`. Left out, the empty state is what
+it was, in every renderer, except where the table draws it (below).
+
+**`emptyState`, the host's own.** `emptyState={(ctx) => …}` is drawn in place
+of the built-in empty state, by every renderer that draws one (the table, the
+cards, the tree, the map, the chart; the kanban, the calendar and the planner,
+which draw their empty board, columns or days when nothing was filtered and the
+empty state when the user's filter leaves nothing). Its result sits in a
+wrapper `data-testid="table-empty"`, `data-part="empty-state"`, `data-host`.
+`ctx` holds:
+
+- `filtered`: the list is narrowed. True after a search, a chip or a filter
+  tree of the user's, and when the host passed `filtered`.
+- `clear()`: clears the view's own search, chips and filter tree, as the
+  built-in "Clear all filters" does. It does not touch the host's `filter`: a
+  host that filters clears its own in the same handler.
+
+**`filtered`, the host's filter counts.** The host's `filter` is a scope by
+default (the open folder), not a filter of the user's: an empty folder says
+"no rows yet". `filtered` says the host's filter narrows the list ("Mine
+only", a saved search): the model's `filtered`, `ctx.filtered`, and the
+built-in's "nothing matches" variant are then true without any search. The
+built-in then shows **no** Clear all filters button unless the user filtered
+too, because that button cannot clear a filter that is the host's; a host that
+wants one passes `emptyState` and draws it. The headless model returns both
+flags: `filtered` (the user's or the host's) and `userFiltered` (the user's
+alone, what Clear filters clears and what a renderer gets as
+`RendererProps.filtered`).
+
+**The table draws it under its header.** The table's empty state (the
+built-in or the host's) is one row of the table, `data-testid=
+"table-empty-row"`, `data-part="empty-row"`, under the header row, whose one
+cell spans every column (the checkbox and the row actions columns included),
+so the header's fill and lines run on across the frame. Its content keeps to
+the visible width when the columns scroll sideways. Before 0.19.0 it was a
+block under the `<table>`; the testids `table-empty` (the panel) did not
+change.
+
+```tsx
+<UdcDataView
+  collection="tickets"
+  filter={mineOnly ? { field: "owner", op: "eq", value: me } : undefined}
+  filtered={mineOnly}
+  emptyState={({ filtered, clear }) =>
+    filtered ? (
+      <NoMatch onReset={() => { clear(); setMineOnly(false); }} />
+    ) : (
+      <NoTicketsYet />
+    )
+  }
+/>
+```
+
+A renderer of the host's that draws the exported `EmptyState` honours both
+props as well: the data view provides them in `DataViewEmptyContext` (headless
+`useDataViewEmpty()`, `resolveEmptyState()`). React Native: `emptyState`
+(returning native nodes, in a `testID="empty-host"` view) and `filtered` work
+the same, through the shared model.
+
 ## Row activation and keyboard
 
 A row can do something of the host's: open the message in the reading pane.
@@ -1839,7 +2230,7 @@ keys, no active row, a `row_link` still followed on click):
 
 | Prop                     | What it does                                                                                                                                           |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it)                               |
+| `onRowActivate(row)`     | called on Enter on a row and on a plain click of it (the main button, no modifier, not on a link, button or input in it, nor on a `data-row-activate="false"` trigger) |
 | `activeRowId`            | the row drawn as active. Passed: controlled (`null` for none), the host moves it in `onActiveRowChange`. Left out: the view keeps it itself            |
 | `onActiveRowChange(row)` | the active row changed by the user: moved by the keys (no Enter needed), or a click on another row (just before `onRowActivate`). Preview on move here |
 
@@ -1870,6 +2261,29 @@ active without an error; when it comes back it is active again.
 **`row_link`.** Without `onRowActivate` a click follows the view's
 `row_link` as before. With it a plain click activates the row, and Cmd /
 Ctrl-click and the middle button still open the link (in a new tab).
+
+**A cell's own trigger: `data-row-activate="false"`** (0.19.0). A click on a
+link, button, input or label in a row is that control's. A cell component with
+a trigger of another kind (a focusable `span`, an icon that opens a popover)
+marks it `data-row-activate="false"`: a click on it or inside it, and Enter or
+Space while the focus is inside it, neither activate the row, nor toggle its
+selection, nor follow its `row_link` (Cmd / Ctrl-click and the middle button
+included). A click elsewhere in the same cell still does, and the arrows still
+move the active row from inside it. It holds in the table, the cards, a kanban
+card drawn by the host's `renderCardBody`, and a host renderer on
+`useRowActivation`; the selector is exported as `NO_ROW_ACTIVATE`.
+
+```tsx
+<span
+  role="button"
+  tabIndex={0}
+  data-row-activate="false"
+  onClick={copy}
+  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && copy()}
+>
+  ⧉
+</span>
+```
 
 A list and a reading pane side by side, the pane following the keyboard: the
 arrows preview, Enter or a click opens (marks the message read):
@@ -2551,8 +2965,12 @@ however many pages are loaded: a mailbox scrolled through for thousands of
 messages keeps a few dozen `<tr>` in the page, not thousands. The rows
 outside the window are stood in for by spacer rows of their height, so the
 scrollbar, the scroll position and the sticky header behave as if every row
-were there. Rows have one height (the view's `row_height`, default 40 px),
-so the window is arithmetic: no dependency, no measuring of each row.
+were there. Rows have one height (the view's `row_height`, default 40 px,
+raised by the `row_height` of a column drawn: see
+[Row height that follows the columns](#row-height-that-follows-the-columns-a-columns-row_height)),
+so the window is arithmetic: no dependency, no measuring of each row. When
+that height changes the window is placed again and the scroll position
+scaled, so the top row stays on top.
 Each page loaded asks for the view's `page_size_default` rows (else 50), or
 `UdcDataView`'s `pageSize` when the host passes one (see
 [Embedding a view](#embedding-a-view)).
@@ -2623,7 +3041,8 @@ loaded rows loads the next page as before.
 **Limits.** The browser's find-in-page (Ctrl / Cmd+F) sees only the mounted
 rows; search the list with the view's search box instead. Printing prints
 the window, not the list. Rows of variable height are not supported (a row
-taller than `row_height` is measured once and its height used for all), and
+taller than `row_height` is measured once and its height used for all; a
+column's `row_height` raises every row, not one), and
 the cards, kanban and tree renderers are not windowed.
 
 **In a host renderer.** The arithmetic is in `@jsudc/react/headless`:
@@ -2839,6 +3258,112 @@ dateFormat="DD/MM/YYYY">`, below), and without that in the locale's medium date.
 `Select`, `Segmented`, `Toaster`, `useToast`, `Tip`, …), for a host page that
 wants the same look outside the view. Radix (`radix-ui`) is still a required
 peer while the default kit is the fallback.
+
+### HoverCard and Command
+
+Two more primitives of `@jsudc/react/ui` (0.19.0) for a host page next to the view. They are
+standalone exports, **not** members of `UiKit`: a host's own kit compiles as before, and each
+is one module of its own, so a host that imports neither ships neither. **Web only**: React
+Native (`@jsudc/react-native`) has neither.
+
+**`HoverCard`**, `HoverCardTrigger`, `HoverCardContent` (on Radix `HoverCard`, the `radix-ui`
+peer the kit already uses):
+
+```tsx
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@jsudc/react/ui";
+
+<HoverCard openDelay={200} closeDelay={300}>
+  <HoverCardTrigger asChild>
+    <span tabIndex={0}>Ada Lovelace</span>
+  </HoverCardTrigger>
+  <HoverCardContent>Analyst · Engines · 3 open tickets</HoverCardContent>
+</HoverCard>;
+```
+
+| Prop                                      | Meaning                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `openDelay`                               | the rest of the pointer on the trigger before the card opens, ms; default 200                              |
+| `closeDelay`                              | how long the card stays after the pointer left the trigger and the card, ms; default 300                   |
+| `open` / `defaultOpen` / `onOpenChange`   | controlled or not                                                                                          |
+| `HoverCardTrigger asChild`                | merges into its single child (a `tabIndex={0}` element, a link); without it the trigger is a focusable `<span tabindex="0">` with a dotted underline |
+| `HoverCardContent`                        | Radix `HoverCard.Content` props (`side`, `align`, `sideOffset`, …), portalled, `w-72` on the raised surface |
+
+The card opens after the rest of the pointer, and **at once** when the trigger takes the
+keyboard focus (`:focus-visible`; a focus from a click waits like the pointer). It stays while
+the pointer is on the trigger or the card, and closes `closeDelay` after it left both, when the
+trigger loses the focus, and on Escape. While open the trigger is `aria-describedby` the card.
+A card is extra detail: put nothing there that a keyboard or touch user cannot reach otherwise
+(touch does not open it).
+
+**`Command`**, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`,
+`CommandSeparator`: a search row over a filtered list, on its own or in the kit's `Popover` as a
+combobox. No new dependency: the list, its filter and its keys are the library's own (the
+`LookupCombobox` pattern: the input keeps the focus and points at the active option).
+
+```tsx
+import {
+  Button, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+  Popover, PopoverContent, PopoverTrigger,
+} from "@jsudc/react/ui";
+
+const [owner, setOwner] = useState<string | null>(null);
+
+<Popover>
+  <PopoverTrigger asChild>
+    <Button>{owner ?? "Pick an owner"}</Button>
+  </PopoverTrigger>
+  <PopoverContent className="udc:w-64 udc:p-0">
+    <Command label="Owner" value={owner} onValueChange={setOwner}>
+      <CommandInput placeholder="Search people…" />
+      <CommandList>
+        <CommandEmpty />
+        <CommandGroup heading="Engines">
+          <CommandItem value="ada" textValue="Ada Lovelace" keywords={["analyst"]}>
+            Ada Lovelace
+          </CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  </PopoverContent>
+</Popover>;
+
+// Several ticks; the list stays open after each one.
+<Command label="Crew" multiple value={crew} onValueChange={setCrew}>…</Command>;
+```
+
+| `Command` prop                               | Meaning                                                                                                   |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` / `onValueChange`   | the chosen item's `value` (or `null`); with `multiple`, a `string[]` that each choice toggles             |
+| `multiple`                                   | several items can be ticked (`aria-multiselectable`)                                                      |
+| `keepOpen`                                   | stay open after a choice; default `true` with `multiple`, else `false`: a choice closes the kit's `Popover` around the list |
+| `onClose`                                    | called after a choice unless `keepOpen` (for a host's own popover or a `Dialog`)                          |
+| `label`                                      | the accessible name of the list and the search row                                                        |
+| `search` / `defaultSearch` / `onSearchChange`| the search, controlled or not                                                                             |
+| `shouldFilter`                               | `false` leaves every item in the list: the host filters (a search on a server)                            |
+| `filter`                                     | `(item: { value, text, keywords }, search) => boolean`; default `commandFilter`: every word of the search in the text or the keywords, any case |
+| `loop`                                       | ArrowDown on the last item goes to the first, and back                                                    |
+| `checkmarks`                                 | the check-mark column; default `true` (`false` for a list of actions)                                     |
+
+`CommandItem` takes `value` (its key, unique in the list), `textValue` (what the search matches;
+default its children when they are a string, else `value`), `keywords`, `disabled` and
+`onSelect(value)`. `CommandGroup` takes a `heading` and hides itself while the search leaves none
+of its items; `CommandSeparator` is hidden while there is a search; `CommandEmpty` is drawn only
+when nothing matches ("No match", translated, without children). `CommandInput`'s placeholder is
+"Search…", translated, unless given.
+
+Keys (on the search row, or on the list when there is no search row): ArrowDown / ArrowUp move
+over the enabled items, Home / End go to the first / last, Enter chooses the active item. Escape
+is the popover's: it closes it. The search row is a `combobox` (`aria-expanded`,
+`aria-controls` the `listbox`, `aria-autocomplete="list"`, `aria-activedescendant` the active
+`option`); options carry `aria-selected` (chosen) and `aria-disabled`; a group is a `group`
+labelled by its heading. A new search makes the first match active; on open the first chosen
+item is.
+
+The kit's `Popover` became a thin wrapper around Radix `Popover.Root` (same props) so a
+`Command` inside it can close it; `usePopoverClose()` gives that close to a component of the
+host's. Both components draw with the kit's tokens. Under `styles.scoped.css` the hover card
+and the popover carry `udc-scope` themselves; a `Command` placed directly on a host page needs an
+ancestor with `UDC_SCOPE_CLASS`, like any library component outside a data view.
 
 ## Peer dependencies
 
@@ -3071,7 +3596,8 @@ column menu's fade, and the body and skeleton cells.
 ```
 
 The header tokens do not touch the body: a row is as high as before
-(`row_height`). Column widths do not depend on `--udc-table-cell-px` either:
+(`row_height`; `--udc-table-row-height` on the table's root reads the height
+the rows have, it does not set it). Column widths do not depend on `--udc-table-cell-px` either:
 the table lays out with `table-layout: fixed`, the padding sits inside each
 column's width, and pinned columns are offset by the columns' widths. The
 example app's `/header/companies` and `/header/boards` set these tokens with
@@ -3086,8 +3612,8 @@ change with them, for plain-CSS overrides:
 | -------------------- | ------------------------------------------------- |
 | `udc-data-view`      | the whole view (header, toolbar, the renderer)    |
 | `udc-scope`          | a portalled dialog, popover, menu, tooltip, toast |
-| `udc-toolbar`        | the toolbar: search, chips, filter builder, count |
-| `udc-search`         | the search box                                    |
+| `udc-toolbar`        | the toolbar: search, chips, filter builder, count (its groups: `data-part`, see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts)) |
+| `udc-search`         | the search box (`data-part="toolbar-search"`)     |
 | `udc-filter-chip`    | one filter chip                                   |
 | `udc-table`          | the table's `<table>`                             |
 | `udc-row`            | a table row (`<tr>`)                              |
@@ -3154,7 +3680,8 @@ const messages: Messages = {
 
 - Sections are `COLLECTIONS` (titles), `TBL_<COLLECTION>` (a collection's
   field labels — term = field name upper-cased — plus `__DESCRIPTION` under
-  the title, `SEARCH_PLACEHOLDER` and the empty state) and `APP`.
+  the title, `SEARCH_PLACEHOLDER`, `SEARCH_LABEL` (the search input's accessible
+  name, else `APP.SEARCH`; 0.19.0) and the empty state) and `APP`.
 - **One collection's empty state**: `EMPTY_TITLE`, `EMPTY_PLAIN` (no rows) and
   `EMPTY_BODY` (no rows match the user's filters) are looked up in
   `TBL_<COLLECTION>` first, then in `APP`. Reword one collection there and
@@ -3360,7 +3887,8 @@ only stores and filters keys.
 - **Drill-down**: a view with `row_link` opens the linked collection, filtered
   by a value of the clicked row, on a row click; Cmd / Ctrl-click and the
   middle button open a new tab. Rows show a pointer. A click in an editable
-  cell, on a link or a control stays where it is (double-click still edits).
+  cell, on a link or a control, or on a cell's own `data-row-activate="false"`
+  trigger stays where it is (double-click still edits).
   A drill-down onto a kanban collection lands on the linked board: without a
   `?board=`, the board select (kanban and calendar) follows an `eq` on
   `kanban_options.ticket_board_field` in the filter.
@@ -3438,7 +3966,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard` and `Command` families), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.

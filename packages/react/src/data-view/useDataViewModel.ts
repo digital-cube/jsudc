@@ -10,10 +10,12 @@ import {
   type FilterChipConfig,
   type FilterNode,
   type Row,
+  resolveSearchDebounceMs,
+  SORT_CYCLE_DEFAULT,
   type SortKey,
   sourceAnswersSearch,
 } from "@jsudc/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BulkActionHandlers } from "../actions/bulk.js";
 import {
   type ActionConfirm,
@@ -39,6 +41,7 @@ import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
 import type { PagingMode } from "../udc/keys.js";
 import { resolveChrome, type UdcDataViewChrome, type UdcDataViewChromePreset } from "./chrome.js";
 import { composeFilter } from "./compose.js";
+import type { DataViewEmptyStateRender, DataViewEmptyValue } from "./emptyState.js";
 import type { CountMatches, FilterMatchCount } from "./filterWords.js";
 import { joinFolder, splitFolder } from "./folder.js";
 import { liveDescribe, liveSort, pruneTree, sourceSortable } from "./liveView.js";
@@ -148,6 +151,47 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * `kanban_options.board.buckets_foldable` says. React Native ignores it.
    */
   kanbanColumns?: KanbanColumnsProp | undefined;
+  /**
+   * J1 (0.19.0): the host hears the count of rows that match the search, the chips, the filter
+   * builder and its own `filter` — for a title such as "Support (71)" when the view draws no
+   * count of its own (`chrome.toolbar: false`, `chrome.count: false`; it is called with those
+   * too). `total` is every matching row, `null` when the source does not count
+   * (`total_count: false`); `loaded` is how many of them the view has (the page in `pages`
+   * mode, everything loaded so far in `infinite` mode). Called once the count settles and again
+   * whenever it changes; never while a new count is on its way (the first page, a new search
+   * or filter being fetched), so it never repeats a stale number. Not to be confused with
+   * `RendererProps.onCount`, which a renderer reports to the view; on a renderer without paging
+   * (tree, map, chart, kanban, calendar, planner) this reports what that renderer counts.
+   */
+  onCount?: ((count: DataViewHostCount) => void) | undefined;
+  /**
+   * J3 (0.19.0): how long the search box waits after the last keystroke, in ms, over the view's
+   * `search.debounce_ms` (else 300). `0` searches on every keystroke. A value that is not a
+   * whole number ≥ 0 is ignored.
+   */
+  searchDebounceMs?: number | undefined;
+  /**
+   * J9 (0.19.0): the host's own empty state, drawn in place of the built-in one by every renderer
+   * that draws one (the table's under its header, inside its frame). `ctx.filtered`: the user
+   * filtered, or the host said so (`filtered`); `ctx.clear()` clears jsudc's own search, chips
+   * and filter tree, not the host's `filter` (clear that in your own handler). On React Native
+   * the function returns native nodes.
+   */
+  emptyState?: DataViewEmptyStateRender | undefined;
+  /**
+   * J9 (0.19.0): the host's own `filter` narrows the list. `filtered` (the model's, and
+   * `ctx.filtered` of `emptyState`) is then true, and the built-in empty state shows its
+   * "nothing matches" variant, without "Clear filters" unless the user filtered too: that button
+   * clears only jsudc's filters, and the host's is the host's to clear (pass `emptyState` for a
+   * button of your own). Default `false`: the host's `filter` is a scope, not a filter.
+   */
+  filtered?: boolean | undefined;
+}
+
+/** What `onCount` hears (J1): every matching row (`null`: the source does not count), and how many are loaded. */
+export interface DataViewHostCount {
+  total: number | null;
+  loaded: number;
 }
 
 /**
@@ -230,6 +274,10 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     selectable,
     actions,
     filterMatchCount = false,
+    onCount: onHostCount,
+    searchDebounceMs: searchDebounceProp,
+    emptyState: emptyStateRender,
+    filtered: hostFiltered = false,
     t,
     tMaybe,
     locale,
@@ -527,15 +575,23 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   const { setSearch, setSort } = state;
   const onSearch = useCallback((q: string) => setSearch(q), [setSearch]);
   const onSort = useCallback(
-    (field: string, multi: boolean) => setSort(cycleSort(sort, field, multi)),
-    [setSort, sort],
+    (field: string, multi: boolean) =>
+      setSort(cycleSort(sort, field, multi, view?.sort_cycle ?? SORT_CYCLE_DEFAULT)),
+    [setSort, sort, view?.sort_cycle],
   );
 
   const title = t("COLLECTIONS", collection);
   const description = tMaybe(section, "__DESCRIPTION");
 
   // The window and the host's filter are not filters the user can clear: "clear filters" leaves them.
-  const filtered = userFilter !== undefined || listSearch !== undefined;
+  const userFiltered = userFilter !== undefined || listSearch !== undefined;
+  // J9: the host may say its own filter narrows the list (for the empty state's words).
+  const filtered = userFiltered || hostFiltered === true;
+  const { clearFilters } = state;
+  const emptyContext = useMemo<DataViewEmptyValue>(
+    () => ({ hostFiltered: hostFiltered === true, clear: clearFilters, render: emptyStateRender }),
+    [hostFiltered, clearFilters, emptyStateRender],
+  );
   const fmt = (n: number) => new Intl.NumberFormat(intlLocale).format(n);
   const shown = paging ? data.rows.length : (ownCount?.shown ?? 0);
   const total = paging ? data.total : (ownCount?.total ?? null);
@@ -573,6 +629,31 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
               ? t("APP", "CHART_IN_WINDOW", { shown: fmt(shown), total: fmt(total) })
               : t("APP", "SHOWING", { shown: fmt(shown), total: fmt(total) }),
   };
+  // J1: the host's count, once it settled. Not while the first answer is on its way, nor while
+  // the previous filter's rows stand in for the new one's (`isPlaceholderData`), nor after a
+  // failed first page; a Doc or Source page has no rows to count.
+  const hostCountReady =
+    Boolean(live) &&
+    !onPage &&
+    !count.pending &&
+    (paging
+      ? !data.isLoading && data.isPlaceholderData !== true && !(data.error && shown === 0)
+      : ownCount !== null);
+  const onHostCountRef = useRef(onHostCount);
+  onHostCountRef.current = onHostCount;
+  const reportedCount = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hostCountReady) return;
+    const key = JSON.stringify([collection, total, shown]);
+    if (key === reportedCount.current) return;
+    reportedCount.current = key;
+    onHostCountRef.current?.({ total, loaded: shown });
+  }, [hostCountReady, collection, total, shown]);
+
+  const searchDebounceMs = resolveSearchDebounceMs(searchDebounceProp, view?.search);
+  // The search input's accessible name: the collection's own words, else the app's "Search".
+  const searchLabel = tMaybe(section, "SEARCH_LABEL") ?? t("APP", "SEARCH");
+
   const fetchedAt = paging ? data.fetchedAt : (ownCount?.fetchedAt ?? null);
   const stale = paging ? data.stale : ownCount?.stale === true;
   // Without the renderer tabs, a Doc or Source tab still needs a way back: the renderer in use.
@@ -656,8 +737,17 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     entry,
     /** The open tab reads the paged list. */
     paging,
-    /** What a renderer without paging reports (`RendererProps.onCount`). */
+    /**
+     * What a renderer without paging reports to the view (`RendererProps.onCount`): pass it as
+     * the renderer's `onCount`. Not the host's `onCount` prop (J1), which the model calls itself.
+     */
+    onRendererCount: setOwnCount,
+    /** @deprecated 0.19.0: `onRendererCount`, the same function under a name that is not the host's `onCount`. */
     onCount: setOwnCount,
+    /** The search box's wait after the last keystroke, ms (`searchDebounceMs`, the view's `search.debounce_ms`, else 300). */
+    searchDebounceMs,
+    /** The search input's accessible name: `TBL_<X>.SEARCH_LABEL`, else `APP.SEARCH`. */
+    searchLabel,
     limit,
     page,
     data,
@@ -672,8 +762,21 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     activation,
     fieldLabel,
     chipLabel,
-    /** The user filtered: a search, a chip or a tree (not the host's filter nor the window). */
+    /**
+     * The list is narrowed: the user filtered (`userFiltered`), or the host said its `filter`
+     * does (the `filtered` prop, J9). What the empty state's words follow.
+     */
     filtered,
+    /**
+     * The user filtered: a search, a chip or a tree (not the host's filter nor the window). What
+     * "Clear filters" can clear; pass it as the renderer's `filtered` (`RendererProps.filtered`).
+     */
+    userFiltered,
+    /**
+     * J9: provide it as `DataViewEmptyContext` around the renderer, so its `EmptyState` draws the
+     * host's `emptyState` and follows its `filtered`.
+     */
+    emptyContext,
     clearFilters: state.clearFilters,
     count,
     fetchedAt,

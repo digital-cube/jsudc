@@ -7,6 +7,154 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-15
+
+### Added
+
+- **J1: `UdcDataView onCount`** (Vivex CRM, TCKYRKU2E3): `onCount?: ({ total, loaded }) => void`
+  (`DataViewHostCount`) hears the count of rows that match the search, the chips, the filter
+  builder and the host's `filter`, once it settles and again whenever it changes, also with
+  `chrome.toolbar: false` and `chrome.count: false`. `total` is `null` for a source that does not
+  count (`total_count: false`); `loaded` is the rows the view has (the page, or all loaded in
+  infinite mode). Never called while a new count is on its way (the first page, or the previous
+  filter's rows standing in for the new one's), so never a stale number; a change that leaves
+  both numbers alike calls nothing. Not `RendererProps.onCount` (a renderer's report to the view):
+  the headless model returns that one as `onRendererCount` now, with `onCount` kept as a deprecated
+  alias. `UdcCollectionResult` gains an optional `isPlaceholderData` (TanStack's, both modes).
+- **J2: `UdcDataView toolbarAfterSearch`** and stable toolbar parts (TCKYRKU2E3): host content
+  right after the search box and before the chips / Filter button, in a wrapper
+  `data-testid="toolbar-after-search"`; not drawn without the prop nor with `chrome.toolbar:
+  false`. The toolbar and its groups carry `data-part`: `toolbar`, `toolbar-start`,
+  `toolbar-search` (the search box's `udc-search` wrapper), `toolbar-after-search`,
+  `toolbar-filters`, `toolbar-info`, `toolbar-end`, stable beside the kanban's K4 hooks. A host
+  rule on `[data-part="toolbar-search"]` (`flex-basis: 100%` under 640 px) wins over the
+  utilities (`@layer utilities`); README "The toolbar for a host". Without the prop the DOM is
+  0.18.0's plus the `data-part` attributes.
+- **J3: the search box's debounce and accessible name** (TCKYRKU2E3): `UdcDataView
+  searchDebounceMs` (over the view's `search.debounce_ms`, else `SEARCH_DEBOUNCE_MS`, 300) sets
+  the wait after the last keystroke; `0` reports every keystroke at once. The input's
+  `aria-label` is `TBL_<COLLECTION>.SEARCH_LABEL` when the messages have it, else `APP.SEARCH` as
+  before. The model returns both (`searchDebounceMs`, `searchLabel`) for a native view.
+- **J4: table columns hidden and shown at run time** (Vivex CRM, TCKUDJ6R9T): with the view's
+  `column_visibility.enabled` the toolbar's right-hand group draws a "Columns" button and the
+  "Table columns" menu (`UdcColumnsMenu`): a checkbox per column in table order with its label, a
+  `hideable: false` column ticked and disabled, "Show every column" at the end; it stays open while
+  ticking. A hidden column leaves the header, the cells and the frozen widths (the `fill` columns
+  share the freed width), `hide_below` applies on top, and every `colSpan` counts the visible
+  columns; the sort stays. `persist: local` keeps the choice in `UdcStorage` under
+  `udc:table:hidden:<collection>` (column id → hidden, so a stored choice wins over
+  `hidden_by_default`). `UdcDataView` gains `columnVisibility` (over the view's block),
+  `hiddenColumns` + `onHiddenColumnsChange` (controlled, as `kanbanColumns`) and `onTableColumns`
+  (the menu's state for a host whose toolbar stands outside the view); `useUdcTableColumns()`
+  reads it inside the view; `chrome.columnsMenu: false` drops the built-in menu.
+  `RendererProps.hiddenColumns` / `TableRendererProps.hiddenColumns`; headless: `visibleColumns`,
+  `resolveTableColumnVisibility`, `hiddenColumnIds`, `useHiddenColumns`, the storage helpers. The
+  kit's `UiCheckboxProps` gains an optional `disabled`. New strings `APP.COLUMNS_MENU`,
+  `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL`, `COLUMNS_NOT_HIDEABLE` in every locale. A view
+  without `column_visibility` is as before. README "Hiding columns".
+- **J5: content-sized columns until the first resize, and a column's `max_width`** (Vivex CRM,
+  TCKEPKE36R): with `column_resize.layout: auto` (or `columnResize={{ layout: "auto" }}`) the
+  table is `table-layout: auto`, `width: max-content` (at least its pane), each column as wide as
+  its content and the table scrolling sideways in a narrow frame. The first drag of a handle (its
+  first move) or arrow key measures every drawn column, keeps them all (`freezeColumnWidths`:
+  whole px, never under the floor, also the columns without a handle) and switches to the fixed
+  layout; stored widths start a reload fixed, and dropping the last stored width returns to
+  `auto`. While content-sized a px `width` is a minimum, `fill` is sized by content, and each
+  column is held to the lower of its `max_width` and the table's `column_resize.max_width`. With
+  the row window on the widths are measured once after the first rows are drawn and held until
+  the data set changes (`resetKey`). A column shown after the freeze gets the view's width. A
+  column's `max_width` caps it in both layouts (the layout, a drag, a stored width), the content
+  cut with an ellipsis. `table[data-layout]` (`auto` | `fixed`), `th[data-col-id]`;
+  `ColumnResizeHandle measure` (the drawn width a drag starts from); `autoColumnFloor`,
+  `columnCap`, `freezeColumnWidths`, `useColumnWidths().setWidths`. A view without `layout` and
+  `max_width` renders as in 0.18.0.
+- **J6: the view's `sort_cycle`** (Vivex CRM, TCKHUCNEMH): with `sort_cycle: toggle` three clicks
+  on a header give asc, desc, asc (`aria-sort` and `?sort=` follow), never back to unsorted;
+  Shift-click flips the clicked key in place by the same rule. Left out: asc → desc → none as
+  before. `cycleSort(sort, field, multi, mode)` (headless) takes the mode as a fourth argument,
+  default `"cycle"`; the view model passes the view's. README "What a header click does".
+- **J7: the row height follows the visible columns** (Vivex CRM, TCKY3RKRFP): the table's rows
+  are as high as the largest of the view's `row_height` (default 40 px) and the `row_height` of
+  every column drawn now (not `hidden`, not dropped by `hide_below`, not hidden by the person in
+  J4's menu), the skeleton rows too. Showing or hiding such a column changes every row at once;
+  in infinite mode with windowed rows the window is placed again in the same frame and the scroll
+  position is scaled by the change (by the rows' measured heights), so the row at the top of the
+  viewport stays there and no spacer band shows. The resolved height is also set, read only, as
+  `--udc-table-row-height` on the table's root, which now carries `data-part="table"`.
+  `useRowWindow` takes `nominalHeight` and `measureRow` (both optional) for that anchoring. A view
+  whose columns set no `row_height` renders as in 0.18.0.
+- **J8: `[data-part="table-scroll"]`** (TCKHUCNEMH): the table's scroller (`data-testid=
+  "table-scroll"`, class `udc-scroll-thin`) carries a stable `data-part`, listed with the
+  toolbar's and the kanban's. No view option for its scrollbar: README "The table's scroller"
+  shows the host rule that hides the vertical bar on hover devices (`scrollbar-width` /
+  `::-webkit-scrollbar:vertical`).
+- **J9: an empty state the host decides** (Vivex CRM, TCKCQNC9K7): `UdcDataView emptyState?:
+  ({ filtered, clear }) => ReactNode` is drawn in place of the built-in empty state by every
+  renderer that draws one (table, cards, tree, map, chart, and the kanban, calendar and planner's
+  "nothing matches"), in a wrapper `data-testid="table-empty"`, `data-part="empty-state"`,
+  `data-host`. `clear()` clears the view's own search, chips and filter tree (the built-in "Clear
+  all filters"), never the host's `filter`. `UdcDataView filtered?: boolean` says the host's
+  `filter` narrows the list: `ctx.filtered`, the model's `filtered` and the built-in's "nothing
+  matches" variant are then true without a search. With a host-only filter the built-in shows
+  **no** Clear all filters button (it cannot clear the host's filter; a host that wants one draws
+  it in `emptyState`). The headless model returns `filtered` (the user's or the host's),
+  `userFiltered` (the user's; what renderers get as `RendererProps.filtered`, unchanged) and
+  `emptyContext`, which a view provides as `DataViewEmptyContext` (exported with
+  `useDataViewEmpty`, `resolveEmptyState` and the types `DataViewEmptyStateContext`,
+  `DataViewEmptyStateRender`, `DataViewEmptyValue`). A host renderer drawing the exported
+  `EmptyState` honours both props. README "The empty state for a host".
+- **J10: a cell's own trigger, `data-row-activate="false"`** (TCKHUCNEMH): a click on such an
+  element or inside it, and Enter / Space while the focus is inside it, neither activate the row
+  (`onRowActivate`), nor toggle its selection, nor follow the view's `row_link` (plain click,
+  Cmd / Ctrl-click and the middle button). A click elsewhere in the same cell still does; the
+  arrows still move the active row. In the table (`useRowActivation`'s click and key rules and
+  the table's `row_link` click), the cards, a kanban card (the host's `renderCardBody`: click and
+  Enter do not open it) and any host renderer on `useRowActivation`. The selector is exported as
+  `NO_ROW_ACTIVATE`. Without the attribute nothing changes.
+- **J11 + J12 + J13: the kanban while the host decides** (Vivex CRM, TCKXK7QJJD).
+  `kanban.pendingMove?: "origin" | "target"` (`KanbanPendingMove`, default `"target"`): with
+  `"origin"` a dropped card stays drawn in its old place while `beforeMove` is pending; a patch or
+  `"handled"` then moves it (with `data-landed`), `false` leaves the board as it was — for a
+  pointer drop, a keyboard move and "Move to…", on the plain board and the lanes board; no effect
+  without `beforeMove`. The `kanban` prop was "functions only": it now also holds this one option,
+  which only shapes how `beforeMove` is waited on. `canDrop` may answer `"warn"`
+  (`KanbanDropAnswer = boolean | "warn"`): the drop is allowed (a target in the collision
+  detection, `refused()` leaves it out) and the column (`kanban-column`) or lanes cell
+  (`kanban-cell`) carries `data-drop-warning=""` for the whole drag, drawn by default with a
+  warning outline and, hovered, a warning ring and fill (`--sem-warning`, `--sem-warning-bg`). The
+  plain board's hovered column now carries `data-drop-target` like a lanes cell (no drawing of
+  its own), so `[data-drop-warning][data-drop-target]` is the hovered warning on both boards. The
+  drag overlay's root has `data-part="drag-overlay"` on both boards. `data-drop-refused`,
+  `data-drop-warning`, `data-drop-target` and `data-part="drag-overlay"` are documented together
+  as stable selectors. Headless: `dropBuckets`, `dropState`, `NO_DROPS`, `KanbanDrops`,
+  `KanbanHost.drops` / `.pendingMove`; lanes' `dropCells`. A host that sets neither option draws
+  and behaves as in 0.18.0.
+- **J14: `HoverCard` and `Command` in `@jsudc/react/ui`** (Vivex CRM, TCKDMYE9K9). Standalone
+  exports, not `UiKit` members (a host's own kit compiles as before), one module each, so a host
+  that imports neither does not ship them. `HoverCard` / `HoverCardTrigger` / `HoverCardContent`
+  on Radix `HoverCard`: opens after `openDelay` (default 200 ms) of the pointer on the trigger and
+  at once on `:focus-visible`, stays while the pointer is on the trigger or the card, closes
+  `closeDelay` (default 300 ms) after it left both, on blur and on Escape; the trigger is any
+  focusable element (`asChild`), a `tabindex="0"` span without it, `aria-describedby` the open
+  card. `Command` / `CommandInput` / `CommandList` / `CommandEmpty` / `CommandGroup` /
+  `CommandItem` / `CommandSeparator`: a search row over a filtered list (`commandFilter`: every
+  word in the item's text or `keywords`; `filter`, `shouldFilter={false}`), ArrowUp / ArrowDown /
+  Home / End / Enter with `aria-activedescendant` on the `combobox` input, single or `multiple`
+  choice with a check mark (`checkmarks`), `keepOpen` (default with `multiple`), `onClose`, `loop`;
+  no new dependency. In the kit's `Popover` it is a combobox: a choice closes the popover. The
+  kit's `Popover` is now a thin wrapper around Radix `Popover.Root` (same props) that lets what it
+  holds close it, `usePopoverClose()`. Web only.
+
+### Changed
+
+- **J9: the table's empty state sits inside the table, under its header** (TCKCQNC9K7), a
+  visible change with or without the new props: it is one row (`data-testid="table-empty-row"`,
+  `data-part="empty-row"`) whose single cell spans every column, the checkbox and row actions
+  columns included, so the header row stays drawn and its fill and lines run on across the
+  frame. Its content is centred in the visible width, as before. Before, it was a block under the
+  `<table>`. The panel itself (`data-testid="table-empty"`, its icon, words and button) is as it
+  was; the other renderers' empty states are unchanged.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added
@@ -2011,7 +2159,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0

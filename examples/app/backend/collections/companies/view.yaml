@@ -6,18 +6,24 @@ pagination: infinite
 page_size_default: 50
 row_height: 48
 
+# J4: the "Table columns" menu in the toolbar hides and shows columns; the choice is
+# kept in the browser per collection. `name` cannot be hidden (`hideable: false`),
+# `legal_form` starts hidden until someone ticks it (`hidden_by_default`).
+column_visibility: {enabled: true, persist: local}
+
 columns:
   - {field: pib, pin: left, editable: false, width: 110}
   # name is the primary lookup field: semantic info color/bg, titlecased.
   - field: name
     pin: left
+    hideable: false
     editable: true
     width: 320
     transform: titlecase
     color: info
     bg: info
   - {field: mb, editable: false, width: 120}
-  - {field: legal_form, editable: false, width: 110}
+  - {field: legal_form, editable: false, width: 110, hidden_by_default: true}
   # city + industry are the string filter demos.
   - {field: city, editable: true, width: 140}
   - {field: industry, editable: true, width: 200}

@@ -11,7 +11,7 @@ import {
 } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,12 @@ import { UdcI18nProvider } from "../src/i18n/i18n";
 import { UdcIconsProvider } from "../src/icons/registry";
 import { cardTagValues, tagColumnOptions } from "../src/kanban/cardTags";
 import type { KanbanHostOptions } from "../src/kanban/host";
-import { cardBodyIcon, KanbanCardBody, KanbanCardLookProvider } from "../src/kanban/KanbanCard";
+import {
+  cardBodyIcon,
+  KanbanCard,
+  KanbanCardBody,
+  KanbanCardLookProvider,
+} from "../src/kanban/KanbanCard";
 import { Badges } from "../src/table/cells";
 import { createUdcQueryClient, UdcProvider } from "../src/udc/provider";
 import { listOf, mockUdcFetch, row } from "./fetchMock";
@@ -369,5 +374,38 @@ describe("renderCardBody", () => {
     );
     expect(screen.getAllByTestId("mine")).toHaveLength(1);
     expect(screen.getByTestId("kanban-card-title")).toHaveTextContent("Own");
+  });
+});
+
+describe("a field's own trigger on a card (J10)", () => {
+  it('a click on a data-row-activate="false" element, or Enter on it, does not open the card', () => {
+    const onOpen = vi.fn();
+    const renderCardBody = (r: Row) => (
+      <span>
+        <span data-testid="rest">{String(r.title)}</span>
+        {/* biome-ignore lint/a11y/useSemanticElements: the test's stand-in for a host trigger */}
+        <span role="button" tabIndex={0} data-row-activate="false" data-testid="trigger">
+          <b data-testid="trigger-inner">copy</b>
+        </span>
+      </span>
+    );
+    render(
+      <KanbanCard
+        row={card({})}
+        bucketId="b1"
+        opts={optsOf({})}
+        schema={schema}
+        readOnly
+        onOpen={onOpen}
+      />,
+      { wrapper: wrapper({ host: { renderCardBody } }) },
+    );
+    fireEvent.click(screen.getByTestId("trigger"));
+    fireEvent.click(screen.getByTestId("trigger-inner"));
+    fireEvent.keyDown(screen.getByTestId("trigger"), { key: "Enter" });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("rest"));
+    fireEvent.keyDown(screen.getByTestId("kanban-card"), { key: "Enter" });
+    expect(onOpen).toHaveBeenCalledTimes(2);
   });
 });

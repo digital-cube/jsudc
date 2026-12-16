@@ -15,13 +15,19 @@ import {
   type CellProps,
   type CellRegistry,
   type ColumnResizeProp,
+  type ColumnVisibilityProp,
   createCellRegistry,
   createMemoryUrlStateAdapter,
   createRendererRegistry,
+  type DataViewEmptyStateContext,
+  type DataViewEmptyStateRender,
+  type DataViewHostCount,
   type FolderNav,
   type KanbanColumnsProp,
+  type KanbanDropAnswer,
   type KanbanHostOptions,
   type KanbanLanesProp,
+  type KanbanPendingMove,
   type PagingMode,
   prefixUrlStateAdapter,
   type RendererCount,
@@ -34,12 +40,16 @@ import {
   type SortIndicatorMode,
   type TableVirtualizeProp,
   type UdcCollectionResult,
+  UdcColumnsMenu,
   UdcDataView,
   type UdcDataViewProps,
   UdcProvider,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
   useRowMenu,
   type useUdcAllRows,
   type useUdcCollection,
+  useUdcTableColumns,
   windowLocationAdapter,
 } from "@jsudc/react";
 import { RENDERERS } from "@jsudc/react/all";
@@ -48,6 +58,7 @@ import {
   type ActionConfirm,
   type ActionNotify,
   type BulkActionHandlers,
+  type DataViewEmptyValue,
   type DataViewModel,
   type DataViewModelProps,
   defaultChipLabel,
@@ -115,9 +126,28 @@ import {
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
-import { defaultUiKit, Toaster } from "@jsudc/react/ui";
+import {
+  Command,
+  CommandEmpty,
+  type CommandFilter,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  type CommandItemProps,
+  CommandList,
+  type CommandProps,
+  CommandSeparator,
+  commandFilter,
+  defaultUiKit,
+  HoverCard,
+  HoverCardContent,
+  type HoverCardProps,
+  HoverCardTrigger,
+  Toaster,
+  usePopoverClose,
+} from "@jsudc/react/ui";
 import { Inbox, type LucideIcon } from "lucide-react";
-import { type ComponentType, createElement, type ReactNode } from "react";
+import { type ComponentType, createElement, type ReactNode, type SetStateAction } from "react";
 
 const registry = createRendererRegistry(tableRenderer, cardsRenderer);
 
@@ -167,6 +197,7 @@ export const rendererContract: Equal<
     kanbanColumns?: KanbanColumnsProp | undefined;
     virtualize?: TableVirtualizeProp | undefined;
     columnResize?: ColumnResizeProp | undefined;
+    hiddenColumns?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
     planner?: PlannerHostOptions | undefined;
@@ -294,7 +325,105 @@ export const embedded: UdcDataViewProps = {
   urlState: prefixUrlStateAdapter(windowLocationAdapter, "list."),
 };
 export const inMemory: UdcDataViewProps = { collection: "messages", urlState: "memory" };
+
+// The toolbar for a host (0.19.0, J1-J3): the count it hears, a slot after the search, the
+// search's debounce. Each prop listed here, so renaming or retyping one fails.
+export const hostCount: Equal<DataViewHostCount, { total: number | null; loaded: number }> = true;
+export const hostToolbar: UdcDataViewProps = {
+  collection: "tickets",
+  chrome: { toolbar: false },
+  onCount: (c: DataViewHostCount) => void c.loaded,
+  toolbarAfterSearch: createElement("button", { type: "button" }, "Mine"),
+  searchDebounceMs: 0,
+};
+export const hostToolbarProps: Equal<
+  Pick<UdcDataViewProps, "onCount" | "toolbarAfterSearch" | "searchDebounceMs">,
+  {
+    onCount?: ((count: DataViewHostCount) => void) | undefined;
+    toolbarAfterSearch?: ReactNode;
+    searchDebounceMs?: number | undefined;
+  }
+> = true;
+// @ts-expect-error the debounce is a number of ms, not a string
+export const badDebounce: UdcDataViewProps = { collection: "x", searchDebounceMs: "300" };
+// @ts-expect-error onCount hears `{ total, loaded }`, not the renderer's `RendererCount`
+export const badOnCount: UdcDataViewProps = { collection: "x", onCount: (c: RendererCount) => c };
+
+// The host's empty state (0.19.0, J9): its render prop with `{ filtered, clear }` and the host's
+// `filtered` flag. Each listed, so renaming or retyping one fails.
+export const emptyContextShape: Equal<
+  DataViewEmptyStateContext,
+  { filtered: boolean; clear: () => void }
+> = true;
+export const hostEmpty: UdcDataViewProps = {
+  collection: "tickets",
+  filter: { field: "assignee", op: "eq", value: "me" },
+  filtered: true,
+  emptyState: ({ filtered, clear }: DataViewEmptyStateContext) =>
+    createElement("button", { type: "button", onClick: clear }, filtered ? "Start over" : "Add"),
+};
+export const hostEmptyProps: Equal<
+  Pick<UdcDataViewProps, "emptyState" | "filtered">,
+  {
+    emptyState?: DataViewEmptyStateRender | undefined;
+    filtered?: boolean | undefined;
+  }
+> = true;
+// @ts-expect-error `filtered` is a boolean
+export const badFiltered: UdcDataViewProps = { collection: "x", filtered: "yes" };
+// @ts-expect-error `emptyState` is a render function, not a node
+export const badEmptyState: UdcDataViewProps = { collection: "x", emptyState: "Nothing" };
 export const fromHeadless = [headlessMemory(), headlessPrefix(createMemoryUrlStateAdapter(), "a.")];
+// Hiding the table's columns (0.19.0, J4): the host's props, the menu's state and the exported
+// menu. Each listed, so renaming or retyping one fails.
+export const hiddenColumnsProps: Equal<
+  Pick<
+    UdcDataViewProps,
+    "columnVisibility" | "hiddenColumns" | "onHiddenColumnsChange" | "onTableColumns"
+  >,
+  {
+    columnVisibility?: ColumnVisibilityProp | undefined;
+    hiddenColumns?: readonly string[] | undefined;
+    onHiddenColumnsChange?: ((ids: string[]) => void) | undefined;
+    onTableColumns?: ((columns: UdcTableColumns | null) => void) | undefined;
+  }
+> = true;
+export const columnVisibilityShape: Equal<
+  ColumnVisibilityProp,
+  boolean | Partial<{ enabled: boolean; persist: "local" | "none" }>
+> = true;
+export const tableColumnsShape: Equal<
+  UdcTableColumns,
+  {
+    enabled: boolean;
+    columns: UdcTableColumnItem[];
+    hidden: string[];
+    setHidden: (id: string, hidden: boolean) => void;
+    showAll: () => void;
+  }
+> = true;
+export const tableColumnItemShape: Equal<
+  UdcTableColumnItem,
+  { id: string; field: string; label: string; hidden: boolean; hideable: boolean }
+> = true;
+export const hostHides: UdcDataViewProps = {
+  collection: "companies",
+  columnVisibility: { persist: "none" },
+  hiddenColumns: ["legal_form"],
+  onHiddenColumnsChange: (ids: string[]) => ids.length,
+  chrome: { columnsMenu: false },
+  toolbarEnd: createElement(UdcColumnsMenu),
+};
+export const outsideMenu = (columns: UdcTableColumns | null) =>
+  createElement(UdcColumnsMenu, { columns });
+export const readColumns: () => UdcTableColumns | null = useUdcTableColumns;
+// @ts-expect-error hiddenColumns is a list of column ids
+export const badHidden: UdcDataViewProps = { collection: "x", hiddenColumns: "legal_form" };
+export const badVisibility: UdcDataViewProps = {
+  collection: "x",
+  // @ts-expect-error persist is "local" or "none"
+  columnVisibility: { persist: "server" },
+};
 // @ts-expect-error a chrome preset is "full" or "embedded"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
 
@@ -380,6 +509,41 @@ export const used = [
   Toaster,
 ];
 
+// J14 (0.19.0): HoverCard and Command, standalone exports of ./ui (not UiKit members).
+export const hoverCardProps: HoverCardProps = { openDelay: 200, closeDelay: 300 };
+export const hoverCard = createElement(
+  HoverCard,
+  hoverCardProps,
+  createElement(HoverCardTrigger, { asChild: true }, createElement("span", { tabIndex: 0 }, "Ada")),
+  createElement(HoverCardContent, { side: "bottom" }, "Analyst"),
+);
+export const single: CommandProps = {
+  label: "Owner",
+  value: "ada",
+  onValueChange: (v: string | null) => void v,
+};
+export const multi: CommandProps = {
+  multiple: true,
+  value: ["ada"],
+  onValueChange: (v: string[]) => void v,
+  keepOpen: true,
+};
+// @ts-expect-error multiple takes a list, not one key
+export const multiWrong: CommandProps = { multiple: true, value: "ada" };
+export const byPrefix: CommandFilter = (item, search) => item.text.startsWith(search);
+export const itemProps: CommandItemProps = { value: "ada", keywords: ["analyst"], disabled: false };
+export const commandParts = [
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  commandFilter,
+  usePopoverClose,
+];
+
 // Search answered by the source (0.5.0): `search` on the list hooks, `listSearch` on a renderer.
 export const allRowsWithSearch: Parameters<typeof useUdcAllRows>[0] = {
   collection: "mail",
@@ -403,12 +567,12 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-// The web-only props: the table's virtualize, columnResize, sortIndicator and columnDividers, and
-// the planner's host channel.
+// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator and
+// columnDividers, and the planner's host channel.
 export const webProps: Equal<
   Omit<
     RendererProps,
-    "virtualize" | "columnResize" | "sortIndicator" | "columnDividers" | "planner"
+    "virtualize" | "columnResize" | "hiddenColumns" | "sortIndicator" | "columnDividers" | "planner"
   >,
   RendererPropsBase
 > = true;
@@ -450,6 +614,20 @@ export const modelProps: DataViewModelProps<RendererDefinitionBase<RendererProps
 };
 export const webModelProps: DataViewModelProps = { collection: "mail" } satisfies UdcDataViewProps;
 export type ModelResult = DataViewModel;
+// The renderer's channel and the host's `onCount` have two names in the model's result.
+// J9: the model's two flags and the context a view provides around its renderer.
+export const modelEmpty: Equal<
+  Pick<DataViewModel, "filtered" | "userFiltered" | "emptyContext">,
+  { filtered: boolean; userFiltered: boolean; emptyContext: DataViewEmptyValue }
+> = true;
+export const modelCounts: Equal<
+  Pick<DataViewModel, "onRendererCount" | "searchDebounceMs" | "searchLabel">,
+  {
+    onRendererCount: (value: SetStateAction<RendererCount | null>) => void;
+    searchDebounceMs: number;
+    searchLabel: string;
+  }
+> = true;
 export const modelOptions: Parameters<typeof useDataViewModel>[0] = {
   collection: "mail",
   t: (_s, term) => term,
@@ -505,6 +683,28 @@ export const actionsFn: Equal<
   PlannerEntryHostOptions["renderCardActions"],
   ((row: Row, ctx: PlannerCardContext) => ReactNode) | undefined
 > = true;
+// The kanban's host (0.19.0, J11 + J12): where a card waits while `beforeMove` is pending, and
+// `canDrop`'s third answer. Each listed, so renaming or retyping one fails.
+export const pendingMoveShape: Equal<KanbanPendingMove, "origin" | "target"> = true;
+export const pendingMoveProp: Equal<
+  KanbanHostOptions["pendingMove"],
+  KanbanPendingMove | undefined
+> = true;
+export const dropAnswerShape: Equal<KanbanDropAnswer, boolean | "warn"> = true;
+export const canDropShape: Equal<
+  KanbanHostOptions["canDrop"],
+  ((row: Row, target: { bucket: string; lane: string | null }) => KanbanDropAnswer) | undefined
+> = true;
+export const kanbanWaits: KanbanHostOptions = {
+  beforeMove: async (move) => move.patch,
+  pendingMove: "origin",
+  canDrop: (_row, { bucket }) => (bucket === "won" ? "warn" : bucket !== "lost"),
+};
+// @ts-expect-error pendingMove is "origin" or "target"
+export const badPending: KanbanHostOptions = { pendingMove: "source" };
+// @ts-expect-error canDrop answers a boolean or "warn"
+export const badDrop: KanbanHostOptions = { canDrop: () => "maybe" };
+
 // The planner's unplaced column off for a render (the host's `false`, never `true`) and on the
 // start side (core's `unplaced.side`, always present once parsed).
 export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };

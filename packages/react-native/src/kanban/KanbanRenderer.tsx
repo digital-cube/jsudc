@@ -252,8 +252,14 @@ function Board({
   const moveCard = async (plan: DropPlan) => {
     const row = rowById.get(plan.id);
     const fromBucket = row ? String(row[opts.ticket_bucket_field] ?? "") : plan.bucketId;
-    const draw = (order: number) =>
-      setPendingMoves((m) => new Map(m).set(plan.id, { bucketId: plan.bucketId, order }));
+    // J11: with `pendingMove: "origin"` the card stays in its column until `beforeMove` answers a
+    // patch or "handled"; `false` (or a rejection) leaves the board as it is.
+    let shown = !row || host.pendingMove() === "target";
+    const draw = (order: number) => {
+      if (shown) {
+        setPendingMoves((m) => new Map(m).set(plan.id, { bucketId: plan.bucketId, order }));
+      }
+    };
     draw(plan.order);
     // A reindex, or a move the host wrote itself: the card lists are stale.
     let stale = plan.collision;
@@ -270,8 +276,8 @@ function Board({
         onOrder: draw,
         ...(row
           ? {
-              confirm: (order: number, patch: Record<string, unknown>) =>
-                host.beforeMove({
+              confirm: async (order: number, patch: Record<string, unknown>) => {
+                const answer = await host.beforeMove({
                   row,
                   fromBucket,
                   toBucket: plan.bucketId,
@@ -279,7 +285,13 @@ function Board({
                   toLane: null,
                   order,
                   patch,
-                }),
+                });
+                if (!shown && !("skip" in answer && answer.skip === "cancel")) {
+                  shown = true;
+                  draw(order);
+                }
+                return answer;
+              },
             }
           : {}),
       });

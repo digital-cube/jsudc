@@ -21,7 +21,7 @@ same dictionary (`@jsudc/react/i18n`).
 | --- | --- |
 | `APP` | The library's strings: the toolbar, the pager, the renderers, the kanban. Override one term, in one locale, by naming it in your `messages`. |
 | `COLLECTIONS` | A collection's title, term = its name upper-cased. |
-| `TBL_<COLLECTION>` | One collection's own strings: its field labels (term = the field upper-cased), `__DESCRIPTION`, `SEARCH_PLACEHOLDER`, its empty state (`EMPTY_TITLE`, `EMPTY_PLAIN`, `EMPTY_BODY`) and its kanban's lane count noun (`KANBAN_LANE_COUNT_LABEL`). A term left out comes from `APP`. |
+| `TBL_<COLLECTION>` | One collection's own strings: its field labels (term = the field upper-cased), `__DESCRIPTION`, `SEARCH_PLACEHOLDER`, `SEARCH_LABEL` (the search input's accessible name, 0.19.0), its empty state (`EMPTY_TITLE`, `EMPTY_PLAIN`, `EMPTY_BODY`) and its kanban's lane count noun (`KANBAN_LANE_COUNT_LABEL`). A term left out comes from `APP`. |
 
 Another locale is only strings in it: a term with an `fr` text puts `fr` on offer, and what it
 lacks falls back to English. Numbers and dates are formatted with the locale's `Intl` tag

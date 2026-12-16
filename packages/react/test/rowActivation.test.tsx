@@ -9,6 +9,7 @@ import { Inbox } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
+import { type CellProps, createCellRegistry } from "../src/cells/registry";
 import { UdcDataView } from "../src/data-view/UdcDataView";
 import { useRowActivation } from "../src/headless";
 import { UdcI18nProvider } from "../src/i18n/i18n";
@@ -405,6 +406,114 @@ describe("row activation and row_link", () => {
     expect(onRowActivate).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
     expect(activeIds()).toEqual(["m2"]);
+  });
+});
+
+/** A cell with a trigger of its own (a focusable span, with a child) and some plain text. */
+function Trigger({ value }: CellProps) {
+  return (
+    <span>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the test's stand-in for a host trigger */}
+      <span tabIndex={0} data-row-activate="false" data-testid="trigger">
+        <b data-testid="trigger-inner">{String(value)}</b>
+      </span>
+      <i data-testid="trigger-rest">rest</i>
+    </span>
+  );
+}
+
+describe('a cell\'s own trigger: data-row-activate="false" (J10)', () => {
+  const cells = createCellRegistry({ name: "trigger", component: Trigger });
+  const withTrigger = (view: Record<string, unknown> = {}) =>
+    describeWith({
+      columns: [{ field: "subject", render: "trigger" }, { field: "from" }],
+      ...view,
+    });
+  const inRow = (id: string, testId: string) => within(rowEl(id)).getByTestId(testId);
+
+  it("a click on it or inside it, Enter and Space on it do not activate the row; a click elsewhere in the cell does", async () => {
+    const onRowActivate = vi.fn();
+    mount(<UdcDataView collection="messages" cells={cells} onRowActivate={onRowActivate} />, {
+      describe: withTrigger(),
+      rows: FOUR,
+    });
+    await screen.findAllByTestId("row");
+    fireEvent.click(inRow("m2", "trigger"));
+    fireEvent.click(inRow("m2", "trigger-inner"));
+    act(() => inRow("m2", "trigger").focus());
+    key("Enter");
+    key(" ");
+    expect(onRowActivate).not.toHaveBeenCalled();
+    expect(activeIds()).toEqual([]);
+    // The arrows still move the rows from inside it, as from a button.
+    key("ArrowDown");
+    expect(activeIds()).toEqual(["m3"]);
+
+    fireEvent.click(inRow("m2", "trigger-rest"));
+    expect(ids(onRowActivate)).toEqual(["m2"]);
+    act(() => rowEl("m2").focus());
+    key("Enter");
+    expect(ids(onRowActivate)).toEqual(["m2", "m2"]);
+  });
+
+  it("Space on it does not toggle the row's selection", async () => {
+    mount(<UdcDataView collection="messages" cells={cells} onRowActivate={() => {}} />, {
+      describe: withTrigger({ multiselect: true }),
+      rows: FOUR,
+    });
+    await screen.findAllByTestId("row");
+    act(() => inRow("m2", "trigger").focus());
+    key(" ");
+    expect(rowEl("m2")).toHaveAttribute("aria-selected", "false");
+    act(() => rowEl("m2").focus());
+    key(" ");
+    expect(rowEl("m2")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("does not follow the row_link, by a click nor a Ctrl-click; a click elsewhere in the cell does", async () => {
+    const navigate = vi.fn();
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const links: UdcLinks = { href: (c, q) => `/c/${c}?${q.toString()}`, navigate };
+    mount(
+      <UdcDataView collection="messages" cells={cells} />,
+      {
+        describe: withTrigger({
+          row_link: { collection: "tickets", filter: { field: "folder", value_from: "id" } },
+        }),
+        rows: FOUR,
+      },
+      links,
+    );
+    await screen.findAllByTestId("row");
+    fireEvent.click(inRow("m2", "trigger"));
+    fireEvent.click(inRow("m2", "trigger-inner"));
+    fireEvent.click(inRow("m2", "trigger"), { ctrlKey: true });
+    fireEvent(inRow("m2", "trigger"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(inRow("m2", "trigger-rest"));
+    expect(navigate).toHaveBeenCalledTimes(1);
+    open.mockRestore();
+  });
+
+  it("holds in the cards", async () => {
+    const onRowActivate = vi.fn();
+    mount(<UdcDataView collection="messages" cells={cells} onRowActivate={onRowActivate} />, {
+      describe: describeWith({
+        available_renderers: ["cards"],
+        default_renderer: "cards",
+        columns: [{ field: "subject" }, { field: "from", render: "trigger" }],
+      }),
+      rows: FOUR,
+    });
+    const cards = await screen.findAllByTestId("card");
+    const card = cards[1] as HTMLElement;
+    fireEvent.click(within(card).getByTestId("trigger"));
+    act(() => within(card).getByTestId("trigger").focus());
+    key("Enter");
+    expect(onRowActivate).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByTestId("trigger-rest"));
+    expect(ids(onRowActivate)).toEqual(["m2"]);
   });
 });
 

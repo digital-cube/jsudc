@@ -18,8 +18,9 @@ describe("view.column_resize", () => {
       persist: "local",
       keyboard_step: 16,
       reset_on_double_click: true,
+      layout: "fixed",
     });
-    expect(resolveColumnResize(v)).toEqual(COLUMN_RESIZE_DEFAULTS);
+    expect(resolveColumnResize(v)).toEqual({ ...COLUMN_RESIZE_DEFAULTS, layout: "fixed" });
   });
 
   it("fills every key a partial block leaves out", () => {

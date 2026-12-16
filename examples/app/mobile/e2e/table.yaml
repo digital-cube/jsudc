@@ -63,23 +63,25 @@ tags: [data-view, table]
 - runScript:
     file: scripts/top.js
     env: { COLLECTION: companies, FIELD: employees }
-# Two slow drags (no fling) of 280 dp each bring employees into the strip right of the pinned
-# pair (Pixel 7, 411 dp: the pinned columns take 246 dp). Maestro cannot tell a header under the
+# Two slow drags (no fling) of 225 dp each bring employees into the strip right of the pinned
+# pair (Pixel 7, 411 dp: the pinned columns take 246 dp). mb, city and industry (460 dp) come
+# before it; legal_form is `hidden_by_default` under the view's `column_visibility` (J4, 0.19.0),
+# which native leaves out. Maestro cannot tell a header under the
 # pinned group from one beside it, so the column is placed rather than searched for. Maestro's
-# coordinates are pixels on Android and points on iOS (iPhone 17 Pro, 402 pt): the same 280 dp
+# coordinates are pixels on Android and points on iOS (iPhone 17 Pro, 402 pt): the same 225 dp
 # drags, started inside the scrolling strip.
 - runFlow:
     when:
       platform: Android
     commands:
-      - swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
-      - swipe: { start: "980, 1500", end: "244, 1500", duration: 2000 }
+      - swipe: { start: "980, 1500", end: "390, 1500", duration: 2000 }
+      - swipe: { start: "980, 1500", end: "390, 1500", duration: 2000 }
 - runFlow:
     when:
       platform: iOS
     commands:
-      - swipe: { start: "330, 571", end: "50, 571", duration: 2000 }
-      - swipe: { start: "330, 571", end: "50, 571", duration: 2000 }
+      - swipe: { start: "330, 571", end: "105, 571", duration: 2000 }
+      - swipe: { start: "330, 571", end: "105, 571", duration: 2000 }
 - assertVisible: { id: sort-employees }
 - tapOn: { id: sort-employees }
 - extendedWaitUntil:

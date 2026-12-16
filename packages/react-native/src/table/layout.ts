@@ -4,14 +4,28 @@
 // `default_column_width`); px are read as dp. One native addition: on a phone the pinned columns
 // may not take the pane. Their widths together are held to `PIN_SHARE` of it, the widest giving
 // way first down to `PIN_FLOOR`; a pinned column that still does not fit scrolls with the rest.
-import type { ColumnConfig, DescribeResponse, FieldDef } from "@jsudc/core";
-import { type ColumnSizing, hiddenAtWidth, layoutColumnWidths } from "@jsudc/react/headless";
+import {
+  type ColumnConfig,
+  type DescribeResponse,
+  type FieldDef,
+  resolveTableRowHeight,
+} from "@jsudc/core";
+import {
+  type ColumnSizing,
+  columnHiddenByDefault,
+  hiddenAtWidth,
+  layoutColumnWidths,
+  resolveTableColumnVisibility,
+} from "@jsudc/react/headless";
 
 /** What share of the pane the pinned columns may take together. */
 export const PIN_SHARE = 0.6;
 /** The narrowest a pinned column is made to fit `PIN_SHARE`, dp. */
 export const PIN_FLOOR = 88;
-/** A row's height when the view sets no `row_height`, dp (a touch target, §7.4). */
+/**
+ * A row's height when the view sets no `row_height`, dp (a touch target, §7.4). A shown column's
+ * `row_height` (J7) raises it.
+ */
 export const DEFAULT_ROW_HEIGHT = 44;
 
 /** One column as the table draws it. */
@@ -37,13 +51,24 @@ export interface TableLayout {
   rowHeight: number;
 }
 
-const sizing = (c: ColumnConfig) => c as ColumnSizing & ColumnConfig;
+/**
+ * A column's sizing keys. The web's column `max_width` (J5, 0.19.0) is accepted and ignored here,
+ * as is `column_resize.layout`: the native table keeps its own widths.
+ */
+const sizing = (c: ColumnConfig): ColumnSizing & ColumnConfig => {
+  if ((c as { max_width?: unknown }).max_width === undefined)
+    return c as ColumnSizing & ColumnConfig;
+  const { max_width: _web, ...rest } = c as ColumnConfig & { max_width?: unknown };
+  return rest as ColumnSizing & ColumnConfig;
+};
 const idOf = (c: ColumnConfig) => c.id ?? c.field;
 
 /**
  * The view's columns laid out for a pane `paneWidth` dp wide (`null` before the first measure:
  * nothing is hidden and a `fill` column is its floor). Soft-deleted fields and `hidden: true`
- * columns are left out; `hide_below` drops a column on a narrower pane.
+ * columns are left out; `hide_below` drops a column on a narrower pane. While the view's
+ * `column_visibility` is on (J4), a `hidden_by_default` column is left out as well: native has no
+ * columns menu (yet), so it stays out; `hideable: false` keeps a column in, as on the web.
  */
 export function tableLayout(
   describe: Pick<DescribeResponse, "view" | "schema">,
@@ -53,10 +78,14 @@ export function tableLayout(
 ): TableLayout {
   const { view, schema } = describe;
   const defaultWidth = view.default_column_width ?? 160;
+  const hiding = resolveTableColumnVisibility(
+    (view as { column_visibility?: unknown }).column_visibility,
+  ).enabled;
   const shown = view.columns.filter(
     (c) =>
       schema.fields[c.field]?.deleted !== true &&
       (c as { hidden?: unknown }).hidden !== true &&
+      !(hiding && columnHiddenByDefault(c)) &&
       !hiddenAtWidth(sizing(c), paneWidth),
   );
   const first = layoutColumnWidths(
@@ -93,10 +122,13 @@ export function tableLayout(
     .filter((c) => !((c.pin === "left" || c.pin === "right") && stays(c)))
     .map(col);
   const sum = (cs: TableColumn[]) => cs.reduce((s, c) => s + c.width, 0);
-  const rowHeight =
+  // J7 (0.19.0): the tallest of the view's row height and that of every column shown.
+  const rowHeight = resolveTableRowHeight(
     typeof view.row_height === "number" && view.row_height > 0
       ? view.row_height
-      : DEFAULT_ROW_HEIGHT;
+      : DEFAULT_ROW_HEIGHT,
+    shown,
+  );
   return {
     left,
     center,

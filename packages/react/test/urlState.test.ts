@@ -136,6 +136,36 @@ describe("?sort=", () => {
     ]);
     expect(cycleSort([...s, { field: "city", dir: "desc" as const }], "city", true)).toEqual(s);
   });
+
+  it("toggle (J6) alternates asc / desc and never clears", () => {
+    let s = cycleSort([], "employees", false, "toggle");
+    expect(s).toEqual([{ field: "employees", dir: "asc" }]);
+    s = cycleSort(s, "employees", false, "toggle");
+    expect(s).toEqual([{ field: "employees", dir: "desc" }]);
+    s = cycleSort(s, "employees", false, "toggle");
+    expect(s).toEqual([{ field: "employees", dir: "asc" }]);
+    expect(cycleSort(s, "employees", false, "cycle")).toEqual([
+      { field: "employees", dir: "desc" },
+    ]);
+  });
+
+  it("toggle with multi keeps the other keys and the field's place", () => {
+    const s = [
+      { field: "city", dir: "desc" as const },
+      { field: "name", dir: "asc" as const },
+    ];
+    expect(cycleSort(s, "city", true, "toggle")).toEqual([
+      { field: "city", dir: "asc" },
+      { field: "name", dir: "asc" },
+    ]);
+    expect(cycleSort(s, "name", true, "toggle")).toEqual([
+      { field: "city", dir: "desc" },
+      { field: "name", dir: "desc" },
+    ]);
+    expect(cycleSort(s, "kind", true, "toggle")).toEqual([...s, { field: "kind", dir: "asc" }]);
+    // Without multi a click on another field still replaces the keys.
+    expect(cycleSort(s, "kind", false, "toggle")).toEqual([{ field: "kind", dir: "asc" }]);
+  });
 });
 
 describe("?mode= and ?p=", () => {

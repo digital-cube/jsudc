@@ -7,6 +7,49 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-15
+
+The view config that J3–J7 added. J1, J2 and J8–J14 are in `@jsudc/react` only (what React
+Native does for each is in its CHANGELOG).
+
+### Added
+
+- **J3: `search.debounce_ms`** (Vivex CRM, TCKYRKU2E3): how long the search box waits after the
+  last keystroke before the view searches, in ms, a whole number ≥ 0 (a negative or fractional
+  value fails the view's parse). `0` searches on every keystroke. Absent: 300 ms, as before, and a
+  parsed `search` block carries no new key. `resolveSearchDebounceMs(host, search)` resolves it
+  (the host's value, when it is a whole number ≥ 0, wins over the view's);
+  `SEARCH_DEBOUNCE_DEFAULT_MS` is the 300. Nothing to migrate.
+- **J4: `column_visibility`, column `hideable` and `hidden_by_default`** (Vivex CRM, TCKUDJ6R9T):
+  hiding and showing a table's columns at run time. `column_visibility: { enabled, persist }`
+  (`enabled` default `false`, `persist` `local` | `none`, default `local`; a boolean is short for
+  `{ enabled }`), `COLUMN_VISIBILITY_DEFAULTS`, `ColumnVisibilityConfigSchema`,
+  `resolveColumnVisibility(view)`. Per column `hideable: false` (never hidden) and
+  `hidden_by_default: true` (hidden until shown; a stored choice wins); a column with both is
+  refused at parse. A parsed view or column that does not set them carries no new key. Nothing to
+  migrate.
+- **J5: `column_resize.layout` and a column's `max_width`** (Vivex CRM, TCKEPKE36R):
+  `layout: fixed | auto` in the `column_resize` block (`COLUMN_LAYOUT_MODES`, `ColumnLayoutSchema`,
+  `ColumnLayout`, `COLUMN_LAYOUT_DEFAULT` = `fixed`): `auto` asks the web table to size its
+  columns by their content until the first drag freezes them. Optional with no default, so a
+  parsed block that does not set it carries no new key; `resolveColumnResize(...).layout` is
+  always filled (`fixed`). A column's `max_width` (px, > 0) caps the column in both layouts; it is
+  its drag ceiling (under the table's `max_width`) and lowers the table's `min_width` for that
+  column when that is wider (`resolveColumnResize(view, column)`). A px `width` over it and a
+  `fill` column's `min_width` over it are refused at parse. Nothing to migrate.
+- **J6: `sort_cycle`** (Vivex CRM, TCKHUCNEMH): what a header click does to a column's sort.
+  `cycle` (absent, `SORT_CYCLE_DEFAULT`): asc → desc → none, as before. `toggle`: the first click
+  sorts ascending, further clicks alternate descending / ascending, and a sorted column never
+  returns to unsorted by a click; Shift-click (multi sort) follows the same rule per field.
+  `SORT_CYCLE_MODES`, `SortCycleSchema`, `SortCycle`. A parsed view that does not set it carries no
+  new key. Nothing to migrate.
+- **J7: a column's `row_height`** (Vivex CRM, TCKY3RKRFP): px, > 0, in the column config. The
+  table's row height is the largest of the view's `row_height` (or the renderer's default) and the
+  `row_height` of every column drawn now; a column left out by `hidden`, `hide_below` or the
+  person's columns menu (J4) counts for nothing. `resolveTableRowHeight(base, drawn)` is the rule.
+  A parsed column that does not set it carries no new key, and a view whose columns set none
+  renders as in 0.18.0. Nothing to migrate.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added
@@ -521,7 +564,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0

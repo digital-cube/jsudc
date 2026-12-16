@@ -210,6 +210,15 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: '`/planner` crta kolekciju `work_orders` prikazom `planner` i svojstvom `planner` domaćina: spisak tehničara kao `rows` (Vesna nema nalog: njen red je slobodan), njihovi timovi kao `groups` koji se skupljaju, praznik kao `nonWorkingDay`, klik na dan kao `onDayOpen`. Prevucite traku do drugog tehničara ili dana; prebacite *Upis* na *domaćin* i spuštanje ide kroz `beforeChange`, uz odgovor `"handled"`.',
     },
     PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
+    UI_KIT_TITLE: {
+      en: "9. HoverCard and Command",
+      sr: "9. HoverCard i Command",
+    },
+    UI_KIT_BODY: {
+      en: '`/ui-kit` shows two primitives of `@jsudc/react/ui` a host page uses outside the view: a `HoverCard` on a `tabindex="0"` name (it opens after a rest of the pointer, at once on keyboard focus, and closes 300 ms after the pointer left the name and the card), and `Command`, a search row over a filtered list, on its own with several ticks and in the kit\'s `Popover` as a combobox.',
+      sr: '`/ui-kit` prikazuje dva primitiva iz `@jsudc/react/ui` koje stranica domaćina koristi van prikaza: `HoverCard` na imenu sa `tabindex="0"` (otvara se kad pokazivač zastane, odmah na fokus tastaturom, a zatvara 300 ms pošto pokazivač napusti ime i karticu) i `Command`, red za pretragu nad filtriranom listom, samostalno sa više izbora i u `Popover`-u kao combobox.',
+    },
+    UI_KIT_LINK: { en: "Open the UI kit page", sr: "Otvori stranicu UI kompleta" },
   },
   // The application menu (backend/collections/menu/data/menu.yaml): translation_key MENU_<TERM>.
   MENU: {
@@ -626,6 +635,12 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     SEARCH_PLACEHOLDER: {
       en: "Search by name, PIB, MB or city",
       sr: "Pretraga po nazivu, PIB-u, MB-u ili gradu",
+    },
+    SEARCH_LABEL: {
+      en: "Search companies",
+      sr: "Pretraga preduzeća",
+      de: "Unternehmen suchen",
+      it: "Cerca aziende",
     },
     PIB: { en: "PIB", sr: "PIB" },
     NAME: { en: "Name", sr: "Naziv" },

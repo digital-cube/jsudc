@@ -21,7 +21,10 @@ describe("companies table", () => {
         .then(($th) => [...$th].map((th) => th.dataset.testid?.slice(3)))
         .should(
           "deep.equal",
-          view.columns.map((c) => c.field),
+          // J4: a hidden_by_default column (legal_form) is absent until someone shows it.
+          view.columns
+            .filter((c) => (c as { hidden_by_default?: boolean }).hidden_by_default !== true)
+            .map((c) => c.field),
         );
     });
     cy.get('[data-testid="th-name"]').should("have.text", "Name");
@@ -209,11 +212,11 @@ describe("companies table", () => {
     cy.get('[data-testid="locale-de"]').click();
     cy.get("html").should("have.attr", "lang", "de-DE");
     cy.get('[data-testid="row-count"]').should("contain.text", "angezeigt");
-    cy.get('[data-testid="search-input"]').should("have.attr", "aria-label", "Suche");
+    cy.get('[data-testid="search-input"]').should("have.attr", "aria-label", "Unternehmen suchen");
     cy.get('[data-testid="locale-it"]').click();
     cy.get("html").should("have.attr", "lang", "it-IT");
     cy.get('[data-testid="row-count"]').should("contain.text", "mostrati");
-    cy.get('[data-testid="search-input"]').should("have.attr", "aria-label", "Cerca");
+    cy.get('[data-testid="search-input"]').should("have.attr", "aria-label", "Cerca aziende");
     cy.get('[data-testid="locale-en"]').click();
     cy.get('[data-testid="row-count"]').should("contain.text", "Showing");
   });

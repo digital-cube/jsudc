@@ -9,7 +9,13 @@ import { cn } from "../lib/utils.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
+import { UdcColumnsMenu } from "../table/ColumnsMenu.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
+import {
+  type ColumnVisibilityProp,
+  type UdcTableColumns,
+  UdcTableColumnsContext,
+} from "../table/columnVisibility.js";
 import { ErrorState, NoRendererState } from "../table/states.js";
 import type { SortIndicatorMode } from "../table/tableHeader.js";
 import type { TableVirtualizeProp } from "../table/useRowWindow.js";
@@ -20,6 +26,7 @@ import { createMemoryUrlStateAdapter, prefixUrlStateAdapter } from "../url-state
 import { UdcUrlStateProvider, useUrlStateAdapter } from "../url-state/UrlState.js";
 import { BulkBar } from "./BulkBar.js";
 import { DocTab } from "./DocTab.js";
+import { DataViewEmptyContext } from "./emptyState.js";
 import { FilePreview } from "./FilePreview.js";
 import { FilterBuilder, FilterPills } from "./FilterBuilder.js";
 import { FilterChips } from "./FilterChips.js";
@@ -28,6 +35,7 @@ import { Freshness } from "./Freshness.js";
 import { LiveIndicator } from "./LiveIndicator.js";
 import { SearchBox } from "./SearchBox.js";
 import { SourceTab } from "./SourceTab.js";
+import { useDataViewTableColumns } from "./tableColumns.js";
 import { COUNT_TEXT, TOOLBAR_GAP, TOOLBAR_TOGGLE } from "./toolbarTokens.js";
 import { type DataViewModelProps, useDataViewModel } from "./useDataViewModel.js";
 import { SOURCE_TAB } from "./useDataViewState.js";
@@ -42,6 +50,12 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   renderers?: RendererRegistry;
   /** Host content at the start of the toolbar, before the search box. */
   toolbarStart?: ReactNode;
+  /**
+   * Host content right after the search box, before the chips and the Filter button (J2,
+   * 0.19.0), in a wrapper `data-testid="toolbar-after-search"`, `data-part="toolbar-after-search"`.
+   * Not drawn with `chrome.toolbar: false`.
+   */
+  toolbarAfterSearch?: ReactNode;
   /** Host content at the end of the toolbar, after the row count. */
   toolbarEnd?: ReactNode;
   /**
@@ -96,6 +110,29 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    */
   columnDividers?: boolean | undefined;
   /**
+   * J4 (0.19.0): hiding the table's columns at run time, laid over the view's
+   * `column_visibility`: the host's word wins. `true` / `false` turn the "Table columns" menu on
+   * or off; `{ persist: "none" }` sets single keys. See README "Hiding columns".
+   */
+  columnVisibility?: ColumnVisibilityProp | undefined;
+  /**
+   * J4 (0.19.0): the table's hidden columns (column ids), controlled. Given, the table draws
+   * exactly these (a column with `hideable: false` and an id the table does not have are
+   * ignored), stores nothing and only calls `onHiddenColumnsChange`. Left out, the view keeps the
+   * person's choice per collection (`column_visibility.persist`).
+   */
+  hiddenColumns?: readonly string[] | undefined;
+  /** J4 (0.19.0): the person hid or showed a column: the new hidden ids, in table order (controlled or not). */
+  onHiddenColumnsChange?: ((ids: string[]) => void) | undefined;
+  /**
+   * J4 (0.19.0): for a host whose toolbar stands outside the view: hears the columns menu's
+   * state (`UdcTableColumns`: the columns in order with their label, `hidden` and `hideable`,
+   * `setHidden`, `showAll`) whenever it changes, `null` while hiding is off or another tab is
+   * shown. Hand it to `<UdcColumnsMenu columns={…} />` or draw a menu of your own. Inside the
+   * view's toolbar slots `<UdcColumnsMenu />` and `useUdcTableColumns()` need nothing.
+   */
+  onTableColumns?: ((columns: UdcTableColumns | null) => void) | undefined;
+  /**
    * The host's planner (J8b, `PlannerHostOptions`): `rows` (every row to draw, in order, the
    * empty ones too) and `groups` (panels that fold), `folded` / `onFoldedChange`, `canDrag`,
    * `canDrop`, `beforeChange` (a patch, `false` or `"handled"`), `onDayOpen`, `nonWorkingDay`,
@@ -111,6 +148,7 @@ export {
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
 } from "./chrome.js";
+export type { DataViewHostCount } from "./useDataViewModel.js";
 
 export function UdcDataView(props: UdcDataViewProps) {
   const { urlState, urlPrefix } = props;
@@ -139,6 +177,7 @@ function DataViewBody(props: UdcDataViewProps) {
   const {
     collection,
     toolbarStart,
+    toolbarAfterSearch,
     toolbarEnd,
     liveIndicator = true,
     virtualize,
@@ -205,7 +244,7 @@ function DataViewBody(props: UdcDataViewProps) {
     fieldLabel,
     chipLabel,
     onSearch,
-    filtered,
+    userFiltered,
     count,
     fetchedAt,
     stale,
@@ -222,6 +261,18 @@ function DataViewBody(props: UdcDataViewProps) {
   }, [schema, section, setSectionTerms]);
 
   const editor = useSchemaEditor({ collection, schema, fieldLabel });
+  // J4: the hidden table columns, for the toolbar's menu and the table.
+  const tableColumns = useDataViewTableColumns({
+    collection,
+    live,
+    onTable: !onPage && state.tab === "table" && entry !== undefined,
+    fieldLabel,
+    columnVisibility: props.columnVisibility,
+    hiddenColumns: props.hiddenColumns,
+    onHiddenColumnsChange: props.onHiddenColumnsChange,
+    onTableColumns: props.onTableColumns,
+  });
+  const columnsMenu = tableColumns.menu;
 
   if (describe.error) {
     return (
@@ -277,11 +328,26 @@ function DataViewBody(props: UdcDataViewProps) {
   // A row of its own (pills, folder bar, bulk bar) outside the frame: a small card of its own.
   const outsideCard = cn(outsideRow, "udc:rounded-lg udc:border udc:border-border");
 
+  // The host's slot after the search (J2): only when it has something to draw.
+  const afterSearch =
+    toolbarAfterSearch != null && toolbarAfterSearch !== false ? (
+      <div
+        data-testid="toolbar-after-search"
+        data-part="toolbar-after-search"
+        className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
+      >
+        {toolbarAfterSearch}
+      </div>
+    ) : null;
+
   // The toolbar and the rows of their own under it: inside the frame by default, before it when
-  // the toolbar stands outside.
+  // the toolbar stands outside. Each group carries a `data-part` (J2), a stable hook for a
+  // host's CSS: `toolbar`, `toolbar-start`, `toolbar-search`, `toolbar-after-search`,
+  // `toolbar-filters`, `toolbar-info`, `toolbar-end`.
   const toolbarRow = chrome.toolbar ? (
     <div
       data-testid="toolbar"
+      data-part="toolbar"
       className={cn(
         "udc-toolbar",
         onPage
@@ -295,7 +361,11 @@ function DataViewBody(props: UdcDataViewProps) {
       )}
     >
       {toolbarStart != null && toolbarStart !== false ? (
-        <div data-testid="toolbar-start" className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}>
+        <div
+          data-testid="toolbar-start"
+          data-part="toolbar-start"
+          className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
+        >
           {toolbarStart}
         </div>
       ) : null}
@@ -306,6 +376,8 @@ function DataViewBody(props: UdcDataViewProps) {
             <SearchBox
               value={state.search}
               onChange={onSearch}
+              label={m.searchLabel}
+              debounceMs={m.searchDebounceMs}
               placeholder={
                 tMaybe(section, "SEARCH_PLACEHOLDER") ??
                 view.search.placeholder ??
@@ -313,8 +385,12 @@ function DataViewBody(props: UdcDataViewProps) {
               }
             />
           ) : null}
+          {afterSearch}
           {/* Its natural width: on a narrow screen the chips wrap as one group, under the search. */}
-          <div className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5">
+          <div
+            data-part="toolbar-filters"
+            className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5"
+          >
             {view.filters?.length && chrome.chips ? (
               <FilterChips
                 configs={view.filters}
@@ -337,6 +413,7 @@ function DataViewBody(props: UdcDataViewProps) {
           </div>
           {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
           <div
+            data-part="toolbar-info"
             className={cn(
               "udc:ml-auto udc:flex udc:max-w-full udc:min-w-0 udc:flex-wrap udc:items-center",
               TOOLBAR_GAP,
@@ -361,12 +438,14 @@ function DataViewBody(props: UdcDataViewProps) {
                 {count.pending ? <Skeleton className="udc:h-3 udc:w-24" /> : count.text}
               </span>
             ) : null}
+            {columnsMenu?.enabled && chrome.columnsMenu ? <UdcColumnsMenu /> : null}
             {toggleInBar ? pagingToggle : null}
           </div>
         </>
       ) : (
         <>
           <Skeleton className="udc:h-[var(--udc-toolbar-control-height,2rem)] udc:w-80" />
+          {afterSearch}
           <Skeleton className="udc:h-7 udc:w-20 udc:rounded-full" />
           <Skeleton className="udc:h-7 udc:w-24 udc:rounded-full" />
         </>
@@ -374,6 +453,7 @@ function DataViewBody(props: UdcDataViewProps) {
       {toolbarEnd != null && toolbarEnd !== false ? (
         <div
           data-testid="toolbar-end"
+          data-part="toolbar-end"
           className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
         >
           {toolbarEnd}
@@ -438,7 +518,8 @@ function DataViewBody(props: UdcDataViewProps) {
     </>
   );
 
-  return (
+  // J4: the menu's state reaches a `<UdcColumnsMenu />` in any of the view's slots.
+  const drawn = (
     <div
       className="udc-data-view udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
       data-testid="data-view"
@@ -523,42 +604,46 @@ function DataViewBody(props: UdcDataViewProps) {
         ) : live && onSource ? (
           <SourceTab collection={collection} />
         ) : live && entry ? (
-          <entry.component
-            key={state.tab}
-            collection={collection}
-            describe={live}
-            data={data}
-            filter={filter}
-            baseFilter={baseFilter}
-            chartWindow={chartWindow}
-            unwindowedFilter={unwindowedFilter}
-            search={state.search}
-            {...(listSearch === undefined ? {} : { listSearch })}
-            sort={sort}
-            onSort={m.onSort}
-            mode={state.mode}
-            page={page}
-            limit={limit}
-            onPage={state.setPage}
-            filtered={filtered}
-            onClearFilters={state.clearFilters}
-            resetKey={resetKey}
-            onSchemaAction={m.schemaEditable ? editor.open : undefined}
-            onCount={m.onCount}
-            folder={folderNav}
-            {...activation}
-            {...(selecting ? { selection } : {})}
-            {...(rowActions ? { rowActions } : {})}
-            {...(virtualize === undefined ? {} : { virtualize })}
-            {...(columnResize === undefined ? {} : { columnResize })}
-            {...(sortIndicator === undefined ? {} : { sortIndicator })}
-            {...(columnDividers === undefined ? {} : { columnDividers })}
-            {...(props.calendar ? { calendar: props.calendar } : {})}
-            {...(props.kanban ? { kanban: props.kanban } : {})}
-            {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
-            {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
-            {...(props.planner ? { planner: props.planner } : {})}
-          />
+          // J9: the host's `emptyState` and `filtered`, for every `EmptyState` the renderer draws.
+          <DataViewEmptyContext.Provider value={m.emptyContext}>
+            <entry.component
+              key={state.tab}
+              collection={collection}
+              describe={live}
+              data={data}
+              filter={filter}
+              baseFilter={baseFilter}
+              chartWindow={chartWindow}
+              unwindowedFilter={unwindowedFilter}
+              search={state.search}
+              {...(listSearch === undefined ? {} : { listSearch })}
+              sort={sort}
+              onSort={m.onSort}
+              mode={state.mode}
+              page={page}
+              limit={limit}
+              onPage={state.setPage}
+              filtered={userFiltered}
+              onClearFilters={state.clearFilters}
+              resetKey={resetKey}
+              onSchemaAction={m.schemaEditable ? editor.open : undefined}
+              onCount={m.onRendererCount}
+              folder={folderNav}
+              {...activation}
+              {...(selecting ? { selection } : {})}
+              {...(rowActions ? { rowActions } : {})}
+              {...(virtualize === undefined ? {} : { virtualize })}
+              {...(columnResize === undefined ? {} : { columnResize })}
+              {...(sortIndicator === undefined ? {} : { sortIndicator })}
+              {...(columnDividers === undefined ? {} : { columnDividers })}
+              {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
+              {...(props.calendar ? { calendar: props.calendar } : {})}
+              {...(props.kanban ? { kanban: props.kanban } : {})}
+              {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+              {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
+              {...(props.planner ? { planner: props.planner } : {})}
+            />
+          </DataViewEmptyContext.Provider>
         ) : live ? (
           <NoRendererState name={state.tab} />
         ) : (
@@ -581,5 +666,8 @@ function DataViewBody(props: UdcDataViewProps) {
         />
       ) : null}
     </div>
+  );
+  return (
+    <UdcTableColumnsContext.Provider value={columnsMenu}>{drawn}</UdcTableColumnsContext.Provider>
   );
 }

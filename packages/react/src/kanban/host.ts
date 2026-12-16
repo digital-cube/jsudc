@@ -36,6 +36,19 @@ export interface KanbanMove {
  */
 export type KanbanMoveAnswer = Record<string, unknown> | false | "handled";
 
+/**
+ * `canDrop`'s answer for one bucket (or lanes-board cell): `true` takes the drop, `false` refuses
+ * it (`data-drop-refused`), `"warn"` (J12) takes it and marks the column or cell with
+ * `data-drop-warning` for the whole drag.
+ */
+export type KanbanDropAnswer = boolean | "warn";
+
+/**
+ * J11. Where a dropped card is drawn while `beforeMove` is pending: `"target"` (the default) where
+ * it was dropped, `"origin"` where it was until the host answers.
+ */
+export type KanbanPendingMove = "origin" | "target";
+
 /** Where a card may be dropped, as `canDrop` is asked about it. */
 export interface KanbanDropTarget {
   bucket: string;
@@ -114,23 +127,34 @@ export interface KanbanColumnsProp {
 }
 
 /**
- * What a host hands the kanban renderer (`<UdcDataView kanban={…}>`). Functions only. The kanban
- * reads the latest value on each call, so a host need not memoise it.
+ * What a host hands the kanban renderer (`<UdcDataView kanban={…}>`): functions, and the one
+ * option that only means something next to them (`pendingMove`, which shapes how `beforeMove` is
+ * waited on). Everything else declarative stays in `kanban_options`. The kanban reads the latest
+ * value on each call, so a host need not memoise it.
  */
 export interface KanbanHostOptions {
   /**
    * Asked once per card drop (a reorder inside a column included; on React Native also "Move
    * to…"), before anything is written. Quick-add, a column's reorder, rename and delete are not
-   * asked about. While the answer is pending the card stays drawn where it was dropped; a
-   * rejection is shown as a failed move.
+   * asked about. While the answer is pending the card is drawn as `pendingMove` says (by default
+   * where it was dropped); a rejection is shown as a failed move.
    */
   beforeMove?: ((move: KanbanMove) => KanbanMoveAnswer | Promise<KanbanMoveAnswer>) | undefined;
   /**
-   * Asked when a drag starts, once per bucket, for the dragged card: `false` makes that column
-   * refuse the drop (drawn dimmed, not a target). The card's own bucket is always allowed (a
-   * reorder), and is not asked about. Without it every column takes every card.
+   * J11. Where the card is drawn while `beforeMove` is pending, for a drop, a keyboard move and
+   * "Move to…" alike: `"target"` (the default) where it was dropped; `"origin"` in its old place
+   * until `beforeMove` answers — a patch or `"handled"` then moves it there (and marks it
+   * `data-landed`), `false` leaves the board as it was. No effect without `beforeMove`.
    */
-  canDrop?: ((row: Row, target: KanbanDropTarget) => boolean) | undefined;
+  pendingMove?: KanbanPendingMove | undefined;
+  /**
+   * Asked when a drag starts, once per bucket, for the dragged card: `false` makes that column
+   * refuse the drop (drawn dimmed, not a target, `data-drop-refused`); `"warn"` (J12) takes the
+   * drop and marks the column `data-drop-warning` for the whole drag; `true` takes it. The card's
+   * own bucket is always allowed (a reorder), and is not asked about. Without it every column
+   * takes every card.
+   */
+  canDrop?: ((row: Row, target: KanbanDropTarget) => KanbanDropAnswer) | undefined;
   /**
    * A click on a card (Enter on the web, a tap or "Details" on React Native) calls it instead of
    * opening the kanban's own read-only card detail.
@@ -221,9 +245,49 @@ export async function askBeforeMove(
   );
 }
 
+/** What `canDrop` answered for a drag: the buckets (or cells) refused and those warned about. */
+export interface KanbanDrops {
+  refused: ReadonlySet<string>;
+  warned: ReadonlySet<string>;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** No `canDrop`, or no drag: every bucket takes the card, none is warned about. */
+export const NO_DROPS: KanbanDrops = Object.freeze({ refused: NONE, warned: NONE });
+
+/** `canDrop`'s answer read as the kanban reads it: only `false` refuses, `"warn"` is allowed. */
+export function dropState(answer: KanbanDropAnswer): "ok" | "warn" | "refused" {
+  if (answer === "warn") return "warn";
+  return answer ? "ok" : "refused";
+}
+
+/**
+ * The buckets a dragged card may not be dropped in, and those it may with a warning: each asked
+ * of `canDrop` once, the card's own bucket never. Both empty without `canDrop`.
+ */
+export function dropBuckets(
+  host: KanbanHostOptions | undefined,
+  row: Row,
+  ownBucket: string | null,
+  bucketIds: readonly string[],
+): KanbanDrops {
+  const can = host?.canDrop;
+  if (!can) return NO_DROPS;
+  const refused = new Set<string>();
+  const warned = new Set<string>();
+  for (const bucket of bucketIds) {
+    if (bucket === ownBucket) continue;
+    const state = dropState(can(row, { bucket, lane: null }));
+    if (state === "refused") refused.add(bucket);
+    else if (state === "warn") warned.add(bucket);
+  }
+  return { refused, warned };
+}
+
 /**
  * The buckets a dragged card may not be dropped in: each asked of `canDrop` once, the card's own
- * bucket never. Empty without `canDrop`.
+ * bucket never. Empty without `canDrop`. A `"warn"` answer is allowed.
  */
 export function refusedBuckets(
   host: KanbanHostOptions | undefined,
@@ -231,16 +295,8 @@ export function refusedBuckets(
   ownBucket: string | null,
   bucketIds: readonly string[],
 ): ReadonlySet<string> {
-  const can = host?.canDrop;
-  if (!can) return NONE;
-  const out = new Set<string>();
-  for (const bucket of bucketIds) {
-    if (bucket !== ownBucket && !can(row, { bucket, lane: null })) out.add(bucket);
-  }
-  return out;
+  return dropBuckets(host, row, ownBucket, bucketIds).refused;
 }
-
-const NONE: ReadonlySet<string> = new Set();
 
 /** The kanban's way to reach its host: stable across renders, each call reads the latest prop. */
 export interface KanbanHost {
@@ -250,10 +306,14 @@ export interface KanbanHost {
     ownBucket: string | null,
     bucketIds: readonly string[],
   ) => ReadonlySet<string>;
+  /** `refused` and the buckets `canDrop` answered `"warn"` for, from one question per bucket. */
+  drops: (row: Row, ownBucket: string | null, bucketIds: readonly string[]) => KanbanDrops;
+  /** J11: where a pending move is drawn now — `"target"` without `beforeMove`. */
+  pendingMove: () => KanbanPendingMove;
   /** Hands the card to the host's `onCardOpen`; `false` when there is none (open the own detail). */
   openCard: (row: Row) => boolean;
   /** The host's `canDrop` as it is now; `true` without one. */
-  canDrop: (row: Row, target: KanbanDropTarget) => boolean;
+  canDrop: (row: Row, target: KanbanDropTarget) => KanbanDropAnswer;
   /** The host's `bucketActions` for this bucket's row, as it is now; all `true` without one. */
   bucketActions: (bucket: Row) => BucketActionsAllowed;
 }
@@ -270,6 +330,9 @@ export function useKanbanHost(host: KanbanHostOptions | undefined): KanbanHost {
       beforeMove: (move) => askBeforeMove(latest.current, move),
       refused: (row, ownBucket, bucketIds) =>
         refusedBuckets(latest.current, row, ownBucket, bucketIds),
+      drops: (row, ownBucket, bucketIds) => dropBuckets(latest.current, row, ownBucket, bucketIds),
+      pendingMove: () =>
+        latest.current?.beforeMove && latest.current.pendingMove === "origin" ? "origin" : "target",
       openCard: (row) => {
         const open = latest.current?.onCardOpen;
         if (!open) return false;

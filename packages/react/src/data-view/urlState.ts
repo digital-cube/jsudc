@@ -1,4 +1,4 @@
-import { type FilterNode, FilterNodeSchema, type SortKey } from "@jsudc/core";
+import { type FilterNode, FilterNodeSchema, type SortCycle, type SortKey } from "@jsudc/core";
 import type { PagingMode } from "../udc/keys.js";
 
 /*
@@ -132,16 +132,25 @@ export function decodeSortParam(raw: string | null | undefined): SortKey[] {
 }
 
 /**
- * A header click: asc → desc → none. Without `multi` the clicked field
- * becomes the only sort key; with it (shift-click) the others stay.
+ * A header click. `mode` `cycle` (the default): asc → desc → none; `toggle`
+ * (J6, 0.19.0): asc → desc → asc, a sorted field never returns to unsorted.
+ * Without `multi` the clicked field becomes the only sort key; with it
+ * (shift-click) the others stay.
  */
-export function cycleSort(sort: readonly SortKey[], field: string, multi = false): SortKey[] {
+export function cycleSort(
+  sort: readonly SortKey[],
+  field: string,
+  multi = false,
+  mode: SortCycle = "cycle",
+): SortKey[] {
   const current = sort.find((k) => k.field === field);
   const next: SortKey | null = !current
     ? { field, dir: "asc" }
     : (current.dir ?? "asc") === "asc"
       ? { field, dir: "desc" }
-      : null;
+      : mode === "toggle"
+        ? { field, dir: "asc" }
+        : null;
   if (!multi) return next ? [next] : [];
   const others = sort.filter((k) => k.field !== field);
   if (!next) return others;

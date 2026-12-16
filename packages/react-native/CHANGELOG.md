@@ -7,6 +7,49 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-15
+
+### Added
+
+- **J1 + J2 + J3 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKYRKU2E3), through the shared model:
+  `UdcDataView onCount` (`{ total, loaded }`, also with `chrome.toolbar: false`), and
+  `searchDebounceMs` / the view's `search.debounce_ms` for the search field (300 ms by default,
+  `0` sends every keystroke at once); the field's `accessibilityLabel` is the collection's
+  `SEARCH_LABEL`, else `APP.SEARCH`. `SearchField` takes `debounceMs`. The web's
+  `toolbarAfterSearch` is accepted and ignored, and the toolbar `data-part`s are web only.
+- **J4 from `@jsudc/react` 0.19.0, hidden table columns** (Vivex CRM, TCKUDJ6R9T): no columns
+  menu on native. While the view's `column_visibility` is on, `tableLayout` leaves a
+  `hidden_by_default` column out (`hideable: false` keeps it in); off, both keys are accepted and
+  ignored. The web's `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility` props are not
+  on the native `UdcDataView`.
+- **J5** (TCKEPKE36R): the view's `column_resize.layout` and a column's `max_width` are accepted
+  and ignored (web only); `tableLayout` drops `max_width` before laying out, so the native table
+  keeps the widths it had.
+- **J6 from `@jsudc/react` 0.19.0, `sort_cycle`** (Vivex CRM, TCKHUCNEMH), through the shared
+  model: with the view's `sort_cycle: toggle` a header tap in the native table goes asc → desc →
+  asc, and so do a field's tap and its "+" in the sort sheet (both cycle through `onSort`); the
+  sheet's "Clear" still clears. Left out: asc → desc → none as before.
+- **J7 from `@jsudc/react` 0.19.0, a column's `row_height`** (Vivex CRM, TCKY3RKRFP): honoured.
+  `tableLayout`'s `rowHeight` is the largest of the view's `row_height` (44 dp by default) and the
+  `row_height` of every column it shows (not `hidden`, not dropped by `hide_below`, not a
+  `hidden_by_default` one while `column_visibility` is on).
+- **J8 and J10** (TCKHUCNEMH): web only. The native table has no `data-part="table-scroll"`
+  and no `data-row-activate="false"`; nothing changes on native.
+- **J9 from `@jsudc/react` 0.19.0, the host's empty state** (Vivex CRM, TCKCQNC9K7), through the
+  shared model: `UdcDataView emptyState` (`({ filtered, clear }) => ReactNode`, native nodes, in a
+  `testID="empty-host"` view) replaces the built-in empty state in every renderer, and `filtered`
+  says the host's `filter` narrows the list (`ctx.filtered` and the `empty-filtered` variant
+  without a search). With a host-only filter the built-in has no `empty-clear-filters` button and
+  the ⋯ menu's Clear filters stays disabled (both clear only the view's own filters). The web's
+  in-table placement of the table's empty state is web only.
+- **J11 + J12 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKXK7QJJD): `kanban.pendingMove: "origin"`
+  keeps a card in its column while `beforeMove` is pending — for "Move to…" and a drag alike —
+  and moves it once the host answers a patch or `"handled"`; `false` leaves the board as it was.
+  `canDrop` answering `"warn"` is treated as allowed (offered by "Move to…", a drop target while
+  lifted), with no warning drawn. The drag overlay's `data-part="drag-overlay"` (J13) is web only.
+- **J14 from `@jsudc/react` 0.19.0** (Vivex CRM, TCKDMYE9K9): `HoverCard` and `Command` are
+  web only (`@jsudc/react/ui`, on Radix); nothing is added to `@jsudc/react-native`.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added
@@ -678,7 +721,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/digital-cube/jsudc/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/digital-cube/jsudc/compare/v0.15.0...v0.16.0

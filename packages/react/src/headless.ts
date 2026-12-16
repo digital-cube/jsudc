@@ -22,6 +22,8 @@ export * from "./chart/useChartWindow.js";
 export * from "./chart/window.js";
 // The data view's state: tab, search, chips, filter tree, sort, paging, in the URL.
 export * from "./data-view/compose.js";
+// J9: the host's empty state (`emptyState`, `filtered`), as the data view hands it to `EmptyState`.
+export * from "./data-view/emptyState.js";
 export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
 export * from "./data-view/urlState.js";
@@ -170,12 +172,15 @@ export * from "./lookup/lookupRows.js";
 export * from "./schema-editor/fieldForm.js";
 // Column sizing against a pane: the arithmetic (not `usePaneWidth`, which measures a DOM node).
 export {
+  autoColumnFloor,
   type ColumnSizing,
+  columnCap,
   hiddenAtWidth,
   isFillWidth,
   type LayoutInput,
   type LayoutOptions,
   layoutColumnWidths,
+  visibleColumns,
 } from "./table/columnLayout.js";
 // Resizing columns by hand: the settings, the bounds, the kept widths (the handle is the table's).
 export {
@@ -189,11 +194,37 @@ export {
   columnResizeBounds,
   columnWidthsStorageKey,
   DEFAULT_COLUMN_RESIZE,
+  freezeColumnWidths,
   loadColumnWidths,
   resolveTableResize,
   saveColumnWidths,
   useColumnWidths,
 } from "./table/columnResize.js";
+// J4: hiding columns at run time: the settings, the kept choices, the ids hidden now.
+export {
+  type ColumnChoices,
+  type ColumnVisibilityKeys,
+  type ColumnVisibilityOptions,
+  type ColumnVisibilityProp,
+  columnHiddenByDefault,
+  columnHideable,
+  DEFAULT_COLUMN_VISIBILITY,
+  type HiddenColumnsState,
+  hiddenColumnIds,
+  hiddenColumnsStorageKey,
+  loadColumnChoices,
+  resolveTableColumnVisibility,
+  saveColumnChoices,
+  showEveryColumn,
+  tableColumnOrder,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
+  UdcTableColumnsContext,
+  type UseHiddenColumnsArgs,
+  useHiddenColumns,
+  useUdcTableColumns,
+  type VisibilityColumn,
+} from "./table/columnVisibility.js";
 // Cell editing: which editor, what it shows, what it commits, a field's validation message.
 export * from "./table/editing.js";
 // The pager's page window; the sparkline's and the heading glyph's arithmetic.

@@ -25,7 +25,7 @@ export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
 /**
  * The view's frame, part by part: `true` draws the part. A frame flag left out takes
  * the preset's value (`full`: all `true`; `embedded`: all `false`). The toolbar flags
- * (`toolbar`, `search`, `chips`, `filterBuilder`, `freshness`, `count`) are `true` in
+ * (`toolbar`, `search`, `chips`, `filterBuilder`, `freshness`, `count`, `columnsMenu`) are `true` in
  * either preset, and every control is off when `toolbar` is. The two placements
  * (`toolbarPlacement`, `pagingTogglePlacement`) move a part rather than draw it, and keep
  * today's look when left out.
@@ -66,6 +66,12 @@ export interface UdcDataViewChrome {
   /** The row count ("Showing 1–50 of 1,234"). */
   count?: boolean;
   /**
+   * The "Table columns" menu (J4, 0.19.0), drawn while the view's `column_visibility` is on and
+   * the table tab is shown. `false` for a host that places `<UdcColumnsMenu />` itself. The web
+   * view only; a native view accepts and ignores it.
+   */
+  columnsMenu?: boolean;
+  /**
    * `inside` (default) or `outside` the frame: see `UdcDataViewToolbarPlacement`. Either preset
    * defaults to `inside`. The web view only; a native view accepts and ignores it.
    */
@@ -98,6 +104,7 @@ export function resolveChrome(
     filterBuilder: toolbar && (flags.filterBuilder ?? true),
     freshness: toolbar && (flags.freshness ?? true),
     count: toolbar && (flags.count ?? true),
+    columnsMenu: toolbar && (flags.columnsMenu ?? true),
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
   };

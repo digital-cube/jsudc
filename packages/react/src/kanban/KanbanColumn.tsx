@@ -149,6 +149,10 @@ export interface KanbanColumnProps {
   landed?: Landed | undefined;
   /** The host's `canDrop` refused the dragged card here: no drop target, drawn dimmed. */
   dropRefused?: boolean;
+  /** J12: the host's `canDrop` answered `"warn"`: a target, marked `data-drop-warning`. */
+  dropWarning?: boolean;
+  /** The dragged card is over this column (`data-drop-target`). */
+  dropTarget?: boolean;
   pending: readonly PendingAdd[];
   /**
    * Folded (K1, `board.buckets_foldable`): a narrow strip with the name and the count, no cards,
@@ -276,6 +280,8 @@ export function KanbanColumn(props: KanbanColumnProps) {
       data-bucket-name={bucket.label}
       data-count={ids.length}
       data-drop-refused={props.dropRefused || undefined}
+      data-drop-warning={props.dropWarning ? "" : undefined}
+      data-drop-target={props.dropTarget || undefined}
       data-folded={folded || undefined}
       style={{
         transform: CSS.Translate.toString(transform),
@@ -290,6 +296,10 @@ export function KanbanColumn(props: KanbanColumnProps) {
         folded && "udc:bg-muted/70 udc:dark:bg-muted/50",
         isDragging && "udc:opacity-50",
         props.dropRefused && "udc:opacity-45 udc:saturate-50",
+        props.dropWarning && "udc:border-sem-warning/70",
+        props.dropWarning &&
+          props.dropTarget &&
+          "udc:bg-sem-warning-bg udc:ring-2 udc:ring-sem-warning udc:ring-inset udc:dark:bg-sem-warning-bg",
       )}
     >
       <header

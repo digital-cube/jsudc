@@ -10,6 +10,7 @@ import { Code } from "@astrojs/starlight/components";
 import { region } from "../../../snippet";
 import stylesTs from "../../../../snippets/theming/styles.ts?raw";
 import kitTsx from "../../../../snippets/theming/kit.tsx?raw";
+import hoverCommandTsx from "../../../../snippets/theming/hover-command.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -132,6 +133,39 @@ medium date, never in the browser's own format, and their values are ISO `YYYY-M
 props and the keyboard are in the `@jsudc/react` README, "Date pickers".
 
 Kits for MUI and Ant Design are planned as `@jsudc/ui-mui` and `@jsudc/ui-antd` (phase 2).
+
+### HoverCard and Command for a host page
+
+Since 0.19.0 `@jsudc/react/ui` has two more primitives a host page uses next to the view. They
+are standalone exports, not members of the kit: a host's own kit compiles as before, and a host
+that imports neither does not ship them (one module each). Both are web only.
+
+**`HoverCard`** (`HoverCard`, `HoverCardTrigger`, `HoverCardContent`, on Radix `HoverCard`)
+opens after the pointer rests on the trigger (`openDelay`, default 200 ms) and at once when the
+trigger takes the keyboard focus (`:focus-visible`); it stays while the pointer is on the trigger
+or the card and closes `closeDelay` (default 300 ms) after the pointer left both, on blur and on
+Escape. The trigger is any focusable element (`asChild` on a `tabIndex={0}` span or a link;
+without `asChild` it is a focusable span of its own), described by the card while it is open:
+
+<Code code={region(hoverCommandTsx, "hover-card")} lang="tsx" />
+
+**`Command`** (`Command`, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`,
+`CommandItem`, `CommandSeparator`) is a search row over a filtered list: the search matches each
+item's text (`textValue`, else its string children) and its `keywords`, every word, in any case.
+ArrowUp / ArrowDown, Home / End move and Enter chooses; the focus stays in the search row, which
+points at the active item (`aria-activedescendant`). `value` / `onValueChange` hold the choice,
+one key or, with `multiple`, a list that each choice toggles; chosen items carry a check mark.
+Inside the kit's `Popover` it is a combobox: a choice closes the popover, unless `keepOpen` (the
+default with `multiple`). `shouldFilter={false}` leaves the filtering to the host (a search on a
+server), `filter` replaces the matcher, `onClose` is called after a choice outside the kit's
+popover.
+
+<Code code={region(hoverCommandTsx, "combobox")} lang="tsx" />
+
+Both draw with the kit's tokens. Under `styles.scoped.css` the hover card and the popover carry
+the scope class themselves; a `Command` placed directly on a page needs an ancestor with
+`UDC_SCOPE_CLASS` (`udc-scope`), like any other library component outside a data view. Props
+and keys are in the `@jsudc/react` README, "HoverCard and Command".
 
 ## 3. Headless: your own renderers
 

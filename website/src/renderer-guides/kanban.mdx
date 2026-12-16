@@ -160,6 +160,53 @@ Honouring `prefers-reduced-motion` is the host's part, as in the third line
 (or swap the movement for a short colour change). React Native has no such
 attribute.
 
+## While the host decides: where the card waits, a warning drop, the drag overlay
+
+Three additions of 0.19.0 for a host that asks about moves (`beforeMove`,
+`canDrop`) in the data view's `kanban` prop. Without them a board behaves and
+draws as before, on the plain board and the lanes board.
+
+- **`kanban.pendingMove`** (J11): `"target"` (the default) or `"origin"`.
+  While `beforeMove` is pending the card is drawn where it was dropped
+  (`"target"`) or stays in its old place (`"origin"`). With `"origin"`, a
+  patch or `"handled"` then moves the card and marks it `data-landed`;
+  `false` leaves the board exactly as it was, nothing moves or flickers. The
+  natural pair of a `beforeMove` that opens a dialog. It holds for a pointer
+  drop, a keyboard move and *Move to…*, and does nothing without
+  `beforeMove`. It is the `kanban` prop's one entry that is not a function:
+  it only says how `beforeMove` is waited on, so it sits beside it.
+- **`canDrop` may answer `"warn"`** (J12): besides `true` and `false`. The
+  drop is allowed (a target, it takes the card, `beforeMove` is asked as
+  usual), and the column (plain board) or cell (lanes board) carries
+  `data-drop-warning=""` for the whole drag. A refused one is unchanged.
+- **`[data-part="drag-overlay"]`** (J13): the dragged card under the
+  pointer, on both boards.
+
+The drop attributes are **stable selectors**, set while a card is dragged and
+gone when the drag ends:
+
+| Selector | What it is |
+| --- | --- |
+| `[data-drop-refused]` | `canDrop` answered `false` (lanes board: or a lane's `droppable: false`); no target, dimmed |
+| `[data-drop-warning]` | `canDrop` answered `"warn"`; a target |
+| `[data-drop-target]` | the column or cell the card is over now, never a refused one (the plain board has it too since 0.19.0) |
+| `[data-drop-warning][data-drop-target]` | the hovered warning column or cell, on both boards |
+| `[data-part="drag-overlay"]` | the dragged card under the pointer |
+
+jsudc draws a modest default for the warning from the theme's warning tokens
+(`--sem-warning`, `--sem-warning-bg`): a tinted outline for the whole drag, a
+warning ring and fill while hovered. A host restyles it by the attributes:
+
+```css
+.my-app [data-drop-warning][data-drop-target] { outline: 2px dashed var(--sem-warning); }
+.my-app [data-part="drag-overlay"] { rotate: 0deg; }
+```
+
+React Native honours `pendingMove` (for *Move to…* and a drag), treats
+`"warn"` as allowed with no drawing of its own, and has no drag overlay
+attribute. The example's Cypress specs `kanban.cy.ts` and
+`kanban-lanes.cy.ts` walk all three.
+
 ## Headers: a plain count, the whole name, "6 tickets"
 
 Three switches give the column and lane heads the look of a design that wants

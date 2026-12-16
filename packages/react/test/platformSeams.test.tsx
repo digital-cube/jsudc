@@ -161,7 +161,12 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
 
   it("RendererProps is RendererPropsBase plus the web-only props (the table's, the planner's)", () => {
     expectTypeOf<Exclude<keyof RendererProps, keyof RendererPropsBase>>().toEqualTypeOf<
-      "virtualize" | "columnResize" | "sortIndicator" | "columnDividers" | "planner"
+      | "virtualize"
+      | "columnResize"
+      | "hiddenColumns"
+      | "sortIndicator"
+      | "columnDividers"
+      | "planner"
     >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });

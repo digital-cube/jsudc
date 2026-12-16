@@ -130,8 +130,60 @@ export const ColumnConfigSchema = z
      * gives it one on a table with `column_resize.enabled: false`.
      */
     resizable: z.boolean().optional(),
+    /**
+     * `false`: the person cannot hide this column at run time (J4, 0.19.0): the columns menu
+     * shows it ticked and disabled, and an id in the host's `hiddenColumns` or in the stored
+     * choice is ignored. Absent: `true`. Only read while the table's `column_visibility` is on.
+     */
+    hideable: z.boolean().optional(),
+    /**
+     * `true`: the column is hidden until the person shows it from the columns menu (J4,
+     * 0.19.0); a stored choice wins. Only read while the table's `column_visibility` is on;
+     * unlike `hidden`, the column stays a column (in `view.columns`, in the menu).
+     */
+    hidden_by_default: z.boolean().optional(),
+    /**
+     * The table's rows are at least this many pixels high while this column is drawn (J7,
+     * 0.19.0): the row height is the largest of the view's `row_height` (or the renderer's
+     * default) and the `row_height` of every column shown now, so hiding the column (`hidden`,
+     * `hide_below`, the person's columns menu) gives the rows their height back. Absent: the
+     * column asks for nothing. See `resolveTableRowHeight`.
+     */
+    row_height: z.number().positive().optional(),
+    /**
+     * The widest this column gets, in px (J5, 0.19.0), in either layout of the table (see
+     * `column_resize.layout`); longer content is cut with an ellipsis. A drag stops at it, and a
+     * stored width over it is held to it. It lowers the column's drag floor
+     * (`column_resize.min_width`) when that is wider. Independent of the table-level
+     * `column_resize.max_width`, which bounds a drag of any column. Absent: no cap.
+     */
+    max_width: z.number().positive().optional(),
   })
   .superRefine((c, ctx) => {
+    // A cap under the floor of a fill column leaves it no width to be.
+    if (c.max_width !== undefined && c.min_width !== undefined && c.max_width < c.min_width) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["max_width"],
+        message: `column ${c.id ?? c.field} has max_width (${c.max_width}) under its min_width (${c.min_width})`,
+      });
+    }
+    // A px width over the cap would be cut to it all the same; say so rather than ignore it.
+    if (typeof c.width === "number" && c.max_width !== undefined && c.width > c.max_width) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["width"],
+        message: `column ${c.id ?? c.field} has width ${c.width} over its max_width (${c.max_width})`,
+      });
+    }
+    // A column that may not be hidden cannot start hidden: the person could never show it.
+    if (c.hidden_by_default === true && c.hideable === false) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["hidden_by_default"],
+        message: `column ${c.id ?? c.field} has hidden_by_default: true and hideable: false; a column that cannot be hidden cannot start hidden`,
+      });
+    }
     // `grow` and `min_width` size a fill column; on a fixed width they would be silently ignored.
     if (c.width === COLUMN_WIDTH_FILL) return;
     for (const key of ["grow", "min_width"] as const) {
@@ -158,6 +210,15 @@ export const COLUMN_RESIZE_PERSIST_MODES = ["local", "none"] as const;
 export const ColumnResizePersistSchema = z.enum(COLUMN_RESIZE_PERSIST_MODES);
 export type ColumnResizePersist = z.infer<typeof ColumnResizePersistSchema>;
 
+/**
+ * How a table lays its columns out (J5, 0.19.0). `fixed`: by the view's widths, as before.
+ * `auto`: by their content until the person first drags a handle, which freezes every drawn
+ * column at the width it had and switches to `fixed`. See `ColumnResizeBlockSchema.layout`.
+ */
+export const COLUMN_LAYOUT_MODES = ["fixed", "auto"] as const;
+export const ColumnLayoutSchema = z.enum(COLUMN_LAYOUT_MODES);
+export type ColumnLayout = z.infer<typeof ColumnLayoutSchema>;
+
 /** Every key of `column_resize` with its value when the view leaves it out (0.16.0). */
 export const COLUMN_RESIZE_DEFAULTS = {
   enabled: true,
@@ -175,6 +236,9 @@ export const COLUMN_RESIZE_DEFAULTS = {
   reset_on_double_click: boolean;
 };
 
+/** `column_resize.layout` when the view leaves it out (J5, 0.19.0): today's fixed layout. */
+export const COLUMN_LAYOUT_DEFAULT: ColumnLayout = "fixed";
+
 const ColumnResizeBlockSchema = z
   .looseObject({
     /** `false`: no column of the table can be resized (a column's `resizable: true` still can). */
@@ -189,6 +253,15 @@ const ColumnResizeBlockSchema = z
     keyboard_step: z.number().positive().default(COLUMN_RESIZE_DEFAULTS.keyboard_step),
     /** A double click (or Enter) on a handle drops the dragged width: the view lays it out again. */
     reset_on_double_click: z.boolean().default(COLUMN_RESIZE_DEFAULTS.reset_on_double_click),
+    /**
+     * J5 (0.19.0, web only): `fixed` (absent) lays the columns out by the view's widths, as
+     * before. `auto` lays them out by their content (`table-layout: auto`), the table scrolling
+     * sideways when wider than its frame, until the first drag of a handle: that measures every
+     * drawn column, keeps all of them at those widths and switches to `fixed`. Stored widths
+     * start a reload fixed; clearing the last of them returns the table to `auto`. Optional with
+     * no default, so a parsed block that does not set it carries no new key.
+     */
+    layout: ColumnLayoutSchema.optional(),
   })
   .superRefine((r, ctx) => {
     if (r.max_width !== null && r.max_width < r.min_width) {
@@ -224,6 +297,8 @@ export interface ColumnResizeSettings {
   persist: ColumnResizePersist;
   keyboard_step: number;
   reset_on_double_click: boolean;
+  /** The table's layout (J5): `column_resize.layout`, else `fixed`. */
+  layout: ColumnLayout;
 }
 
 /**
@@ -234,12 +309,12 @@ export interface ColumnResizeSettings {
  */
 export function resolveColumnResize(
   view: { column_resize?: ColumnResizeConfigInput | undefined },
-  column?: Pick<ColumnConfig, "resizable" | "min_width"> | undefined,
+  column?: Pick<ColumnConfig, "resizable" | "min_width" | "max_width"> | undefined,
 ): ColumnResizeSettings {
   const raw = view.column_resize;
   const table: ColumnResizeSettings =
     raw === undefined
-      ? { ...COLUMN_RESIZE_DEFAULTS }
+      ? { ...COLUMN_RESIZE_DEFAULTS, layout: COLUMN_LAYOUT_DEFAULT }
       : (() => {
           const r = ColumnResizeConfigSchema.parse(raw);
           return {
@@ -249,16 +324,97 @@ export function resolveColumnResize(
             persist: r.persist,
             keyboard_step: r.keyboard_step,
             reset_on_double_click: r.reset_on_double_click,
+            layout: r.layout ?? COLUMN_LAYOUT_DEFAULT,
           };
         })();
   if (!column) return table;
-  const min = column.min_width ?? table.min_width;
+  // A column's own cap (J5) lowers the table's floor and is its ceiling.
+  const cap = column.max_width;
+  const min =
+    column.min_width ?? (cap === undefined ? table.min_width : Math.min(table.min_width, cap));
+  const ceiling =
+    cap === undefined
+      ? table.max_width
+      : table.max_width === null
+        ? cap
+        : Math.min(table.max_width, cap);
   return {
     ...table,
     enabled: column.resizable ?? table.enabled,
     min_width: min,
-    max_width: table.max_width === null ? null : Math.max(table.max_width, min),
+    max_width: ceiling === null ? null : Math.max(ceiling, min),
   };
+}
+
+/** Where a table keeps the columns a person hid (J4, 0.19.0). */
+export const COLUMN_VISIBILITY_PERSIST_MODES = ["local", "none"] as const;
+export const ColumnVisibilityPersistSchema = z.enum(COLUMN_VISIBILITY_PERSIST_MODES);
+export type ColumnVisibilityPersist = z.infer<typeof ColumnVisibilityPersistSchema>;
+
+/** Every key of `column_visibility` with its value when the view leaves it out (J4, 0.19.0). */
+export const COLUMN_VISIBILITY_DEFAULTS = {
+  enabled: false,
+  persist: "local",
+} as const satisfies { enabled: boolean; persist: ColumnVisibilityPersist };
+
+const ColumnVisibilityBlockSchema = z.looseObject({
+  /** `true`: the person may hide and show the table's columns from a "Table columns" menu. */
+  enabled: z.boolean().default(COLUMN_VISIBILITY_DEFAULTS.enabled),
+  /**
+   * `local`: the choice is kept in the browser per collection (`udc:table:hidden:<collection>`);
+   * `none`: until a reload.
+   */
+  persist: ColumnVisibilityPersistSchema.default(COLUMN_VISIBILITY_DEFAULTS.persist),
+});
+
+/**
+ * Hiding and showing a table's columns at run time (J4, 0.19.0): a "Table columns" menu in the
+ * toolbar, the choice kept per collection. The block, with a default for every key, or a
+ * boolean for `{ enabled }`. Absent from the view: off, the table as before. A column's
+ * `hideable: false` and `hidden_by_default: true` refine it.
+ */
+export const ColumnVisibilityConfigSchema = z.union([
+  z.boolean().transform((enabled) => ColumnVisibilityBlockSchema.parse({ enabled })),
+  ColumnVisibilityBlockSchema,
+]);
+export type ColumnVisibilityConfigInput = z.input<typeof ColumnVisibilityConfigSchema>;
+export type ColumnVisibilityConfig = z.output<typeof ColumnVisibilityConfigSchema>;
+
+/** A table's `column_visibility`, every key filled: `resolveColumnVisibility`. */
+export interface ColumnVisibilitySettings {
+  enabled: boolean;
+  persist: ColumnVisibilityPersist;
+}
+
+/** The view's `column_visibility` over `COLUMN_VISIBILITY_DEFAULTS` (J4, 0.19.0). */
+export function resolveColumnVisibility(view: {
+  column_visibility?: ColumnVisibilityConfigInput | undefined;
+}): ColumnVisibilitySettings {
+  const raw = view.column_visibility;
+  if (raw === undefined) return { ...COLUMN_VISIBILITY_DEFAULTS };
+  const r = ColumnVisibilityConfigSchema.parse(raw);
+  return { enabled: r.enabled, persist: r.persist };
+}
+
+/**
+ * The height of a table's rows (J7, 0.19.0): the largest of `base` (the view's `row_height`, or
+ * the renderer's default when the view sets none) and the `row_height` of every column in
+ * `drawn`, the columns the table shows now (a renderer passes them after `hidden`, `hide_below`
+ * and the person's choice have left the others out; a column with `hidden: true` is skipped
+ * here too). Every row has this one height, so the windowed rows stay arithmetic. A value that
+ * is not a positive finite number counts for nothing. No column with a `row_height`: `base`.
+ */
+export function resolveTableRowHeight(
+  base: number,
+  drawn: readonly { row_height?: unknown; hidden?: unknown }[],
+): number {
+  let h = base;
+  for (const c of drawn) {
+    if (c.hidden === true) continue;
+    const r = c.row_height;
+    if (typeof r === "number" && Number.isFinite(r) && r > h) h = r;
+  }
+  return h;
 }
 
 /**
@@ -297,6 +453,19 @@ export function resolveTableHeader(view: {
   };
 }
 
+/**
+ * What a header click does to a column's sort (J6, 0.19.0). `cycle` (the
+ * default): ascending, descending, unsorted, around again. `toggle`: the first
+ * click sorts ascending, further clicks alternate descending / ascending; a
+ * sorted column never returns to unsorted by a click. Shift-click (multi sort)
+ * follows the same rule per field.
+ */
+export const SORT_CYCLE_MODES = ["cycle", "toggle"] as const;
+export const SortCycleSchema = z.enum(SORT_CYCLE_MODES);
+export type SortCycle = z.infer<typeof SortCycleSchema>;
+/** `sort_cycle` when the view leaves it out: today's asc → desc → none. */
+export const SORT_CYCLE_DEFAULT: SortCycle = "cycle";
+
 export const COLUMNS_MODES = ["all", "listed"] as const;
 export const ColumnsModeSchema = z.enum(COLUMNS_MODES);
 export type ColumnsMode = z.infer<typeof ColumnsModeSchema>;
@@ -305,9 +474,32 @@ export const SearchConfigSchema = z.looseObject({
   fields: z.array(z.string()),
   placeholder: z.string().optional(),
   case_insensitive: z.boolean().default(true),
+  /**
+   * How long the search box waits after the last keystroke before the view searches, in ms
+   * (J3, 0.19.0): a whole number, at least 0. `0` searches on every keystroke. Absent: 300 ms
+   * (`SEARCH_DEBOUNCE_DEFAULT_MS`). A host's `searchDebounceMs` on `UdcDataView` wins over it.
+   * See `resolveSearchDebounceMs`.
+   */
+  debounce_ms: z.number().int().nonnegative().optional(),
 });
 
 export type SearchConfig = z.infer<typeof SearchConfigSchema>;
+
+/** The search box's wait after the last keystroke when neither the host nor the view sets one. */
+export const SEARCH_DEBOUNCE_DEFAULT_MS = 300;
+
+/**
+ * The search box's debounce in ms: the host's value when it is a whole number ≥ 0, else the
+ * view's `search.debounce_ms`, else `SEARCH_DEBOUNCE_DEFAULT_MS` (300). A host value that is not
+ * a whole number ≥ 0 (a typo, `NaN`, `-1`) is ignored rather than trusted.
+ */
+export function resolveSearchDebounceMs(
+  host: number | undefined,
+  search: { debounce_ms?: number | undefined } | undefined,
+): number {
+  if (host !== undefined && Number.isInteger(host) && host >= 0) return host;
+  return search?.debounce_ms ?? SEARCH_DEBOUNCE_DEFAULT_MS;
+}
 
 const ChipOptionSchema = z.union([z.string(), z.number(), z.boolean()]);
 
@@ -481,6 +673,11 @@ export const ViewConfigSchema = z
     columns_mode: ColumnsModeSchema.optional(),
     page_size_default: z.number().int().min(1).max(1000).default(50),
     pagination: z.enum(["infinite", "pages"]).default("infinite"),
+    /**
+     * The table's row height in pixels. Absent: the renderer's default. A column's
+     * `row_height` (J7, 0.19.0) raises it while that column is drawn; see
+     * `resolveTableRowHeight`.
+     */
     row_height: z.number().positive().optional(),
     default_column_width: z.number().positive().default(160),
     /**
@@ -490,11 +687,23 @@ export const ViewConfigSchema = z
      */
     column_resize: ColumnResizeConfigSchema.optional(),
     /**
+     * Hiding and showing the columns at run time (J4, 0.19.0): a "Table columns" menu in the
+     * toolbar, the choice kept per collection. Absent: off. A column's `hideable` and
+     * `hidden_by_default` refine it. See `resolveColumnVisibility`.
+     */
+    column_visibility: ColumnVisibilityConfigSchema.optional(),
+    /**
      * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
      * `sorted` (absent) shows it on hover of the header only, `always` keeps
      * a dimmed ↕ beside the label at rest. See `resolveTableHeader`.
      */
     sort_indicator: SortIndicatorSchema.optional(),
+    /**
+     * What a header click does to the sort (J6, 0.19.0): `cycle` (absent)
+     * goes asc → desc → none, `toggle` goes asc → desc → asc and never back
+     * to unsorted. See `SORT_CYCLE_MODES`.
+     */
+    sort_cycle: SortCycleSchema.optional(),
     /**
      * A short line at the right edge of each header cell but the last (J3,
      * 0.16.0); on a resizable column it is the resize handle's line at rest.

@@ -16,6 +16,9 @@ import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
+import { HostColumnsRoute } from "./hostColumns";
+import { HostEmptyRoute } from "./hostEmpty";
+import { HostToolbarRoute } from "./hostToolbar";
 import { EXAMPLE_ICONS } from "./icons";
 import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";
@@ -28,6 +31,7 @@ import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
 import { useTicketsKanban } from "./ticketsKanban";
+import { UiKitPage } from "./uiKit";
 
 /** `/`: the first collection the server lists. */
 function FirstCollection() {
@@ -121,6 +125,33 @@ function HeaderRoute() {
 }
 
 /**
+ * `/activate/:collection` (J10): the plain view with `onRowActivate`; the host writes the
+ * activated row's name (or id) and how many activations it saw under the view, so a spec can
+ * tell that a click on a cell's own trigger (`data-row-activate="false"`) activated nothing.
+ */
+function ActivateRoute() {
+  const { collection = "" } = useParams();
+  const [seen, setSeen] = useState<{ last: string; count: number }>({ last: "", count: 0 });
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="px-6 pt-3 text-xs text-muted-foreground">
+        Activated:{" "}
+        <span data-testid="host-activated" data-count={seen.count}>
+          {seen.last}
+        </span>
+      </p>
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        onRowActivate={(row) =>
+          setSeen((s) => ({ last: String(row.name ?? row.__meta.id), count: s.count + 1 }))
+        }
+      />
+    </div>
+  );
+}
+
+/**
  * `/dates/:collection` (J6): the plain view under an i18n provider with one date and one
  * datetime pattern for the whole app, as a design that writes `13/04/2022` and
  * `07/12/2026, 01:23` everywhere asks: every table cell, kanban card, detail dialog and filter
@@ -201,10 +232,15 @@ export function App() {
                             <Route path="density/:collection" element={<DensityRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
+                            <Route path="activate/:collection" element={<ActivateRoute />} />
+                            <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
+                            <Route path="host-empty/companies" element={<HostEmptyRoute />} />
+                            <Route path="host-columns/companies" element={<HostColumnsRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />
                             <Route path="planner" element={<WorkOrdersPlanner />} />
+                            <Route path="ui-kit" element={<UiKitPage />} />
                             <Route path="about" element={<AboutPage />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                           </Route>

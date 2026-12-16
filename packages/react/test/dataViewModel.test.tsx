@@ -163,6 +163,34 @@ describe("useDataViewModel", () => {
     expect(result.current.filter).toEqual(INBOX);
   });
 
+  it("J9: filtered is the user's or the host's; userFiltered only the user's; emptyContext", async () => {
+    const { render } = setup();
+    const emptyState = () => null;
+    const { result, rerender } = render({ filter: INBOX });
+    await waitFor(() => expect(result.current.data.rows).toHaveLength(2));
+    // The host's filter alone is a scope, not a filter (as before J9).
+    expect(result.current.filtered).toBe(false);
+    expect(result.current.userFiltered).toBe(false);
+    expect(result.current.emptyContext).toMatchObject({ hostFiltered: false });
+    expect(result.current.emptyContext.render).toBeUndefined();
+
+    // The host says its filter narrows the list: filtered, but nothing for "Clear filters".
+    rerender({ filtered: true, emptyState });
+    expect(result.current.filtered).toBe(true);
+    expect(result.current.userFiltered).toBe(false);
+    expect(result.current.emptyContext.hostFiltered).toBe(true);
+    expect(result.current.emptyContext.render).toBe(emptyState);
+
+    // A search: the user's too; the context's clear() is clearFilters.
+    rerender({ filtered: false, emptyState });
+    act(() => result.current.onSearch("inv"));
+    await waitFor(() => expect(result.current.userFiltered).toBe(true));
+    expect(result.current.filtered).toBe(true);
+    act(() => result.current.emptyContext.clear());
+    await waitFor(() => expect(result.current.filtered).toBe(false));
+    expect(result.current.state.search).toBe("");
+  });
+
   it("the count model: what the row count says once the list answers", async () => {
     const { render } = setup();
     const { result } = render();

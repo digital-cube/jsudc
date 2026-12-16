@@ -2,7 +2,8 @@
 // have one height (the view's `row_height`), so the window is arithmetic: no measuring of
 // each row, no dependency. The rows outside it are two (or more) spacer rows whose height is
 // that of the rows they stand for, so the scrollbar and the scroll position are those of the
-// whole list. No JSX.
+// whole list. That one height may change at run time (J7: a column with a `row_height` shown or
+// hidden); the row at the top of the viewport then stays at the top. No JSX.
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PagingMode } from "../udc/keys.js";
 
@@ -163,7 +164,20 @@ export interface UseRowWindowOptions {
   /** Windowed at all; off, the range is every row. */
   on: boolean;
   count: number;
+  /** The height the window computes with: the rows' height, or what a drawn row measures. */
   rowHeight: number;
+  /**
+   * The row height the rows are given (J7, 0.19.0), when it differs from `rowHeight` (which
+   * may be a measure). When it changes, the scroll position follows it, so the row at the top of
+   * the viewport stays at the top. Default: `rowHeight`.
+   */
+  nominalHeight?: number | undefined;
+  /**
+   * The height a drawn row really takes, in px, `0` when none is drawn or none is laid out
+   * (J7): the scroll position follows a change of `nominalHeight` by the rows' real heights,
+   * borders included. Left out, `nominalHeight` is taken as the real height.
+   */
+  measureRow?: (() => number) | undefined;
   overscan: number;
   /** The scrolled element (`overflow: auto`). */
   scrollRef: RefObject<HTMLElement | null>;
@@ -182,16 +196,24 @@ export interface RowWindow {
 
 export function useRowWindow(options: UseRowWindowOptions): RowWindow {
   const { on, count, rowHeight, overscan, scrollRef, headerRef } = options;
+  const nominal = options.nominalHeight ?? rowHeight;
   const [range, setRange] = useState<RowRange>(() =>
     withOverscan(visibleRange(0, FALLBACK_VIEWPORT, 0, rowHeight, count), overscan, count),
   );
   const latest = useRef({ count, rowHeight, overscan, range });
   latest.current = { count, rowHeight, overscan, range };
+  // The scroll position last seen, the row height the rows had then and what a row measured at
+  // it (0: not measured): when the height changes, the position is scaled by it.
+  const seenTop = useRef(0);
+  const seen = useRef({ nominal, real: 0 });
+  const measureRef = useRef(options.measureRow);
+  measureRef.current = options.measureRow;
 
   const update = useCallback(
     (force: boolean) => {
       const now = latest.current;
       const m = readMetrics(scrollRef.current, headerRef.current);
+      seenTop.current = m.scrollTop;
       const visible = visibleRange(
         m.scrollTop,
         m.viewport,
@@ -207,6 +229,33 @@ export function useRowWindow(options: UseRowWindowOptions): RowWindow {
     },
     [scrollRef, headerRef],
   );
+
+  // A new row height (J7): every row above the viewport grew or shrank by the same factor, so
+  // the same factor on the scroll position keeps the top row where it was (and the part of it
+  // already scrolled past). Before the paint, and before the window below is placed again, so
+  // no band of spacer shows in between. The position is the one seen before the change: the
+  // browser's own clamping or scroll anchoring has had no say in it yet. Pages mode too.
+  // A row is measured once per row height, the first time one is drawn at it; a measured
+  // height in the window (`rowHeight`) changing alone (windowing turning on, a measure
+  // replacing the guess) moves nothing: the scroll position is real pixels already.
+  useLayoutEffect(() => {
+    const s = seen.current;
+    const changed = s.nominal !== nominal;
+    if (!changed && s.real > 0) return;
+    const real = measureRef.current?.() ?? 0;
+    if (changed) {
+      const before = s.real > 0 ? s.real : s.nominal;
+      const after = real > 0 ? real : nominal;
+      const el = scrollRef.current;
+      if (el && before > 0 && after > 0) {
+        el.scrollTop = Math.round(seenTop.current * (after / before));
+        seenTop.current = el.scrollTop;
+      }
+      s.nominal = nominal;
+      s.real = 0;
+    }
+    if (real > 0) s.real = real;
+  });
 
   // A new count, row height or overscan, or windowing just turned on: place the window again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are the triggers
@@ -224,8 +273,9 @@ export function useRowWindow(options: UseRowWindowOptions): RowWindow {
   }, [on, scrollRef, update]);
 
   const onScroll = useCallback(() => {
+    seenTop.current = scrollRef.current?.scrollTop ?? 0;
     if (on) update(false);
-  }, [on, update]);
+  }, [on, scrollRef, update]);
 
   const scrollToIndex = useCallback(
     (index: number) => {
@@ -237,6 +287,7 @@ export function useRowWindow(options: UseRowWindowOptions): RowWindow {
       const bottom = m.headerHeight + (index + 1) * h;
       if (top < el.scrollTop) el.scrollTop = top;
       else if (bottom > el.scrollTop + m.viewport) el.scrollTop = bottom - m.viewport;
+      seenTop.current = el.scrollTop;
       if (on) update(false);
     },
     [on, scrollRef, headerRef, update],

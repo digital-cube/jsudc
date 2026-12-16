@@ -5,6 +5,7 @@ import {
   isUdcError,
   isVersionConflict,
   type Row,
+  resolveTableRowHeight,
   rowLinkCondition,
   type SortKey,
 } from "@jsudc/core";
@@ -45,7 +46,11 @@ import { cn } from "../lib/utils.js";
 import { UdcLookupBatch, useLookupBatch } from "../lookup/batch.js";
 import { filterHref, followLink, useUdcLinks } from "../lookup/links.js";
 import type { FolderNav } from "../renderers/types.js";
-import { type RowActivationProps, useRowActivation } from "../rows/useRowActivation.js";
+import {
+  NO_ROW_ACTIVATE,
+  type RowActivationProps,
+  useRowActivation,
+} from "../rows/useRowActivation.js";
 import type { RowSelection } from "../rows/useRowSelection.js";
 import { ColumnHeaderMenu } from "../schema-editor/ColumnHeaderMenu.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
@@ -66,11 +71,12 @@ import {
 import { ColumnDivider, ColumnResizeHandle } from "./ColumnResizeHandle.js";
 import { CellValue } from "./cells.js";
 import {
+  autoColumnFloor,
   type ColumnSizing,
-  hiddenAtWidth,
   isFillWidth,
   layoutColumnWidths,
   usePaneWidth,
+  visibleColumns,
 } from "./columnLayout.js";
 import {
   appliedColumnWidths,
@@ -78,6 +84,7 @@ import {
   type ColumnResizeKeys,
   type ColumnResizeProp,
   columnResizeBounds,
+  freezeColumnWidths,
   resolveTableResize,
   useColumnWidths,
 } from "./columnResize.js";
@@ -113,9 +120,17 @@ interface ColMeta {
 
 const meta = (c: Column<Row, unknown>) => c.columnDef.meta as ColMeta;
 
+/** The same columns at the same widths, give or take half a pixel. */
+function sameWidths(a: Record<string, number>, b: Record<string, number>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => b[k] !== undefined && Math.abs((a[k] ?? 0) - (b[k] ?? 0)) <= 0.5);
+}
+
 const SKELETON_ROWS = 12;
 /** The line under a body cell (the header's is `--udc-table-header-line`). */
 const BODY_LINE = "udc:border-b udc:border-border";
+/** A row's height when the view sets no `row_height`, px. */
 const DEFAULT_ROW_HEIGHT = 40;
 /** The trailing `+` header cell that adds a column at the end. */
 const ADD_COLUMN_WIDTH = 44;
@@ -169,6 +184,12 @@ export interface TableRendererProps extends RowActivationProps {
    * view's `column_dividers`.
    */
   columnDividers?: boolean | undefined;
+  /**
+   * J4 (0.19.0): the columns a person hid (ids), left out of the header, the cells and the
+   * layout; `hide_below` still applies on top. A column with `hideable: false` is never left
+   * out. `UdcDataView` passes it while its column hiding is on.
+   */
+  hiddenColumns?: readonly string[] | undefined;
 }
 
 type EditTarget = { rowId: string; colId: string };
@@ -243,12 +264,18 @@ export function TableRenderer(props: TableRendererProps) {
     return isFillWidth(s) || s.hide_below !== undefined;
   });
   const paneWidth = usePaneWidth(scrollRef, responsive);
+  // J4: the columns a person hid leave as a narrow pane's do; the layout below then shares
+  // their width among the fill columns.
+  const hiddenKey = props.hiddenColumns?.join("\u001f") ?? "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ids by value (`hiddenKey`)
   const columnVisibility = useMemo(
     () =>
-      Object.fromEntries(
-        live.map((c) => [c.id ?? c.field, !hiddenAtWidth(c as ColumnSizing, paneWidth)]),
+      visibleColumns(
+        live.map((c) => ({ id: c.id ?? c.field, config: c })),
+        paneWidth,
+        props.hiddenColumns,
       ),
-    [live, paneWidth],
+    [live, paneWidth, hiddenKey],
   );
   const reserved = selectWidth + actionsWidth + (schemaEdit ? ADD_COLUMN_WIDTH : 0);
 
@@ -280,15 +307,40 @@ export function TableRenderer(props: TableRendererProps) {
     columnDividers: props.columnDividers,
   });
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
+
+  // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
+  const showSkeleton = data.isLoading && data.rows.length === 0;
+  const virtual = !showSkeleton && virtualizationApplies(props.virtualize, mode, data.rows.length);
+
+  // J5 (0.19.0): `column_resize.layout: auto` lays the columns out by their content
+  // (`contentLayout`) while no width is kept for any of them (`inAuto`); the first drag of a
+  // handle measures every drawn column and keeps them all (`freeze`), and the table is fixed from
+  // then on. With the row window on, the mounted rows change as the person scrolls, so the
+  // widths are measured once, after the first rows are drawn, and held (not kept) until the data
+  // set changes (`resetKey`): `held`.
+  const autoMode = resize.layout === "auto";
+  const inAuto = useMemo(
+    () =>
+      autoMode &&
+      Object.keys(appliedColumnWidths(columnWidths.widths, resizeBounds, true)).length === 0,
+    [autoMode, columnWidths.widths, resizeBounds],
+  );
+  const holdKey = `${collection}\u001f${props.resetKey}`;
+  const [held, setHeld] = useState<{ key: string; widths: Record<string, number> } | null>(null);
+  const heldWidths = inAuto && virtual && held?.key === holdKey ? held.widths : null;
+  const contentLayout = inAuto && heldWidths === null;
   const manualWidths = useMemo(
     () =>
       appliedColumnWidths(
-        resizeDraft
-          ? { ...columnWidths.widths, [resizeDraft.id]: resizeDraft.width }
-          : columnWidths.widths,
+        {
+          ...heldWidths,
+          ...columnWidths.widths,
+          ...(resizeDraft ? { [resizeDraft.id]: resizeDraft.width } : null),
+        },
         resizeBounds,
+        autoMode,
       ),
-    [columnWidths.widths, resizeDraft, resizeBounds],
+    [heldWidths, columnWidths.widths, resizeDraft, resizeBounds, autoMode],
   );
 
   const columnSizing = useMemo(
@@ -338,19 +390,82 @@ export function TableRenderer(props: TableRendererProps) {
   const right = table.getRightVisibleLeafColumns();
   const ordered = [...left, ...center, ...right];
   const totalWidth = ordered.reduce((sum, c) => sum + c.getSize(), 0) + reserved;
-  const rowHeight = view.row_height ?? DEFAULT_ROW_HEIGHT;
 
-  // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
-  const showSkeleton = data.isLoading && data.rows.length === 0;
-  const virtual = !showSkeleton && virtualizationApplies(props.virtualize, mode, data.rows.length);
+  // J5: what a column is given while the table is sized by its content, a floor the content may
+  // widen (the drag floor, raised to a px `width`), and its ceiling (the lower of the column's
+  // `max_width` and the table's `column_resize.max_width`), which cuts the content with an
+  // ellipsis, so the freeze never has to narrow a column.
+  const autoWidth = (c: Column<Row, unknown>) => {
+    const b = resizeBounds[c.id];
+    return autoColumnFloor(
+      meta(c).config as ColumnSizing,
+      b?.min ?? resize.min_width,
+      b?.max ?? Number.POSITIVE_INFINITY,
+    );
+  };
+  const contentCap = (c: Column<Row, unknown>) => {
+    const max = resizeBounds[c.id]?.max;
+    return contentLayout && max !== undefined && Number.isFinite(max) ? max : undefined;
+  };
+  /** A body cell's content within the ceiling: the cell's padding is inside it. */
+  const cellCapStyle = (c: Column<Row, unknown>): CSSProperties | undefined => {
+    const cap = contentCap(c);
+    return cap === undefined
+      ? undefined
+      : { maxWidth: `calc(${cap}px - 2 * var(--udc-table-cell-px, 0.75rem))` };
+  };
+  /** The drawn width of every view column's header, by column id (`th[data-col-id]`). */
+  const measureDrawn = (): Record<string, number> => {
+    const out: Record<string, number> = {};
+    const ths = headerRef.current?.querySelectorAll<HTMLElement>("th[data-col-id]") ?? [];
+    for (const th of ths) {
+      const id = th.getAttribute("data-col-id");
+      if (id !== null) out[id] = th.getBoundingClientRect().width;
+    }
+    return out;
+  };
+  /** The first drag of a `layout: auto` table: every drawn column keeps the width it has. */
+  const freeze = () => columnWidths.setWidths(freezeColumnWidths(measureDrawn(), resizeBounds));
+  // The content-sized columns' drawn widths: the pinned columns' offsets and the handles' widths.
+  const [drawnWidths, setDrawnWidths] = useState<Record<string, number>>({});
+  useLayoutEffect(() => {
+    if (!contentLayout) return;
+    const next = measureDrawn();
+    setDrawnWidths((prev) => (sameWidths(prev, next) ? prev : next));
+  });
+  // The row window on: measure once the first rows are drawn, then hold.
+  useLayoutEffect(() => {
+    if (!inAuto || !virtual || heldWidths !== null || data.rows.length === 0) return;
+    setHeld({ key: holdKey, widths: freezeColumnWidths(measureDrawn(), resizeBounds) });
+  });
+  const drawnWidth = (c: Column<Row, unknown>) =>
+    contentLayout ? (drawnWidths[c.id] ?? autoWidth(c)) : c.getSize();
+  // J7 (0.19.0): one height for every row, the largest of the view's and that of every column
+  // drawn now; hiding a column with a `row_height` (hide_below, the person's menu) gives it back.
+  const rowHeight = useMemo(
+    () =>
+      resolveTableRowHeight(
+        view.row_height ?? DEFAULT_ROW_HEIGHT,
+        live.filter((c) => columnVisibility[c.id ?? c.field]),
+      ),
+    [view.row_height, live, columnVisibility],
+  );
+
   const virtualOpts = resolveVirtualization(props.virtualize);
-  // The height a row really takes (a border, a tall custom cell); the spacers use it.
-  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  // The height a row really takes (a border, a tall custom cell); the spacers use it. Measured
+  // at one row height (`at`): when the row height changes (J7) the old measure is dropped, so
+  // the spacers and the rows change height in the same render.
+  const [measured, setMeasured] = useState<{ at: number; h: number } | null>(null);
+  const measuredHeight = measured?.at === rowHeight ? measured.h : null;
   const windowRowHeight = virtual && measuredHeight ? measuredHeight : rowHeight;
   const win = useRowWindow({
     on: virtual,
     count: data.rows.length,
     rowHeight: windowRowHeight,
+    nominalHeight: rowHeight,
+    measureRow: () =>
+      bodyRef.current?.querySelector<HTMLElement>("tr[data-row-id]")?.getBoundingClientRect()
+        .height ?? 0,
     overscan: virtualOpts.overscan,
     scrollRef,
     headerRef,
@@ -359,7 +474,8 @@ export function TableRenderer(props: TableRendererProps) {
     if (!virtual) return;
     const tr = bodyRef.current?.querySelector<HTMLElement>("tr[data-row-id]");
     const h = tr?.getBoundingClientRect().height ?? 0;
-    if (h > 0 && Math.abs(h - (measuredHeight ?? rowHeight)) > 0.5) setMeasuredHeight(h);
+    if (h > 0 && Math.abs(h - (measuredHeight ?? rowHeight)) > 0.5)
+      setMeasured({ at: rowHeight, h });
   });
   // The row holding the focus is kept mounted when it scrolls out of the window.
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
@@ -420,13 +536,15 @@ export function TableRenderer(props: TableRendererProps) {
   /**
    * A click on a row of a view with `row_link` opens the linked collection;
    * Cmd / Ctrl / the middle button opens it in a new tab. A click in an
-   * editable cell, on a link or a control, or while a cell is edited, stays
+   * editable cell, on a link or a control, on a cell's own trigger
+   * (`data-row-activate="false"`, J10), or while a cell is edited, stays
    * where it is (double-click still edits).
    */
   const onRowLinkClick = (e: MouseEvent<HTMLElement>, row: Row) => {
     if (!rowLink || edit || (e.type === "auxclick" && e.button !== 1)) return;
     const target = e.target as HTMLElement;
-    if (target.closest("a,button,input,select,textarea,label,[data-editable]")) return;
+    if (target.closest(`a,button,input,select,textarea,label,[data-editable],${NO_ROW_ACTIVATE}`))
+      return;
     const href = rowLinkHref(row);
     if (href !== null) followLink(e, href, links);
   };
@@ -522,6 +640,15 @@ export function TableRenderer(props: TableRendererProps) {
 
   const pinStyle = (c: Column<Row, unknown>): CSSProperties => {
     const pin = c.getIsPinned();
+    if (contentLayout) {
+      // J5: a floor for the content, and the pinned offsets from the widths as drawn.
+      const width = autoWidth(c);
+      const sum = (cols: Column<Row, unknown>[]) => cols.reduce((n, x) => n + drawnWidth(x), 0);
+      if (pin === "left") return { width, left: sum(left.slice(0, left.indexOf(c))) + selectWidth };
+      if (pin === "right")
+        return { width, right: sum(right.slice(right.indexOf(c) + 1)) + actionsWidth };
+      return { width };
+    }
     const width = c.getSize();
     if (pin === "left") return { width, left: c.getStart("left") + selectWidth };
     if (pin === "right") return { width, right: c.getAfter("right") + actionsWidth };
@@ -567,6 +694,9 @@ export function TableRenderer(props: TableRendererProps) {
     const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown;
     const menu = schemaEdit && def !== undefined && props.onSchemaAction;
     const bounds = resizeBounds[c.id];
+    // J5: the header's content kept to the column's ceiling while the table sizes by content.
+    const cap = contentCap(c);
+    const capStyle: CSSProperties | undefined = cap === undefined ? undefined : { maxWidth: cap };
     // A divider at the right edge of every view column's header but the last one (J3).
     const divider = headerOptions.columnDividers && c.id !== ordered[ordered.length - 1]?.id;
     const text = (
@@ -588,7 +718,14 @@ export function TableRenderer(props: TableRendererProps) {
         scope="col"
         data-testid={`th-${config.field}`}
         data-required={def?.required || undefined}
-        data-resized={manualWidths[c.id] !== undefined || undefined}
+        data-col-id={c.id}
+        data-resized={
+          (manualWidths[c.id] !== undefined &&
+            (heldWidths === null ||
+              columnWidths.widths[c.id] !== undefined ||
+              resizeDraft?.id === c.id)) ||
+          undefined
+        }
         data-divider={divider || undefined}
         aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
         style={pinStyle(c)}
@@ -606,6 +743,7 @@ export function TableRenderer(props: TableRendererProps) {
             data-testid={`sort-${config.field}`}
             onClick={(e) => props.onSort(config.field, e.shiftKey)}
             title={dir ? t("APP", dir === "asc" ? "SORT_ASC" : "SORT_DESC") : undefined}
+            style={capStyle}
             className={cn(
               "udc:flex udc:h-full udc:w-full udc:items-center udc:gap-1 udc:outline-none udc:transition-colors udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:ring-inset",
               CELL_PX,
@@ -626,7 +764,10 @@ export function TableRenderer(props: TableRendererProps) {
             />
           </button>
         ) : (
-          <div className={cn("udc:flex udc:h-full udc:items-center", CELL_PX, alignClass(c))}>
+          <div
+            className={cn("udc:flex udc:h-full udc:items-center", CELL_PX, alignClass(c))}
+            style={capStyle}
+          >
             {text}
           </div>
         )}
@@ -648,13 +789,30 @@ export function TableRenderer(props: TableRendererProps) {
           <ColumnResizeHandle
             field={config.field}
             label={t("APP", "COL_RESIZE", { label })}
-            width={c.getSize()}
+            width={drawnWidth(c)}
+            {...(inAuto
+              ? {
+                  measure: () =>
+                    headerRef.current
+                      ?.querySelector<HTMLElement>(
+                        `th[data-col-id="${c.id.replace(/["\\]/g, "\\$&")}"]`,
+                      )
+                      ?.getBoundingClientRect().width ?? drawnWidth(c),
+                }
+              : {})}
             min={bounds.min}
             max={bounds.max}
             step={resize.keyboard_step}
             resettable={resize.reset_on_double_click}
-            onDraft={(width) => setResizeDraft(width === null ? null : { id: c.id, width })}
-            onCommit={(width) => columnWidths.setWidth(c.id, width)}
+            onDraft={(width) => {
+              // J5: the first move of the first drag freezes the content-sized columns.
+              if (width !== null && inAuto) freeze();
+              setResizeDraft(width === null ? null : { id: c.id, width });
+            }}
+            onCommit={(width) => {
+              if (inAuto) freeze();
+              columnWidths.setWidth(c.id, width);
+            }}
             onReset={() => columnWidths.setWidth(c.id, null)}
             divider={divider}
           />
@@ -854,7 +1012,10 @@ export function TableRenderer(props: TableRendererProps) {
             editing && "udc:z-[25]",
           )}
         >
-          <div className={cn("udc:flex udc:min-w-0 udc:items-center", alignClass(c))}>
+          <div
+            className={cn("udc:flex udc:min-w-0 udc:items-center", alignClass(c))}
+            style={cellCapStyle(c)}
+          >
             {props.folder && config.field === props.folder.options.label_field ? (
               <FolderEntry row={row} nav={props.folder}>
                 <CellValue
@@ -1006,7 +1167,13 @@ export function TableRenderer(props: TableRendererProps) {
   }
 
   return (
-    <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col">
+    <div
+      // J7 (0.19.0): the table's root; `--udc-table-row-height` is the resolved row height, for
+      // the host's own styling. Read only: the rows' height is the number above, not this.
+      data-part="table"
+      className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+      style={{ "--udc-table-row-height": `${rowHeight}px` } as CSSProperties}
+    >
       <div
         ref={scrollRef}
         onScroll={() => {
@@ -1014,6 +1181,8 @@ export function TableRenderer(props: TableRendererProps) {
           win.onScroll();
         }}
         data-testid="table-scroll"
+        // J8 (0.19.0): a stable hook for the host's CSS (hiding the scrollbar, say).
+        data-part="table-scroll"
         className="udc-scroll-thin udc:relative udc:min-h-0 udc:flex-1 udc:overflow-auto"
       >
         {data.isFetching && !data.isLoading && !isFetchingNextPage ? (
@@ -1031,17 +1200,23 @@ export function TableRenderer(props: TableRendererProps) {
           role={activation.enabled ? "grid" : undefined}
           aria-multiselectable={activation.enabled && selection ? true : undefined}
           className="udc-table udc:border-separate udc:border-spacing-0 udc:text-[13px]"
-          style={{ width: totalWidth, minWidth: "100%", tableLayout: "fixed" }}
+          // J5: `auto` while the columns are sized by their content; then fixed, as before.
+          data-layout={contentLayout ? "auto" : "fixed"}
+          style={
+            contentLayout
+              ? { width: "max-content", minWidth: "100%", tableLayout: "auto" }
+              : { width: totalWidth, minWidth: "100%", tableLayout: "fixed" }
+          }
         >
           <colgroup>
             {selection ? <col style={{ width: SELECT_COLUMN_WIDTH }} /> : null}
             {[...left, ...center].map((c) => (
-              <col key={c.id} style={{ width: c.getSize() }} />
+              <col key={c.id} style={{ width: contentLayout ? autoWidth(c) : c.getSize() }} />
             ))}
             {schemaEdit ? <col style={{ width: ADD_COLUMN_WIDTH }} /> : null}
             <col />
             {right.map((c) => (
-              <col key={c.id} style={{ width: c.getSize() }} />
+              <col key={c.id} style={{ width: contentLayout ? autoWidth(c) : c.getSize() }} />
             ))}
             {rowActions ? <col style={{ width: actionsWidth }} /> : null}
           </colgroup>
@@ -1126,18 +1301,30 @@ export function TableRenderer(props: TableRendererProps) {
                   ))
                 : null}
               {bodyRows}
+              {showEmpty ? (
+                // J9 (0.19.0): no row, the empty state as one, under the header and inside the
+                // frame: a cell over every column (the checkbox and actions columns too), so the
+                // header's fill and lines run on. Its content keeps to the visible pane.
+                <tr data-testid="table-empty-row" data-part="empty-row">
+                  <td colSpan={columnCount} className="udc:p-0">
+                    <div
+                      className="udc:sticky udc:left-0"
+                      style={{ width: paneWidth ?? scrollRef.current?.clientWidth }}
+                    >
+                      <EmptyState
+                        collection={collection}
+                        filtered={props.filtered}
+                        onClear={props.onClearFilters}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </UdcLookupBatch>
         </table>
 
         {showError && data.error ? <ErrorState error={data.error} onRetry={data.refetch} /> : null}
-        {showEmpty ? (
-          <EmptyState
-            collection={collection}
-            filtered={props.filtered}
-            onClear={props.onClearFilters}
-          />
-        ) : null}
 
         {mode === "infinite" && data.rows.length > 0 ? (
           <div

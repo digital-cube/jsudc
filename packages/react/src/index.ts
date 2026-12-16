@@ -73,11 +73,21 @@ export {
 // The date pickers (J7): `DatePicker` and `DateRangePicker` of the default kit (also in
 // `@jsudc/react/ui`, and slots of `UiKit`); their month model is in `@jsudc/react/headless`.
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// J9 (0.19.0): the host's empty state, `UdcDataView emptyState` / `filtered` (also in headless).
+export {
+  DataViewEmptyContext,
+  type DataViewEmptyStateContext,
+  type DataViewEmptyStateRender,
+  type DataViewEmptyValue,
+  resolveEmptyState,
+  useDataViewEmpty,
+} from "./data-view/emptyState.js";
 export { LiveIndicator } from "./data-view/LiveIndicator.js";
 // Which headers offer a sort (0.6.0): `describe.sortable` and a column's `sortable: false`.
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";
 // One collection: the tabs its view declares, each drawn by a registered renderer.
 export {
+  type DataViewHostCount,
   resolveChrome,
   UdcDataView,
   type UdcDataViewChrome,
@@ -141,6 +151,7 @@ export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 export type {
   KanbanBucketActions,
   KanbanColumnsProp,
+  KanbanDropAnswer,
   KanbanDropTarget,
   KanbanFolded,
   KanbanHostOptions,
@@ -148,6 +159,7 @@ export type {
   KanbanLanesProp,
   KanbanMove,
   KanbanMoveAnswer,
+  KanbanPendingMove,
 } from "./kanban/host.js";
 export { UDC_SCOPE_CLASS } from "./lib/scope.js";
 // Where preferences are kept: `localStorage` unless a host replaces it.
@@ -220,6 +232,7 @@ export {
 } from "./renderers/web.js";
 // Row activation and keyboard movement, for a host renderer (also in `@jsudc/react/headless`).
 export {
+  NO_ROW_ACTIVATE,
   ownsKeys,
   type RowActivation,
   type RowActivationProps,
@@ -244,6 +257,8 @@ export {
   type UseRowSelectionOptions,
   useRowSelection,
 } from "./rows/useRowSelection.js";
+// J4: hiding the table's columns at run time: the menu, its state, `UdcDataView`'s `columnVisibility`.
+export { UdcColumnsMenu, type UdcColumnsMenuProps } from "./table/ColumnsMenu.js";
 // Resizing columns by hand: the options of `UdcDataView`'s `columnResize` (also in headless).
 export {
   type ColumnResizeOptions,
@@ -251,6 +266,15 @@ export {
   DEFAULT_COLUMN_RESIZE,
   resolveTableResize,
 } from "./table/columnResize.js";
+export {
+  type ColumnVisibilityOptions,
+  type ColumnVisibilityProp,
+  DEFAULT_COLUMN_VISIBILITY,
+  resolveTableColumnVisibility,
+  type UdcTableColumnItem,
+  type UdcTableColumns,
+  useUdcTableColumns,
+} from "./table/columnVisibility.js";
 export { EmptyState, ErrorState, NoRendererState } from "./table/states.js";
 // The table header's options (J3): `UdcDataView`'s `sortIndicator` / `columnDividers`.
 export {

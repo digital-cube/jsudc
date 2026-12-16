@@ -19,7 +19,12 @@ import { RENDERERS } from "../src/all";
 import { Toaster } from "../src/components/ui/toast";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { UdcI18nProvider } from "../src/i18n/i18n";
-import type { KanbanHostOptions, KanbanMove, KanbanMoveAnswer } from "../src/kanban/host";
+import type {
+  KanbanDropAnswer,
+  KanbanHostOptions,
+  KanbanMove,
+  KanbanMoveAnswer,
+} from "../src/kanban/host";
 import { KanbanRenderer } from "../src/kanban/KanbanRenderer";
 import { UdcReactRouterUrlState } from "../src/react-router";
 import type { RendererProps } from "../src/renderers/types";
@@ -720,5 +725,192 @@ describe("KanbanRenderer: data-landed (K3)", () => {
     expect(beforeMove).not.toHaveBeenCalled();
     expect(mutations()).toHaveLength(0);
     expect(landedIds()).toEqual([]);
+  });
+});
+
+describe('KanbanRenderer: pendingMove "origin" (J11)', () => {
+  const moved = () => ({ ok: { row: card("c1", "b2", 1100) } });
+  const landedIds = () =>
+    screen
+      .queryAllByTestId("kanban-card")
+      .filter((c) => c.hasAttribute("data-landed"))
+      .map((c) => c.getAttribute("data-card-id"));
+  const pending = () => {
+    let answer: (a: KanbanMoveAnswer) => void = () => {};
+    const beforeMove = vi.fn(() => new Promise<KanbanMoveAnswer>((r) => (answer = r)));
+    return { beforeMove, answer: (a: KanbanMoveAnswer) => answer(a) };
+  };
+
+  it("the card stays in its old column while beforeMove is pending, and moves on a patch", async () => {
+    const p = pending();
+    const { mutations } = renderBoard(
+      { beforeMove: p.beforeMove, pendingMove: "origin" },
+      undefined,
+      moved,
+    );
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(p.beforeMove).toHaveBeenCalledTimes(1));
+    expect(cardsIn("b1")).toEqual(["c1", "c2"]);
+    expect(cardsIn("b2")).toEqual([]);
+    expect(landedIds()).toEqual([]);
+    await act(async () => p.answer({ stage: "won" }));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(mutations()[0]?.body).toMatchObject({ op: "update", id: "c1", row: { stage: "won" } });
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it("false: the board's DOM never changes", async () => {
+    const p = pending();
+    const { mutations } = renderBoard({ beforeMove: p.beforeMove, pendingMove: "origin" });
+    await screen.findByText("c1");
+    const board = screen.getByTestId("kanban-scroll");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(p.beforeMove).toHaveBeenCalledTimes(1));
+    const seen: MutationRecord[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        // A column's drop attributes go when the drag ends; the cards must not move at all.
+        if (r.type === "childList" || r.attributeName === "data-card-id") seen.push(r);
+      }
+    });
+    watch.observe(board, { childList: true, subtree: true, attributes: true });
+    await act(async () => p.answer(false));
+    await act(async () => {});
+    watch.disconnect();
+    expect(seen).toEqual([]);
+    expect(cardsIn("b1")).toEqual(["c1", "c2"]);
+    expect(mutations()).toHaveLength(0);
+    expect(landedIds()).toEqual([]);
+  });
+
+  it('"handled": the card moves once the host answers, and is marked', async () => {
+    const p = pending();
+    const { mutations, cardLists } = renderBoard({
+      beforeMove: p.beforeMove,
+      pendingMove: "origin",
+    });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "bucket:b2");
+    await waitFor(() => expect(p.beforeMove).toHaveBeenCalledTimes(1));
+    expect(cardsIn("b1")).toEqual(["c1", "c2"]);
+    const before = cardLists().length;
+    await act(async () => p.answer("handled"));
+    await waitFor(() => expect(cardLists().length).toBeGreaterThan(before));
+    expect(mutations()).toHaveLength(0);
+    await waitFor(() => expect(landedIds()).toEqual(["c1"]));
+  });
+
+  it("a keyboard reorder inside a column waits in place too", async () => {
+    const p = pending();
+    renderBoard({ beforeMove: p.beforeMove, pendingMove: "origin" });
+    await screen.findByText("c1");
+    await drag("c1", "b1", "c2");
+    await waitFor(() => expect(p.beforeMove).toHaveBeenCalledTimes(1));
+    expect(cardsIn("b1")).toEqual(["c1", "c2"]);
+    await act(async () => p.answer(false));
+    expect(cardsIn("b1")).toEqual(["c1", "c2"]);
+  });
+});
+
+describe('KanbanRenderer: canDrop "warn" (J12)', () => {
+  const answers = (_r: Row, t: { bucket: string }): KanbanDropAnswer =>
+    t.bucket === "b2" ? "warn" : true;
+
+  it("a warned column is marked for the whole drag, is a target, and takes the drop", async () => {
+    const beforeMove = vi.fn((m: KanbanMove): KanbanMoveAnswer => m.patch);
+    const { mutations } = renderBoard({ canDrop: answers, beforeMove });
+    await screen.findByText("c1");
+    expect(column("b2")).not.toHaveAttribute("data-drop-warning");
+    const a = active("c1", "b1");
+    await act(async () => dnd.props?.onDragStart?.({ active: a } as never));
+    expect(column("b2").getAttribute("data-drop-warning")).toBe("");
+    expect(column("b2")).not.toHaveAttribute("data-drop-refused");
+    expect(column("b2")).not.toHaveAttribute("data-drop-target");
+    expect(column("b1")).not.toHaveAttribute("data-drop-warning");
+
+    // Still in the collision detection.
+    const detect = dnd.props?.collisionDetection as CollisionDetection;
+    const hits = detect({
+      active: { id: "c1", data: { current: { type: "card" } }, rect: { current: {} } },
+      collisionRect: { top: 0, left: 0, width: 10, height: 10, right: 10, bottom: 10 },
+      droppableRects: new Map([
+        ["bucket:b2", { top: 0, left: 0, width: 10, height: 10, right: 10, bottom: 10 }],
+      ]),
+      droppableContainers: [
+        {
+          id: "bucket:b2",
+          key: "bucket:b2",
+          data: { current: { type: "bucket" } },
+          disabled: false,
+          node: { current: null },
+          rect: { current: { top: 0, left: 0, width: 10, height: 10, right: 10, bottom: 10 } },
+        },
+      ],
+      pointerCoordinates: null,
+    } as never);
+    expect(hits.map((h) => h.id)).toEqual(["bucket:b2"]);
+
+    // Hovered: the warning and the target together.
+    await act(async () => dnd.props?.onDragOver?.({ active: a, over: over("bucket:b2") } as never));
+    expect(column("b2").getAttribute("data-drop-target")).toBe("true");
+    expect(column("b2").getAttribute("data-drop-warning")).toBe("");
+    expect(column("b1")).not.toHaveAttribute("data-drop-target");
+    await act(async () => dnd.props?.onDragEnd?.({ active: a, over: over("bucket:b2") } as never));
+    await waitFor(() => expect(mutations()).toHaveLength(1));
+    expect(beforeMove).toHaveBeenCalledTimes(1);
+    expect(column("b2")).not.toHaveAttribute("data-drop-warning");
+    expect(column("b2")).not.toHaveAttribute("data-drop-target");
+  });
+
+  it("the three answers side by side: true plain, false refused, warn warned", async () => {
+    renderBoard(
+      {
+        canDrop: (_r, t) =>
+          (({ b2: "warn", b3: false }) as Record<string, false | "warn">)[t.bucket] ?? true,
+      },
+      undefined,
+    );
+    await screen.findByText("c1");
+    await act(async () => dnd.props?.onDragStart?.({ active: active("c1", "b1") } as never));
+    expect(column("b2").getAttribute("data-drop-warning")).toBe("");
+    expect(column("b2")).not.toHaveAttribute("data-drop-refused");
+    expect(column("b1")).not.toHaveAttribute("data-drop-warning");
+    expect(column("b1")).not.toHaveAttribute("data-drop-refused");
+    await act(async () => dnd.props?.onDragCancel?.({ active: active("c1", "b1") } as never));
+    expect(column("b2")).not.toHaveAttribute("data-drop-warning");
+  });
+
+  it("a hovered column without canDrop carries data-drop-target; a refused one never does", async () => {
+    renderBoard({ canDrop: (_r, t) => t.bucket !== "b2" });
+    await screen.findByText("c1");
+    const a = active("c1", "b1");
+    await act(async () => dnd.props?.onDragStart?.({ active: a } as never));
+    await act(async () => dnd.props?.onDragOver?.({ active: a, over: over("c2") } as never));
+    expect(column("b1").getAttribute("data-drop-target")).toBe("true");
+    await act(async () => dnd.props?.onDragOver?.({ active: a, over: over("bucket:b2") } as never));
+    expect(column("b2")).not.toHaveAttribute("data-drop-target");
+    expect(column("b1")).not.toHaveAttribute("data-drop-target");
+    await act(async () => dnd.props?.onDragOver?.({ active: a, over: null } as never));
+    expect(
+      screen.getAllByTestId("kanban-column").some((c) => c.hasAttribute("data-drop-target")),
+    ).toBe(false);
+  });
+});
+
+describe("KanbanRenderer: the drag overlay (J13)", () => {
+  it('is data-part="drag-overlay" while a card is dragged', async () => {
+    renderBoard();
+    const c1 = (await screen.findByText("c1")).closest("[data-testid=kanban-card]") as HTMLElement;
+    expect(document.querySelector('[data-part="drag-overlay"]')).toBeNull();
+    c1.focus();
+    fireEvent.keyDown(c1, { key: " ", code: "Space" });
+    await waitFor(() => {
+      const overlay = document.querySelector('[data-part="drag-overlay"]') as HTMLElement;
+      expect(overlay).not.toBeNull();
+      expect(overlay.className).toContain("udc:rotate-2");
+      expect(within(overlay).getByText("c1")).toBeInTheDocument();
+    });
+    fireEvent.keyDown(c1, { key: "Escape", code: "Escape" });
   });
 });

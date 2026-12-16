@@ -37,6 +37,51 @@ describe("tableLayout", () => {
     expect(tableLayout(describeOf([{ field: "a" }]), 400).rowHeight).toBe(DEFAULT_ROW_HEIGHT);
   });
 
+  it("J5: column_resize.layout and a column's max_width are accepted and ignored", () => {
+    const l = tableLayout(
+      describeOf(
+        [
+          { field: "a", width: 120, max_width: 192 },
+          { field: "b", max_width: 100 },
+        ],
+        { default_column_width: 140, column_resize: { layout: "auto" } },
+      ),
+      400,
+    );
+    expect(widths(l)).toEqual({ a: 120, b: 140 });
+  });
+
+  it("J7: a shown column's row_height raises the rows; hidden, hide_below or hidden_by_default, it does not", () => {
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { field: "b", row_height: 52 }]), 400).rowHeight,
+    ).toBe(52);
+    // Never lower than the view's (or the default).
+    expect(
+      tableLayout(describeOf([{ field: "a", row_height: 30 }], { row_height: 40 }), 400).rowHeight,
+    ).toBe(40);
+    expect(tableLayout(describeOf([{ field: "a", row_height: 30 }]), 400).rowHeight).toBe(
+      DEFAULT_ROW_HEIGHT,
+    );
+    const tall = { field: "b", row_height: 60 };
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hidden: true }]), 400).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hide_below: 600 }]), 400).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+    expect(
+      tableLayout(describeOf([{ field: "a" }, { ...tall, hide_below: 600 }]), 800).rowHeight,
+    ).toBe(60);
+    expect(
+      tableLayout(
+        describeOf([{ field: "a" }, { ...tall, hidden_by_default: true }], {
+          column_visibility: true,
+        }),
+        400,
+      ).rowHeight,
+    ).toBe(DEFAULT_ROW_HEIGHT);
+  });
+
   it("a fill column takes what the pane has left, at every width, never under its min_width", () => {
     const d = describeOf([
       { field: "a", width: 100 },
@@ -50,6 +95,18 @@ describe("tableLayout", () => {
     expect(widths(tableLayout(d, 300))).toEqual({ a: 100, b: 150, c: 80 });
     // Not measured yet: the floor.
     expect(widths(tableLayout(d, null))).toEqual({ a: 100, b: 150, c: 80 });
+  });
+
+  it("J4: column_visibility on leaves a hidden_by_default column out; off, the options are ignored", () => {
+    const columns = [
+      { field: "a", width: 100, hideable: false },
+      { field: "b", width: "fill", min_width: 50 },
+      { field: "c", width: 80, hidden_by_default: true },
+    ];
+    const on = describeOf(columns, { column_visibility: { enabled: true } });
+    expect(widths(tableLayout(on, 400))).toEqual({ a: 100, b: 300 });
+    const off = describeOf(columns);
+    expect(widths(tableLayout(off, 400))).toEqual({ a: 100, b: 220, c: 80 });
   });
 
   it("several fill columns share by grow", () => {
