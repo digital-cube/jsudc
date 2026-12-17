@@ -18,7 +18,7 @@ import {
   type RowActivationProps,
   useRowActivation,
 } from "../rows/useRowActivation.js";
-import type { RowSelection } from "../rows/useRowSelection.js";
+import type { RowSelection, RowSelectionLabels } from "../rows/useRowSelection.js";
 import { CellValue } from "../table/cells.js";
 import { displayText, isBlank, renderKind } from "../table/format.js";
 import { Pager } from "../table/Pager.js";
@@ -79,6 +79,8 @@ export interface CardRendererProps extends RowActivationProps {
   folder?: FolderNav | undefined;
   /** Row selection (0.5.0): a checkbox on each card; Space toggles the active card. */
   selection?: RowSelection | undefined;
+  /** M9: the checkboxes' accessible names; the cards read `row`. */
+  selectionLabels?: RowSelectionLabels | undefined;
   /** Row actions (0.5.0): a "more" menu on each card, also on right-click and from the keyboard. */
   rowActions?: RowActions | undefined;
 }
@@ -172,6 +174,7 @@ export function CardRenderer(props: CardRendererProps) {
                     folder={props.folder}
                     activation={activation}
                     selection={selection}
+                    selectionLabels={props.selectionLabels}
                     rowActions={props.rowActions}
                     rowMenu={rowMenu}
                   />
@@ -232,6 +235,7 @@ function Card({
   folder,
   activation,
   selection,
+  selectionLabels,
   rowActions,
   rowMenu,
 }: {
@@ -243,6 +247,7 @@ function Card({
   folder?: FolderNav | undefined;
   activation: RowActivation;
   selection?: RowSelection | undefined;
+  selectionLabels?: RowSelectionLabels | undefined;
   rowActions?: RowActions | undefined;
   rowMenu: RowMenuState;
 }) {
@@ -317,7 +322,7 @@ function Card({
           {selection ? (
             <SelectCheckbox
               data-testid="select-card"
-              label={t("APP", "SELECT_ROW")}
+              label={selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
               checked={checked}
               onToggle={(range) => selection.toggle(row.__meta.id, { range })}
               className="udc:h-auto udc:w-auto udc:shrink-0"

@@ -112,7 +112,8 @@ export function SelectionHeader({
   // name them; else every loaded row (they are all there is, or all the search allows).
   let all: { label: string; a11y: string; onPress: () => void } | null = null;
   if (mode === "ids") {
-    if (moreThanLoaded && allMatching) {
+    // M9: never while the host controls the selection by id.
+    if (moreThanLoaded && allMatching && selection.canSelectAllMatching !== false) {
       all = {
         label: total === null ? kt("ALL") : kt("ALL_COUNT", { count: fmt(total) }),
         a11y:

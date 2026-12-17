@@ -22,6 +22,34 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   gains `menu`, the trigger: rendered in the host's body (its first row), the corner one is not
   drawn. Without `cardMenu` both boards are as in 0.20.0. React Native ignores it.
   Usage: `kanban={{ cardMenu: (row, ctx) => <TicketMenu row={row} ctx={ctx} />, cardMenuMoveTo: false }}`.
+- **M9: row selection the host reads and sets** (Vivex CRM, TCKRQRJJEQ), for a page that acts on
+  the selected rows itself (a "Generate QR labels" button in the page header, outside the view).
+  `UdcDataView` (and `useDataViewModel`, `useRowSelection` of the headless layer) take:
+  - `selection?: readonly string[]` with `onSelectionChange?: (ids) => void`: controlled by id.
+    The view shows exactly these ids and never clears them itself (not on a filter, a search, a
+    sort, a page or a refetch); an id whose row is not loaded stays. That is what "the selection
+    survives the filter" is: there is no separate switch. Ids only: "Select all N that match" is
+    not offered (`RowSelection.canSelectAllMatching` is `false`); the header checkbox selects or
+    clears the loaded rows, leaves the other ids alone, and reads checked / mixed / empty over the
+    loaded rows. Shift-range and the keys as before.
+  - `onSelectionChange` without `selection`: the host only listens. Called with the ids on every
+    change while the selection is ids, `[]` when a new filter clears it; not called while it is
+    "every row that matches". `onSelectionStateChange?: (state: RowSelectionState) => void`
+    carries the whole state in either mode.
+  - `chrome.bulkBar?: boolean` (default `true` in either preset): `false` draws no bulk bar
+    whatever is selected.
+  - `selectVisibility?: "always" | "hover"` (default `"always"`), `data-select-visibility` on the
+    table: `hover` shows a row's checkbox while the row is hovered, holds the focus or is selected,
+    the header's while the head is hovered or focused, all of them while anything is selected,
+    and always under `@media (hover: none)`. Opacity only: the column keeps its width and every
+    checkbox its tab stop (shown when focused). `data-has-selection` on the table and
+    `data-checked` on a checked checkbox's label (`udc-select-reveal`) carry the state.
+  - `selectionLabels?: { all?: string; row?: (row) => string }`: the header checkbox's accessible
+    name ("Select every device shown") and each row's or card's; default `APP.SELECT_PAGE` /
+    `APP.SELECT_ROW`.
+  New types `RowSelectionLabels`, `RowSelectVisibility`; `RendererProps` gains `selectVisibility`
+  and `selectionLabels` (passed only when the host set them). Without the new props everything is
+  as in 0.20.0. See README "The host holds the selection".
 - **M1: submenus and radio items in `@jsudc/react/ui`'s DropdownMenu**: `DropdownMenuSub`,
   `DropdownMenuSubTrigger` (a chevron at its end), `DropdownMenuSubContent`,
   `DropdownMenuRadioGroup` (`value`, `onValueChange`) and `DropdownMenuRadioItem` (a dot marks the

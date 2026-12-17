@@ -28,7 +28,7 @@ export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
  * (`toolbar`, `search`, `chips`, `filterBuilder`, `freshness`, `count`, `columnsMenu`) are `true` in
  * either preset, and every control is off when `toolbar` is. The two placements
  * (`toolbarPlacement`, `pagingTogglePlacement`) move a part rather than draw it, and keep
- * today's look when left out.
+ * today's look when left out. `bulkBar` (M9) is `true` in either preset.
  */
 export interface UdcDataViewChrome {
   preset?: UdcDataViewChromePreset;
@@ -72,6 +72,14 @@ export interface UdcDataViewChrome {
    */
   columnsMenu?: boolean;
   /**
+   * M9: the bulk bar (the selected count, "select all that match", the view's bulk actions,
+   * clear), drawn while anything is selected. Default `true` in either preset. `false` draws no
+   * bulk bar whatever is selected: the view's `bulk_actions` are then the host's to offer, from
+   * the ids it hears (`onSelectionChange`). The web view only; a native view accepts it and
+   * keeps its selection bar (the only way out of its selection mode).
+   */
+  bulkBar?: boolean;
+  /**
    * `inside` (default) or `outside` the frame: see `UdcDataViewToolbarPlacement`. Either preset
    * defaults to `inside`. The web view only; a native view accepts and ignores it.
    */
@@ -105,6 +113,7 @@ export function resolveChrome(
     freshness: toolbar && (flags.freshness ?? true),
     count: toolbar && (flags.count ?? true),
     columnsMenu: toolbar && (flags.columnsMenu ?? true),
+    bulkBar: flags.bulkBar ?? true,
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
   };

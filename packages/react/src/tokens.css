@@ -1243,10 +1243,28 @@
       opacity: 0;
     }
   }
+  /*
+   * M9 (TCKRQRJJEQ): the table's selection checkboxes under `selectVisibility="hover"`. Where the
+   * device hovers, a checkbox is transparent unless its row (or the header row) is hovered or
+   * holds the focus, or it is checked; while anything is selected every one shows. Opacity only:
+   * the column keeps its width and each checkbox its tab stop (Tab onto one shows it). Always
+   * shown on touch.
+   */
+  @media (hover: hover) {
+    .udc-table[data-select-visibility="hover"] .udc-select-reveal {
+      transition: opacity 100ms;
+    }
+    .udc-table[data-select-visibility="hover"]:not([data-has-selection])
+      tr:not(:hover, :focus-within)
+      .udc-select-reveal:not([data-checked]) {
+      opacity: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .udc-lanes-reveal,
     .udc-lanes-chevron,
-    .udc-add-reveal {
+    .udc-add-reveal,
+    .udc-select-reveal {
       transition: none;
     }
   }

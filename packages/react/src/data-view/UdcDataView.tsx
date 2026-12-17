@@ -547,7 +547,7 @@ function DataViewBody(props: UdcDataViewProps) {
       />
     ) : null;
   const bulkRow =
-    selecting && !onPage && !selection.isEmpty ? (
+    selecting && !onPage && !selection.isEmpty && chrome.bulkBar ? (
       <BulkBar
         collection={collection}
         section={section}
@@ -684,6 +684,12 @@ function DataViewBody(props: UdcDataViewProps) {
                 folder={folderNav}
                 {...activation}
                 {...(selecting ? { selection } : {})}
+                {...(selecting && props.selectVisibility !== undefined
+                  ? { selectVisibility: props.selectVisibility }
+                  : {})}
+                {...(selecting && props.selectionLabels !== undefined
+                  ? { selectionLabels: props.selectionLabels }
+                  : {})}
                 {...(rowActions ? { rowActions } : {})}
                 {...(virtualize === undefined ? {} : { virtualize })}
                 {...(columnResize === undefined ? {} : { columnResize })}

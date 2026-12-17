@@ -8,7 +8,11 @@ import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
-import type { RowSelection } from "../rows/useRowSelection.js";
+import type {
+  RowSelection,
+  RowSelectionLabels,
+  RowSelectVisibility,
+} from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
 import type { SortIndicatorMode } from "../table/tableHeader.js";
@@ -144,6 +148,16 @@ export interface RendererPropsBase {
 
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */
 export interface RendererProps extends RendererPropsBase {
+  /**
+   * M9: when the table draws its selection checkboxes (`UdcDataView`'s `selectVisibility`),
+   * passed only when the host set it. The table reads it; other renderers ignore it.
+   */
+  selectVisibility?: RowSelectVisibility | undefined;
+  /**
+   * M9: the selection checkboxes' accessible names (`UdcDataView`'s `selectionLabels`), passed
+   * only when the host set it. The table reads `all` and `row`, the cards `row`.
+   */
+  selectionLabels?: RowSelectionLabels | undefined;
   /**
    * Long lists (0.5.0): `UdcDataView`'s `virtualize`, passed only when the host set it. The
    * table windows its rows in infinite mode by it; other renderers ignore it.

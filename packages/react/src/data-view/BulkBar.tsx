@@ -137,7 +137,12 @@ export function BulkBar({
       : count === null
         ? t("APP", "SELECTED_ALL_MATCHING")
         : t("APP", "SELECTED_ALL_COUNT", { count: fmt(count) });
-  const couldOfferAll = mode === "ids" && selection.pageState === "all" && moreThanLoaded;
+  // M9: a selection the host controls by id cannot be "every row that matches": no offer, no hint.
+  const couldOfferAll =
+    mode === "ids" &&
+    selection.pageState === "all" &&
+    moreThanLoaded &&
+    selection.canSelectAllMatching !== false;
   const offerAll = couldOfferAll && allMatching;
 
   const run = (def: ActionDef) => void executor.runBulk(def, selection, filter);

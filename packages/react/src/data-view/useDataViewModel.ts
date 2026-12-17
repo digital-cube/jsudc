@@ -35,7 +35,12 @@ import type { FolderNav, RendererCount, RendererEntryBase } from "../renderers/b
 import { useRendererRegistry } from "../renderers/context.js";
 import { rendererEntry, rendererTabs, resolveTab } from "../renderers/registry.js";
 import { rowActivationEnabled } from "../rows/useRowActivation.js";
-import { useRowSelection } from "../rows/useRowSelection.js";
+import {
+  type RowSelectionLabels,
+  type RowSelectionState,
+  type RowSelectVisibility,
+  useRowSelection,
+} from "../rows/useRowSelection.js";
 import { useUdcChanges } from "../udc/changes.js";
 import { useUdcClient } from "../udc/client.js";
 import { useUdcCollection, useUdcDescribe } from "../udc/hooks.js";
@@ -106,6 +111,43 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * says `multiselect: true` or declares `bulk_actions`.
    */
   selectable?: boolean | undefined;
+  /**
+   * M9: the selected row ids, controlled by the host (follow `onSelectionChange`). The view
+   * then shows exactly these ids as selected and never clears them itself: not on a new filter,
+   * search, sort, page or refetch. That is how a selection "survives the filter": a person
+   * picks rows from several filtered views and the host holds all of them. An id whose row is
+   * not loaded, or not in the current filter, stays in the list. Ids only: "select all N that
+   * match" is not offered (a list of ids cannot express it); the header checkbox selects or
+   * clears the loaded rows and leaves the other ids alone, and its checked / mixed / empty
+   * state is that of the loaded rows. Left out: the view keeps the selection itself and clears
+   * it when the filter or the search changes, as before.
+   */
+  selection?: readonly string[] | undefined;
+  /**
+   * M9: the selected ids after each change. With `selection`: every change the user makes (a
+   * checkbox, Space, a shift-range, the header checkbox, the bulk bar's clear, what a bulk action
+   * leaves selected). Without it (the host only listens): every change while the selection is
+   * in id mode, including the clearing a new filter or search does; NOT called while it is
+   * "every row that matches" (the bulk bar's offer), which ids cannot name: listen to
+   * `onSelectionStateChange` for that.
+   */
+  onSelectionChange?: ((ids: string[]) => void) | undefined;
+  /**
+   * M9: the whole selection after each change, in either mode (`RowSelectionState`: `{ mode:
+   * "ids", ids }` or `{ mode: "matching", except }`, both with the shift-range `anchor`).
+   */
+  onSelectionStateChange?: ((state: RowSelectionState) => void) | undefined;
+  /**
+   * M9: when the table draws its selection checkboxes (`RowSelectVisibility`): `"always"`
+   * (default) or `"hover"`. The web table only; the cards and React Native ignore it.
+   */
+  selectVisibility?: RowSelectVisibility | undefined;
+  /**
+   * M9: the accessible names of the selection checkboxes (`RowSelectionLabels`): `all` the
+   * table's header checkbox, `row(row)` a row's or a card's. Default `APP.SELECT_PAGE` /
+   * `APP.SELECT_ROW`. The web only; React Native ignores it.
+   */
+  selectionLabels?: RowSelectionLabels | undefined;
   /**
    * Handlers of the view's `bulk_actions`, by `kind`, before the provider's
    * (`UdcProvider actions`). An action without one goes to the server: see
@@ -299,6 +341,9 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     activeRowId: activeRowIdProp,
     onActiveRowChange: onActiveRowChangeProp,
     selectable,
+    selection: selectedIds,
+    onSelectionChange,
+    onSelectionStateChange,
     actions,
     filterMatchCount = false,
     onCount: onHostCount,
@@ -555,7 +600,8 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   });
 
   // Selection (0.5.0): off unless the view or the host asks. Cleared by a new collection or
-  // filter; kept across a sort, a refetch and more pages (the key holds neither).
+  // filter; kept across a sort, a refetch and more pages (the key holds neither). M9: the
+  // host's ids (`selection`) instead are never cleared here.
   const bulkDefs: readonly ActionDef[] = view?.bulk_actions ?? [];
   const selectionOn =
     selectable ?? (view?.multiselect === true || (view?.bulk_actions?.length ?? 0) > 0);
@@ -568,6 +614,9 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
         ? [collection, filter ?? null]
         : [collection, filter ?? null, listSearch],
     ),
+    selection: selectedIds,
+    onSelectionChange,
+    onSelectionStateChange,
   });
   const selecting = selectionOn && paging && Boolean(view);
   const moreThanLoaded =

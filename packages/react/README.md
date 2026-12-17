@@ -1588,6 +1588,8 @@ when this table drifts).
 | `activeRowId`                        | `string \| null` (optional)                | the row to draw as active; set whenever activation is on (the view keeps it when the host does not)                               |
 | `onActiveRowChange(row \| null)`     | function (optional)                        | report the active row moving (keys, a click on another row); set whenever activation is on                                        |
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
+| `selectVisibility`                   | `"always" \| "hover"` (optional)           | M9: when the table draws its checkboxes ([The host holds the selection](#the-host-holds-the-selection)); passed only when the host set it |
+| `selectionLabels`                    | `RowSelectionLabels` (optional)            | M9: the checkboxes' accessible names (`all`, `row(row)`); passed only when the host set it                                        |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
 | `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
 | `kanban`                             | `KanbanHostOptions` (optional)             | the host's kanban functions ([The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen)); passed only when the host set `UdcDataView kanban` |
@@ -2141,6 +2143,11 @@ left out takes the preset's value (`full`: all on, `embedded`: all off):
 | `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                                            |
 | `sourceTab`    | the Source pseudo-tab (the source file)                                                                                                                 |
 | `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+
+**The bulk bar** (M9) is a switch of its own, on in either preset:
+`chrome={{ bulkBar: false }}` draws no bulk bar whatever is selected, and the
+view's `bulk_actions` are then the host's to offer, from the ids it hears
+(see [The host holds the selection](#the-host-holds-the-selection)).
 
 `chrome="embedded"` leaves the toolbar and the rows only;
 `chrome={{ preset: "embedded", tabs: true }}` adds the tabs back. The parts
@@ -2897,7 +2904,8 @@ the selection to "every row the filter matches, except the ones you uncheck"
 server by filter, not by ids. When everything is loaded already the page is
 everything, and nothing is offered.
 
-**The selection is cleared** when the filter changes (the search, a chip,
+**The selection is cleared** (unless the host holds it, see
+[The host holds the selection](#the-host-holds-the-selection)) when the filter changes (the search, a chip,
 the filter builder, the host's `filter`) or the collection does (under a
 source search, see [Search answered by the source](#search-answered-by-the-source),
 "all that match" is not offered); a sort, a
@@ -2909,6 +2917,67 @@ handler.
 lists with `total: null`. The offer then reads "Select all that match", with
 no number, the bar "All matching rows are selected", with no number, and the
 result message reports the count the server answers (`updated`).
+
+### The host holds the selection
+
+M9 (`UdcDataView` props; on React Native `selection` and the two callbacks work the same, the other three are accepted and do nothing, see its CHANGELOG):
+
+| Prop                     | Type                                         | What it does                                                                                                                                                                                                                                                                                                         |
+| ------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selection`              | `readonly string[]`                          | The selected row ids, controlled. The view shows exactly these as selected and never clears them itself: not on a filter, a search, a sort, a page or a refetch. An id whose row is not loaded, or not in the current filter, stays in the list.                                                                       |
+| `onSelectionChange`      | `(ids: string[]) => void`                    | The ids after each change. Controlled: every change the user makes. Uncontrolled: every change while the selection is ids, including the clearing a new filter or search does; not called while it is "every row that matches".                                                                                         |
+| `onSelectionStateChange` | `(state: RowSelectionState) => void`         | The whole state after each change, in either mode: `{ mode: "ids", ids }` or `{ mode: "matching", except }`, both with the shift-range `anchor`.                                                                                                                                                                         |
+| `selectVisibility`       | `"always"` (default) \| `"hover"`            | The table's checkboxes (`data-select-visibility` on `udc-table`). `hover`: a row's shows while the row is hovered, holds the focus or is selected, the header's while the head is hovered or focused, all of them while anything is selected, and always where the device cannot hover (`@media (hover: none)`).         |
+| `selectionLabels`        | `{ all?: string; row?: (row) => string }`    | The accessible names of the table's header checkbox (`all`, default `APP.SELECT_PAGE`) and of each row's or card's (`row`, default `APP.SELECT_ROW`).                                                                                                                                                                  |
+| `chrome.bulkBar`         | `boolean` (default `true`)                   | `false`: no bulk bar, whatever is selected.                                                                                                                                                                                                                                                                          |
+
+**"Survives the filter" is controlled selection.** Pass `selection` and the
+host's list is the truth: a person ticks two devices, filters to another site,
+ticks one more, clears the filter, and three are selected. There is no
+separate switch for it.
+
+**Ids only.** A list of ids cannot say "every row that matches", so with
+`selection` the bulk bar offers no "Select all 1,234 that match" (nor its hint
+under a source search). The header checkbox selects or clears the rows as
+loaded and leaves the other ids alone; its checked / mixed / empty state is
+that of the loaded rows, so with two ids from another filter and none of the
+loaded rows ticked it reads empty while the bar says "2 selected". Shift-range,
+Space and Shift+Space work as before. What the view still changes is what the
+user asks for: a checkbox, the header checkbox, the bulk bar's clear, and what
+a bulk action leaves selected (the failed rows), each reported through
+`onSelectionChange`.
+
+**A host that only listens.** Leave `selection` out and pass
+`onSelectionChange`: the view keeps the selection, clears it on a new filter
+as before, and tells the host each time, `[]` for the clearing. While the user
+has taken "all that match" there are no ids to report; `onSelectionStateChange`
+carries that state.
+
+**Hover checkboxes.** With `selectVisibility="hover"` a hidden checkbox is
+transparent, not removed: the column keeps its 40px in every state (nothing
+jumps), and each checkbox stays a tab stop that shows when it takes the focus.
+The rule is in the stylesheet (`.udc-table[data-select-visibility="hover"]`,
+`.udc-select-reveal`, `data-checked` on a checked one's label,
+`data-has-selection` on the table); the cards ignore it.
+
+```tsx
+// A "Generate QR labels" button in the page header, outside the data view.
+const [ids, setIds] = useState<readonly string[]>([]);
+<PageHeader>
+  <Button disabled={ids.length === 0} onClick={() => printLabels(ids)}>
+    Generate QR labels ({ids.length})
+  </Button>
+</PageHeader>
+<UdcDataView
+  collection="devices"
+  selectable
+  selection={ids}
+  onSelectionChange={setIds}
+  chrome={{ bulkBar: false }}
+  selectVisibility="hover"
+  selectionLabels={{ all: "Select every device shown", row: (d) => `Select ${d.name}` }}
+/>
+```
 
 ### Running an action
 

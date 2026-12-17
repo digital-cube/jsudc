@@ -11,6 +11,13 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 - **M1 (the web kanban's card menu, TCKMTP6H3W)**: React Native ignores `kanban.cardMenu`,
   `cardMenuMoveTo` and `cardMenuIcon`; its cards keep their own "Move to…" and "Details".
+- **M9 (the selection the host reads and sets, TCKRQRJJEQ)**: `selection`, `onSelectionChange`
+  and `onSelectionStateChange` work here as on the web, through the shared model: a host holding
+  the ids keeps them across a filter or a search, and the long-press selection mode follows them;
+  with `selection` the selection bar's "All" never offers every row that matches (only the loaded
+  rows). `selectVisibility` and `selectionLabels` are accepted and do nothing: this package has no
+  checkbox column (rows are selected by a long-press). `chrome.bulkBar` is accepted and ignored:
+  the selection bar is the only way out of selection mode, so it stays.
 
 ## [0.20.0] - 2026-12-16
 

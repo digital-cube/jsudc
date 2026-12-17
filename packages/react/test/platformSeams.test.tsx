@@ -167,6 +167,8 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "sortIndicator"
       | "columnDividers"
       | "planner"
+      | "selectVisibility"
+      | "selectionLabels"
     >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });

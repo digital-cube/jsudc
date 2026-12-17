@@ -54,8 +54,9 @@ Each entry is an [`ActionDef`](/reference/view-yaml/#actiondef): `kind`, `label`
 While anything is selected a bar over the list shows the count, a button per `bulk_actions` entry
 and a clear button.
 
-**The selection is cleared** when the filter changes (the search, a chip, the filter builder, the
-host's `filter`) or the collection does. A sort, a refetch and more pages loading keep it: the
+**The selection is cleared** (unless the host holds it, see
+[The host holds the selection](#the-host-holds-the-selection)) when the filter changes (the search,
+a chip, the filter builder, the host's `filter`) or the collection does. A sort, a refetch and more pages loading keep it: the
 selected rows are remembered by id, so a row a refetch drops still counts and still reaches a
 handler.
 
@@ -75,6 +76,57 @@ selected", with no number, and the result message reports the count the server a
 **Under a source search** "all that match" is not offered: `mutate_many` by filter cannot carry
 the search text, so it could not name the same rows. The bar says "Only the loaded rows can be
 selected while searching"; see [Search answered by the source](/concepts/search/).
+
+## The host holds the selection
+
+M9 adds props to `UdcDataView` for a page that acts on the selected rows itself: a "Generate QR
+labels" button in the page header, outside the data view, that shows how many devices are selected
+and prints them.
+
+| Prop | Type | What it does |
+|---|---|---|
+| `selection` | `readonly string[]` | The selected row ids, controlled. The view shows exactly these and never clears them itself: not on a filter, a search, a sort, a page or a refetch. An id whose row is not loaded stays in the list. |
+| `onSelectionChange` | `(ids: string[]) => void` | The ids after each change. Controlled: every change the user makes. Uncontrolled: every change while the selection is ids, the clearing by a new filter included (`[]`); not called while it is "all that match". |
+| `onSelectionStateChange` | `(state: RowSelectionState) => void` | The whole state after each change, in either mode. |
+| `selectVisibility` | `"always"` (default) \| `"hover"` | `hover`: a row's checkbox shows while the row is hovered, holds the focus or is selected; the header's while the head is hovered or focused; every one while anything is selected; always on a touch device. |
+| `selectionLabels` | `{ all?: string; row?: (row) => string }` | The accessible names of the header checkbox (default "Select all rows shown") and of each row's (default "Select row"). |
+| `chrome.bulkBar` | `boolean` (default `true`) | `false`: no bulk bar, whatever is selected; the `bulk_actions` are the host's to offer. |
+
+**"Survives the filter" is controlled selection.** With `selection` the host's list is the truth:
+a person ticks two devices, filters to another site, ticks one more, clears the filter, and three
+are selected. There is no separate switch for it.
+
+**Ids only.** A list of ids cannot say "every row that matches", so with `selection` the bar offers
+no "Select all 1,234 that match". The header checkbox selects or clears the rows as loaded and
+leaves the other ids alone; its checked / mixed / empty state is that of the loaded rows.
+Shift-range and the keys work as before.
+
+**Hover checkboxes** are transparent, never removed: the column keeps its width, and each checkbox
+stays a tab stop that shows when focused.
+
+```tsx
+const [ids, setIds] = useState<readonly string[]>([]);
+
+<PageHeader>
+  <Button disabled={ids.length === 0} onClick={() => printLabels(ids)}>
+    Generate QR labels ({ids.length})
+  </Button>
+</PageHeader>
+<UdcDataView
+  collection="devices"
+  selectable
+  selection={ids}
+  onSelectionChange={setIds}
+  chrome={{ bulkBar: false }}
+  selectVisibility="hover"
+  selectionLabels={{ all: "Select every device shown", row: (d) => `Select ${d.name}` }}
+/>
+```
+
+React Native accepts the same props: `selection` and the two callbacks work as on the web (its
+long-press selection mode, and no "all that match" with `selection`); it has no checkbox column, so
+`selectVisibility` and `selectionLabels` do nothing there; its selection bar stays even with
+`chrome.bulkBar: false`, as it is the only way out of selection mode.
 
 ## Running an action
 
