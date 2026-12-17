@@ -57,9 +57,17 @@ gh pr create --base main --title "release: 0.11.0" --body "Bump and CHANGELOG fo
 Merge when CI is green (every job, the e2e too). Who merges is the project's PR merge
 setting, as for any pull request.
 
-CI has no Android emulator: before a release that changes `@jsudc/react-native`, the
-mobile example's Maestro suite (`npm run e2e:mobile`, about two hours on the dev VM) has
-run on the release's code, and the pull request names the run and any flow still red.
+The mobile example's Maestro suite is not a step of a release and CI does not run it (it
+has no phone). A release session skips it unless the release ticket asks for it by name.
+Igor orders it when he wants one, on either platform:
+
+- Android, on the dev VM: `npm run e2e:mobile` (every flow, about two hours), or
+  `npm run e2e:mobile -- examples/app/mobile/e2e/<flow>.yaml` for one flow.
+- iOS, on his Mac: `npm run e2e:mobile -- --ios` (`--both` runs iOS, then Android).
+
+A release that changes `@jsudc/react-native` still runs that package's unit tests, as every
+release does. When a mobile run was ordered for a release, the pull request names the run
+and any flow still red; when none was, it says "mobile e2e: not run".
 
 ## 4. Tag `main` after the merge
 
