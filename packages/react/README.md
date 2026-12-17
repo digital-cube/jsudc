@@ -1495,7 +1495,60 @@ planner_options:
   the strip scrolls to keep the focus in view (the frame's controller). Enter on
   a bar is a click (`onRowActivate`), on a day of the head `onDayOpen`, on a
   group's head its fold. The focus follows an item "Move to…" moved. In the
-  unplaced column Up / Down move between its cards.
+  unplaced column Up / Down move between its cards. The roving focus is the
+  DOM focus: the bar or card the arrows reach IS focused (`tabindex` 0 on it,
+  -1 on the rest), so `:focus-visible` matches and a host's handlers on its box
+  run — `barProps` / `cardProps` may return **`onFocus` / `onBlur`** (0.21.0),
+  e.g. to open a preview from the keyboard as on hover. With
+  `renderCardActions` the box is the card's frame, so they also hear its
+  controls (React's `onFocus` bubbles; `e.target` says which).
+- **Narrow screens** (0.21.0). Under **768px of the planner's own width** —
+  measured on its root, not the window, so a planner in a narrow panel is
+  narrow too — the root carries `data-narrow` and: the unplaced column stacks
+  ABOVE the grid (either `side`), full width, at most
+  `--udc-planner-unplaced-max-height` (12rem) tall with its list scrolling
+  inside, folding to one line (in a short planner it gives way, down to its
+  head line, before the grid goes under `--udc-planner-grid-min-height-narrow`,
+  10rem); the row heads are
+  `--udc-planner-row-head-width-narrow` (6rem) wide, and `renderRowHead`'s
+  context says `narrow: true` (leave the avatar out); the corner's "Today" is
+  its icon. `planner.narrowBelow` moves the threshold (px) or, `false`, turns
+  it off; at the threshold and wider nothing changes. A drag from the stacked
+  column into the grid works as beside it.
+- **Touch** (0.21.0). A finger held still on a bar or a card (300ms) picks it
+  up — its drop preview shows at once — and the drag follows the finger; a
+  swipe that starts on one scrolls the grid or the column, as before. While an
+  item is held the page does not scroll, and a long press opens no menu.
+- **A toolbar of the host's** (0.21.0). `planner.toolbar: false` draws no
+  built-in toolbar (the presets' switch, the Day's "Today", ‹ › and label); the
+  corner's fold-all and "Today" stay. The host draws its own with
+  `planner.handle` (a ref to a `PlannerHandle`: `setPreset(preset)`, `today()`
+  — the Week scrolls to today, the Day goes to today —, `step(±1)` — the Day by
+  its length, the Week a week —, `getView()`) and `onViewChange(view)`, told on
+  mount and whenever what it shows changes: `{ preset, presets, days, label,
+  navLocked }` (`days` / `label` the Day's, `null` in the Week; `navLocked`: the
+  host's `dayRange` with no `onDayRangeChange`). The preset may be controlled
+  too: `planner.preset` (one of the view's `presets`) with `onPresetChange` —
+  the URL's `?preset=` is then neither read nor written. What 0.20.0 already
+  allowed stays: the Day's days are controllable (`dayRange` /
+  `onDayRangeChange`), the URL state (`usePlannerUrl`) can be read and written.
+- **Flat in a host's panel.** The card around the data view is its own
+  `chrome.frame` (`false`: no border, radius, background or margins);
+  `--udc-planner-padding` (0.5rem; 0.21.0) is the space around the planner's
+  grid and column, and the panels' look is the frame's tokens
+  (`--udc-frame-panel-border: transparent`, `--udc-frame-radius: 0`,
+  `--udc-frame-panel-bg`). **Groups are already separate panels**: each
+  group is a panel of its own, `--udc-frame-gap` (0.5rem) apart and from the
+  head.
+- **The unplaced column's look** (0.21.0). Its surface is
+  `--udc-planner-unplaced-bg` (else `--udc-frame-panel-bg`), its border
+  `--udc-planner-unplaced-border`, its corners `--udc-planner-unplaced-radius`.
+  `planner.renderUnplacedHead(ctx)` draws the host's head — `ctx`: `count`,
+  `folded`, `label`, `narrow` — beside the library's fold button (its arrow
+  and name stay; the host's content is outside it, so it may hold controls).
+  `unplaced.sections: false` in `view.yaml` (or `planner.unplacedSections`
+  for one render) draws ONE list — the window's items, then those with no
+  day, the same order — with no "Scheduled" / "No date" titles.
 
 ```tsx
 <UdcDataView
@@ -1520,8 +1573,38 @@ planner_options:
     cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
+    // 0.21.0 (M10):
+    narrowBelow: 768, // px of the planner's own width; false: never narrow
+    renderUnplacedHead: ({ count, folded, label, narrow }) => <MyHead count={count} />,
+    unplacedSections: false, // one list; else the view's unplaced.sections
+    toolbar: false, // the host draws its own, with handle / onViewChange (below)
+    handle: plannerRef, // useRef<PlannerHandle>(null)
+    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
+    preset, onPresetChange, // optional: the preset controlled (no ?preset=)
   }}
 />
+```
+
+A host toolbar for that planner (`toolbar: false`), as the example app's
+`/planner?layout=host` draws it:
+
+```tsx
+const plannerRef = useRef<PlannerHandle>(null);
+const [view, setPlannerView] = useState<PlannerView | null>(null);
+
+<div className="flex items-center gap-2">
+  {view && view.presets.length > 1 ? (
+    <Segmented
+      value={view.preset}
+      onChange={(p) => plannerRef.current?.setPreset(p)}
+      options={view.presets.map((p) => ({ value: p, label: p === "day" ? "Day" : "Weeks" }))}
+    />
+  ) : null}
+  <Button disabled={view?.navLocked} onClick={() => plannerRef.current?.today()}>Today</Button>
+  <Button aria-label="Back" onClick={() => plannerRef.current?.step(-1)}><ChevronLeft /></Button>
+  <Button aria-label="On" onClick={() => plannerRef.current?.step(1)}><ChevronRight /></Button>
+  <span>{view?.label ?? "Weeks"}</span>
+</div>
 ```
 
 The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
@@ -1539,6 +1622,8 @@ the `focusRange` under each row),
 / `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
+`planner-unplaced-list` (`unplaced.sections: false`), `planner-unplaced-head`
+and `-head-host` (with `renderUnplacedHead`), `planner` carries `data-narrow`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
 `data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
@@ -1553,7 +1638,11 @@ empty ones too; transparent), `--udc-planner-day-head-bg` (the Day's day heads,
 not the corner; transparent), the frame's `--udc-frame-corner-bg` (the head's
 corner; `--udc-frame-head-bg`),
 `--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
-a day column of a Day range at least). Not in the planner: hours inside a day,
+a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
+(0.5rem), `--udc-planner-unplaced-bg` / `-border` / `-radius`,
+`--udc-planner-unplaced-max-height` (12rem, narrow),
+`--udc-planner-grid-min-height-narrow` (10rem) and
+`--udc-planner-row-head-width-narrow` (6rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract

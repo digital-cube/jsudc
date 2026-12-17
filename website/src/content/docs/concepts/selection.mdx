@@ -9,6 +9,7 @@ import { Code } from "@astrojs/starlight/components";
 import inboxTsx from "../../../../snippets/selection/inbox.tsx?raw";
 import limitTs from "../../../../snippets/selection/limit.ts?raw";
 import mutateManyTs from "../../../../snippets/selection/mutate-many.ts?raw";
+import hostIdsTsx from "../../../../snippets/selection/host-ids.tsx?raw";
 
 New in 0.5.0: a user selects rows (one, a range, the page, or everything that matches the filter)
 and runs the view's `bulk_actions` on them. On the wire the action is one request,
@@ -104,24 +105,7 @@ Shift-range and the keys work as before.
 **Hover checkboxes** are transparent, never removed: the column keeps its width, and each checkbox
 stays a tab stop that shows when focused.
 
-```tsx
-const [ids, setIds] = useState<readonly string[]>([]);
-
-<PageHeader>
-  <Button disabled={ids.length === 0} onClick={() => printLabels(ids)}>
-    Generate QR labels ({ids.length})
-  </Button>
-</PageHeader>
-<UdcDataView
-  collection="devices"
-  selectable
-  selection={ids}
-  onSelectionChange={setIds}
-  chrome={{ bulkBar: false }}
-  selectVisibility="hover"
-  selectionLabels={{ all: "Select every device shown", row: (d) => `Select ${d.name}` }}
-/>
-```
+<Code code={hostIdsTsx} lang="tsx" title="Devices.tsx" />
 
 React Native accepts the same props: `selection` and the two callbacks work as on the web (its
 long-press selection mode, and no "all that match" with `selection`); it has no checkbox column, so

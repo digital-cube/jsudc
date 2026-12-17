@@ -1,6 +1,7 @@
 import { Code } from "@astrojs/starlight/components";
 import ExampleShot from "../../../../components/ExampleShot.astro";
 import cornerLabelTsx from "../../../../../snippets/kanban/corner-label.tsx?raw";
+import cardMenuTsx from "../../../../../snippets/kanban/card-menu.tsx?raw";
 
 ## Lanes (swimlanes)
 
@@ -358,32 +359,7 @@ Every card can carry a menu whose items the host supplies (M1, 0.21.0), on
 the plain board and on the lanes board. It is set through the data view's
 `kanban` prop, not in YAML: the items are code.
 
-```tsx
-import { useUiKit } from "@jsudc/react";
-
-function TicketMenu({ row, ctx }) {
-  const kit = useUiKit(); // the kit's parts, so a host kit draws them too
-  return (
-    <>
-      <kit.DropdownMenuSub>
-        <kit.DropdownMenuSubTrigger>Priority</kit.DropdownMenuSubTrigger>
-        <kit.DropdownMenuSubContent>
-          <kit.DropdownMenuRadioGroup value={row.priority} onValueChange={setPriority}>
-            <kit.DropdownMenuRadioItem value="low">Low</kit.DropdownMenuRadioItem>
-            <kit.DropdownMenuRadioItem value="high">High</kit.DropdownMenuRadioItem>
-          </kit.DropdownMenuRadioGroup>
-        </kit.DropdownMenuSubContent>
-      </kit.DropdownMenuSub>
-      <kit.DropdownMenuItem onSelect={archive}>Archive</kit.DropdownMenuItem>
-    </>
-  );
-}
-
-<UdcDataView
-  collection="tickets"
-  kanban={{ cardMenu: (row, ctx) => <TicketMenu row={row} ctx={ctx} /> }}
-/>;
-```
+<Code code={cardMenuTsx} lang="tsx" title="TicketsBoard.tsx" />
 
 - **`cardMenu(row, ctx)`** returns the menu's content: items, submenus, radio
   groups. `ctx` holds `opts`, `schema`, `board` (`"plain"` or `"lanes"`),

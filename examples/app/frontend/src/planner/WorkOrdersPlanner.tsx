@@ -1,13 +1,16 @@
 import type { Row } from "@jsudc/core";
 import { UdcDataView, useUdcClient, useUdcMutate } from "@jsudc/react";
 import type {
+  PlannerBarContext,
   PlannerBoxProps,
   PlannerCardContext,
   PlannerChange,
   PlannerDayRange,
   PlannerGroupSpec,
+  PlannerHandle,
   PlannerHostOptions,
   PlannerRowSpec,
+  PlannerView,
 } from "@jsudc/react/planner";
 import {
   Button,
@@ -21,7 +24,8 @@ import {
   Segmented,
 } from "@jsudc/react/ui";
 import { FREE_TECHNICIAN, TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
-import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 /*
  * `/planner` (J8b): the `work_orders` collection with the `planner` renderer and the host's
@@ -60,6 +64,17 @@ import { useMemo, useState } from "react";
  * `[data-look="priority"]`) colours a bar's edge and fill by it over the status tone, sets its
  * padding and gap, and puts the Day's cells and day heads on a grey — the people and the corner
  * stay white.
+ *
+ * "Host layout" is Vivex's M10 design (`?layout=host`, TCKQYP9UPK): the planner's own toolbar off
+ * (`toolbar: false`) and the page's above it driving the planner through `handle` (`setPreset`,
+ * `today`, `step`) and `onViewChange` (the preset, the Day's label); the data view without its
+ * card (`chrome.frame: false`) in a panel of the page's, the planner flat in it
+ * (`--udc-planner-padding: 0`) and its teams further apart (`--udc-frame-gap`); the unplaced
+ * column as one list (`unplacedSections: false`) under a head of the page's
+ * (`renderUnplacedHead`, the fold button staying the library's); a row head with an avatar that
+ * goes in the narrow layout (`ctx.narrow`); and a preview line that follows the focus of a bar
+ * or a card (`barProps` / `cardProps`' `onFocus` / `onBlur`), the arrows' as a click's. Under
+ * 768px of the planner's own width (a phone) the column stacks above the grid either way.
  */
 
 type Writes = "jsudc" | "host";
@@ -96,6 +111,18 @@ function priorityOf(row: Row): string {
   return PRIORITIES[h % PRIORITIES.length] as string;
 }
 const priorityBox = (row: Row): PlannerBoxProps => ({ "data-priority": priorityOf(row) });
+
+/** The page's M10 layout from a link (`?layout=host`). */
+const hostLayoutFromUrl = () =>
+  new URLSearchParams(window.location.search).get("layout") === "host";
+
+/** A technician's initials, for the host layout's avatar. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .slice(0, 2);
 
 /** The page's look from a link (`?look=priority`). */
 const lookFromUrl = () => new URLSearchParams(window.location.search).get("look") === "priority";
@@ -171,6 +198,18 @@ export function WorkOrdersPlanner() {
   const [assigned, setAssigned] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [priorityLook, setPriorityLook] = useState(lookFromUrl);
+  const [hostLayout] = useState(hostLayoutFromUrl);
+  const handle = useRef<PlannerHandle>(null);
+  const [view, setView] = useState<PlannerView | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const previewBox = useCallback(
+    (row: Row, ctx: PlannerBarContext | PlannerCardContext): PlannerBoxProps => ({
+      ...priorityBox(row),
+      onFocus: () => setPreview(ctx.title),
+      onBlur: () => setPreview(null),
+    }),
+    [],
+  );
 
   const planner = useMemo<PlannerHostOptions>(
     () => ({
@@ -182,9 +221,42 @@ export function WorkOrdersPlanner() {
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
       canDrop: (_row, target) => !weekend(target.day),
-      // The order's priority on the box of its bar and its cards, for the page's stylesheet.
-      barProps: priorityBox,
-      cardProps: priorityBox,
+      // The order's priority on the box of its bar and its cards, for the page's stylesheet; in
+      // the host layout, the preview line follows the focus (a click, Tab or the arrows).
+      barProps: hostLayout ? (row, ctx) => previewBox(row, ctx) : priorityBox,
+      cardProps: hostLayout ? (row, ctx) => previewBox(row, ctx) : priorityBox,
+      ...(hostLayout
+        ? {
+            toolbar: false,
+            handle,
+            onViewChange: setView,
+            unplacedSections: false,
+            renderUnplacedHead: (ctx) => (
+              <span
+                data-testid="host-unplaced-head"
+                className="flex min-w-0 flex-1 items-center gap-2 font-semibold"
+              >
+                {ctx.folded && !ctx.narrow ? null : <span className="truncate">To plan</span>}
+                <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground tabular-nums">
+                  {ctx.count}
+                </span>
+              </span>
+            ),
+            renderRowHead: (r, ctx) => (
+              <span data-testid="host-row-head" className="flex min-w-0 items-center gap-2">
+                {ctx.narrow ? null : (
+                  <span
+                    data-testid="host-avatar"
+                    className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold"
+                  >
+                    {initials(r.label)}
+                  </span>
+                )}
+                <span className="truncate">{r.label}</span>
+              </span>
+            ),
+          }
+        : {}),
       // The page's filter: the Day's days, and the Week's range to scroll to and mark.
       ...(plannedDays
         ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays, focusRange: plannedDays }
@@ -252,12 +324,13 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree, unplaced],
+    [client, writes, plannedDays, showFree, unplaced, hostLayout, previewBox],
   );
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5"
+      // A phone: the page scrolls and the planner keeps a screen's height of its own.
+      className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5 max-md:overflow-y-auto max-md:px-3"
       data-testid="planner-page"
       data-look={priorityLook ? "priority" : undefined}
     >
@@ -327,10 +400,72 @@ export function WorkOrdersPlanner() {
             : ""}
         </span>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      {hostLayout ? (
+        // The page's own toolbar: the planner's controls through its handle, its label from
+        // onViewChange.
+        <div className="flex flex-wrap items-center gap-2" data-testid="host-planner-toolbar">
+          {view && view.presets.length > 1 ? (
+            <Segmented<string>
+              aria-label="Planner view"
+              data-testid="host-presets"
+              value={view.preset}
+              onChange={(p) => handle.current?.setPreset(p as PlannerView["preset"])}
+              options={view.presets.map((p) => ({
+                value: p,
+                label: p === "day" ? "Day" : "Weeks",
+                testId: `host-preset-${p}`,
+              }))}
+            />
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="host-today"
+            disabled={view?.navLocked}
+            onClick={() => handle.current?.today()}
+          >
+            Today
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Back"
+            data-testid="host-prev"
+            disabled={view?.navLocked}
+            onClick={() => handle.current?.step(-1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="On"
+            data-testid="host-next"
+            disabled={view?.navLocked}
+            onClick={() => handle.current?.step(1)}
+          >
+            <ChevronRight />
+          </Button>
+          <span className="text-sm font-semibold" data-testid="host-label">
+            {view?.label ?? "Weeks"}
+          </span>
+          <span className="ml-auto text-xs text-muted-foreground" data-testid="host-preview">
+            {preview ? `Preview: ${preview}` : ""}
+          </span>
+        </div>
+      ) : null}
+      <div
+        className={
+          hostLayout
+            ? "flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-surface p-2 max-md:min-h-[56rem]"
+            : "flex min-h-0 flex-1 flex-col max-md:min-h-[56rem]"
+        }
+        data-layout={hostLayout ? "host" : undefined}
+      >
         <UdcDataView
           collection="work_orders"
           planner={planner}
+          {...(hostLayout ? { chrome: { frame: false, header: false } } : {})}
           onRowActivate={(row) => setOpened(String(row.customer_name ?? row.__meta.id))}
         />
       </div>

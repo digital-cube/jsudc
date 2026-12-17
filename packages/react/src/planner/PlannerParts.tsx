@@ -295,7 +295,8 @@ function rowHeadOf(
   renderRowHead: PlannerHostOptions["renderRowHead"],
 ): ReactNode {
   return renderRowHead ? (
-    renderRowHead(row, { count })
+    // The renderer's wrapper gives the narrow layout's flag (and its own count).
+    renderRowHead(row, { count, narrow: false })
   ) : (
     <span className="udc-planner-row-head">
       <span className="udc-planner-row-label" title={row.label}>
@@ -440,6 +441,8 @@ function PlannerBarCell({
           hostBox,
         )}
         style={boxStyle({ ...style, pointerEvents: item.preview ? "none" : "auto" }, hostBox)}
+        onFocus={hostBox?.onFocus}
+        onBlur={hostBox?.onBlur}
         onPointerDown={draggable ? (e) => onBarPointerDown(e, item, row, "move") : undefined}
         onClick={() => onBarClick(item)}
       >
@@ -665,6 +668,8 @@ export function PlannerCard(props: PlannerCardProps) {
         buttonBox,
       )}
       style={boxStyle({ pointerEvents: item.preview ? "none" : "auto" }, buttonBox)}
+      onFocus={buttonBox?.onFocus}
+      onBlur={buttonBox?.onBlur}
       onPointerDown={props.draggable ? props.onPointerDown : undefined}
       onClick={props.onClick}
       onKeyDown={(e) => {
@@ -699,7 +704,9 @@ export function PlannerCard(props: PlannerCardProps) {
     >
       {hasActions ? (
         // The frame is the card's box (its tone, border, background), the button and the host's
-        // controls side by side in it: a `<button>` may not hold another.
+        // controls side by side in it: a `<button>` may not hold another. The host's focus
+        // handlers hear its button and its controls (focus bubbles in React).
+        // biome-ignore lint/a11y/noStaticElementInteractions: a focus listener over focusable children
         <div
           {...hostDataOf(hostBox, frameOwn, "cardProps")}
           {...frameOwn}
@@ -711,6 +718,8 @@ export function PlannerCard(props: PlannerCardProps) {
             hostBox,
           )}
           style={hostBox?.style}
+          onFocus={hostBox?.onFocus}
+          onBlur={hostBox?.onBlur}
         >
           {button}
           <PlannerCardActions id={item.id} label={title} tab={props.tab}>

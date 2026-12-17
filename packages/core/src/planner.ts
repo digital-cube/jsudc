@@ -41,6 +41,12 @@ export const PlannerUnplacedSchema = z.looseObject({
   undated_filter: FilterNodeSchema.optional(),
   /** The side of the layout it is on: `end` (after the grid) or `start` (before it). */
   side: PlannerUnplacedSideSchema.default("end"),
+  /**
+   * `false`: one list, the window's items then the undated ones in that same order, with no
+   * section titles ("Scheduled" / "No date"). Default `true`: two titled sections when `undated`
+   * is on.
+   */
+  sections: z.boolean().default(true),
 });
 export type PlannerUnplaced = z.output<typeof PlannerUnplacedSchema>;
 
@@ -118,7 +124,12 @@ export const PlannerOptionsSchema = z
      */
     load_weeks: z.number().int().min(0).max(52).default(4),
     /** The column of unplaced items (J8c). Default: off. */
-    unplaced: PlannerUnplacedSchema.default({ enabled: false, undated: false, side: "end" }),
+    unplaced: PlannerUnplacedSchema.default({
+      enabled: false,
+      undated: false,
+      side: "end",
+      sections: true,
+    }),
   })
   .superRefine((o, ctx) => {
     if (o.weeks_before >= o.weeks) {

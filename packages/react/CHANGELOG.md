@@ -50,6 +50,35 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   New types `RowSelectionLabels`, `RowSelectVisibility`; `RendererProps` gains `selectVisibility`
   and `selectionLabels` (passed only when the host set them). Without the new props everything is
   as in 0.20.0. See README "The host holds the selection".
+- **M10 (1/2): the planner on narrow screens, without its toolbar, with its column's look the
+  host's, and the focus a host hears** (Vivex CRM, TCKQYP9UPK). Without the new options the
+  planner at 768px and wider is as in 0.20.0.
+  - **Narrow** (A): under `planner.narrowBelow` (default `PLANNER_NARROW_BELOW`, 768) px of the
+    planner's OWN width — measured on its root, so an embedded planner in a narrow panel too —
+    the root carries `data-narrow`: the unplaced column stacks above the grid (either side), full
+    width, at most `--udc-planner-unplaced-max-height` (12rem) with its list scrolling inside,
+    folding to one line, giving way before the grid goes under
+    `--udc-planner-grid-min-height-narrow` (10rem); the row heads are
+    `--udc-planner-row-head-width-narrow` (6rem) and
+    `renderRowHead`'s context gains `narrow: boolean`; the corner's "Today" is its icon.
+    `narrowBelow: false` turns it off.
+  - **Touch**: a finger held still 300ms on a bar or a card picks it up and drags it (into the
+    grid from the stacked column too); a swipe scrolls as before. `PlannerDragPointer` gains
+    `pointerType`.
+  - **A host's toolbar** (D): `planner.toolbar: false` (no presets' switch, Day "Today", ‹ ›,
+    label); `planner.handle` (`PlannerHandle`: `setPreset`, `today`, `step`, `getView`),
+    `planner.onViewChange(view)` (`PlannerView`: `preset`, `presets`, `days`, `label`,
+    `navLocked`), and a controlled `planner.preset` with `onPresetChange` (the URL's `?preset=`
+    then untouched). `--udc-planner-padding` (0.5rem) is the space around the grid and column, for
+    a planner flat in a host's panel with `chrome.frame: false` and the frame's panel tokens.
+  - **The unplaced column** (E): `--udc-planner-unplaced-bg` (else `--udc-frame-panel-bg`),
+    `--udc-planner-unplaced-border`, `--udc-planner-unplaced-radius`;
+    `planner.renderUnplacedHead(ctx)` (`PlannerUnplacedHeadContext`: `count`, `folded`, `label`,
+    `narrow`) beside the library's fold button; `unplaced.sections: false` (core) or
+    `planner.unplacedSections` draws one list with no section titles (`planner-unplaced-list`).
+  - **Keyboard** (H): `PlannerBoxProps` gains `onFocus` / `onBlur`, on a bar's box and a card's
+    (its frame with `renderCardActions`): the arrows move the DOM focus onto the bar or card they
+    reach, so a host's preview opens from the keyboard.
 - **M1: submenus and radio items in `@jsudc/react/ui`'s DropdownMenu**: `DropdownMenuSub`,
   `DropdownMenuSubTrigger` (a chevron at its end), `DropdownMenuSubContent`,
   `DropdownMenuRadioGroup` (`value`, `onValueChange`) and `DropdownMenuRadioItem` (a dot marks the

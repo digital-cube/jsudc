@@ -4,12 +4,15 @@
 // column, through `usePlannerDropTarget`: a drop takes every row value off). Folds to a strip
 // with its count. Its cards take the focus one at a time (Up / Down, Home / End). On the layout's
 // end (after the grid) or, `side: start`, its start: the fold arrow points to the edge it folds
-// to, mirrored in a right-to-left document.
+// to, mirrored in a right-to-left document. In the planner's narrow layout (M10) it stands above
+// the grid, full width, and folds to one line. Its head may be the host's (`renderUnplacedHead`),
+// beside the library's fold button; `sections: false` draws its two lists as one.
 import type { PlannerUnplacedSide } from "@jsudc/core";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { usePlannerDropTarget } from "./dnd.js";
+import type { PlannerHostOptions } from "./host.js";
 import type { DrawnCard } from "./PlannerParts.js";
 
 export interface PlannerUnplacedColumnProps {
@@ -29,6 +32,12 @@ export interface PlannerUnplacedColumnProps {
   onRetryUndated?: (() => void) | undefined;
   /** Draws one card (the renderer's: its drag, its menu, its look). */
   card: (item: DrawnCard, tab: boolean) => ReactNode;
+  /** `false`: one list, no section titles (`unplaced.sections`). Default `true`. */
+  sections?: boolean | undefined;
+  /** The host's head (`renderUnplacedHead`), beside the fold button. */
+  renderHead?: PlannerHostOptions["renderUnplacedHead"];
+  /** The planner's narrow layout: stacked above the grid, folding to one line. */
+  narrow?: boolean | undefined;
 }
 
 const CARD_SELECTOR = '[data-testid="planner-card"]';
@@ -63,9 +72,23 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
   };
 
   // Towards the edge it folds to (folded: the way it unfolds). `start` is the left in a
-  // left-to-right document; the CSS mirrors the arrow in a right-to-left one.
+  // left-to-right document; the CSS mirrors the arrow in a right-to-left one. Stacked above the
+  // grid (narrow), it folds upwards.
   const start = props.side === "start";
-  const Chevron = props.folded !== start ? ChevronLeft : ChevronRight;
+  const Chevron = props.narrow
+    ? props.folded
+      ? ChevronDown
+      : ChevronUp
+    : props.folded !== start
+      ? ChevronLeft
+      : ChevronRight;
+  const hostHead = props.renderHead?.({
+    count,
+    folded: props.folded,
+    label: props.label,
+    narrow: props.narrow === true,
+  });
+  const ownHead = props.renderHead !== undefined;
   const toggle = (
     <button
       type="button"
@@ -78,12 +101,29 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       onClick={() => props.onFold(!props.folded)}
     >
       <Chevron aria-hidden className="udc-planner-group-chevron udc-planner-unplaced-chevron" />
-      <span className="udc-planner-unplaced-label">{props.label}</span>
-      <span className="udc-planner-unplaced-count" data-testid="planner-unplaced-count">
-        {count}
-      </span>
+      {ownHead ? null : (
+        <>
+          <span className="udc-planner-unplaced-label">{props.label}</span>
+          <span className="udc-planner-unplaced-count" data-testid="planner-unplaced-count">
+            {count}
+          </span>
+        </>
+      )}
     </button>
   );
+  const head = ownHead ? (
+    // The library's fold button, then the host's content (which may hold controls of its own:
+    // it is not inside the button).
+    <div className="udc-planner-unplaced-head" data-testid="planner-unplaced-head">
+      {toggle}
+      <div className="udc-planner-unplaced-head-content" data-testid="planner-unplaced-head-host">
+        {hostHead}
+      </div>
+    </div>
+  ) : (
+    toggle
+  );
+  const tabCard = (c: DrawnCard) => props.card(c, c.id === tabId);
 
   return (
     <section
@@ -91,13 +131,14 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       data-testid="planner-unplaced"
       data-folded={props.folded || undefined}
       data-side={start ? "start" : "end"}
+      data-own-head={ownHead || undefined}
       data-drop-over={drop.allowed || undefined}
       data-drop-refused={drop.refused || undefined}
       data-dragging={drop.dragging || undefined}
       aria-label={props.label}
       className="udc-planner-unplaced"
     >
-      {toggle}
+      {head}
       {props.folded ? null : (
         // biome-ignore lint/a11y/noStaticElementInteractions: the arrows move between its cards
         <div
@@ -114,23 +155,38 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
             if (id) setFocusId(id);
           }}
         >
-          <UnplacedList
-            testId="planner-unplaced-dated"
-            title={props.undated ? t("APP", "PLANNER_UNPLACED_DATED") : null}
-            cards={props.dated}
-            card={(c) => props.card(c, c.id === tabId)}
-          />
-          {props.undated ? (
+          {props.sections === false ? (
+            // One list: the window's items, then those with no day, in that order; no titles.
             <UnplacedList
-              testId="planner-unplaced-undated"
-              title={t("APP", "PLANNER_UNPLACED_UNDATED")}
-              count={undatedCount}
-              cards={props.undated}
-              card={(c) => props.card(c, c.id === tabId)}
+              testId="planner-unplaced-list"
+              title={null}
+              cards={props.undated ? [...props.dated, ...props.undated] : props.dated}
+              card={tabCard}
               error={props.undatedError}
               onRetry={props.onRetryUndated}
+              keepCards
             />
-          ) : null}
+          ) : (
+            <>
+              <UnplacedList
+                testId="planner-unplaced-dated"
+                title={props.undated ? t("APP", "PLANNER_UNPLACED_DATED") : null}
+                cards={props.dated}
+                card={tabCard}
+              />
+              {props.undated ? (
+                <UnplacedList
+                  testId="planner-unplaced-undated"
+                  title={t("APP", "PLANNER_UNPLACED_UNDATED")}
+                  count={undatedCount}
+                  cards={props.undated}
+                  card={tabCard}
+                  error={props.undatedError}
+                  onRetry={props.onRetryUndated}
+                />
+              ) : null}
+            </>
+          )}
           {drop.dragging ? (
             <p className="udc-planner-unplaced-hint" data-testid="planner-unplaced-hint">
               {t("APP", "PLANNER_UNPLACED_DROP")}
@@ -150,6 +206,7 @@ function UnplacedList({
   card,
   error,
   onRetry,
+  keepCards = false,
 }: {
   testId: string;
   title: string | null;
@@ -158,8 +215,27 @@ function UnplacedList({
   card: (c: DrawnCard) => ReactNode;
   error?: Error | null | undefined;
   onRetry?: (() => void) | undefined;
+  /** One list of both: its cards stay drawn above the second list's error. */
+  keepCards?: boolean;
 }) {
   const { t } = useI18n();
+  const alert = error ? (
+    <p className="udc-planner-unplaced-empty" role="alert">
+      {error.message}{" "}
+      {onRetry ? (
+        <button type="button" className="udc:underline" onClick={onRetry}>
+          {t("APP", "PLANNER_RETRY")}
+        </button>
+      ) : null}
+    </p>
+  ) : null;
+  const list = (
+    <ul className="udc-planner-unplaced-cards">
+      {cards.map((c) => (
+        <li key={`${c.id}${c.preview ? ":preview" : ""}`}>{card(c)}</li>
+      ))}
+    </ul>
+  );
   return (
     <div data-testid={testId} className="udc-planner-unplaced-list">
       {title ? (
@@ -168,23 +244,17 @@ function UnplacedList({
           {count !== undefined ? <span className="udc-planner-unplaced-count">{count}</span> : null}
         </h3>
       ) : null}
-      {error ? (
-        <p className="udc-planner-unplaced-empty" role="alert">
-          {error.message}{" "}
-          {onRetry ? (
-            <button type="button" className="udc:underline" onClick={onRetry}>
-              {t("APP", "PLANNER_RETRY")}
-            </button>
-          ) : null}
-        </p>
+      {alert && keepCards && cards.length > 0 ? (
+        <>
+          {list}
+          {alert}
+        </>
+      ) : alert ? (
+        alert
       ) : cards.length === 0 ? (
         <p className="udc-planner-unplaced-empty">{t("APP", "PLANNER_UNPLACED_EMPTY")}</p>
       ) : (
-        <ul className="udc-planner-unplaced-cards">
-          {cards.map((c) => (
-            <li key={`${c.id}${c.preview ? ":preview" : ""}`}>{card(c)}</li>
-          ))}
-        </ul>
+        list
       )}
     </div>
   );

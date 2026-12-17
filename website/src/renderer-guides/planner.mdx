@@ -6,6 +6,7 @@ import unplacedOffTsx from "../../../../../snippets/planner/unplaced-off.tsx?raw
 import focusRangeTsx from "../../../../../snippets/planner/focus-range.tsx?raw";
 import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?raw";
 import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
+import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw";
 
 ## The Week planner
 
@@ -310,6 +311,98 @@ the kanban's lane count does with `KANBAN_LANE_COUNT_LABEL`. A plural message wo
 places. Without either key nothing changes.
 
 <Code code={rowCountLabelTs} lang="ts" title="messages.ts" />
+
+### Narrow screens
+
+Under **768px of the planner's own width** the planner switches to its narrow layout. The width
+is measured on the planner's root, not the window, so a planner embedded in a narrow panel
+behaves as one on a phone. Its root then carries `data-narrow`, and:
+
+- the unplaced column stacks **above** the grid (on either `side`), full width, at most
+  `--udc-planner-unplaced-max-height` (12rem) tall, its list scrolling inside; folded, it is one
+  line with its count. In a short planner it gives way (down to its head line) before the grid
+  goes under `--udc-planner-grid-min-height-narrow` (10rem);
+- the row heads are `--udc-planner-row-head-width-narrow` (6rem) wide, and `renderRowHead`'s
+  context says `narrow: true` so a host can leave the avatar out;
+- the corner's "Today" is its icon.
+
+`planner.narrowBelow` moves the threshold (px); `false` turns the layout off. At the threshold
+and wider nothing changes. A card dragged from the stacked column into the grid lands as it does
+beside it.
+
+**Touch.** A finger held still on a bar or a card for 300ms picks it up — its drop preview
+shows at once — and the drag follows the finger, into the grid from the stacked column too. A
+swipe that starts on one scrolls the grid or the column, as before.
+
+### A toolbar of the host's
+
+`planner.toolbar: false` draws no built-in toolbar (the presets' switch, the Day's "Today", ‹ ›
+and label); the corner's fold-all and "Today" stay. A host draws its own with two things:
+
+- `planner.handle`, a ref to a `PlannerHandle`: `setPreset(preset)`, `today()` (the Week scrolls
+  to today, the Day goes back to one day, today), `step(1)` / `step(-1)` (the Day by its length,
+  the Week by a week) and `getView()`;
+- `planner.onViewChange(view)`, told on mount and whenever what the planner shows changes:
+  `preset`, `presets`, the Day's `days` and `label` (`null` in the Week), and `navLocked` (the
+  host's `dayRange` with no `onDayRangeChange`: nothing can move the Day).
+
+The preset may also be controlled: `planner.preset` with `onPresetChange` — the URL's
+`?preset=` is then neither read nor written. The Day's days were controllable before
+(`dayRange` / `onDayRangeChange`).
+
+<Code code={hostToolbarTsx} lang="tsx" title="WorkOrdersPlanner.tsx" />
+
+### Flat in a host's panel
+
+The card around the data view is its `chrome.frame`: `false` drops its border, radius,
+background and margins. Inside, `--udc-planner-padding` (0.5rem) is the space around the grid and
+the column, and the panels are the scroll frame's tokens. Each group of rows is already a panel
+of its own: `--udc-frame-gap` is the space between them (and under the head).
+
+```css
+.my-panel {
+  --udc-planner-padding: 0;
+  --udc-frame-gap: 0.75rem;              /* the groups further apart */
+  --udc-frame-panel-border: transparent; /* no border around a group */
+  --udc-frame-radius: 0;
+}
+```
+
+### The unplaced column's look
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-unplaced-bg` | its surface | `--udc-frame-panel-bg`, else `--surface` |
+| `--udc-planner-unplaced-border` | its border's colour | `--border` |
+| `--udc-planner-unplaced-radius` | its corners | 1.5 × `--radius` |
+| `--udc-planner-unplaced-width` | its width beside the grid | `16rem` |
+| `--udc-planner-unplaced-max-height` | its height above the grid (narrow) | `12rem` |
+
+`planner.renderUnplacedHead(ctx)` draws the host's head — `ctx` holds `count`, `folded`, `label`
+and `narrow` — beside the library's fold button, which keeps its arrow and its name; the host's
+content is outside that button, so it may hold controls. `unplaced.sections: false` in
+`view.yaml` (or `planner.unplacedSections` for one render) draws the column as **one list** — the
+window's items, then those with no day, in that order — with no "Scheduled" / "No date" titles.
+
+### The keyboard and a host's focus
+
+The grid's roving focus is the DOM focus: the bar or card the arrows reach is focused, so
+`:focus-visible` matches it and a host's handlers on its box run. `barProps` and `cardProps` may
+return `onFocus` and `onBlur` — open a preview from the keyboard as on hover. With
+`renderCardActions` the box is the card's frame: they also hear its controls.
+
+| Key | In the grid |
+| --- | --- |
+| Tab | into the grid (its one tab stop), and out |
+| ← → ↑ ↓ | day cells and bars (a bar is passed whole sideways; a row's lines first up and down); from a row's first day ← reaches its head |
+| Home / End | the first / last day; with Ctrl the first / last line |
+| PageUp / PageDown | a week back / on; in the Day, the day (or range) before / after |
+| Enter | a bar's or card's click; a day of the head opens it; a group's head folds |
+| M | "Move to…" on a bar or card |
+| Shift+F10 | the item's menu |
+| Escape | drops a drag in progress |
+
+In the unplaced column ↑ / ↓ (Home / End) move between its cards.
 
 `beforeChange` answers as the calendar's does; `change` holds the row, the kind (`move` or
 `resize`), how it was asked for (`via`: `drag` or `move-to`), the patch the planner would send, the row it left and the row and

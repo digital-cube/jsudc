@@ -2,8 +2,15 @@
 // view's `planner` prop. Everything declarative stays in `view.yaml` (`planner_options`); this
 // holds what a YAML file cannot: the rows and groups the host knows (people, teams), functions,
 // and the drawing of a bar or a row head.
-import type { Row } from "@jsudc/core";
-import { type CSSProperties, type ReactNode, useCallback, useRef } from "react";
+import type { PlannerPreset, Row } from "@jsudc/core";
+import {
+  type CSSProperties,
+  type FocusEventHandler,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useRef,
+} from "react";
 import type {
   PlannerDay,
   PlannerDayRange,
@@ -118,6 +125,15 @@ export interface PlannerCardContext {
 export interface PlannerBoxProps {
   className?: string | undefined;
   style?: CSSProperties | undefined;
+  /**
+   * The box got the focus: a click, Tab, or the grid's arrows (the roving focus moves the DOM
+   * focus onto the bar or card it reaches), so a host's preview opens from the keyboard as it
+   * does on hover. With `renderCardActions` the box is the card's frame: a focus of the card or
+   * of one of its controls (React's `onFocus` bubbles; `e.target` says which).
+   */
+  onFocus?: FocusEventHandler<HTMLElement> | undefined;
+  /** The box lost the focus (`e.relatedTarget`: where it went). */
+  onBlur?: FocusEventHandler<HTMLElement> | undefined;
   [key: `data-${string}`]: string | undefined;
 }
 
@@ -125,6 +141,66 @@ export interface PlannerBoxProps {
 export interface PlannerRowHeadContext {
   /** Items drawn in the row (in the window). */
   count: number;
+  /**
+   * The planner is in its narrow layout (`narrowBelow`): the row heads are
+   * `--udc-planner-row-head-width-narrow` (6rem) wide — leave an avatar out, say.
+   */
+  narrow: boolean;
+}
+
+/** What `renderUnplacedHead` gets: the unplaced column's head as the library draws it. */
+export interface PlannerUnplacedHeadContext {
+  /** The items the column holds (its two lists; the undated one by its query's total). */
+  count: number;
+  /** Folded to its strip (in the narrow layout: to one line). */
+  folded: boolean;
+  /** Its title (`unplaced.label`, else `empty_label`, else "Unassigned"). */
+  label: string;
+  /** The planner is in its narrow layout (the column stacked above the grid). */
+  narrow: boolean;
+}
+
+/** The default `narrowBelow`: under 768px of the planner's own width it is narrow. */
+export const PLANNER_NARROW_BELOW = 768;
+
+/**
+ * What the planner shows, for a host's own toolbar (`onViewChange`, `PlannerHandle.getView`):
+ * the preset and, in the Day, its days and the label the built-in toolbar draws.
+ */
+export interface PlannerView {
+  preset: PlannerPreset;
+  /** The view's presets, in order (`planner_options.presets`). */
+  presets: readonly PlannerPreset[];
+  /** The Day's days (one day: `from` = `to`); `null` in the Week. */
+  days: PlannerDayRange | null;
+  /** The Day's label ("Tuesday, October 27, 2026", or the range's); `null` in the Week. */
+  label: string | null;
+  /**
+   * The Day's ‹ › and "Today" cannot move it (the host's `dayRange` without
+   * `onDayRangeChange`): `step` and `today` then do nothing in the Day.
+   */
+  navLocked: boolean;
+}
+
+/**
+ * The planner's controls, for a host that draws its own toolbar (`planner.toolbar: false`):
+ * pass a ref as `planner.handle`. Each does what the built-in control does.
+ */
+export interface PlannerHandle {
+  /** The view now (as `onViewChange` last heard it). */
+  getView(): PlannerView;
+  /** The presets' switch: the URL's `?preset=`, or (`planner.preset` set) `onPresetChange` only. */
+  setPreset(preset: PlannerPreset): void;
+  /**
+   * "Today": the Week scrolls the strip to today (the corner's button); the Day goes back to
+   * one day, today (through `onDayRangeChange` under the host's `dayRange`).
+   */
+  today(): void;
+  /**
+   * ‹ ›: the Day moves by its length (a day, or a range's days); the Week scrolls the strip by
+   * a week.
+   */
+  step(dir: 1 | -1): void;
 }
 
 /**
@@ -206,7 +282,7 @@ export interface PlannerHostOptions {
    * `planner-bar-preview`): see `PlannerBoxProps`. Called while drawing: keep it cheap.
    */
   barProps?: ((row: Row, ctx: PlannerBarContext) => PlannerBoxProps | undefined) | undefined;
-  /** A row head's content; default its label and its count. */
+  /** A row head's content; default its label and its count (`ctx.narrow`: the narrow layout). */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
   /**
    * A card's content (the Day preset, the unplaced column); the card's box stays jsudc's.
@@ -249,6 +325,45 @@ export interface PlannerHostOptions {
   unplacedFolded?: boolean | undefined;
   /** Hears every fold and unfold of the unplaced column, controlled or not. */
   onUnplacedFoldedChange?: ((folded: boolean) => void) | undefined;
+  /**
+   * The unplaced column's head: the host's content beside the library's fold button (which
+   * stays, with its arrow and its name). Without it: the column's label and its count, inside
+   * that button. Drawn folded too (`ctx.folded`: the strip, or one line in the narrow layout).
+   */
+  renderUnplacedHead?: ((ctx: PlannerUnplacedHeadContext) => ReactNode) | undefined;
+  /**
+   * The unplaced column's two lists as sections (`true`) or one list (`false`) for this render,
+   * over the view's `planner_options.unplaced.sections` (default `true`: "Scheduled" and "No
+   * date", each titled). One list keeps the order — the window's items, then those with no day.
+   */
+  unplacedSections?: boolean | undefined;
+  /**
+   * The narrow layout under this width (px) of the planner's own box — not the window's, so a
+   * planner in a narrow panel is narrow too: the unplaced column stacked above the grid (full
+   * width, at most `--udc-planner-unplaced-max-height` tall, its list scrolling inside), the row
+   * heads `--udc-planner-row-head-width-narrow` wide, the corner's "Today" an icon. The root
+   * carries `data-narrow`. `false`: never. Default `PLANNER_NARROW_BELOW` (768).
+   */
+  narrowBelow?: number | false | undefined;
+  /**
+   * `false`: no built-in toolbar (the presets' switch, the Day's "Today", ‹ › and its label),
+   * for a host that draws its own with `handle` / `preset` and `onViewChange`. The corner's
+   * fold-all and "Today" stay. Default: drawn when the view has more than one preset or shows
+   * the Day.
+   */
+  toolbar?: boolean | undefined;
+  /**
+   * The preset shown, controlled (one of the view's `presets`; another is ignored): the URL's
+   * `?preset=` is then neither read nor written, and the presets' switch, a day opened from the
+   * Week's head and `handle.setPreset` only call `onPresetChange`.
+   */
+  preset?: PlannerPreset | undefined;
+  /** Hears every change of preset asked for, controlled or not. */
+  onPresetChange?: ((preset: PlannerPreset) => void) | undefined;
+  /** Hears what the planner shows whenever it changes (and once on mount): a host toolbar's label. */
+  onViewChange?: ((view: PlannerView) => void) | undefined;
+  /** The planner's controls for a host toolbar (`PlannerHandle`). */
+  handle?: Ref<PlannerHandle | null> | undefined;
 }
 
 /** What the planner does after asking: send a patch, or send nothing (`cancel`, `handled`). */

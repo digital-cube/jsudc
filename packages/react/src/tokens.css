@@ -750,6 +750,8 @@
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
+    /* A bar or a card held by a finger (M10's touch drag): no callout. */
+    -webkit-touch-callout: none;
   }
   .udc-planner-bar[data-draggable] {
     cursor: grab;
@@ -1086,15 +1088,39 @@
   .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
     opacity: 1;
   }
+  /*
+   * M10: the space around the planner's grid (and its unplaced column), `--udc-planner-padding`
+   * [0.5rem]: `0` with the data view's `chrome.frame: false` and the frame's panel tokens
+   * (`--udc-frame-panel-border: transparent`, `--udc-frame-radius: 0`, `--udc-frame-panel-bg`)
+   * sits the planner flat in a host's panel.
+   */
+  .udc-planner-layout {
+    padding: var(--udc-planner-padding, 0.5rem);
+  }
+  /* The grid beside the unplaced column (its wrapper): it may shrink to nothing beside it. */
+  .udc-planner-grid {
+    min-height: 0;
+  }
+  /*
+   * The unplaced column's box (M10 tokens; each falls back to what 0.20.0 drew):
+   *   --udc-planner-unplaced-bg      its surface [--udc-frame-panel-bg, else --surface]
+   *   --udc-planner-unplaced-border  its border's colour [--border]
+   *   --udc-planner-unplaced-radius  its corners [1.5 × --radius]
+   *   --udc-planner-unplaced-width   its width beside the grid [16rem]
+   *   --udc-planner-unplaced-max-height  its height above the grid in the narrow layout [12rem]
+   */
   .udc-planner-unplaced {
     display: flex;
     flex: none;
     flex-direction: column;
     width: var(--udc-planner-unplaced-width, 16rem);
     min-height: 0;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    background: var(--udc-frame-panel-bg, var(--surface, var(--background)));
+    border: 1px solid var(--udc-planner-unplaced-border, var(--border));
+    border-radius: var(--udc-planner-unplaced-radius, calc(var(--radius) * 1.5));
+    background: var(
+      --udc-planner-unplaced-bg,
+      var(--udc-frame-panel-bg, var(--surface, var(--background)))
+    );
     overflow: hidden;
   }
   .udc-planner-unplaced[data-folded] {
@@ -1204,6 +1230,99 @@
   .udc-planner-unplaced-hint {
     color: var(--muted-foreground);
     font-size: 0.75rem;
+  }
+  /* The host's head (`renderUnplacedHead`): the library's fold button (its arrow), then the
+   * host's content; folded beside the grid, the two stacked down the strip. */
+  .udc-planner-unplaced-head {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .udc-planner-unplaced .udc-planner-unplaced-head > .udc-planner-unplaced-toggle {
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 2.5rem;
+    padding: 0 0.375rem 0 0.625rem;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced-head-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding-right: 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head > .udc-planner-unplaced-toggle {
+    padding: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+    flex-direction: column;
+    padding: 0.25rem 0;
+  }
+  /*
+   * M10: the narrow layout (`data-narrow` on the planner's root, its own width under
+   * `planner.narrowBelow`, 768px by default). The unplaced column stacks above the grid, full
+   * width and at most `--udc-planner-unplaced-max-height` tall (its list scrolls inside); folded,
+   * one line. The row heads are `--udc-planner-row-head-width-narrow` [6rem] wide.
+   */
+  .udc-planner[data-narrow] .udc-planner-frame {
+    --udc-frame-row-head-width: var(--udc-planner-row-head-width-narrow, 6rem);
+  }
+  .udc-planner[data-narrow] .udc-scroll-frame-corner,
+  .udc-planner[data-narrow] .udc-scroll-frame-row-head {
+    padding-inline: 0.5rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-layout {
+    flex-direction: column;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced {
+    order: -1;
+    flex: 0 1 auto;
+    width: auto;
+    min-height: 2.5rem;
+    max-height: var(--udc-planner-unplaced-max-height, 12rem);
+  }
+  /* In a short planner the column gives way (down to its head line) before the grid goes under
+   * `--udc-planner-grid-min-height-narrow` [10rem]. */
+  .udc-planner[data-narrow] .udc-planner-grid {
+    min-height: var(--udc-planner-grid-min-height-narrow, 10rem);
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 0.625rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    flex: 1 1 auto;
+    writing-mode: horizontal-tb;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+    flex-direction: row;
+    align-items: center;
+  }
+  .udc-planner[data-narrow]
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle {
+    padding: 0 0.375rem 0 0.625rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+    flex-direction: row;
+    padding: 0 0.625rem 0 0;
+  }
+  [dir="rtl"] .udc-planner[data-narrow] .udc-planner-unplaced-chevron {
+    transform: none;
   }
   /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,

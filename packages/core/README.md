@@ -705,6 +705,8 @@ registry checks the fields against the schema at startup.
 | `unplaced.label` | string | absent | The column's title (else `empty_label`, else "Unassigned"). |
 | `unplaced.undated` | boolean | `false` | A second list in the column: the items with no value in `start_field`, read with their own query. |
 | `unplaced.undated_filter` | filter | absent | A filter for that list only (open orders, say); its fields must exist (`plannerOptionsProblems`). |
+| `unplaced.side` | `start` \| `end` | `end` | The side of the layout it is on (0.17.0); stacked above the grid in the React planner's narrow layout. |
+| `unplaced.sections` | boolean | `true` | `false`: the two lists drawn as ONE, in the same order, with no "Scheduled" / "No date" titles (0.21.0). |
 
 ```yaml
 # collections/work_orders/view.yaml (the example app)

@@ -7,6 +7,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`planner_options.unplaced.sections`** (M10, TCKQYP9UPK): default `true`; `false` draws the
+  unplaced column's two lists as one, in the same order, with no section titles.
+
 ## [0.20.0] - 2026-12-16
 
 The L series for Vivex CRM (L1–L10): the view config L1 added and the `distinct` action of L8.

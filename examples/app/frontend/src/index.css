@@ -110,3 +110,13 @@
   --udc-planner-day-cell-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
   --udc-planner-day-head-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
 }
+
+/*
+ * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
+ * its own around the grid, its teams further apart, the unplaced column on the page's ground.
+ */
+[data-layout="host"] {
+  --udc-planner-padding: 0;
+  --udc-frame-gap: 0.75rem;
+  --udc-planner-unplaced-bg: var(--background);
+}
