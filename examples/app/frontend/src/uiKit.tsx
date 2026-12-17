@@ -9,6 +9,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandStatus,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
@@ -17,7 +18,7 @@ import {
   PopoverTrigger,
 } from "@jsudc/react/ui";
 import { CalendarRange, ChevronsUpDown } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const PEOPLE = [
   { id: "ada", name: "Ada Lovelace", role: "Analyst", team: "Engines" },
@@ -46,6 +47,7 @@ export function UiKitPage() {
         <h1 className="text-xl font-semibold tracking-tight">HoverCard, Command and Calendar</h1>
         <HoverCardDemo />
         <CommandDemo />
+        <CrmCommandDemo />
         <ComboboxDemo />
         <CalendarDemo />
       </div>
@@ -143,6 +145,90 @@ function CommandDemo() {
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         Chosen: <span data-testid="cmd-state">{chosen.join(", ")}</span>
+      </p>
+    </Section>
+  );
+}
+
+// 140 companies on a pretend server: the first 20 matches come back after a short wait.
+const COMPANIES = Array.from({ length: 140 }, (_, i) => {
+  const words = ["Acme", "Globex", "Initech", "Umbrella", "Hooli", "Vandelay", "Stark"];
+  const kinds = ["Labs", "Group", "Holdings", "Systems", "Partners"];
+  return {
+    id: `c${i + 1}`,
+    name: `${words[i % words.length]} ${kinds[Math.floor(i / words.length) % kinds.length]} ${i + 1}`,
+    hot: i % 9 === 0,
+  };
+});
+const PAGE = 20;
+
+/**
+ * M11 (TCKD5T5WNY): the check mark at the row's end, Home / End left to the text, a status line
+ * under the items, and the measures through `--udc-command-*` (`.crm-command` in index.css). The
+ * search is the host's (`shouldFilter={false}`) and answers after 300 ms.
+ */
+function CrmCommandDemo() {
+  const [search, setSearch] = useState("");
+  const [owner, setOwner] = useState<string | null>("c3");
+  const [result, setResult] = useState({ search: "", hits: COMPANIES.slice(0, PAGE), total: 140 });
+  const loading = result.search !== search;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const q = search.trim().toLowerCase();
+      const all = COMPANIES.filter((c) => c.name.toLowerCase().includes(q));
+      setResult({ search, hits: all.slice(0, PAGE), total: all.length });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const hot = result.hits.filter((c) => c.hot);
+  const rest = result.hits.filter((c) => !c.hot);
+  return (
+    <Section title="Command: the CRM look" id="crm-cmd-section">
+      <div className="w-80 overflow-hidden rounded-lg border border-border bg-surface-raised">
+        <Command
+          label="Company"
+          className="crm-command"
+          data-testid="crm-cmd"
+          checkPosition="end"
+          homeEnd="input"
+          shouldFilter={false}
+          search={search}
+          onSearchChange={setSearch}
+          value={owner}
+          onValueChange={setOwner}
+          keepOpen
+        >
+          <CommandInput data-testid="crm-cmd-input" placeholder="Search companies…" />
+          <CommandList data-testid="crm-cmd-list">
+            <CommandEmpty />
+            {hot.length > 0 ? (
+              <CommandGroup heading="Hot" data-testid="crm-cmd-group-hot">
+                {hot.map((c) => (
+                  <CommandItem key={c.id} value={c.id} data-testid={`crm-cmd-item-${c.id}`}>
+                    {c.name}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+            <CommandGroup heading="Companies">
+              {rest.map((c) => (
+                <CommandItem key={c.id} value={c.id} data-testid={`crm-cmd-item-${c.id}`}>
+                  {c.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+          <CommandStatus data-testid="crm-cmd-status">
+            {loading
+              ? "Searching…"
+              : result.total > result.hits.length
+                ? `The first ${result.hits.length} of ${result.total}`
+                : `${result.total} found`}
+          </CommandStatus>
+        </Command>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Owner: <span data-testid="crm-cmd-state">{owner ?? "none"}</span>
       </p>
     </Section>
   );

@@ -14,6 +14,9 @@
  * the view's `required_markers: false` (set on the describe response).
  */
 
+// A module: its helpers (`css`, `h`, `q`) are its own, not globals shared with brand.cy.ts.
+export {};
+
 const TOGGLE = '[data-testid="paging-toggle"]';
 const PICKED = '[data-testid="paging-infinite"]'; // companies: pagination infinite
 const OTHER = '[data-testid="paging-pages"]';

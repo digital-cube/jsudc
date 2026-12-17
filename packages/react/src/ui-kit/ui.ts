@@ -8,11 +8,13 @@ export { Calendar } from "../components/ui/calendar.js";
 export { Checkbox } from "../components/ui/checkbox.js";
 export {
   Command,
+  type CommandCheckPosition,
   CommandEmpty,
   type CommandFilter,
   type CommandFilterItem,
   CommandGroup,
   type CommandGroupProps,
+  type CommandHomeEnd,
   CommandInput,
   type CommandInputProps,
   CommandItem,
@@ -22,6 +24,8 @@ export {
   type CommandProps,
   CommandSeparator,
   type CommandSingleProps,
+  CommandStatus,
+  type CommandStatusProps,
   commandFilter,
 } from "../components/ui/command.js";
 export { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";

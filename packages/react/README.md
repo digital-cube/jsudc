@@ -3938,8 +3938,8 @@ A card is extra detail: put nothing there that a keyboard or touch user cannot r
 (touch does not open it).
 
 **`Command`**, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`,
-`CommandSeparator`: a search row over a filtered list, on its own or in the kit's `Popover` as a
-combobox. No new dependency: the list, its filter and its keys are the library's own (the
+`CommandSeparator`, `CommandStatus`: a search row over a filtered list, on its own or in the kit's
+`Popover` as a combobox. No new dependency: the list, its filter and its keys are the library's own (the
 `LookupCombobox` pattern: the input keeps the focus and points at the active option).
 
 ```tsx
@@ -3985,6 +3985,8 @@ const [owner, setOwner] = useState<string | null>(null);
 | `filter`                                     | `(item: { value, text, keywords }, search) => boolean`; default `commandFilter`: every word of the search in the text or the keywords, any case |
 | `loop`                                       | ArrowDown on the last item goes to the first, and back                                                    |
 | `checkmarks`                                 | the check-mark column; default `true` (`false` for a list of actions)                                     |
+| `checkPosition`                              | `"start"` (default) puts the mark before the label; `"end"` lets the label take the row and puts the mark at its right. An unchosen item keeps the mark's (invisible) box in both, so the labels line up. On the root as `data-check-position` |
+| `homeEnd`                                    | `"list"` (default): Home / End go to the first / last item. `"input"`: they are the search row's and move the caret. Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last item in both |
 
 `CommandItem` takes `value` (its key, unique in the list), `textValue` (what the search matches;
 default its children when they are a string, else `value`), `keywords`, `disabled` and
@@ -3993,8 +3995,28 @@ of its items; `CommandSeparator` is hidden while there is a search; `CommandEmpt
 when nothing matches ("No match", translated, without children). `CommandInput`'s placeholder is
 "Search…", translated, unless given.
 
+`CommandStatus` (0.21.0) is a line under the list for the state of a search the host runs
+("Searching…", "The first 20 of 140"). Place it after `CommandList`, inside `Command`: it stays
+put while the list scrolls. It is `role="status"` with `aria-live="polite"`, not an option and
+never focused; the keys and the filter pass it by, and a click on it leaves the focus in the
+search row. Keep it rendered, empty while there is nothing to say (it then draws no border), so
+that a screen reader announces the text when it arrives:
+
+```tsx
+<Command label="Company" shouldFilter={false} search={q} onSearchChange={setQ} homeEnd="input"
+  checkPosition="end">
+  <CommandInput />
+  <CommandList>
+    {hits.map((c) => <CommandItem key={c.id} value={c.id}>{c.name}</CommandItem>)}
+  </CommandList>
+  <CommandStatus>{loading ? "Searching…" : `The first ${hits.length} of ${total}`}</CommandStatus>
+</Command>
+```
+
 Keys (on the search row, or on the list when there is no search row): ArrowDown / ArrowUp move
-over the enabled items, Home / End go to the first / last, Enter chooses the active item. Escape
+over the enabled items, Home / End go to the first / last (with `homeEnd="input"` they move the
+caret instead; without a search row they always move the list), Ctrl+Home / Ctrl+End (Cmd on a
+Mac) go to the first / last, Enter chooses the active item. Escape
 is the popover's: it closes it. The search row is a `combobox` (`aria-expanded`,
 `aria-controls` the `listbox`, `aria-autocomplete="list"`, `aria-activedescendant` the active
 `option`); options carry `aria-selected` (chosen) and `aria-disabled`; a group is a `group`
@@ -4006,6 +4028,42 @@ The kit's `Popover` became a thin wrapper around Radix `Popover.Root` (same prop
 host's. Both components draw with the kit's tokens. Under `styles.scoped.css` the hover card
 and the popover carry `udc-scope` themselves; a `Command` placed directly on a host page needs an
 ancestor with `UDC_SCOPE_CLASS`, like any library component outside a data view.
+
+#### Command tokens
+
+`Command`'s measures (0.21.0) are tokens, each with 0.20.0's value as its fallback, so nothing
+changes until a host sets one. Set them on any ancestor, or on the `Command` itself
+(`className` / `style`). The parts are `data-slot="command"` (with `data-check-position`),
+`command-input`, `command-list`, `command-group`, `command-item`; an item's mark is
+`data-part="command-check"`, the status line `data-part="command-status"`.
+
+| Variable                         | What it sizes                                                                | Unset          |
+| -------------------------------- | ---------------------------------------------------------------------------- | -------------- |
+| `--udc-command-input-px`         | the search row's left / right padding, also the status line's               | `0.625rem`     |
+| `--udc-command-list-padding`     | the list's padding (any `padding` value)                                     | `0.25rem`      |
+| `--udc-command-list-gutter`      | the list's `scrollbar-gutter`: `stable` keeps the bar's room whether the list scrolls or not | `auto` |
+| `--udc-command-scrollbar-width`  | the list's `scrollbar-width`                                                 | `thin`         |
+| `--udc-command-group-padding`    | a group's padding (any `padding` value); the first group keeps no top padding | `0.25rem 0`   |
+| `--udc-command-item-height`      | an item's height                                                             | `2rem`         |
+
+The Vivex CRM design: a 14 px search row, groups inset 6 px, 32 px items, a stable gutter for
+the thin bar on a mouse and none on touch (where the bar overlays the list), a roomier list on
+touch:
+
+```css
+.crm-command {
+  --udc-command-input-px: 14px;
+  --udc-command-group-padding: 4px 0 4px 6px;
+  --udc-command-item-height: 32px;
+  --udc-command-list-padding: 4px;
+}
+@media (pointer: fine) {
+  .crm-command { --udc-command-list-gutter: stable; }
+}
+@media (pointer: coarse) {
+  .crm-command { --udc-command-list-padding: 12px; --udc-command-scrollbar-width: none; }
+}
+```
 
 ## Peer dependencies
 

@@ -8,6 +8,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M11: `Command`'s check mark side, Home / End, a status line and tokens** (Vivex CRM,
+  TCKD5T5WNY), in `@jsudc/react/ui`. `checkPosition: "start" | "end"` (default `"start"`) puts
+  the mark before the label or at the row's end, the unchosen items keeping its box; the root
+  carries `data-check-position`, the mark `data-part="command-check"`. `homeEnd: "list" |
+  "input"` (default `"list"`): with `"input"` Home / End move the caret in the search row. In
+  both, Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last item. `CommandStatus`, a
+  polite `role="status"` line after the list for a server search's state, outside the keys and
+  the filter (`data-part="command-status"`). The measures read `--udc-command-input-px`,
+  `-list-padding`, `-list-gutter`, `-scrollbar-width`, `-group-padding` and `-item-height`,
+  each with 0.20.0's value as the fallback (README "Command tokens").
+  Usage: `<Command checkPosition="end" homeEnd="input">…<CommandList>…</CommandList><CommandStatus>Searching…</CommandStatus></Command>`.
 - **M5: stable hooks and tokens on `Segmented`** (Vivex CRM, TCKHXQ3DN5): the default kit's
   segmented control (the "Pages · Infinite" toggle, the renderer tabs, the presets) carries
   `data-part="segmented"` on the group and `data-part="segmented-item"` (with Radix's

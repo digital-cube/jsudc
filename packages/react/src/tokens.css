@@ -104,6 +104,33 @@
  */
 
 /*
+ * Command tokens (M11). `Command` from `@jsudc/react/ui` reads these with 0.20.0's measures as
+ * the fallback; NOT set here. Set them on an ancestor (or on the `Command` through its
+ * className / style). Hooks: `data-slot="command"` with `data-check-position` on the root,
+ * `command-input`, `command-list`, `command-group`, `command-item` (data-slot);
+ * `data-part="command-check"` on an item's mark, `data-part="command-status"` on the line
+ * under the list.
+ *
+ *   --udc-command-input-px        the search row's left / right padding, also the status
+ *                                 line's [0.625rem]
+ *   --udc-command-list-padding    the list's padding, any `padding` value [0.25rem]
+ *   --udc-command-list-gutter     the list's `scrollbar-gutter`: `stable` keeps the bar's room
+ *                                 whether it scrolls or not [auto]
+ *   --udc-command-scrollbar-width the list's `scrollbar-width` [thin]
+ *   --udc-command-group-padding   a group's padding, any `padding` value; the first group
+ *                                 keeps no top padding [0.25rem 0]
+ *   --udc-command-item-height     an item's height [2rem]
+ *
+ * e.g. the Vivex CRM design: 14 px search row, group inset 6 px, a stable gutter for a thin
+ * bar on a mouse, none on touch (the bar overlays there), a roomier list on touch:
+ *   .crm-command { --udc-command-input-px: 14px; --udc-command-group-padding: 4px 0 4px 6px;
+ *     --udc-command-item-height: 32px; --udc-command-list-padding: 4px; }
+ *   @media (pointer: fine) { .crm-command { --udc-command-list-gutter: stable; } }
+ *   @media (pointer: coarse) { .crm-command { --udc-command-list-padding: 12px;
+ *     --udc-command-scrollbar-width: none; } }
+ */
+
+/*
  * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
  * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
  * first four on the frame itself. The values in brackets are used while unset.

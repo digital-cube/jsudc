@@ -37,6 +37,8 @@ import {
   RowActionsControls,
   type RowActivationProps,
   type RowSelection,
+  type RowSelectionLabels,
+  type RowSelectVisibility,
   type SortIndicatorMode,
   type TableVirtualizeProp,
   type UdcCollectionResult,
@@ -140,6 +142,8 @@ import {
   CommandList,
   type CommandProps,
   CommandSeparator,
+  CommandStatus,
+  type CommandStatusProps,
   commandFilter,
   defaultUiKit,
   HoverCard,
@@ -204,6 +208,8 @@ export const rendererContract: Equal<
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
     requiredMarkers?: boolean | undefined;
+    selectVisibility?: RowSelectVisibility | undefined;
+    selectionLabels?: RowSelectionLabels | undefined;
     planner?: PlannerHostOptions | undefined;
   }
 > = true;
@@ -557,9 +563,18 @@ export const commandParts = [
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandStatus,
   commandFilter,
   usePopoverClose,
 ];
+
+// M11: the check mark at the end, Home / End left to the text, a status line under the list.
+export const crmCommand: CommandProps = { checkPosition: "end", homeEnd: "input" };
+// @ts-expect-error the mark stands at "start" or "end"
+export const wrongSide: CommandProps = { checkPosition: "left" };
+// @ts-expect-error Home / End go to the "list" or the "input"
+export const wrongHomeEnd: CommandProps = { homeEnd: "caret" };
+export const statusProps: CommandStatusProps = { children: "The first 20 of 140" };
 
 // L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
 export const rangeCalendar: UiCalendarProps = {
@@ -610,7 +625,8 @@ setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
-// columnDividers and requiredMarkers, and the planner's host channel.
+// columnDividers, requiredMarkers, selectVisibility and selectionLabels, and the planner's host
+// channel.
 export const webProps: Equal<
   Omit<
     RendererProps,
@@ -620,6 +636,8 @@ export const webProps: Equal<
     | "sortIndicator"
     | "columnDividers"
     | "requiredMarkers"
+    | "selectVisibility"
+    | "selectionLabels"
     | "planner"
   >,
   RendererPropsBase

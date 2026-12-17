@@ -134,3 +134,26 @@
   --udc-frame-gap: 0.75rem;
   --udc-planner-unplaced-bg: var(--background);
 }
+
+/*
+ * `/ui-kit`, "Command: the CRM look" (TCKD5T5WNY, M11): the Vivex CRM design for `Command`
+ * through its tokens only — a 14px search row, groups inset 6px, 32px items, a stable gutter
+ * for the thin bar on a mouse and none on touch, a roomier list on touch.
+ */
+.crm-command {
+  --udc-command-input-px: 14px;
+  --udc-command-group-padding: 4px 0 4px 6px;
+  --udc-command-item-height: 32px;
+  --udc-command-list-padding: 4px;
+}
+@media (pointer: fine) {
+  .crm-command {
+    --udc-command-list-gutter: stable;
+  }
+}
+@media (pointer: coarse) {
+  .crm-command {
+    --udc-command-list-padding: 12px;
+    --udc-command-scrollbar-width: none;
+  }
+}
