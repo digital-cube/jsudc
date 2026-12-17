@@ -295,7 +295,7 @@ kanban_options:
 ## "Show more" and "Show fewer"
 
 A column (a lanes cell) draws its first `buckets.max_visible_tickets` cards,
-then "Show {n} more". `buckets.show_more` decides what a click does:
+then "Show `{n}` more". `buckets.show_more` decides what a click does:
 `step` (the default) shows that many more, `all` the rest of the column at
 once. Once more than the first step is drawn, **"Show fewer"** returns to it
 (`APP.KANBAN_SHOW_FEWER`, in the four built-in languages), in both modes;
