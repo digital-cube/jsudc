@@ -169,3 +169,24 @@ describe("@jsudc/react/ui HoverCard and Command", () => {
     expect(J14.every((m) => g.modules.includes(m))).toBe(true);
   });
 });
+
+// M12: Sheet is a standalone export of ./ui like J14's, outside the UiKit (no renderer draws one):
+// a host that does not import it does not ship it.
+describe("@jsudc/react/ui Sheet", () => {
+  const SHEET = "components/ui/sheet.tsx";
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} does not reach it`, () => {
+      expect(moduleGraph(src).modules).not.toContain(SHEET);
+    });
+  }
+
+  it("./ui reaches it", () => {
+    expect(moduleGraph("ui-kit/ui.ts").modules).toContain(SHEET);
+  });
+});

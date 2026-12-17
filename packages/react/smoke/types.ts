@@ -150,6 +150,17 @@ import {
   HoverCardContent,
   type HoverCardProps,
   HoverCardTrigger,
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  type SheetContentProps,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  type SheetSide,
+  SheetTitle,
+  SheetTrigger,
   Toaster,
   usePopoverClose,
 } from "@jsudc/react/ui";
@@ -575,6 +586,34 @@ export const wrongSide: CommandProps = { checkPosition: "left" };
 // @ts-expect-error Home / End go to the "list" or the "input"
 export const wrongHomeEnd: CommandProps = { homeEnd: "caret" };
 export const statusProps: CommandStatusProps = { children: "The first 20 of 140" };
+
+// M12: Sheet, a modal panel at the side, standalone exports of ./ui (not UiKit members).
+export const sheetSide: SheetSide = "left";
+export const sheetContentProps: SheetContentProps = {
+  side: "right",
+  showCloseButton: false,
+  closeLabel: "Zatvori",
+  onOpenAutoFocus: (e: Event) => e.preventDefault(),
+};
+// @ts-expect-error a sheet stands at the "right" or the "left"
+export const sheetWrongSide: SheetContentProps = { side: "top" };
+export const sheet = createElement(
+  Sheet,
+  { open: true, onOpenChange: (o: boolean) => void o },
+  createElement(SheetTrigger, null, "Open"),
+  createElement(
+    SheetContent,
+    sheetContentProps,
+    createElement(
+      SheetHeader,
+      null,
+      createElement(SheetTitle, null, "Part"),
+      createElement(SheetDescription, null, "Front axle"),
+    ),
+    createElement(SheetBody, null, "…"),
+    createElement(SheetFooter, null, createElement(SheetClose, null, "Cancel")),
+  ),
+);
 
 // L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
 export const rangeCalendar: UiCalendarProps = {

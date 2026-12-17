@@ -16,6 +16,15 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
 } from "@jsudc/react/ui";
 import { CalendarRange, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -36,7 +45,8 @@ const FRUITS = {
 
 /**
  * `/ui-kit` (0.19.0, J14): `HoverCard` and `Command` from `@jsudc/react/ui` on a host page of
- * their own; `Calendar` (L10) inline in a filter chip's popover. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
+ * at the side of the window. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -44,12 +54,15 @@ export function UiKitPage() {
     <div className="flex-1 overflow-y-auto" data-testid="ui-kit-page">
       {/* Room under the last section: the filter chip's popover opens downwards. */}
       <div className="mx-auto max-w-3xl space-y-6 px-6 pt-6 pb-[70vh]">
-        <h1 className="text-xl font-semibold tracking-tight">HoverCard, Command and Calendar</h1>
+        <h1 className="text-xl font-semibold tracking-tight">
+          HoverCard, Command, Calendar and Sheet
+        </h1>
         <HoverCardDemo />
         <CommandDemo />
         <CrmCommandDemo />
         <ComboboxDemo />
         <CalendarDemo />
+        <SheetDemo />
       </div>
     </div>
   );
@@ -413,6 +426,133 @@ function CalendarDemo() {
           {range ? `${range.from ?? ""} → ${range.to ?? "…"}` : "none"}
         </span>
       </p>
+    </Section>
+  );
+}
+
+const PARTS = [
+  { id: "p4711", no: "4711", name: "Brake pad, front axle", stock: 14, bin: "A-03-2" },
+  { id: "p2210", no: "2210", name: "Oil filter", stock: 52, bin: "B-11-1" },
+  { id: "p0907", no: "0907", name: "Timing belt kit", stock: 3, bin: "C-01-4" },
+  { id: "p3318", no: "3318", name: "Wiper blade, 600 mm", stock: 0, bin: "A-07-1" },
+];
+
+/**
+ * M12: `Sheet`, the Spare parts list's part panel. A row opens it (controlled: `open` is the
+ * part's id); a long body scrolls between the fixed header and footer. "From the left" is an
+ * uncontrolled one through `SheetTrigger`, `side="left"`.
+ */
+function SheetDemo() {
+  const [partId, setPartId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const part = PARTS.find((p) => p.id === partId);
+  return (
+    <Section title="Sheet: the part panel" id="sheet-section">
+      <table className="w-full text-left text-[13px]">
+        <thead className="text-muted-foreground">
+          <tr>
+            <th className="py-1.5 font-medium">No.</th>
+            <th className="py-1.5 font-medium">Part</th>
+            <th className="py-1.5 text-right font-medium">In stock</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PARTS.map((p) => (
+            <tr key={p.id} className="border-t border-border">
+              <td className="py-1.5 font-mono text-muted-foreground">{p.no}</td>
+              <td className="py-1.5">
+                <button
+                  type="button"
+                  data-testid={`sheet-open-${p.id}`}
+                  className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setPartId(p.id)}
+                >
+                  {p.name}
+                </button>
+              </td>
+              <td className="py-1.5 text-right tabular-nums">{p.stock}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Sheet open={part != null} onOpenChange={(open) => !open && setPartId(null)}>
+        <SheetContent data-testid="sheet-part">
+          {part ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{part.name}</SheetTitle>
+                <SheetDescription>
+                  Part {part.no} · bin {part.bin}
+                </SheetDescription>
+              </SheetHeader>
+              <SheetBody data-testid="sheet-part-body">
+                <label className="block text-[13px] font-medium" htmlFor="sheet-qty">
+                  Quantity to order
+                </label>
+                <input
+                  id="sheet-qty"
+                  data-testid="sheet-qty"
+                  type="number"
+                  defaultValue={part.stock === 0 ? 10 : 1}
+                  className="mt-1 h-8 w-32 rounded-md border border-input bg-surface px-2 text-[13px]"
+                />
+                <h3 className="mt-5 text-[13px] font-semibold">Movements</h3>
+                <ul className="mt-2 divide-y divide-border text-[13px]">
+                  {Array.from({ length: 40 }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a fixed demo list
+                    <li key={i} className="flex justify-between py-1.5">
+                      <span>
+                        2026-12-{String(17 - (i % 17)).padStart(2, "0")} · work order {9000 + i}
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {i % 3 === 0 ? "+4" : "−1"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </SheetBody>
+              <SheetFooter>
+                <SheetClose asChild>
+                  <Button variant="outline" data-testid="sheet-cancel">
+                    Cancel
+                  </Button>
+                </SheetClose>
+                <Button
+                  variant="primary"
+                  data-testid="sheet-save"
+                  onClick={() => {
+                    setSaved(part.no);
+                    setPartId(null);
+                  }}
+                >
+                  Order
+                </Button>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+      <div className="mt-4 flex items-center gap-3">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="sm" data-testid="sheet-left-trigger">
+              Filters from the left
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" data-testid="sheet-left">
+            <SheetHeader>
+              <SheetTitle>Filters</SheetTitle>
+            </SheetHeader>
+            <SheetBody>
+              <p className="text-[13px] text-muted-foreground">Stock, bin and supplier.</p>
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+        <p className="text-xs text-muted-foreground">
+          Panel: <span data-testid="sheet-state">{part ? part.no : "closed"}</span> · Ordered:{" "}
+          <span data-testid="sheet-saved">{saved ?? "nothing"}</span>
+        </p>
+      </div>
     </Section>
   );
 }

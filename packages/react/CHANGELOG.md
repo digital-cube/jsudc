@@ -8,6 +8,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M12: `Sheet` in `@jsudc/react/ui`** (Vivex CRM, TCKHEQPNRD): a modal panel at the side of
+  the window, on Radix `Dialog`. `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`,
+  `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetBody`, `SheetFooter` (`SheetContentProps`,
+  `SheetSide`): focus trapped and given back to the trigger (opened by state: to what had it before), Escape and the overlay close, scroll
+  locked, `aria-labelledby` the title (described only when a `SheetDescription` is there),
+  controlled or not as `Dialog`. `SheetContent`: `side?: "right" | "left"` (default `"right"`, the
+  logical end / start under `dir="rtl"`), `showCloseButton` (default `true`), `closeLabel`,
+  `overlayClassName`, Radix's content props passed through. The window's height (`100dvh`), the
+  body scrolling between a fixed header and footer; `--udc-sheet-width` wide (`min(44rem, 100vw)`,
+  704 px), the whole width under 640 px. Tokens with the dialog's look as the fallback:
+  `--udc-sheet-bg`, `-border`, `-shadow`, `-overlay`, `-duration` (200 ms slide, none under
+  `prefers-reduced-motion`). A standalone export, not a `UiKit` member; one module, so a host that
+  does not import it does not ship it. Web only.
+  Usage: `<Sheet open={open} onOpenChange={setOpen}><SheetContent><SheetHeader><SheetTitle>Part</SheetTitle></SheetHeader><SheetBody>…</SheetBody></SheetContent></Sheet>`.
 - **M11: `Command`'s check mark side, Home / End, a status line and tokens** (Vivex CRM,
   TCKD5T5WNY), in `@jsudc/react/ui`. `checkPosition: "start" | "end"` (default `"start"`) puts
   the mark before the label or at the row's end, the unchosen items keeping its box; the root

@@ -70,6 +70,19 @@ export {
 } from "../components/ui/popover.js";
 export { Segmented, type SegmentedOption } from "../components/ui/segmented.js";
 export { Select, type SelectOption } from "../components/ui/select.js";
+export {
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  type SheetContentProps,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  type SheetSide,
+  SheetTitle,
+  SheetTrigger,
+} from "../components/ui/sheet.js";
 export { Toaster, type ToastInput, type ToastVariant, useToast } from "../components/ui/toast.js";
 export { Tip, TooltipProvider } from "../components/ui/tooltip.js";
 export { UDC_SCOPE_CLASS } from "../lib/scope.js";

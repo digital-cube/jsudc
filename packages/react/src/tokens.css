@@ -131,6 +131,28 @@
  */
 
 /*
+ * Sheet tokens (M12). `SheetContent` from `@jsudc/react/ui` reads these with the dialog's look
+ * as the fallback; NOT set here. Set them on :root / .dark, or on the panel through its
+ * className / style. Hooks: `data-part="sheet"` with `data-side="right" | "left"` and Radix's
+ * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`,
+ * `sheet-close`.
+ *
+ *   --udc-sheet-width     the panel's width; the whole width under 640px regardless
+ *                         [min(44rem, 100vw): 704px]
+ *   --udc-sheet-bg        its ground [var(--surface-raised)]
+ *   --udc-sheet-border    the line on its inner edge, a border value [1px solid var(--border)]
+ *   --udc-sheet-shadow    its box-shadow, or none [the dialog's: 0 25px 50px -12px at 15%
+ *                         black, 50% in .dark]
+ *   --udc-sheet-overlay   the overlay's ground [the dialog's: black at 35%, 55% in .dark]
+ *   --udc-sheet-duration  the slide in (out takes three quarters of it); none at all under
+ *                         prefers-reduced-motion [200ms]
+ *
+ * e.g. a 560 px panel without a shadow over a lighter overlay:
+ *   :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none;
+ *           --udc-sheet-overlay: rgb(0 0 0 / 0.2); }
+ */
+
+/*
  * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
  * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
  * first four on the frame itself. The values in brackets are used while unset.
@@ -1494,6 +1516,70 @@
     .udc-select-reveal {
       transition: none;
     }
+  }
+
+  /*
+   * M12 (TCKHEQPNRD): the kit's Sheet. Its surface, inner edge, shadow and overlay read the
+   * --udc-sheet-* tokens above with the dialog's look as the fallback; the width is a utility
+   * on the panel. It slides in from its own side, the logical one: `right` is the end, so under
+   * dir="rtl" it stands at the left and comes from there.
+   */
+  .udc-sheet {
+    --udc-sheet-from: 100%;
+    background: var(--udc-sheet-bg, var(--surface-raised));
+    box-shadow: var(--udc-sheet-shadow, 0 25px 50px -12px rgb(0 0 0 / 0.15));
+  }
+  .udc-sheet[data-side="right"] {
+    border-inline-start: var(--udc-sheet-border, 1px solid var(--border));
+  }
+  .udc-sheet[data-side="left"] {
+    --udc-sheet-from: -100%;
+    border-inline-end: var(--udc-sheet-border, 1px solid var(--border));
+  }
+  .udc-sheet[data-side="right"]:where([dir="rtl"], [dir="rtl"] *) {
+    --udc-sheet-from: -100%;
+  }
+  .udc-sheet[data-side="left"]:where([dir="rtl"], [dir="rtl"] *) {
+    --udc-sheet-from: 100%;
+  }
+  .udc-sheet:where(.dark, .dark *) {
+    box-shadow: var(--udc-sheet-shadow, 0 25px 50px -12px rgb(0 0 0 / 0.5));
+  }
+  .udc-sheet[data-state="open"] {
+    animation: udc-sheet-in var(--udc-sheet-duration, 200ms) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .udc-sheet[data-state="closed"] {
+    animation: udc-sheet-out calc(var(--udc-sheet-duration, 200ms) * 0.75) ease-in forwards;
+  }
+  .udc-sheet-overlay {
+    background: var(--udc-sheet-overlay, rgb(0 0 0 / 0.35));
+  }
+  .udc-sheet-overlay:where(.dark, .dark *) {
+    background: var(--udc-sheet-overlay, rgb(0 0 0 / 0.55));
+  }
+  .udc-sheet-overlay[data-state="open"] {
+    animation: overlay-in var(--udc-sheet-duration, 200ms) ease-out;
+  }
+  .udc-sheet-overlay[data-state="closed"] {
+    animation: overlay-in calc(var(--udc-sheet-duration, 200ms) * 0.75) ease-in reverse forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .udc-sheet[data-state],
+    .udc-sheet-overlay[data-state] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes udc-sheet-in {
+  from {
+    transform: translateX(var(--udc-sheet-from));
+  }
+}
+
+@keyframes udc-sheet-out {
+  to {
+    transform: translateX(var(--udc-sheet-from));
   }
 }
 

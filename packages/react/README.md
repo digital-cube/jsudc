@@ -4065,6 +4065,91 @@ touch:
 }
 ```
 
+### Sheet
+
+A modal panel at the side of the window (0.21.0), the part of `@jsudc/react/ui` for a record's
+detail next to a list: 704 px wide at the right on a desktop, the whole width of a phone. Like
+`HoverCard` and `Command` it is a standalone export, **not** a `UiKit` member (no renderer
+draws one), one module of its own. **Web only.**
+
+`Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader`, `SheetTitle`,
+`SheetDescription`, `SheetBody`, `SheetFooter`, on Radix `Dialog`, modal: the focus is trapped
+in the panel and goes back to the trigger when it closes (a sheet opened by state, from a row
+or a shortcut, gives it back to whatever had it when it opened; `onCloseAutoFocus` with
+`preventDefault()` keeps it where the host puts it), Escape and a click on the overlay
+close it, the page does not scroll under it, and `SheetTitle` names it (`aria-labelledby`;
+`SheetDescription`, when there is one, describes it).
+
+```tsx
+import {
+  Button, Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter,
+  SheetHeader, SheetTitle,
+} from "@jsudc/react/ui";
+
+const [partId, setPartId] = useState<string | null>(null);
+
+<Sheet open={partId != null} onOpenChange={(open) => !open && setPartId(null)}>
+  <SheetContent>
+    <SheetHeader>
+      <SheetTitle>Brake pad, front axle</SheetTitle>
+      <SheetDescription>Part 4711 · bin A-03-2</SheetDescription>
+    </SheetHeader>
+    <SheetBody>…</SheetBody>
+    <SheetFooter>
+      <SheetClose asChild>
+        <Button>Cancel</Button>
+      </SheetClose>
+      <Button variant="primary" onClick={order}>Order</Button>
+    </SheetFooter>
+  </SheetContent>
+</Sheet>;
+
+// Uncontrolled, from a trigger, at the left.
+<Sheet>
+  <SheetTrigger asChild><Button>Filters</Button></SheetTrigger>
+  <SheetContent side="left">…</SheetContent>
+</Sheet>;
+```
+
+| Part / prop                               | Meaning                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Sheet` `open` / `defaultOpen` / `onOpenChange` | controlled or not, as `Dialog` (Radix `Dialog.Root`)                                                 |
+| `SheetTrigger`, `SheetClose`              | Radix `Dialog.Trigger` / `Dialog.Close` (`asChild` onto a `Button`)                                        |
+| `SheetContent` `side`                     | `"right"` (default) or `"left"`; in a right-to-left document the logical end / start, so `"right"` stands at the left there |
+| `SheetContent` `showCloseButton`          | the × at the top corner; default `true`. `closeLabel` names it (default "Close")                          |
+| `SheetContent` Radix props                | `onOpenAutoFocus`, `onCloseAutoFocus`, `onEscapeKeyDown`, `onPointerDownOutside`, … passed through; `overlayClassName` for the overlay |
+| `SheetHeader`                             | the fixed top: title, description, the host's own controls (room left for the ×)                          |
+| `SheetBody`                               | takes the room left and scrolls (`overscroll-behavior: contain`)                                           |
+| `SheetFooter`                             | the fixed bottom: the button row, clear of a phone's home indicator (`safe-area-inset-bottom`)             |
+
+The panel is the window's height (`100dvh`) and `--udc-sheet-width` wide, `min(44rem, 100vw)`
+(704 px) by default; under 640 px it takes the whole width whatever the token says. It slides in
+from its side in about 200 ms and out a little faster; under `prefers-reduced-motion: reduce` it
+does not move. Radix focuses the first focusable element in the panel; `onOpenAutoFocus` with
+`preventDefault()` lets the host choose. Under `styles.scoped.css` the panel and the overlay
+carry `udc-scope` themselves.
+
+#### Sheet tokens
+
+Read with the dialog's look as the fallback, not set by the library: put them on `:root` /
+`.dark`, or on one panel through its `className` / `style`.
+
+| Token                   | Default                                                     |
+| ----------------------- | ----------------------------------------------------------- |
+| `--udc-sheet-width`     | `min(44rem, 100vw)`; the whole width under 640 px regardless |
+| `--udc-sheet-bg`        | `var(--surface-raised)`                                     |
+| `--udc-sheet-border`    | the inner edge, a `border` value: `1px solid var(--border)` |
+| `--udc-sheet-shadow`    | the dialog's: `0 25px 50px -12px` black at 15 %, 50 % in `.dark` |
+| `--udc-sheet-overlay`   | the dialog's: black at 35 %, 55 % in `.dark`                |
+| `--udc-sheet-duration`  | `200ms` (out: three quarters of it)                         |
+
+Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the panel,
+`sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`, `sheet-close`.
+
+```css
+:root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
+```
+
 ## Peer dependencies
 
 Everything the components import that a host is likely to have too is a peer,
@@ -4717,7 +4802,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard` and `Command` families), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.
