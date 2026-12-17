@@ -628,9 +628,12 @@ same prop on React Native's `UdcDataView`):
   column always takes it back (a reorder) and is not asked.
 - `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
   own read-only card dialog does not open.
-- `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
+- `renderCardBody(row, { opts, schema, menu })` (web only): what is drawn inside a
   card, in place of the kanban's own body — see
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
+- `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, web only): a
+  menu on every card with the host's items — see
+  [The kanban card menu](#the-kanban-card-menu-cardmenu).
 - `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
   bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
   action off for that bucket — its menu item is drawn disabled, `rename:
@@ -891,6 +894,91 @@ dragged, and the cards of the lanes board.
 It is a render function, called as the card draws: a host that needs hooks
 returns a component of its own, as above. A control inside it that must not
 open the card stops the click's propagation. `null` draws an empty card.
+
+### The kanban card menu (`cardMenu`)
+
+Every card can carry a menu of the host's own items (M1), on the plain board
+and on the lanes board. The host gives its **content**; the kanban keeps the
+trigger, the menu's root, the focus and the drag.
+
+```tsx
+import { useUiKit, type KanbanCardMenuContext } from "@jsudc/react";
+
+function TicketMenu({ row, ctx }: { row: Row; ctx: KanbanCardMenuContext }) {
+  const kit = useUiKit(); // the kit's parts: a host kit draws them too
+  return (
+    <>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger>Move to</kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          {columns.map((c) => (
+            <kit.DropdownMenuItem key={c.id} disabled={c.id === ctx.bucketId} onSelect={() => move(row, c.id)}>
+              {c.name}
+            </kit.DropdownMenuItem>
+          ))}
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger>Priority</kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          <kit.DropdownMenuRadioGroup value={String(row.priority)} onValueChange={(p) => setPriority(row, p)}>
+            <kit.DropdownMenuRadioItem value="low">Low</kit.DropdownMenuRadioItem>
+            <kit.DropdownMenuRadioItem value="high">High</kit.DropdownMenuRadioItem>
+          </kit.DropdownMenuRadioGroup>
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuSeparator />
+      <kit.DropdownMenuItem onSelect={() => archive(row)}>Archive</kit.DropdownMenuItem>
+    </>
+  );
+}
+
+<UdcDataView
+  collection="tickets"
+  kanban={{ cardMenu: (row, ctx) => (ctx.readOnly ? null : <TicketMenu row={row} ctx={ctx} />) }}
+/>;
+```
+
+- **`cardMenu(row, ctx)`** returns the menu's content. `ctx` is
+  `KanbanCardMenuContext`: `{ opts, schema, board: "plain" | "lanes", bucketId,
+  lane, readOnly, moveTo? }` — `lane` is the copy's lane value (`null` for the
+  no-value lane and on the plain board); `moveTo()` opens the board's built-in
+  "Move to…" dialog for the card where there is one (the lanes board, not
+  read-only), `undefined` elsewhere. `null` / `undefined` / `false`: no host
+  items for that card. It is called as the card draws (cheap: the items only
+  mount when the menu opens).
+- **The built-in "Move to…"** (the lanes board) comes after the host's items,
+  behind a separator. **`cardMenuMoveTo: false`** leaves it out (a host item
+  can call `ctx.moveTo`); the card's `M` shortcut stays. A card with neither
+  host items nor the built-in item has no trigger — so without `cardMenu`
+  both boards are exactly 0.20.0's (the lanes board's one item, the plain
+  board none).
+- **The trigger**: `data-testid="kanban-card-menu"`,
+  `data-part="card-menu-trigger"`, `aria-label` "Actions for {title}", its
+  icon **`cardMenuIcon`** (default the horizontal dots). Hidden until its card
+  is hovered or holds the focus (and while its menu is open), always shown
+  under `(hover: none)`; opacity only, so its box stays and nothing jumps.
+  By default it stands in the card's top right corner, a sibling of the
+  card's `role="button"` (on the plain board, a card with a menu is wrapped
+  in a `data-part="card-frame"` box that holds both).
+- **Placed by the host**: `renderCardBody`'s context carries **`menu`**, the
+  same trigger. Rendered in the body (say, at the end of the first row), it
+  stands there and the kanban draws none in the corner (it notices the
+  trigger mount before the paint). `menu` is `null` when the card has no
+  menu, and on the copy under the pointer while a card is dragged.
+- **The drag and the click**: a press on the trigger, or anywhere in its
+  menu, never starts the card's drag and never opens the card — the
+  trigger's `pointerdown`, `click` and keys (a menu item's, through the
+  portal) stop at the trigger, wherever it stands.
+- **The keyboard**: Tab from the card reaches its trigger; Enter, Space or
+  ArrowDown opens the menu; the arrows move, ArrowRight opens a submenu,
+  Enter chooses, Escape closes; the focus goes back to the trigger.
+
+The submenu and the radio items are `@jsudc/react/ui`'s `DropdownMenuSub`,
+`DropdownMenuSubTrigger` (with a chevron), `DropdownMenuSubContent`,
+`DropdownMenuRadioGroup` and `DropdownMenuRadioItem` (a dot marks the
+chosen one), and optional slots of the [UI kit](#bring-your-own-primitives). React Native
+ignores `cardMenu`.
 
 ### Kanban lanes (swimlanes)
 
@@ -2007,7 +2095,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
-| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody, cardMenu, … }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, the host's content inside a card, and a card's menu; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 | `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
@@ -3398,6 +3486,7 @@ so on). It lists exactly the props the renderers pass, no more:
 | Small   | `Spinner`, `Skeleton`, `Kbd`                                                                                                                        |
 | Dialog  | `Dialog` (controlled), `DialogContent` (`title`, `description`, a close button), `DialogBody`, `DialogFooter`                                       |
 | Menu    | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`onSelect`, `tone`), `DropdownMenuLabel`, `DropdownMenuSeparator` |
+| Submenu | `DropdownMenuSub?`, `DropdownMenuSubTrigger?`, `DropdownMenuSubContent?`, `DropdownMenuRadioGroup?` (`value`, `onValueChange`), `DropdownMenuRadioItem?` (`value`) (optional, 0.21.0: a kit without them gets the default Radix parts, which need the kit's `DropdownMenu` to be Radix's too) |
 | Popover | `Popover` (controlled or not), `PopoverTrigger`, `PopoverContent`, `PopoverAnchor` (a `virtualRef`)                                                 |
 | Tooltip | `TooltipProvider`, `Tip` (`label` on its single child)                                                                                              |
 | Toast   | `Toaster` (the stack and its viewport), `useToast()` → `{ toast({ title, description?, variant? }) }`                                               |

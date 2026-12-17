@@ -7,6 +7,28 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **M1: a kanban card menu supplied by the host, on both boards** (Vivex CRM, TCKMTP6H3W):
+  `kanban.cardMenu(row, ctx)` returns the content of a menu on every card — the host's
+  `DropdownMenuItem`s, submenus and radio groups — on the plain board and the lanes board. The
+  kanban keeps the trigger (`kanban-card-menu`, `data-part="card-menu-trigger"`, revealed on the
+  card's hover or focus like the lanes board's, its box kept), the menu's root, the focus (Tab
+  from the card, back to the trigger on close) and the drag: a press on the trigger or in its menu
+  never drags or opens the card. `ctx` is `KanbanCardMenuContext`: `{ opts, schema, board,
+  bucketId, lane, readOnly, moveTo? }`, `moveTo` opening the lanes board's "Move to…" dialog. That
+  built-in item stays after the host's items, behind a separator; `cardMenuMoveTo: false` leaves
+  it out (the `M` shortcut stays). `cardMenuIcon` replaces the dots. `renderCardBody`'s context
+  gains `menu`, the trigger: rendered in the host's body (its first row), the corner one is not
+  drawn. Without `cardMenu` both boards are as in 0.20.0. React Native ignores it.
+  Usage: `kanban={{ cardMenu: (row, ctx) => <TicketMenu row={row} ctx={ctx} />, cardMenuMoveTo: false }}`.
+- **M1: submenus and radio items in `@jsudc/react/ui`'s DropdownMenu**: `DropdownMenuSub`,
+  `DropdownMenuSubTrigger` (a chevron at its end), `DropdownMenuSubContent`,
+  `DropdownMenuRadioGroup` (`value`, `onValueChange`) and `DropdownMenuRadioItem` (a dot marks the
+  chosen one), styled like the other items. They are OPTIONAL slots of the UI kit (types
+  `UiDropdownMenuSubProps` … `UiDropdownMenuRadioItemProps`): a kit written for 0.20.0 still
+  type-checks, and `resolveUiKit` fills them with the default parts.
+
 ## [0.20.0] - 2026-12-16
 
 The L series for Vivex CRM (L1–L10, design round 2: the Support Kanban, the list pages, the Work

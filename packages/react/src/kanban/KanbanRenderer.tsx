@@ -687,6 +687,9 @@ function Board({
       <KanbanCardLookProvider
         columns={describe.view.columns}
         renderCardBody={kanban?.renderCardBody}
+        cardMenu={kanban?.cardMenu}
+        cardMenuMoveTo={kanban?.cardMenuMoveTo}
+        cardMenuIcon={kanban?.cardMenuIcon}
       >
         <div
           className="udc-kanban udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"

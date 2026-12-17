@@ -1,11 +1,15 @@
+import type { Row } from "@jsudc/core";
 import type {
+  KanbanCardMenuContext,
   KanbanDropAnswer,
   KanbanHostOptions,
   KanbanMove,
   KanbanMoveAnswer,
 } from "@jsudc/react";
-import { useUdcClient } from "@jsudc/react";
+import { useUdcClient, useUdcMutate, useUiKit } from "@jsudc/react";
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter } from "@jsudc/react/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Archive, MoreVertical, MoveRight, SignalHigh } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 /**
@@ -22,6 +26,12 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
  * `?pending=origin` hands the board `pendingMove: "origin"` — the card waits in its old place
  * while the dialog is open (J11) —, and `?warn=<bucket id>` makes `canDrop` answer `"warn"` for
  * that bucket: the drop is allowed, its column (cells) carries `data-drop-warning` (J12).
+ *
+ * And 0.21.0's card menu (M1, `kanban-card-menu.cy.ts`): `?menu=1` hands the board a
+ * `cardMenu` — "Move to" (a submenu of the board's columns) and "Priority" (a radio group) —
+ * after which the lanes board adds its own "Move to…"; `?menu=body` also draws the card itself
+ * (`renderCardBody`) with the menu's trigger, vertical dots, at the end of its first row, and
+ * leaves the built-in item out (`cardMenuMoveTo: false`).
  */
 export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNode } {
   const client = useUdcClient();
@@ -85,8 +95,26 @@ export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNo
   const kanban = useMemo<KanbanHostOptions>(() => {
     const query = new URLSearchParams(window.location.search);
     const warn = query.get("warn");
+    const menu = query.get("menu");
     return {
       beforeMove,
+      ...(menu
+        ? {
+            cardMenu: (row: Row, ctx: KanbanCardMenuContext) =>
+              ctx.readOnly ? null : (
+                <TicketMenuItems row={row} ctx={ctx} moveToItem={menu === "body"} />
+              ),
+          }
+        : {}),
+      ...(menu === "body"
+        ? {
+            cardMenuMoveTo: false,
+            cardMenuIcon: <MoreVertical className="size-4" />,
+            renderCardBody: (row: Row, ctx: { menu: ReactNode }) => (
+              <TicketCardBody row={row} menu={ctx.menu} />
+            ),
+          }
+        : {}),
       ...(query.get("pending") === "origin" ? { pendingMove: "origin" as const } : {}),
       ...(warn
         ? {
@@ -96,4 +124,115 @@ export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNo
     };
   }, [beforeMove]);
   return { kanban, dialog };
+}
+
+/**
+ * The card menu's content (`kanban.cardMenu`): the UI kit's parts, so it matches whatever kit
+ * the app hands `UdcProvider`. Rendered when the menu opens; it writes through `useUdcMutate`,
+ * whose invalidation redraws the board.
+ */
+function TicketMenuItems({
+  row,
+  ctx,
+  moveToItem = false,
+}: {
+  row: Row;
+  ctx: KanbanCardMenuContext;
+  /** Draw an item that opens the board's "Move to…" dialog (`ctx.moveTo`). */
+  moveToItem?: boolean;
+}) {
+  const kit = useUiKit();
+  const client = useUdcClient();
+  const mutate = useUdcMutate("tickets");
+  const board = String(row.board_id ?? "");
+  const buckets = useQuery({
+    queryKey: ["example", "ticket-menu-buckets", board],
+    queryFn: () =>
+      client.list({
+        collection: "buckets",
+        filter: { field: "board_id", op: "eq", value: board },
+        sort: [{ field: "order" }],
+      }),
+  });
+  const priority = ctx.schema.fields.priority as { values?: string[] } | undefined;
+  const update = (patch: Record<string, unknown>) =>
+    mutate.mutate({
+      op: "update",
+      id: row.__meta.id,
+      expected_version: row.__meta.version,
+      row: patch,
+    });
+  return (
+    <>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger data-testid="ticket-menu-move">
+          <MoveRight />
+          Move to
+        </kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent data-testid="ticket-menu-move-columns">
+          {(buckets.data?.rows ?? []).map((b) => (
+            <kit.DropdownMenuItem
+              key={b.__meta.id}
+              data-testid="ticket-menu-move-column"
+              disabled={b.__meta.id === ctx.bucketId}
+              onSelect={() => update({ [ctx.opts.ticket_bucket_field]: b.__meta.id })}
+            >
+              {String(b.name ?? b.__meta.id)}
+            </kit.DropdownMenuItem>
+          ))}
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger data-testid="ticket-menu-priority">
+          <SignalHigh />
+          Priority
+        </kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          <kit.DropdownMenuRadioGroup
+            value={String(row.priority ?? "")}
+            onValueChange={(value) => update({ priority: value })}
+          >
+            {(priority?.values ?? []).map((p) => (
+              <kit.DropdownMenuRadioItem
+                key={p}
+                value={p}
+                data-testid={`ticket-menu-priority-${p}`}
+              >
+                {p}
+              </kit.DropdownMenuRadioItem>
+            ))}
+          </kit.DropdownMenuRadioGroup>
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      {/* `?menu=body` leaves the built-in "Move to…" out: the lanes board's dialog from here. */}
+      {ctx.moveTo && moveToItem ? (
+        <kit.DropdownMenuItem data-testid="ticket-menu-move-dialog" onSelect={ctx.moveTo}>
+          <MoveRight />
+          Move to lane…
+        </kit.DropdownMenuItem>
+      ) : null}
+      <kit.DropdownMenuSeparator />
+      <kit.DropdownMenuItem data-testid="ticket-menu-archive" disabled title="Not in this example">
+        <Archive />
+        Archive
+      </kit.DropdownMenuItem>
+    </>
+  );
+}
+
+/** `?menu=body`: the card drawn by the host, the menu's trigger at the end of its first row. */
+function TicketCardBody({ row, menu }: { row: Row; menu: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 px-3 py-2.5" data-testid="ticket-card-body">
+      <div className="flex items-start gap-2" data-testid="ticket-card-first-row">
+        <span className="min-w-0 flex-1 text-[13px] leading-6 font-medium">
+          {String(row.title ?? "")}
+        </span>
+        {menu}
+      </div>
+      <span className="text-[11px] text-muted-foreground" data-testid="ticket-card-priority">
+        {String(row.priority ?? "—")}
+      </span>
+    </div>
+  );
 }

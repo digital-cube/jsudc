@@ -7,6 +7,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Notes
+
+- **M1 (the web kanban's card menu, TCKMTP6H3W)**: React Native ignores `kanban.cardMenu`,
+  `cardMenuMoveTo` and `cardMenuIcon`; its cards keep their own "Move to…" and "Details".
+
 ## [0.20.0] - 2026-12-16
 
 The L series of `@jsudc/core` / `@jsudc/react` 0.20.0 (Vivex CRM, L1–L10), item by item.

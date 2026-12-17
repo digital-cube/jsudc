@@ -2,18 +2,13 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { addTicketVisibility, type KanbanOptions, type Row, type SchemaDoc } from "@jsudc/core";
-import {
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  MoreHorizontal,
-  MoveRight,
-} from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import { useUiKit } from "../../ui-kit/context.js";
+import { useKanbanCardMenu } from "../CardMenu.js";
 import { ColumnFoldButton, FoldButton } from "../FoldButton.js";
 import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "../host.js";
 import { cardShellClass, KanbanCardBody, PendingCard, TONE_DOT } from "../KanbanCard.js";
@@ -26,7 +21,7 @@ import {
 } from "../KanbanColumn.js";
 import type { Landed } from "../landed.js";
 import { type Bucket, priorityTone } from "../model.js";
-import { cellKey, type KanbanLane } from "./model.js";
+import { cellKey, type KanbanLane, NO_LANE } from "./model.js";
 
 /** The dnd-kit id of a cell: its droppable, and its cards' sortable container. */
 export const cellDndId = (key: string) => `cell:${key}`;
@@ -113,9 +108,6 @@ export function LaneCard({
   /** "Move to…" (the card's menu, `M`); none on a read-only board. */
   onMoveTo?: (() => void) | undefined;
 }) {
-  const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Button } =
-    useUiKit();
-  const { t } = useI18n();
   const {
     attributes,
     listeners,
@@ -133,7 +125,20 @@ export function LaneCard({
     opts.card.priority_field && !hidePriority
       ? priorityTone(row[opts.card.priority_field], schema.fields[opts.card.priority_field])
       : null;
-  const title = String(row[opts.card.title_field] ?? "") || row.__meta.id;
+  // M1: the card menu — the host's items (`cardMenu`) and the built-in "Move to…".
+  const menu = useKanbanCardMenu(
+    {
+      row,
+      opts,
+      schema,
+      board: "lanes",
+      bucketId,
+      lane: lane === NO_LANE ? null : lane,
+      readOnly,
+      moveTo: onMoveTo,
+    },
+    isDragging,
+  );
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     listeners?.onKeyDown?.(e);
     if (e.defaultPrevented) return;
@@ -182,30 +187,15 @@ export function LaneCard({
           isDragging && "udc:opacity-40",
         )}
       >
-        <KanbanCardBody row={row} opts={opts} schema={schema} hidePriority={hidePriority} />
+        <KanbanCardBody
+          row={row}
+          opts={opts}
+          schema={schema}
+          hidePriority={hidePriority}
+          menu={menu.inline}
+        />
       </div>
-      {onMoveTo && !isDragging ? (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-testid="kanban-card-menu"
-              aria-label={t("APP", "KANBAN_CARD_MENU", { name: title })}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="udc-lanes-reveal udc:absolute udc:top-1 udc:right-1 udc:size-6 udc:bg-surface/90 udc:text-muted-foreground udc:hover:text-foreground"
-            >
-              <MoreHorizontal className="udc:size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem data-testid="kanban-move-to" onSelect={onMoveTo}>
-              <MoveRight />
-              {t("APP", "KANBAN_MOVE_TO")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      {menu.corner}
     </div>
   );
 }

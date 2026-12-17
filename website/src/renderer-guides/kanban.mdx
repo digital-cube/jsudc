@@ -258,6 +258,7 @@ not, and change in any refactor without notice.
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads |
 | `[data-part="corner-label"]` | the corner's text |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, and one behind the corner (see [The lane-names column as glass](#the-lane-names-column-as-glass)) |
+| `[data-part="card-menu-trigger"]` | a card's menu trigger, `data-testid="kanban-card-menu"` (see [A card menu from the host](#a-card-menu-from-the-host)) |
 
 ```yaml
 kanban_options:
@@ -351,3 +352,70 @@ blurred as one pane. The surface sticks with the heads (they still do not
 slide) and takes the pointer, so a card under the gap cannot be grabbed
 there. The `::before` / `::after` strips of 0.19.0 are gone.
 
+## A card menu from the host
+
+Every card can carry a menu whose items the host supplies (M1, 0.21.0), on
+the plain board and on the lanes board. It is set through the data view's
+`kanban` prop, not in YAML: the items are code.
+
+```tsx
+import { useUiKit } from "@jsudc/react";
+
+function TicketMenu({ row, ctx }) {
+  const kit = useUiKit(); // the kit's parts, so a host kit draws them too
+  return (
+    <>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger>Priority</kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          <kit.DropdownMenuRadioGroup value={row.priority} onValueChange={setPriority}>
+            <kit.DropdownMenuRadioItem value="low">Low</kit.DropdownMenuRadioItem>
+            <kit.DropdownMenuRadioItem value="high">High</kit.DropdownMenuRadioItem>
+          </kit.DropdownMenuRadioGroup>
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuItem onSelect={archive}>Archive</kit.DropdownMenuItem>
+    </>
+  );
+}
+
+<UdcDataView
+  collection="tickets"
+  kanban={{ cardMenu: (row, ctx) => <TicketMenu row={row} ctx={ctx} /> }}
+/>;
+```
+
+- **`cardMenu(row, ctx)`** returns the menu's content: items, submenus, radio
+  groups. `ctx` holds `opts`, `schema`, `board` (`"plain"` or `"lanes"`),
+  `bucketId`, `lane` (the lane's value, `null` for the no-value lane and on the
+  plain board), `readOnly` and `moveTo`. `moveTo` opens the board's own "Move
+  to…" dialog for the card and exists only where the board has that dialog (the
+  lanes board, when it is not read-only). If it returns `null`, `undefined` or
+  `false`, that card gets no host items.
+- **The built-in "Move to…"** of the lanes board stays, after the host's items
+  and a separator. `cardMenuMoveTo: false` leaves it out; a host item can call
+  `ctx.moveTo` instead. The `M` shortcut on a card keeps working either way. A
+  card with neither host items nor the built-in item draws no trigger, so with
+  no `cardMenu` both boards look as in 0.20.0.
+- **The trigger** is the kanban's: `data-testid="kanban-card-menu"`,
+  `data-part="card-menu-trigger"`, horizontal dots by default
+  (`cardMenuIcon` replaces them). It is hidden until the card is hovered or
+  holds the focus, always shown on a device without hover (`(hover: none)`),
+  and it keeps its box, so nothing moves when it appears. By default it stands
+  in the card's top right corner, beside the card's button rather than inside
+  it.
+- **In the host's own card body.** When `renderCardBody` draws the card, its
+  context's `menu` is that same trigger. If the body renders it (say, at the
+  end of the first row), the kanban draws none in the corner. `menu` is `null`
+  when the card has no menu, and on the copy under the pointer during a drag.
+- **Drag, click and focus.** A press on the trigger, or anywhere in its menu,
+  never drags the card and never opens it, wherever the trigger stands. Tab
+  from the card reaches its trigger. Enter, Space or ArrowDown opens the menu,
+  arrows move through it, ArrowRight opens a submenu, and closing gives the
+  focus back to the trigger.
+
+The submenu and radio parts (`DropdownMenuSub`, `DropdownMenuSubTrigger`,
+`DropdownMenuSubContent`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`)
+are exported from `@jsudc/react/ui`. They are optional slots of the UI kit: a
+kit written for 0.20.0 still type-checks and gets the default (Radix) parts.
+React Native ignores `cardMenu`.

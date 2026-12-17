@@ -133,6 +133,12 @@ default ones show the value in a `date_format` pattern (`format="DD/MM/YYYY"`) o
 medium date, never in the browser's own format, and their values are ISO `YYYY-MM-DD` strings. The
 props and the keyboard are in the `@jsudc/react` README, "Date pickers".
 
+The menu's submenu and radio items are optional slots too (0.21.0): `DropdownMenuSub`,
+`DropdownMenuSubTrigger`, `DropdownMenuSubContent`, `DropdownMenuRadioGroup` and
+`DropdownMenuRadioItem`. A kanban card's host menu (`kanban.cardMenu`) is built with them. A kit
+without them gets the default Radix parts, which work inside the kit's `DropdownMenu` only when
+that is Radix's too; a kit with its own menu supplies all five.
+
 **`Calendar`** is the month grid the two pickers draw in their popover, on its own: no trigger, no
 popover, no portal, so it goes inside a popover of the host's (a filter chip's "Custom dates"
 under its list of values) or on a page. `mode="single"` picks a day; `mode="range"` is controlled

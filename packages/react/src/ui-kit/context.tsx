@@ -1,6 +1,13 @@
 import { type ReactNode, useContext, useMemo } from "react";
 import { Calendar } from "../components/ui/calendar.js";
 import { DatePicker, DateRangePicker } from "../components/ui/date-picker.js";
+import {
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "../components/ui/dropdown-menu.js";
 import { defaultUiKit } from "./default.js";
 import { UiKitContext } from "./kitContext.js";
 import type { ResolvedUiKit, UiKit } from "./types.js";
@@ -13,7 +20,8 @@ export interface UdcUiProviderProps {
 
 /**
  * The kit with its optional slots filled: a kit written before the date pickers (0.16.0) or the
- * calendar (L10) gets the default ones, drawn with its own `Popover` and `Button`.
+ * calendar (L10) gets the default ones, drawn with its own `Popover` and `Button`; one written
+ * before the submenu and radio items (M1, 0.21.0) gets the default (Radix) ones.
  */
 export function resolveUiKit(kit: UiKit): ResolvedUiKit {
   return {
@@ -21,6 +29,11 @@ export function resolveUiKit(kit: UiKit): ResolvedUiKit {
     DatePicker: kit.DatePicker ?? DatePicker,
     DateRangePicker: kit.DateRangePicker ?? DateRangePicker,
     Calendar: kit.Calendar ?? Calendar,
+    DropdownMenuSub: kit.DropdownMenuSub ?? DropdownMenuSub,
+    DropdownMenuSubTrigger: kit.DropdownMenuSubTrigger ?? DropdownMenuSubTrigger,
+    DropdownMenuSubContent: kit.DropdownMenuSubContent ?? DropdownMenuSubContent,
+    DropdownMenuRadioGroup: kit.DropdownMenuRadioGroup ?? DropdownMenuRadioGroup,
+    DropdownMenuRadioItem: kit.DropdownMenuRadioItem ?? DropdownMenuRadioItem,
   };
 }
 

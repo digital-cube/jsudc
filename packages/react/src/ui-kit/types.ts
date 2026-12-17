@@ -218,6 +218,43 @@ export interface UiDropdownMenuItemProps extends Base {
   children?: ReactNode;
 }
 
+/** A submenu (M1, 0.21.0): its `DropdownMenuSubTrigger` and `DropdownMenuSubContent`. */
+export interface UiDropdownMenuSubProps {
+  /** Controlled, optional: the submenu is open while `true`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children?: ReactNode;
+}
+
+/** The row that opens a submenu (hover, ArrowRight, Enter); the kit draws its chevron. */
+export interface UiDropdownMenuSubTriggerProps extends Base {
+  disabled?: boolean;
+  children?: ReactNode;
+}
+
+/** A submenu's items, drawn beside its trigger. */
+export interface UiDropdownMenuSubContentProps extends Base {
+  children?: ReactNode;
+}
+
+/** One choice among its radio items (M1, 0.21.0). */
+export interface UiDropdownMenuRadioGroupProps extends Base {
+  /** The chosen item's `value`. */
+  value?: string;
+  /** An item was chosen: its `value`. */
+  onValueChange?: (value: string) => void;
+  children?: ReactNode;
+}
+
+/** A choice of a radio group, marked when it is the group's `value` (`aria-checked`). */
+export interface UiDropdownMenuRadioItemProps extends Base {
+  value: string;
+  disabled?: boolean;
+  /** Runs on click or Enter, before the group's `onValueChange`; the menu then closes. */
+  onSelect?: () => void;
+  children?: ReactNode;
+}
+
 /** Controlled when `open` is given, otherwise it toggles from its trigger. */
 export interface UiPopoverProps {
   open?: boolean;
@@ -386,6 +423,16 @@ export interface UiKit {
   DropdownMenuItem: ComponentType<UiDropdownMenuItemProps>;
   DropdownMenuLabel: ComponentType<UiBlockProps>;
   DropdownMenuSeparator: ComponentType<{ className?: string }>;
+  /**
+   * A submenu and its parts, and radio items (M1, 0.21.0): a kanban card's menu (`kanban.cardMenu`)
+   * is built with them. Optional: a kit without them gets the default ones (Radix), which work
+   * inside a kit's own `DropdownMenu` only when that is Radix's too.
+   */
+  DropdownMenuSub?: ComponentType<UiDropdownMenuSubProps>;
+  DropdownMenuSubTrigger?: ComponentType<UiDropdownMenuSubTriggerProps>;
+  DropdownMenuSubContent?: ComponentType<UiDropdownMenuSubContentProps>;
+  DropdownMenuRadioGroup?: ComponentType<UiDropdownMenuRadioGroupProps>;
+  DropdownMenuRadioItem?: ComponentType<UiDropdownMenuRadioItemProps>;
 
   Popover: ComponentType<UiPopoverProps>;
   PopoverTrigger: ComponentType<UiTriggerProps>;
@@ -414,4 +461,16 @@ export interface UiKit {
 
 /** The kit as the renderers read it (`useUiKit()`): the optional slots filled with the defaults. */
 export type ResolvedUiKit = UiKit &
-  Required<Pick<UiKit, "DatePicker" | "DateRangePicker" | "Calendar">>;
+  Required<
+    Pick<
+      UiKit,
+      | "DatePicker"
+      | "DateRangePicker"
+      | "Calendar"
+      | "DropdownMenuSub"
+      | "DropdownMenuSubTrigger"
+      | "DropdownMenuSubContent"
+      | "DropdownMenuRadioGroup"
+      | "DropdownMenuRadioItem"
+    >
+  >;
