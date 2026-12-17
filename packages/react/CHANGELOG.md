@@ -8,6 +8,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M14: `FileDropzone` in `@jsudc/react/ui`** (Vivex CRM, TCKRQFT3T6), for a host's import of a
+  file (parts from Excel): drag a file onto it or click to pick. Controlled, with no upload of
+  its own. `FileDropzoneProps`: `value` (`readonly File[]`, always an array; at most one file
+  without `multiple`, and a new pick replaces it), `onChange`, `accept` (the `<input accept>`
+  syntax, checked again on a drop), `multiple`, `maxSize` (bytes), `maxFiles`, `disabled`,
+  `error` (the host's, replacing the zone's own message), `onReject` (`FileRejection[]`, `{ file,
+  reason: "type" | "size" | "count" }`), `children` (a node or a render prop of `{ dragOver,
+  disabled, multiple, hasFile, hint }`), `preventDocumentDrop` (default true: while mounted, a
+  file dropped beside the zone does not open in the browser). A hidden `<input type="file">`
+  behind one button (the tab stop; Enter / Space open the picker); each file listed with its name,
+  its size in the locale and a remove button; the error in a `role="alert"` paragraph tied by
+  `aria-describedby`, `aria-invalid` on the button. `data-state="idle" | "drag-over" | "has-file"
+  | "error"`, `data-drag-over`, `data-disabled`, `data-part`s; tokens `--udc-file-dropzone-*`
+  (border, its style, drag-over and error colours, ground, radius, padding). Strings
+  `APP.FILE_DROP_*` in en / sr / de / it. `fileMatchesAccept(file, accept)` exported too. The
+  byte formatter of the `bytes` format moved to a module of its own (same output), so the zone
+  does not pull in the table's formatting. Standalone export, not a `UiKit` member; the types
+  also from `@jsudc/react`. Web only.
 - **M13: `Stepper` and `Progress` in `@jsudc/react/ui`** (Vivex CRM, TCK3EKHK2U), for a host's
   multi-step page (an import of parts from Excel, a diagnostic); the wizard stays the host's.
   `Stepper` (`StepperProps`, `StepperStep`, `StepperStepState`, `StepperOrientation`):

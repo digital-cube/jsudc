@@ -51,6 +51,15 @@ export {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
 export {
+  FileDropzone,
+  type FileDropzoneProps,
+  type FileDropzoneRenderState,
+  type FileDropzoneState,
+  type FileRejection,
+  type FileRejectReason,
+  fileMatchesAccept,
+} from "../components/ui/file-dropzone.js";
+export {
   HoverCard,
   HoverCardContent,
   type HoverCardContentProps,

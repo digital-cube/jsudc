@@ -4244,6 +4244,97 @@ Read with the defaults below as the fallback, not set by the library: put them o
 }
 ```
 
+### FileDropzone
+
+A place to drop a file on, or to click for the system's file picker (0.21.0), for a host's
+import (parts from Excel). Like `Sheet` it is a standalone export of `@jsudc/react/ui`, **not** a
+`UiKit` member, one module; its prop types are exported from `@jsudc/react` too. It is
+controlled and has **no upload of its own**: the host gets `File` objects through `onChange` and
+reads, parses or uploads them as it wants. **Web only.**
+
+```tsx
+import { FileDropzone, type FileRejection } from "@jsudc/react/ui";
+
+const [files, setFiles] = useState<readonly File[]>([]);
+
+<FileDropzone
+  value={files}
+  onChange={setFiles}
+  accept=".xlsx,.xls"
+  maxSize={5 * 1024 * 1024}
+  error={serverError}                       // the host's own, e.g. from the server
+  onReject={(rejected: FileRejection[]) => log(rejected)}
+/>
+```
+
+| Prop                  | Meaning                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `value`               | `readonly File[]`, held by the host. **Always an array**, also without `multiple` (then at most one file long): one shape to read |
+| `onChange(files)`     | the new list, after a pick or a drop that took something, and after a remove                        |
+| `accept`              | as `<input accept>`: extensions (`.xlsx,.xls`), MIME types (`text/csv`), `image/*`. The picker filters by it, and every file is checked against it again (a drop, the picker's "All files"); extensions and types compare without case |
+| `multiple`            | default `false`: a new pick **replaces** the file, and of several dropped at once the first acceptable one is taken. `true`: files are added to the list (a file already in it, same name, size and date, is skipped) |
+| `maxSize`             | the largest file in bytes                                                                            |
+| `maxFiles`            | with `multiple`, how many the list may hold                                                          |
+| `disabled`            | no pick, no drop, no remove                                                                          |
+| `error`               | the host's error (a `ReactNode`). It **replaces** the zone's own message, sets `data-state="error"` and `aria-invalid`, and is tied to the button by `aria-describedby` |
+| `onReject(rejected)`  | `{ file, reason: "type" \| "size" \| "count" }[]`: the files a pick or a drop brought that were not taken |
+| `children`            | the idle content inside the button: a node, or `({ dragOver, disabled, multiple, hasFile, hint }) => node` (`hint` is the accepted types and size worded in the locale). Default: an icon, "Drag a file here or click to choose" ("Drop here" while files are over it) and the hint, "Accepted: .xlsx, .xls · Max. 5 MB" |
+| `aria-label` / `aria-labelledby` / `aria-describedby` | go to the **button**, not to the outer `div` |
+| `preventDocumentDrop` | default `true`, see below                                                                            |
+
+**Behaviour.** A real `<input type="file">` (hidden, `tabindex="-1"`) sits behind one `<button>`,
+the zone's single tab stop: a click, Enter or Space opens the picker. The button is also the
+dashed frame files are dropped on. A refused file (not in `accept`, over `maxSize`, past the
+count) is not added; `onReject` hears of it, and without a host `error` the zone says why under
+it in a `role="alert"` paragraph ("“notes.pdf” is not an accepted type.", "“big.xlsx” is larger
+than 5 MB.", "Only 1 file can be chosen."), until the next pick or remove. Each chosen file is a
+row of a list named "Chosen files": its name, its size formatted in the locale (`1.6 KB`,
+`1,6 KB` in German; the same formatter as the table's `bytes` format) and a remove button
+("Remove parts.xlsx") that gives the focus back to the zone's button. The strings are in the
+i18n catalogue (`APP.FILE_DROP_*`) in all four languages.
+
+**A drop outside the zone.** A browser opens a file dropped anywhere on the page, replacing the
+app. While a `FileDropzone` is mounted it prevents that: on the window, a `dragover` / `drop`
+**that carries files** and that nothing on the page handled already (`defaultPrevented`) is
+prevented, with the cursor showing "no drop" outside the zone. Drags of text, links or the
+page's own elements (the kanban's cards) are left alone, and so is another drop target of the
+host's that calls `preventDefault` itself. `preventDocumentDrop={false}` leaves the whole page to
+the host.
+
+**Hooks for CSS:** `data-part="file-dropzone"` with `data-state="idle" | "drag-over" |
+"has-file" | "error"` (in that order of precedence: drag-over first, an error over a chosen
+file), `data-drag-over` and `data-disabled`; inside it `file-dropzone-trigger` (the button,
+`aria-invalid="true"` while an error shows), `-prompt`, `-hint`, `-list`, `-file`, `-name`,
+`-size`, `-remove` and `-error`. `fileMatchesAccept(file, accept)` is exported for a host that
+checks a file the same way. A zone placed directly on a page (no data view around it) needs an
+ancestor with `UDC_SCOPE_CLASS` under `styles.scoped.css`, like `Command`.
+
+#### FileDropzone tokens
+
+Read with the defaults below as the fallback, not set by the library.
+
+| Token                                   | Default                                                     |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `--udc-file-dropzone-border`            | `var(--border-strong)`                                      |
+| `--udc-file-dropzone-border-style`      | `dashed`                                                    |
+| `--udc-file-dropzone-border-drag-over`  | `var(--primary)`                                            |
+| `--udc-file-dropzone-border-error`      | `var(--sem-danger)`                                         |
+| `--udc-file-dropzone-bg`                | `var(--surface)`                                            |
+| `--udc-file-dropzone-bg-hover`          | `var(--hover)`                                              |
+| `--udc-file-dropzone-bg-drag-over`      | `var(--primary)` at 6 %                                     |
+| `--udc-file-dropzone-radius`            | `var(--radius)`                                             |
+| `--udc-file-dropzone-file-radius`       | a listed file's corners: `calc(var(--radius) * 0.75)`       |
+| `--udc-file-dropzone-padding`           | `1.25rem 1rem`                                              |
+
+```css
+:root {
+  --udc-file-dropzone-border-style: solid;
+  --udc-file-dropzone-bg: var(--muted);
+  --udc-file-dropzone-bg-drag-over: color-mix(in oklch, var(--sem-success) 10%, transparent);
+  --udc-file-dropzone-border-drag-over: var(--sem-success);
+}
+```
+
 ## Peer dependencies
 
 Everything the components import that a host is likely to have too is a peer,
@@ -4896,7 +4987,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families, `Stepper` and `Progress`), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families, `Stepper`, `Progress` and `FileDropzone`), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.

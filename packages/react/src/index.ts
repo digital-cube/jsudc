@@ -75,6 +75,14 @@ export {
 // is in `@jsudc/react/headless`.
 export { Calendar } from "./components/ui/calendar.js";
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// The standalone FileDropzone (M14): its types here, the component in `@jsudc/react/ui`.
+export type {
+  FileDropzoneProps,
+  FileDropzoneRenderState,
+  FileDropzoneState,
+  FileRejection,
+  FileRejectReason,
+} from "./components/ui/file-dropzone.js";
 // The standalone Progress and Stepper (M13): their types here, the components themselves in
 // `@jsudc/react/ui` (type-only, so the main entry does not ship them).
 export type { ProgressProps, ProgressState } from "./components/ui/progress.js";

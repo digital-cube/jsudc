@@ -10,6 +10,8 @@ import {
   CommandList,
   CommandSeparator,
   CommandStatus,
+  FileDropzone,
+  type FileRejection,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
@@ -50,7 +52,7 @@ const FRUITS = {
  * `/ui-kit` (0.19.0, J14): `HoverCard` and `Command` from `@jsudc/react/ui` on a host page of
  * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
  * at the side of the window; `Stepper` and `Progress` (M13), the parts import's step row and its
- * bar. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * bar; `FileDropzone` (M14), the file the import starts from. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -59,7 +61,7 @@ export function UiKitPage() {
       {/* Room under the last section: the filter chip's popover opens downwards. */}
       <div className="mx-auto max-w-3xl space-y-6 px-6 pt-6 pb-[70vh]">
         <h1 className="text-xl font-semibold tracking-tight">
-          HoverCard, Command, Calendar, Sheet, Stepper and Progress
+          HoverCard, Command, Calendar, Sheet, Stepper, Progress and FileDropzone
         </h1>
         <HoverCardDemo />
         <CommandDemo />
@@ -69,6 +71,7 @@ export function UiKitPage() {
         <SheetDemo />
         <StepperDemo />
         <ProgressDemo />
+        <FileDropzoneDemo />
       </div>
     </div>
   );
@@ -680,6 +683,82 @@ function ProgressDemo() {
       <h3 className="mt-6 mb-2 text-[13px] font-semibold">Right to left</h3>
       <div dir="rtl">
         <Progress value={value} aria-label="Import, right to left" data-testid="progress-rtl" />
+      </div>
+    </Section>
+  );
+}
+
+const MB = 1024 * 1024;
+
+/**
+ * M14: `FileDropzone`, the file the parts import starts from: one Excel file (`.xlsx`, `.xls`)
+ * up to 5 MB. The page writes what it holds and what was refused; "Server error" stands for the
+ * host's own error (the server could not read the file), which replaces the zone's message.
+ * Below, a disabled zone and one taking up to three CSV files.
+ */
+function FileDropzoneDemo() {
+  const [files, setFiles] = useState<readonly File[]>([]);
+  const [rejected, setRejected] = useState<FileRejection[]>([]);
+  const [serverError, setServerError] = useState(false);
+  const [csv, setCsv] = useState<readonly File[]>([]);
+  return (
+    <Section title="FileDropzone: the parts import's file" id="dropzone-section">
+      <div className="max-w-md">
+        <FileDropzone
+          value={files}
+          onChange={(next) => {
+            setFiles(next);
+            setServerError(false);
+          }}
+          accept=".xlsx,.xls"
+          maxSize={5 * MB}
+          onReject={setRejected}
+          error={serverError ? "The server could not read row 12 of the sheet." : undefined}
+          data-testid="dropzone-parts"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="dropzone-server-error"
+          disabled={files.length === 0}
+          onClick={() => setServerError((v) => !v)}
+        >
+          {serverError ? "Clear the server error" : "Server error"}
+        </Button>
+        <p className="ms-auto text-xs text-muted-foreground">
+          Chosen:{" "}
+          <span data-testid="dropzone-state">{files.map((f) => f.name).join(", ") || "none"}</span>
+          {" · "}
+          Refused:{" "}
+          <span data-testid="dropzone-rejected">
+            {rejected.map((r) => `${r.file.name} (${r.reason})`).join(", ") || "none"}
+          </span>
+        </p>
+      </div>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div>
+          <h3 className="mb-2 text-[13px] font-semibold">Disabled</h3>
+          <FileDropzone
+            value={[]}
+            onChange={() => {}}
+            accept=".xlsx,.xls"
+            disabled
+            data-testid="dropzone-disabled"
+          />
+        </div>
+        <div>
+          <h3 className="mb-2 text-[13px] font-semibold">Up to three CSV files</h3>
+          <FileDropzone
+            value={csv}
+            onChange={setCsv}
+            accept=".csv,text/csv"
+            multiple
+            maxFiles={3}
+            data-testid="dropzone-csv"
+          />
+        </div>
       </div>
     </Section>
   );

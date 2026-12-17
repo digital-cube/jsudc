@@ -1174,6 +1174,77 @@ export const TRANSLATIONS: Translations = {
       de: "Kein Treffer",
       it: "Nessun risultato",
     },
+    // M14: the kit's FileDropzone (`@jsudc/react/ui`).
+    FILE_DROP_PROMPT: {
+      en: "Drag a file here or click to choose",
+      sr: "Prevucite datoteku ovde ili kliknite da je izaberete",
+      de: "Datei hierher ziehen oder klicken, um sie auszuwählen",
+      it: "Trascina qui un file o fai clic per sceglierlo",
+    },
+    FILE_DROP_PROMPT_MANY: {
+      en: "Drag files here or click to choose",
+      sr: "Prevucite datoteke ovde ili kliknite da ih izaberete",
+      de: "Dateien hierher ziehen oder klicken, um sie auszuwählen",
+      it: "Trascina qui i file o fai clic per sceglierli",
+    },
+    FILE_DROP_DRAG_OVER: {
+      en: "Drop here",
+      sr: "Pustite ovde",
+      de: "Hier ablegen",
+      it: "Rilascia qui",
+    },
+    FILE_DROP_ACCEPTS: {
+      en: "Accepted: {types}",
+      sr: "Dozvoljeno: {types}",
+      de: "Erlaubt: {types}",
+      it: "Consentiti: {types}",
+    },
+    FILE_DROP_MAX_SIZE: {
+      en: "Max. {size}",
+      sr: "Najviše {size}",
+      de: "Max. {size}",
+      it: "Max {size}",
+    },
+    FILE_DROP_LIST: {
+      en: "Chosen files",
+      sr: "Izabrane datoteke",
+      de: "Ausgewählte Dateien",
+      it: "File scelti",
+    },
+    FILE_DROP_REMOVE: {
+      en: "Remove {name}",
+      sr: "Ukloni {name}",
+      de: "{name} entfernen",
+      it: "Rimuovi {name}",
+    },
+    FILE_DROP_REJECT_TYPE: {
+      en: "“{name}” is not an accepted type.",
+      sr: "„{name}“ nije dozvoljenog tipa.",
+      de: "„{name}“ hat keinen erlaubten Typ.",
+      it: "«{name}» non è di un tipo consentito.",
+    },
+    FILE_DROP_REJECT_SIZE: {
+      en: "“{name}” is larger than {size}.",
+      sr: "„{name}“ je veća od {size}.",
+      de: "„{name}“ ist größer als {size}.",
+      it: "«{name}» supera {size}.",
+    },
+    FILE_DROP_REJECT_COUNT: {
+      en: { one: "Only {n} file can be chosen.", other: "At most {n} files can be chosen." },
+      sr: {
+        one: "Može se izabrati najviše {n} datoteka.",
+        few: "Mogu se izabrati najviše {n} datoteke.",
+        other: "Može se izabrati najviše {n} datoteka.",
+      },
+      de: {
+        one: "Es kann nur {n} Datei gewählt werden.",
+        other: "Es können höchstens {n} Dateien gewählt werden.",
+      },
+      it: {
+        one: "Si può scegliere solo {n} file.",
+        other: "Si possono scegliere al massimo {n} file.",
+      },
+    },
     LOOKUP_MORE: {
       en: "{n} more: type to search",
       sr: "Još {n}: kucajte za pretragu",

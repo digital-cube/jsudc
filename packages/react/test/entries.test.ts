@@ -217,3 +217,34 @@ describe("@jsudc/react/ui Progress and Stepper", () => {
     expect(M13.every((m) => g.modules.includes(m))).toBe(true);
   });
 });
+
+// M14: FileDropzone is a standalone export of ./ui like M13's parts: a host that does not import
+// it does not ship it. The main entry carries its types only.
+describe("@jsudc/react/ui FileDropzone", () => {
+  const DROPZONE = "components/ui/file-dropzone.tsx";
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} does not reach it`, () => {
+      expect(moduleGraph(src).modules).not.toContain(DROPZONE);
+    });
+  }
+
+  it("./ui reaches it", () => {
+    expect(moduleGraph("ui-kit/ui.ts").modules).toContain(DROPZONE);
+  });
+
+  it("the main entry's declarations name it (its types)", () => {
+    expect(moduleGraph("index.ts", { types: true }).modules).toContain(DROPZONE);
+  });
+
+  it("it does not pull the table's formatting in (the byte formatter is its own module)", () => {
+    const g = moduleGraph("components/ui/file-dropzone.tsx");
+    expect(g.modules).toContain("lib/bytes.ts");
+    expect(g.modules).not.toContain("table/format.ts");
+  });
+});

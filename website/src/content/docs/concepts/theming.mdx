@@ -357,6 +357,50 @@ description and connector, so a host restyles it in CSS; the colours are tokens:
 Props, hooks and tokens are in the `@jsudc/react` README, "Stepper and Progress" and "Stepper and
 Progress tokens".
 
+### FileDropzone for a host page
+
+Since 0.21.0 `@jsudc/react/ui` also has a **`FileDropzone`**: a frame to drop a file on, or to
+click for the system's file picker, for a host's import (parts from Excel). Like `Sheet` it is a
+standalone export, one module, web only. It is controlled and uploads nothing: the host gets
+`File` objects and reads or sends them as it wants.
+
+`value` is always a `readonly File[]`, at most one file long unless `multiple` (then a new pick
+replaces the file). `accept` takes the `<input accept>` syntax (`.xlsx,.xls`, `text/csv`,
+`image/*`) and is checked again on a drop; `maxSize` is in bytes. A refused file is not added:
+`onReject` gets `{ file, reason: "type" | "size" | "count" }[]` and the zone says why under it,
+unless the host passes its own `error` (from the server, say), which takes that place, sets
+`aria-invalid` and is tied to the button with `aria-describedby`. A real `<input type="file">`
+sits behind one button, the zone's only tab stop (Enter and Space open the picker); each chosen
+file is listed with its name, its size in the locale and a remove button.
+
+```tsx
+<FileDropzone
+  value={files}
+  onChange={setFiles}
+  accept=".xlsx,.xls"
+  maxSize={5 * 1024 * 1024}
+  error={serverError}
+  onReject={(rejected) => console.info(rejected.map((r) => r.reason))}
+/>
+```
+
+While it is mounted, a file dropped on the page beside it does not open in the browser (file
+drags nothing else handled are prevented on the window); `preventDocumentDrop={false}` leaves
+that to the host. The zone is `data-part="file-dropzone"` with `data-state="idle" | "drag-over" |
+"has-file" | "error"`, `data-drag-over` and `data-disabled`, and its frame is tokens:
+
+```css
+:root {
+  --udc-file-dropzone-border-style: solid;
+  --udc-file-dropzone-bg: var(--muted);
+  --udc-file-dropzone-border-drag-over: var(--sem-success);
+  --udc-file-dropzone-radius: calc(var(--radius) * 1.5);
+}
+```
+
+Props, hooks and tokens are in the `@jsudc/react` README, "FileDropzone" and "FileDropzone
+tokens".
+
 ## 3. Headless: your own renderers
 
 `@jsudc/react/headless` is the data layer under the renderers, with no JSX, no CSS and no renderer

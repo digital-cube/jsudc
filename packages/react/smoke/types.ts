@@ -28,6 +28,7 @@ import {
   type KanbanHostOptions,
   type KanbanLanesProp,
   type KanbanPendingMove,
+  type FileRejection as MainFileRejection,
   type ProgressProps as MainProgressProps,
   type StepperStep as MainStepperStep,
   type PagingMode,
@@ -148,6 +149,9 @@ import {
   type CommandStatusProps,
   commandFilter,
   defaultUiKit,
+  FileDropzone,
+  type FileDropzoneProps,
+  fileMatchesAccept,
   HoverCard,
   HoverCardContent,
   type HoverCardProps,
@@ -645,6 +649,24 @@ export const stepWrongState: StepperStep = { id: "x", label: "X", state: "done" 
 // @ts-expect-error a stepper stands "horizontal" or "vertical"
 export const stepperWrongOrientation: StepperProps = { ...stepperProps, orientation: "row" };
 export const stepper = createElement(Stepper, stepperProps);
+
+// M14: FileDropzone, a standalone export of ./ui; its types from the main entry too.
+export const dropzoneProps: FileDropzoneProps = {
+  value: [] as readonly File[],
+  onChange: (files: File[]) => void files,
+  accept: ".xlsx,.xls",
+  maxSize: 5 * 1024 * 1024,
+  error: "The server could not read row 12.",
+  onReject: (rejected: MainFileRejection[]) => void rejected.map((r) => r.reason),
+  children: ({ dragOver, hint }) => (dragOver ? "Let go" : hint),
+  "aria-label": "Parts file",
+};
+// @ts-expect-error a dropzone's value is a list of files, also when it takes one
+export const dropzoneSingleValue: FileDropzoneProps = { ...dropzoneProps, value: null };
+// @ts-expect-error the reasons are "type", "size" and "count"
+export const dropzoneWrongReason: MainFileRejection = { file: new File([], "a"), reason: "big" };
+export const dropzone = createElement(FileDropzone, dropzoneProps);
+export const accepted: boolean = fileMatchesAccept(new File([], "a.xlsx"), ".xlsx");
 
 // L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
 export const rangeCalendar: UiCalendarProps = {
