@@ -470,6 +470,25 @@ export const TRANSLATIONS: Translations = {
       de: "{count} Zeilen zu diesem Zeitpunkt",
       it: "{count} righe in questo istante",
     },
+    CHART_CATEGORY_ROWS: {
+      en: "{count} rows in this category",
+      sr: "{count} redova u ovoj kategoriji",
+      de: "{count} Zeilen in dieser Kategorie",
+      it: "{count} righe in questa categoria",
+    },
+    CHART_VIEW: {
+      en: "Show as chart or table",
+      sr: "Prikaz kao grafikon ili tabela",
+      de: "Als Diagramm oder Tabelle zeigen",
+      it: "Mostra come grafico o tabella",
+    },
+    CHART_SHARE: { en: "Share", sr: "Udeo", de: "Anteil", it: "Quota" },
+    CHART_TABLE_CAPTION: {
+      en: "{series} by {x}",
+      sr: "{series} po: {x}",
+      de: "{series} nach {x}",
+      it: "{series} per {x}",
+    },
     TREE_NO_OPTIONS: {
       en: "This view has no tree_options.",
       sr: "Ovaj prikaz nema tree_options.",

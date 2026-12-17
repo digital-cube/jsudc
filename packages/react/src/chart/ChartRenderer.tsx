@@ -1,5 +1,7 @@
 import {
   type ChartOptions,
+  type ChartSeries,
+  type ChartViewMode,
   type ColumnConfig,
   chartXKind,
   type DescribeResponse,
@@ -16,6 +18,7 @@ import {
   type BarShapeProps,
   CartesianGrid,
   Cell,
+  LabelList,
   Line,
   LineChart,
   Pie,
@@ -32,7 +35,7 @@ import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
 import type { RendererProps } from "../renderers/types.js";
 import { CellValue } from "../table/cells.js";
 import { EmptyState, ErrorState } from "../table/states.js";
-import { isoInZone } from "../time/zoned.js";
+import { DAY, isoInZone, zonedFormat } from "../time/zoned.js";
 import { useUdcAllRows, useUdcCollection } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
 import {
@@ -40,13 +43,24 @@ import {
   barSize,
   CHART_SLOTS,
   type ChartPoint,
+  type ChartTableData,
   COUNT_KEY,
   cartesianData,
+  cartesianTable,
   formatAxisValue,
   formatTimeTick,
+  horizontalHeight,
+  insideInk,
+  isHorizontal,
+  LABEL_GAP,
   maxPointsFor,
+  parseCssLength,
+  pieTable,
   seriesColor,
+  textWidth,
   timeTicks,
+  truncateLabel,
+  valueLabelPlacement,
   X_KEY,
 } from "./model.js";
 
@@ -78,8 +92,18 @@ function ChartTab({
   onClearFilters,
   onCount,
   opts,
+  chartView,
+  onChartViewChange,
 }: RendererProps & { opts: ChartOptions }) {
-  const { Skeleton } = useUiKit();
+  const { Skeleton, Segmented } = useUiKit();
+  const { t } = useI18n();
+  // M15: the host's word wins; without one the tab keeps the person's pick.
+  const [ownView, setOwnView] = useState<ChartViewMode>("chart");
+  const shown = chartView ?? ownView;
+  const setView = (v: ChartViewMode) => {
+    if (chartView === undefined) setOwnView(v);
+    onChartViewChange?.(v);
+  };
   const { schema, capabilities, view } = describe;
   const xKind = chartXKind(opts, schema);
   // Pages in x order, so a cut by max_rows keeps the start of the window; a pie keeps its biggest.
@@ -135,8 +159,23 @@ function ChartTab({
     <div
       className="udc-chart udc:flex udc:min-h-0 udc:flex-1 udc:flex-col udc:overflow-auto"
       data-testid="chart-tab"
+      data-view={shown}
     >
       <AllRowsStatus result={q} />
+      {opts.table_toggle ? (
+        <div className="udc:flex udc:justify-end udc:px-4 udc:pt-3" data-part="chart-view-row">
+          <Segmented<ChartViewMode>
+            aria-label={t("APP", "CHART_VIEW")}
+            data-testid="chart-view"
+            value={shown}
+            onChange={setView}
+            options={[
+              { value: "chart", testId: "chart-view-chart", label: t("APP", "TAB_CHART") },
+              { value: "table", testId: "chart-view-table", label: t("APP", "TAB_TABLE") },
+            ]}
+          />
+        </div>
+      ) : null}
       {firstLoad ? (
         <div className="udc:p-6">
           <Skeleton
@@ -151,6 +190,15 @@ function ChartTab({
           filtered={filtered}
           onClear={onClearFilters}
           body={opts.empty_label}
+        />
+      ) : shown === "table" ? (
+        <ChartTable
+          collection={collection}
+          describe={describe}
+          rows={q.rows}
+          opts={opts}
+          range={chartWindow?.range}
+          timeZone={chartWindow?.timeZone}
         />
       ) : (
         <ChartView
@@ -187,6 +235,37 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
 const MARGIN = { top: 12, right: 12, bottom: 4, left: 4 };
 const Y_AXIS_WIDTH = 56;
 const AXIS_TICK = { fontSize: 11, fill: "var(--muted-foreground)" };
+/** Recharts' x axis band under the plot (its default height). */
+const X_AXIS_HEIGHT = 30;
+/** `--udc-chart-category-width`'s fallback: 7.5rem. */
+const CATEGORY_WIDTH = 120;
+const LABEL_FONT = 11;
+
+/** The plot's width in a chart `width` px wide: what the time buckets are sized by. */
+function plotWidthOf(width: number, opts: ChartOptions): number {
+  const sides = (["left", "right"] as const).filter((side) =>
+    opts.series.some((s) => s.axis === side),
+  );
+  return width - MARGIN.left - MARGIN.right - sides.length * Y_AXIS_WIDTH;
+}
+
+/** A CSS length token read off `el` in px (`px` or `rem`), else `fallback`. */
+function useCssLength(
+  ref: React.RefObject<HTMLElement | null>,
+  name: string,
+  fallback: number,
+  deps: unknown,
+): number {
+  const [px, setPx] = useState(fallback);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-read when the chart re-lays out
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof getComputedStyle !== "function") return;
+    const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    setPx(parseCssLength(getComputedStyle(el).getPropertyValue(name), root) ?? fallback);
+  }, [deps]);
+  return px;
+}
 
 export interface ChartViewProps {
   collection: string;
@@ -225,7 +304,9 @@ function CartesianView({ collection, describe, rows, opts, range, timeZone }: Ch
   const sides = (["left", "right"] as const).filter((side) =>
     opts.series.some((s) => s.axis === side),
   );
-  const plotWidth = width - MARGIN.left - MARGIN.right - sides.length * Y_AXIS_WIDTH;
+  const horizontal = isHorizontal(opts, xKind);
+  const categoryWidth = useCssLength(ref, "--udc-chart-category-width", CATEGORY_WIDTH, width);
+  const plotWidth = plotWidthOf(width, opts);
   const { points, bucket } = useMemo(
     () => cartesianData(rows, opts, xKind, maxPointsFor(plotWidth)),
     [rows, opts, xKind, plotWidth],
@@ -247,23 +328,30 @@ function CartesianView({ collection, describe, rows, opts, range, timeZone }: Ch
     });
 
   const timeBar = barSize(plotWidth, points.length);
+  const height = horizontal
+    ? horizontalHeight(opts.height_px, points.length, MARGIN.top + MARGIN.bottom + X_AXIS_HEIGHT)
+    : opts.height_px;
   const series = opts.series.map((s, i) => {
     const common = {
       dataKey: s.field,
       name: fieldLabel(s.field, s.label),
-      yAxisId: s.axis,
+      // Horizontal: one value axis (the bottom) and the category axis, both recharts' default ids
+      // (the tooltip's cursor finds its band on the default axis).
+      ...(horizontal ? {} : { yAxisId: s.axis }),
       hide: hidden.has(s.field),
       isAnimationActive: false,
     };
     const color = seriesColor(s, i);
     if (opts.type === "bar") {
+      const format = opts.y_axis[horizontal ? "left" : s.axis].format;
       return (
         <Bar
           key={s.field}
           {...common}
           fill={color}
           stackId={s.stack}
-          radius={s.stack ? 0 : [2, 2, 0, 0]}
+          maxBarSize={horizontal ? 24 : undefined}
+          radius={s.stack ? 0 : horizontal ? [0, 2, 2, 0] : [2, 2, 0, 0]}
           // A number axis has no bands: recharts sizes a bar by the closest two instants (two
           // quakes a minute apart leave it 0.4 px wide), so a time bar is drawn at a fixed width.
           shape={
@@ -281,7 +369,23 @@ function CartesianView({ collection, describe, rows, opts, range, timeZone }: Ch
                 )
               : undefined
           }
-        />
+        >
+          {opts.value_labels && !hidden.has(s.field) ? (
+            <LabelList
+              dataKey={s.field}
+              content={(p) => (
+                <ValueLabel
+                  {...p}
+                  horizontal={horizontal}
+                  field={s.field}
+                  color={color}
+                  text={(v) => formatAxisValue(v, format, intlLocale)}
+                  barWidth={xKind === "time" ? timeBar : undefined}
+                />
+              )}
+            />
+          ) : null}
+        </Bar>
       );
     }
     if (opts.type === "area") {
@@ -330,64 +434,130 @@ function CartesianView({ collection, describe, rows, opts, range, timeZone }: Ch
       data-to={range?.[1] != null ? isoInZone(range[1], zone, true) : undefined}
       data-left-domain={frameAttr("left")}
       data-right-domain={frameAttr("right")}
+      data-orientation={horizontal ? "horizontal" : "vertical"}
+      data-sort={opts.sort}
+      data-value-labels={opts.value_labels}
+      data-categories={horizontal ? points.map((p) => String(p[X_KEY])).join("|") : undefined}
     >
-      <Chart
-        width={width - 32}
-        height={opts.height_px}
-        data={points}
-        margin={MARGIN}
-        barCategoryGap="10%"
-      >
-        <CartesianGrid vertical={false} stroke="var(--border)" />
-        <XAxis
-          dataKey={X_KEY}
-          type={xKind === "time" ? "number" : "category"}
-          scale={xKind === "time" ? "time" : "auto"}
-          domain={xKind === "time" ? [from, to] : undefined}
-          ticks={xKind === "time" ? ticks : undefined}
-          tickFormatter={(v: number | string) =>
-            xKind === "time" && typeof v === "number"
-              ? formatTimeTick(v, ticks, intlLocale, zone)
-              : String(v)
-          }
-          allowDataOverflow={xKind === "time"}
-          tick={AXIS_TICK}
-          tickLine={false}
-          axisLine={{ stroke: "var(--border-strong)" }}
-          minTickGap={8}
-        />
-        {sides.map((side) => (
-          <YAxis
-            key={side}
-            yAxisId={side}
-            orientation={side}
-            width={Y_AXIS_WIDTH}
-            domain={frames[side]?.domain ?? ["auto", "auto"]}
-            ticks={frames[side]?.ticks}
+      {horizontal ? (
+        <BarChart
+          width={width - 32}
+          height={height}
+          data={points}
+          margin={MARGIN}
+          layout="vertical"
+          barCategoryGap="20%"
+        >
+          <CartesianGrid horizontal={false} stroke="var(--border)" />
+          <XAxis
+            type="number"
+            domain={frames.left?.domain ?? ["auto", "auto"]}
+            ticks={frames.left?.ticks}
             allowDataOverflow
-            tickFormatter={(v: number) => formatAxisValue(v, opts.y_axis[side].format, intlLocale)}
+            tickFormatter={(v: number) => formatAxisValue(v, opts.y_axis.left.format, intlLocale)}
             tick={AXIS_TICK}
             tickLine={false}
             axisLine={false}
+            height={X_AXIS_HEIGHT}
           />
-        ))}
-        <Tooltip
-          isAnimationActive={false}
-          cursor={{ stroke: "var(--border-strong)", fill: "var(--hover)" }}
-          content={(p) => (
-            <SeriesTooltip
-              active={p.active === true}
-              point={p.payload?.[0]?.payload as ChartPoint | undefined}
-              describe={describe}
-              opts={opts}
-              hidden={hidden}
-              fieldLabel={fieldLabel}
-              bucket={bucket}
+          <YAxis
+            type="category"
+            dataKey={X_KEY}
+            width={categoryWidth}
+            interval={0}
+            tickLine={false}
+            axisLine={{ stroke: "var(--border-strong)" }}
+            tick={(p: {
+              x?: number | string;
+              y?: number | string;
+              payload?: { value?: unknown };
+            }) => (
+              <CategoryTick
+                x={Number(p.x ?? 0)}
+                y={Number(p.y ?? 0)}
+                value={String(p.payload?.value ?? "")}
+                width={categoryWidth}
+              />
+            )}
+          />
+          <Tooltip
+            isAnimationActive={false}
+            cursor={{ fill: "var(--hover)" }}
+            content={(p) => (
+              <SeriesTooltip
+                active={p.active === true}
+                point={p.payload?.[0]?.payload as ChartPoint | undefined}
+                describe={describe}
+                opts={opts}
+                hidden={hidden}
+                fieldLabel={fieldLabel}
+                bucket={bucket}
+              />
+            )}
+          />
+          {series}
+        </BarChart>
+      ) : (
+        <Chart
+          width={width - 32}
+          height={opts.height_px}
+          data={points}
+          margin={MARGIN}
+          barCategoryGap="10%"
+        >
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey={X_KEY}
+            type={xKind === "time" ? "number" : "category"}
+            scale={xKind === "time" ? "time" : "auto"}
+            domain={xKind === "time" ? [from, to] : undefined}
+            ticks={xKind === "time" ? ticks : undefined}
+            tickFormatter={(v: number | string) =>
+              xKind === "time" && typeof v === "number"
+                ? formatTimeTick(v, ticks, intlLocale, zone)
+                : String(v)
+            }
+            allowDataOverflow={xKind === "time"}
+            tick={AXIS_TICK}
+            tickLine={false}
+            axisLine={{ stroke: "var(--border-strong)" }}
+            minTickGap={8}
+          />
+          {sides.map((side) => (
+            <YAxis
+              key={side}
+              yAxisId={side}
+              orientation={side}
+              width={Y_AXIS_WIDTH}
+              domain={frames[side]?.domain ?? ["auto", "auto"]}
+              ticks={frames[side]?.ticks}
+              allowDataOverflow
+              tickFormatter={(v: number) =>
+                formatAxisValue(v, opts.y_axis[side].format, intlLocale)
+              }
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={false}
             />
-          )}
-        />
-        {series}
-      </Chart>
+          ))}
+          <Tooltip
+            isAnimationActive={false}
+            cursor={{ stroke: "var(--border-strong)", fill: "var(--hover)" }}
+            content={(p) => (
+              <SeriesTooltip
+                active={p.active === true}
+                point={p.payload?.[0]?.payload as ChartPoint | undefined}
+                describe={describe}
+                opts={opts}
+                hidden={hidden}
+                fieldLabel={fieldLabel}
+                bucket={bucket}
+              />
+            )}
+          />
+          {series}
+        </Chart>
+      )}
       {/* One series needs no legend: the tab and the axis name it. */}
       {opts.legend && opts.series.length > 1 ? (
         <ul
@@ -432,6 +602,131 @@ function CartesianView({ collection, describe, rows, opts, range, timeZone }: Ch
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** A category's name left of its bar: cut to the column, its whole text as the `<title>`. */
+function CategoryTick({
+  x,
+  y,
+  value,
+  width,
+}: {
+  x: number;
+  y: number;
+  value: string;
+  width: number;
+}) {
+  const full = value === "" ? "—" : value;
+  const cut = truncateLabel(full, width - 8, LABEL_FONT);
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={-6}
+        y={0}
+        dy="0.355em"
+        textAnchor="end"
+        fontSize={LABEL_FONT}
+        fill="var(--foreground)"
+        data-testid="chart-category-tick"
+        data-cut={cut !== full}
+      >
+        {cut !== full ? <title>{full}</title> : null}
+        {cut}
+      </text>
+    </g>
+  );
+}
+
+interface Box {
+  x?: number | string | undefined;
+  y?: number | string | undefined;
+  width?: number | string | undefined;
+  height?: number | string | undefined;
+}
+
+/**
+ * M15: a bar's value at its end, in the text ink: after the end while it fits before the plot's
+ * edge, else inside the end in the ink of the bar's colour, else not at all (the tooltip and the
+ * table still have it). Vertical bars: above the bar (below a negative one), only when the label is
+ * no wider than its bar and a little air.
+ */
+function ValueLabel(props: {
+  viewBox?: unknown;
+  parentViewBox?: unknown;
+  value?: unknown;
+  index?: number | undefined;
+  horizontal: boolean;
+  field: string;
+  color: string;
+  text: (v: number) => string;
+  barWidth?: number | undefined;
+}) {
+  const v = typeof props.value === "number" ? props.value : Number(props.value);
+  const bar = props.viewBox as Box | undefined;
+  const plot = props.parentViewBox as Box | undefined;
+  if (!Number.isFinite(v) || !bar || !plot) return null;
+  const n = (x: unknown) => Number(x ?? 0);
+  const label = props.text(v);
+  const labelW = textWidth(label, LABEL_FONT);
+  const [bx, by, bw, bh] = [n(bar.x), n(bar.y), n(bar.width), n(bar.height)];
+  const [x0, x1] = [Math.min(bx, bx + bw), Math.max(bx, bx + bw)];
+  const [y0, y1] = [Math.min(by, by + bh), Math.max(by, by + bh)];
+  const [px, py, pw, ph] = [n(plot.x), n(plot.y), n(plot.width), n(plot.height)];
+  const neg = v < 0;
+  const common = {
+    fontSize: LABEL_FONT,
+    "data-testid": "chart-value-label",
+    "data-field": props.field,
+    "data-index": props.index,
+    style: { fontVariantNumeric: "tabular-nums" },
+  } as const;
+  if (props.horizontal) {
+    const length = x1 - x0;
+    const room = neg ? x0 - px : px + pw - x1;
+    const place = valueLabelPlacement(length, room, labelW);
+    if (place === "none") return null;
+    const end = neg ? x0 : x1;
+    const out = place === "outside";
+    const dir = (neg ? -1 : 1) * (out ? 1 : -1);
+    return (
+      <text
+        {...common}
+        x={end + dir * LABEL_GAP}
+        y={(y0 + y1) / 2}
+        dy="0.355em"
+        textAnchor={dir > 0 ? "start" : "end"}
+        fill={out ? "var(--foreground)" : insideInk(props.color)}
+        data-placement={place}
+      >
+        {label}
+      </text>
+    );
+  }
+  // Vertical: the label must fit across its bar; a thin bar (a time axis) keeps it in the tooltip.
+  const across = props.barWidth ?? x1 - x0;
+  if (labelW > across + 2 * LABEL_GAP) return null;
+  const lineH = LABEL_FONT + 2;
+  const length = y1 - y0;
+  const room = neg ? py + ph - y1 : y0 - py;
+  const place = valueLabelPlacement(length, room, lineH);
+  if (place === "none") return null;
+  const out = place === "outside";
+  // The end the label stands at: the top of a positive bar, the bottom of a negative one.
+  const end = neg ? y1 : y0;
+  const up = neg !== out ? 1 : -1; // +1: the label goes down from the end, -1: up
+  return (
+    <text
+      {...common}
+      x={(x0 + x1) / 2}
+      y={end + up * LABEL_GAP}
+      dy={up > 0 ? "0.71em" : 0}
+      textAnchor="middle"
+      fill={out ? "var(--foreground)" : insideInk(props.color)}
+      data-placement={place}
+    >
+      {label}
+    </text>
   );
 }
 
@@ -516,7 +811,15 @@ function SeriesTooltip({
       </table>
       {count > 1 ? (
         <div className="udc:mt-1.5 udc:text-[11px] udc:text-muted-foreground">
-          {t("APP", bucket > 1 ? "CHART_BUCKET_ROWS" : "CHART_MERGED_ROWS", { count })}
+          {t(
+            "APP",
+            bucket === 0
+              ? "CHART_CATEGORY_ROWS"
+              : bucket > 1
+                ? "CHART_BUCKET_ROWS"
+                : "CHART_MERGED_ROWS",
+            { count },
+          )}
         </div>
       ) : null}
     </TooltipBox>
@@ -655,6 +958,181 @@ function PieView({ collection, describe, rows, opts }: ChartViewProps) {
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+export interface ChartTableProps extends ChartViewProps {
+  /** The table's caption (read by a screen reader, not shown); "<series> by <x>" without one. */
+  caption?: string | undefined;
+  className?: string | undefined;
+}
+
+/**
+ * M15: the chart's data as a table, for a host that wants it outside the chart tab: the same
+ * aggregated rows the chart draws (categories in its order, time buckets, a pie's slices with Other),
+ * every number formatted as the value labels and the axis format it. `{ columns, rows }`, each cell
+ * `{ value, text }`; `caption` is "<series> by <x>".
+ */
+export function useChartTable({
+  collection,
+  describe,
+  rows,
+  opts,
+  timeZone,
+  width = 720,
+}: ChartViewProps & { width?: number | undefined }): ChartTableData & { caption: string } {
+  const { t, intlLocale } = useI18n();
+  const fieldLabel = useFieldLabel(collection);
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const xKind = chartXKind(opts, describe.schema);
+  const maxPoints = maxPointsFor(plotWidthOf(width, opts));
+  // The heavy part, once per rows / options / width: the same aggregation the chart draws.
+  const data = useMemo(
+    () =>
+      opts.type === "pie"
+        ? {
+            slices: foldSlices(
+              rows,
+              opts.category_field ?? "",
+              opts.value_field ?? "",
+              opts.max_slices,
+            ),
+          }
+        : cartesianData(rows, opts, xKind, maxPoints),
+    [rows, opts, xKind, maxPoints],
+  );
+  if ("slices" in data) {
+    const category = opts.category_field ?? "";
+    const value = opts.value_field ?? "";
+    const labels = {
+      category: fieldLabel(category),
+      value: fieldLabel(value),
+      share: t("APP", "CHART_SHARE"),
+      other: t("APP", "CHART_OTHER"),
+    };
+    return {
+      ...pieTable(data.slices, labels, intlLocale),
+      caption: t("APP", "CHART_TABLE_CAPTION", { series: labels.value, x: labels.category }),
+    };
+  }
+  const { points, bucket } = data;
+  const x = opts.x_field ?? "";
+  const seriesLabel = (s: ChartSeries) => fieldLabel(s.field, s.label);
+  const when = zonedFormat(
+    intlLocale,
+    zone,
+    bucket >= DAY
+      ? { day: "numeric", month: "short", year: "numeric" }
+      : {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        },
+  );
+  const table = cartesianTable(
+    points,
+    opts,
+    { x: fieldLabel(x), series: seriesLabel },
+    (v) => (typeof v === "number" ? when.format(v) : String(v)),
+    intlLocale,
+  );
+  return {
+    ...table,
+    caption: t("APP", "CHART_TABLE_CAPTION", {
+      series: opts.series.map(seriesLabel).join(", "),
+      x: fieldLabel(x),
+    }),
+  };
+}
+
+/**
+ * M15: the chart's data as a plain semantic table (`<table>` with a caption, `scope`d headers, the
+ * x of each row as its header): what the chart tab's "Table" shows, exported for a host that
+ * wants it elsewhere. Rows already loaded, as `ChartView`.
+ */
+export function ChartTable(props: ChartTableProps) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const table = useChartTable({ ...props, width });
+  const { opts } = props;
+  const colorOf = (key: string) => {
+    const i = opts.series.findIndex((s) => s.field === key);
+    return i < 0 ? undefined : seriesColor(opts.series[i] as ChartSeries, i);
+  };
+  return (
+    <div
+      ref={ref}
+      className={cn("udc:px-4 udc:pt-4 udc:pb-2", props.className)}
+      data-testid="chart-table-view"
+    >
+      <table
+        className="udc:w-full udc:max-w-3xl udc:border-collapse udc:text-[13px] udc:text-foreground"
+        data-testid="chart-table"
+        data-type={opts.type}
+      >
+        <caption className="udc:sr-only">{props.caption ?? table.caption}</caption>
+        <thead>
+          <tr>
+            {table.columns.map((c) => {
+              const color = opts.type === "pie" ? undefined : colorOf(c.key);
+              return (
+                <th
+                  key={c.key}
+                  scope="col"
+                  data-key={c.key}
+                  className={cn(
+                    "udc:border-b udc:border-border-strong udc:px-3 udc:py-2 udc:text-xs udc:font-medium udc:text-muted-foreground",
+                    c.numeric ? "udc:text-right" : "udc:text-left",
+                  )}
+                >
+                  <span className="udc:inline-flex udc:items-center udc:gap-1.5">
+                    {color ? (
+                      <span
+                        aria-hidden
+                        className="udc:inline-block udc:size-2 udc:rounded-sm"
+                        style={{ background: color }}
+                      />
+                    ) : null}
+                    {c.label}
+                  </span>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r) => (
+            <tr key={r.key} data-testid="chart-table-row" data-key={r.key}>
+              {r.cells.map((cell, i) => {
+                const col = table.columns[i];
+                const cls = cn(
+                  "udc:border-b udc:border-border udc:px-3 udc:py-1.5",
+                  col?.numeric
+                    ? "udc:text-right udc:tabular-nums"
+                    : "udc:max-w-80 udc:truncate udc:text-left udc:font-normal",
+                );
+                return i === 0 ? (
+                  <th key={col?.key} scope="row" className={cls} title={cell.text}>
+                    {cell.text}
+                  </th>
+                ) : (
+                  <td
+                    key={col?.key}
+                    className={cls}
+                    data-testid="chart-table-cell"
+                    data-key={col?.key}
+                  >
+                    {cell.text}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

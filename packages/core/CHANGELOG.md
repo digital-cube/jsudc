@@ -8,6 +8,16 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M15: bar charts lie down, write their values and sort** (Vivex CRM's "Faults by category",
+  TCKYTXRCCW). `chart_options` takes four new keys, each with a default that leaves a 0.20.0
+  view as it was. `orientation: "vertical" | "horizontal"` (bar only; horizontal refuses a
+  series on `axis: "right"`, and `chartOptionsProblems` refuses it on a time x axis).
+  `sort: "none" | "desc" | "asc"` (bar only; orders the categories by their total over the
+  series; refused on a time x axis). `value_labels: boolean` (bar only; refused with a stacked
+  series). `table_toggle: boolean` (any type). The parsed options now always carry these four
+  keys. A non-default value on another chart type is a load error that names the key. New
+  exports: `CHART_ORIENTATIONS` / `ChartOrientationSchema` / `ChartOrientation`, `CHART_SORTS`
+  / `ChartSortSchema` / `ChartSort`, `CHART_VIEWS` / `ChartViewMode` (`"chart" | "table"`).
 - **`required_markers`** on the view (M6, TCKHXQ3DN5): default `true`; `false` leaves the `*`
   out of the table header of a required field's column. `TABLE_HEADER_DEFAULTS`,
   `TableHeaderSettings` and `resolveTableHeader` carry it.

@@ -1,0 +1,39 @@
+# faults — a plant's weekly roll-up of faults per category (seed.json: 12 weeks, two sites,
+# eight categories). It opens on "Faults by category": horizontal bars, largest first, each
+# total written at its bar's end, and a "Chart · Table" switch that shows the same totals as a
+# table (M15). The table tab is the rows themselves.
+default_renderer: chart
+available_renderers: [chart, table]
+pagination: infinite
+page_size_default: 100
+
+chart_options:
+  type: bar
+  x_field: category
+  series:
+    - {field: faults, agg: sum}
+  orientation: horizontal
+  sort: desc
+  value_labels: true
+  table_toggle: true
+  empty_label: No faults were reported for this filter.
+
+search:
+  fields: [category]
+  placeholder: Search a category
+
+filters:
+  - {field: site, kind: select, options: [North plant, South plant]}
+
+filterable:
+  fields: [week, site, category, faults, downtime_h]
+
+default_sort:
+  - {field: week, dir: desc}
+
+columns:
+  - {field: week, width: 120}
+  - {field: site, width: 130}
+  - {field: category, width: 260}
+  - {field: faults, width: 90, align: right}
+  - {field: downtime_h, width: 130, align: right, render: number_format, render_options: {decimals: 1}}

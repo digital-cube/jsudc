@@ -138,6 +138,23 @@ toolbar the toggle stays `--udc-toolbar-control-height` high. The full table is 
 `Segmented` in [its kit](#2-the-ui-kit-your-own-components), which changes every segmented
 control at once.
 
+### The chart: category labels and the inks inside a bar
+
+Horizontal bars (`chart_options.orientation: horizontal`, new in 0.21.0) put the category names in
+a column left of the plot. It reads `--udc-chart-category-width` (px or rem), which is unset by
+default and then 7.5rem. A longer name is cut with an ellipsis, and the whole name is the
+tick's `<title>`. A value label set inside a bar (`value_labels`) wears its slot's
+`--chart-N-ink`, white or near-black, which `tokens.css` sets for both themes beside
+`--chart-N`. A host that changes a slot's colour sets its ink too:
+
+```css
+.reports {
+  --udc-chart-category-width: 12rem;   /* unset: 7.5rem */
+  --chart-1: #0f766e;
+  --chart-1-ink: #ffffff;               /* the label inside a bar of --chart-1 */
+}
+```
+
 ## 2. The UI kit: your own components
 
 The renderers never import a button, a dialog or a menu. They take every primitive from a **UI

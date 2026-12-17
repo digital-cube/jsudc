@@ -6,6 +6,7 @@ import {
   Activity,
   Building2,
   CalendarDays,
+  ChartBarDecreasing,
   ChartLine,
   Database,
   FolderClosed,
@@ -40,6 +41,7 @@ const COLLECTION_ICONS: Record<string, LucideIcon> = {
   flights: Plane,
   repos: FolderGit2,
   metrics: ChartLine,
+  faults: ChartBarDecreasing,
 };
 
 /** Where the rows live, as the sidebar heads its groups. */

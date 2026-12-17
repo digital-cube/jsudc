@@ -1,7 +1,14 @@
 // The platform-neutral renderer contract (React Native ticket 1): no DOM component, no icon set.
 // The web's `RendererDefinition` / `RendererEntry` / `RendererRegistry` (types.ts) are these with
 // the web's props and lucide-react's icon type filled in. Reached from `@jsudc/react/headless`.
-import type { DescribeResponse, FilterNode, FolderOptions, Row, SortKey } from "@jsudc/core";
+import type {
+  ChartViewMode,
+  DescribeResponse,
+  FilterNode,
+  FolderOptions,
+  Row,
+  SortKey,
+} from "@jsudc/core";
 import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
@@ -148,6 +155,13 @@ export interface RendererPropsBase {
 
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */
 export interface RendererProps extends RendererPropsBase {
+  /**
+   * M15: the chart tab's view (`UdcDataView`'s `chartView`), passed only when the host set it:
+   * the chart or its data as a table. The chart renderer reads it; other renderers ignore it.
+   */
+  chartView?: ChartViewMode | undefined;
+  /** M15: the person flipped the chart tab's "Chart · Table" switch (`UdcDataView`'s prop). */
+  onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
   /**
    * M9: when the table draws its selection checkboxes (`UdcDataView`'s `selectVisibility`),
    * passed only when the host set it. The table reads it; other renderers ignore it.

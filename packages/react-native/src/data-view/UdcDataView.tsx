@@ -36,7 +36,13 @@
 // The schema editor (React Native 17/19): "Fields" in the "⋯" menu when the schema may be edited
 // (`capabilities.schema_edit` and the active renderer has `editMode`, headless' `schemaEditable`)
 // opens the Fields screen of `@jsudc/react-native/schema-editor`.
-import { type FilterChipConfig, type FilterNode, type LookupDef, lookupOf } from "@jsudc/core";
+import {
+  type ChartViewMode,
+  type FilterChipConfig,
+  type FilterNode,
+  type LookupDef,
+  lookupOf,
+} from "@jsudc/core";
 import {
   andWindow,
   type CellRegistry,
@@ -131,6 +137,13 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * `APP.SHOWING_MATCH` with `countUnfiltered` while filtered. `onCount` hears the same numbers.
    */
   renderCount?: ((count: DataViewHostCount) => ReactNode) | undefined;
+  /**
+   * Web only (M15): accepted so one props object serves both platforms, and ignored — the phone's
+   * chart tab draws the chart; its table is the view's table tab.
+   */
+  chartView?: ChartViewMode | undefined;
+  /** Web only (M15): accepted and never called — the phone draws no "Chart · Table" switch. */
+  onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
   /**
    * Where the view keeps its state. Default: a memory store of this view's own (seeded with
    * `initialParams`), unless a `UdcUrlStateProvider` is mounted above it (the expo-router

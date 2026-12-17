@@ -8,6 +8,27 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M15: horizontal bars, values at the bars' ends, and the chart as a table** (Vivex CRM's
+  "Faults by category", TCKYTXRCCW).
+  - The chart renderer draws `chart_options.orientation: horizontal`: categories down the left,
+    cut with an ellipsis and kept whole in the tick's `<title>` (column `--udc-chart-category-width`,
+    default 7.5rem), and the value axis along the bottom (`y_axis.left`). Bars are at most
+    24 px thick, and the chart grows past `height_px` so that every category gets 28 px.
+  - `sort` orders the categories by their total. Ties keep the order of first appearance.
+  - `value_labels` writes each value at its bar's end, in the axis format and the locale. It
+    goes inside the end, in the slot's new `--chart-N-ink` token (white or near-black, both
+    themes), when outside would leave the plot, and is left out when it fits neither place.
+    Vertical bars get it above the bar when it fits the bar's width.
+  - `table_toggle` draws "Chart · Table" (the kit's `Segmented`) above the plot. The table is a
+    plain semantic `<table>` of the same aggregated values, in the same order and format.
+  - `UdcDataView` takes `chartView` / `onChartViewChange` (passed to the renderer as props of
+    the same names; a host renderer's `RendererProps` grows two optional props).
+  - New exports from `@jsudc/react/chart`: `ChartTable`, `useChartTable` (`{ columns, rows,
+    caption }`), `ChartView`, and the `ChartTable*` types. New in `@jsudc/react/headless`:
+    `sortPoints`, `pointTotal`, `isHorizontal`, `horizontalHeight`, `valueLabelPlacement`,
+    `insideInk`, `truncateLabel`, `textWidth`, `parseCssLength`, `cartesianTable`, `pieTable`.
+  - Strings `APP.CHART_VIEW`, `APP.CHART_SHARE` and `APP.CHART_TABLE_CAPTION` in en / sr / de / it.
+  - Example: the `faults` collection (`/udc/faults`), with Cypress `faults-chart.cy.ts`.
 - **M14: `FileDropzone` in `@jsudc/react/ui`** (Vivex CRM, TCKRQFT3T6), for a host's import of a
   file (parts from Excel): drag a file onto it or click to pick. Controlled, with no upload of
   its own. `FileDropzoneProps`: `value` (`readonly File[]`, always an array; at most one file

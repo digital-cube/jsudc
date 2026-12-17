@@ -64,6 +64,13 @@
       "when": 1797023607482,
       "tag": "0008_work_orders_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797551202799,
+      "tag": "0009_faults_collection",
+      "breakpoints": true
     }
   ]
 }

@@ -119,6 +119,10 @@
       translation_key: COLLECTIONS_METRICS
       icon: lucide:file-text
       url: /udc/metrics?tab=doc
+    - code: DOC_FAULTS
+      translation_key: COLLECTIONS_FAULTS
+      icon: lucide:file-text
+      url: /udc/faults?tab=doc
     - code: DOC_QUAKES
       translation_key: COLLECTIONS_QUAKES
       icon: lucide:file-text

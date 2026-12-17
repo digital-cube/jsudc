@@ -535,9 +535,15 @@ function CartesianView({
             )}
             {Number(point[COUNT_KEY] ?? 1) > 1 ? (
               <Text style={[styles.readoutNote, { color: c.mutedForeground }]}>
-                {t("APP", bucket > 1 ? "CHART_BUCKET_ROWS" : "CHART_MERGED_ROWS", {
-                  count: Number(point[COUNT_KEY]),
-                })}
+                {t(
+                  "APP",
+                  bucket === 0
+                    ? "CHART_CATEGORY_ROWS"
+                    : bucket > 1
+                      ? "CHART_BUCKET_ROWS"
+                      : "CHART_MERGED_ROWS",
+                  { count: Number(point[COUNT_KEY]) },
+                )}
               </Text>
             ) : null}
           </Readout>

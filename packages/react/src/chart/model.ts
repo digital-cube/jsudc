@@ -4,6 +4,7 @@ import {
   bucketByTime,
   type ChartOptions,
   type ChartSeries,
+  type PieSlice,
   pickBucket,
   toChartInstant,
   toChartNumber,
@@ -84,7 +85,31 @@ export function cartesianData(
     }
     return point;
   });
-  return { points, bucket: 0 };
+  return { points: sortPoints(points, opts), bucket: 0 };
+}
+
+/** M15: a category's total over the series (one series: its value); missing values count 0. */
+export function pointTotal(point: ChartPoint, series: readonly Pick<ChartSeries, "field">[]) {
+  let total = 0;
+  for (const s of series) {
+    const v = point[s.field];
+    if (typeof v === "number" && Number.isFinite(v)) total += v;
+  }
+  return total;
+}
+
+/**
+ * M15: the categories in `opts.sort` order by their total (`desc` largest first, `asc` smallest
+ * first); ties, and `none`, keep the order they first appear in. Category points only.
+ */
+export function sortPoints(points: ChartPoint[], opts: Pick<ChartOptions, "sort" | "series">) {
+  const sort = opts.sort ?? "none";
+  if (sort === "none") return points;
+  const sign = sort === "desc" ? -1 : 1;
+  return points
+    .map((p, i) => ({ p, i, t: pointTotal(p, opts.series) }))
+    .sort((a, b) => sign * (a.t - b.t) || a.i - b.i)
+    .map((x) => x.p);
 }
 
 function aggregate(values: number[], agg: ChartSeries["agg"]): number {
@@ -157,6 +182,184 @@ export function formatAxisValue(v: number, format: AxisFormat | undefined, intlL
   }
   if (format === "bytes") return formatBytes(v, intlLocale);
   return new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 }).format(v);
+}
+
+// --- M15: horizontal bars, value labels, the table -------------------------------------
+
+/** Bars lie along the x axis: `orientation: horizontal` on a bar chart over categories. */
+export function isHorizontal(opts: ChartOptions, xKind: "time" | "category"): boolean {
+  return opts.type === "bar" && opts.orientation === "horizontal" && xKind === "category";
+}
+
+/** The least room a category gets in a horizontal chart (px): the bars stay readable. */
+export const CATEGORY_ROW_PX = 28;
+
+/** A horizontal chart's height: `height_px`, or taller so every category gets `CATEGORY_ROW_PX`. */
+export function horizontalHeight(heightPx: number, categories: number, chrome: number): number {
+  return Math.max(heightPx, categories * CATEGORY_ROW_PX + chrome);
+}
+
+/**
+ * The width of `text` at `fontSize` px, estimated (jsdom has no canvas, and the chart must lay out
+ * the same in a test): digits and most letters of the UI's sans run about 0.6 em.
+ */
+export function textWidth(text: string, fontSize = 11): number {
+  return Math.ceil(text.length * fontSize * 0.6);
+}
+
+/** `text` cut to fit `maxWidth` px with an ellipsis; the whole of it when it fits. */
+export function truncateLabel(text: string, maxWidth: number, fontSize = 11): string {
+  if (textWidth(text, fontSize) <= maxWidth) return text;
+  const chars = Math.max(1, Math.floor(maxWidth / (fontSize * 0.6)) - 1);
+  return `${text.slice(0, chars).trimEnd()}…`;
+}
+
+/** A CSS length in px: `120px`, `7.5rem` (× `rootPx`) or a bare number; `null` otherwise. */
+export function parseCssLength(raw: string, rootPx = 16): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(px|rem)?\s*$/.exec(raw);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === "rem" ? n * rootPx : n;
+}
+
+/** A label's gap to its bar's end, and its padding inside one. */
+export const LABEL_GAP = 4;
+
+/**
+ * Where a value label stands (M15): `outside`, after the bar's end, while the label fits between
+ * the end and the plot's edge; else `inside`, against the end within the bar, when it fits the
+ * bar; else `none` (the tooltip and the table still carry the value). Lengths are along the value
+ * axis: `end` and `plotEdge` measured away from the baseline, so a negative bar reads the same.
+ */
+export function valueLabelPlacement(
+  barLength: number,
+  roomPastEnd: number,
+  labelWidth: number,
+): "outside" | "inside" | "none" {
+  if (labelWidth + LABEL_GAP <= roomPastEnd) return "outside";
+  if (labelWidth + 2 * LABEL_GAP <= barLength) return "inside";
+  return "none";
+}
+
+/** The ink of a label set inside a fill: white or near-black, whichever contrasts more. */
+export const INK_LIGHT = "#ffffff";
+export const INK_DARK = "#111111";
+
+function relLuminance(hex: string): number | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const h =
+    (m[1] as string).length === 3
+      ? [...(m[1] as string)].map((c) => c + c).join("")
+      : (m[1] as string);
+  const n = Number.parseInt(h, 16);
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+}
+
+/**
+ * The ink of a label inside a bar of `color`: a palette slot's `--chart-N-ink` token (set for both
+ * themes in tokens.css), the better of white and near-black for a hex colour, white otherwise.
+ */
+export function insideInk(color: string): string {
+  const slot = /^var\(--chart-(\d+)\)$/.exec(color);
+  if (slot) return `var(--chart-${slot[1]}-ink, ${INK_LIGHT})`;
+  const l = relLuminance(color);
+  if (l === null) return INK_LIGHT;
+  const dark = relLuminance(INK_DARK) as number;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (dark + 0.05) ? INK_LIGHT : INK_DARK;
+}
+
+/** One column of the chart's table (M15). */
+export interface ChartTableColumn {
+  /** `__x` for the categories / buckets, the series' field, or `value` / `share` on a pie. */
+  key: string;
+  label: string;
+  /** Numbers: right-aligned, tabular. */
+  numeric: boolean;
+}
+
+/** One cell: the raw value and the text drawn (formatted as the value labels and the axis). */
+export interface ChartTableCell {
+  value: number | string | null;
+  text: string;
+}
+
+export interface ChartTableRow {
+  key: string;
+  cells: ChartTableCell[];
+}
+
+/** The chart's data as a table: the same aggregated values the bars / lines / slices draw. */
+export interface ChartTableData {
+  columns: ChartTableColumn[];
+  rows: ChartTableRow[];
+}
+
+const DASH = "—";
+
+/**
+ * A cartesian chart's table: one row per point (category or time bucket, in the chart's order),
+ * the x first, then every series (hidden ones too) in the side's axis `format` and the locale.
+ */
+export function cartesianTable(
+  points: readonly ChartPoint[],
+  opts: ChartOptions,
+  labels: { x: string; series: (s: ChartSeries) => string },
+  formatX: (x: number | string) => string,
+  intlLocale: string,
+): ChartTableData {
+  const columns: ChartTableColumn[] = [
+    { key: X_KEY, label: labels.x, numeric: false },
+    ...opts.series.map((s) => ({ key: s.field, label: labels.series(s), numeric: true })),
+  ];
+  const rows = points.map((p) => {
+    const x = p[X_KEY] ?? "";
+    return {
+      key: String(x),
+      cells: [
+        { value: x, text: x === "" ? DASH : formatX(x) },
+        ...opts.series.map((s) => {
+          const v = p[s.field];
+          return typeof v === "number"
+            ? { value: v, text: formatAxisValue(v, opts.y_axis[s.axis].format, intlLocale) }
+            : { value: null, text: DASH };
+        }),
+      ],
+    };
+  });
+  return { columns, rows };
+}
+
+/** A pie's table: one row per slice (Other last), its value and its share of the whole. */
+export function pieTable(
+  slices: readonly PieSlice[],
+  labels: { category: string; value: string; share: string; other: string },
+  intlLocale: string,
+): ChartTableData {
+  const sum = slices.reduce((s, x) => s + x.value, 0);
+  const pct = new Intl.NumberFormat(intlLocale, { style: "percent", maximumFractionDigits: 1 });
+  return {
+    columns: [
+      { key: "category", label: labels.category, numeric: false },
+      { key: "value", label: labels.value, numeric: true },
+      { key: "share", label: labels.share, numeric: true },
+    ],
+    rows: slices.map((s) => {
+      const share = sum > 0 ? s.value / sum : 0;
+      return {
+        key: s.other ? "__other" : s.category,
+        cells: [
+          { value: s.category, text: s.other ? labels.other : s.category || DASH },
+          { value: s.value, text: formatAxisValue(s.value, undefined, intlLocale) },
+          { value: share, text: pct.format(share) },
+        ],
+      };
+    }),
+  };
 }
 
 // --- the time axis ----------------------------------------------------------------------

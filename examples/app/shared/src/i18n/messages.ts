@@ -53,6 +53,7 @@ export const EXAMPLE_MESSAGES: Messages = {
     FLIGHTS: { en: "Flights", sr: "Letovi" },
     REPOS: { en: "Repositories", sr: "Repozitorijumi" },
     METRICS: { en: "Server metrics", sr: "Metrike servera" },
+    FAULTS: { en: "Faults", sr: "Kvarovi" },
     MENU: { en: "Menu", sr: "Meni" },
     MAIL_MESSAGES: { en: "Mail messages", sr: "Poruke" },
     MAIL_FOLDERS: { en: "Mail folders", sr: "Folderi pošte" },
@@ -447,6 +448,18 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     SIZE: { en: "Size", sr: "Veličina" },
     MTIME: { en: "Modified", sr: "Izmenjeno" },
     PATH: { en: "Path", sr: "Putanja" },
+  },
+  TBL_FAULTS: {
+    __DESCRIPTION: {
+      en: "Faults by category: a plant's weekly roll-up as horizontal bars, or as a table",
+      sr: "Kvarovi po kategoriji: nedeljni zbir pogona kao vodoravni stubići ili kao tabela",
+    },
+    SEARCH_PLACEHOLDER: { en: "Search a category", sr: "Pretraga po kategoriji" },
+    WEEK: { en: "Week", sr: "Nedelja" },
+    SITE: { en: "Site", sr: "Lokacija" },
+    CATEGORY: { en: "Category", sr: "Kategorija" },
+    FAULTS: { en: "Faults", sr: "Kvarovi" },
+    DOWNTIME_H: { en: "Downtime (h)", sr: "Zastoj (h)" },
   },
   TBL_QUAKES: {
     __DESCRIPTION: {

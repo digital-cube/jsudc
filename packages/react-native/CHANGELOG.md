@@ -9,6 +9,16 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Notes
 
+- **M15 (TCKYTXRCCW)**: the chart's new keys parse here, so one view serves both platforms.
+  `sort` is honoured, because the order comes from the shared series model: the bars stand in
+  `desc` / `asc` order. `orientation: horizontal` is accepted and ignored, so the bars stay
+  vertical. `value_labels` and `table_toggle` are accepted and ignored: there are no labels at
+  the bars' ends and no "Chart · Table" switch, and the read-out and the view's table tab
+  carry the values. `UdcDataView`'s `chartView` / `onChartViewChange` are accepted and ignored.
+  The web's new `--chart-1-ink` … `--chart-8-ink` tokens are not in the native theme
+  (`UdcThemeColors` is unchanged). A category point's read-out now says "N rows in this
+  category" (`APP.CHART_CATEGORY_ROWS`) where it said "at this instant".
+
 - **M6 (TCKHXQ3DN5)**: the view's `required_markers: false` is honoured — the native table's
   header draws no `required-marker`; the record screen keeps its markers. No prop on native.
 - **M5 (TCKHXQ3DN5)**: the web's `--udc-segmented-*` tokens and `data-part` hooks do not apply

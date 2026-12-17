@@ -1,3 +1,4 @@
+import type { ChartViewMode } from "@jsudc/core";
 import { BookOpen, FileCode2, InfinityIcon, Rows3 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useConfirmDialog } from "../actions/useConfirmDialog.js";
@@ -165,6 +166,15 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * `renderBar`, `renderRowHead`. Read anew on each call. Other renderers ignore it.
    */
   planner?: PlannerHostOptions | undefined;
+  /**
+   * M15 (0.21.0): the chart tab's view, controlled: `"chart"` or `"table"` (the same aggregated
+   * values as a table). Given, the tab shows it whether or not `chart_options.table_toggle` draws
+   * the switch, and a flip of the switch only calls `onChartViewChange`. Left out, the tab keeps
+   * the person's pick while it is open (it opens on the chart).
+   */
+  chartView?: ChartViewMode | undefined;
+  /** M15: the person flipped the chart tab's "Chart · Table" switch (controlled or not). */
+  onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
 }
 
 export {
@@ -709,6 +719,8 @@ function DataViewBody(props: UdcDataViewProps) {
                 {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
                 {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                 {...(props.planner ? { planner: props.planner } : {})}
+                {...(props.chartView ? { chartView: props.chartView } : {})}
+                {...(props.onChartViewChange ? { onChartViewChange: props.onChartViewChange } : {})}
               />
             </DataViewCountContext.Provider>
           </DataViewEmptyContext.Provider>

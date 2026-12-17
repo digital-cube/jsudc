@@ -1,0 +1,1922 @@
+[
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000001"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 6,
+    "downtime_h": 5.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000002"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 4.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000003"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 6,
+    "downtime_h": 3.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000004"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 7.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000005"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 2,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000006"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000007"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 2,
+    "downtime_h": 3.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000008"
+    },
+    "week": "2026-09-07",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000009"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 5,
+    "downtime_h": 7.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000010"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 5,
+    "downtime_h": 3.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000011"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000012"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 1,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000013"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 3.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000014"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 3,
+    "downtime_h": 3.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000015"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000016"
+    },
+    "week": "2026-09-07",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 2.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000017"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 8,
+    "downtime_h": 5.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000018"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 6,
+    "downtime_h": 9.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000019"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 4,
+    "downtime_h": 2.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000020"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 3.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000021"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 4,
+    "downtime_h": 4.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000022"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000023"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000024"
+    },
+    "week": "2026-09-14",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 1.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000025"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 3,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000026"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 5.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000027"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 2,
+    "downtime_h": 2.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000028"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 3,
+    "downtime_h": 5.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000029"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 4,
+    "downtime_h": 3.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000030"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000031"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 2.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000032"
+    },
+    "week": "2026-09-14",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 2.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000033"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 6,
+    "downtime_h": 6.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000034"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 4,
+    "downtime_h": 4.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000035"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 5,
+    "downtime_h": 3.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000036"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 3.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000037"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 4,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000038"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 2.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000039"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000040"
+    },
+    "week": "2026-09-21",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 5.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000041"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 4,
+    "downtime_h": 3.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000042"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 1,
+    "downtime_h": 1.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000043"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 6,
+    "downtime_h": 11.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000044"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 3.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000045"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 2,
+    "downtime_h": 3.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000046"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 1.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000047"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 0.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000048"
+    },
+    "week": "2026-09-21",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000049"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 10,
+    "downtime_h": 10.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000050"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 4,
+    "downtime_h": 5.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000051"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 0.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000052"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 3.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000053"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 4.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000054"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 2.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000055"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000056"
+    },
+    "week": "2026-09-28",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 2.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000057"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 2,
+    "downtime_h": 3.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000058"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 2,
+    "downtime_h": 3.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000059"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 6,
+    "downtime_h": 4.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000060"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 7.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000061"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000062"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 2.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000063"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000064"
+    },
+    "week": "2026-09-28",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 3.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000065"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 5,
+    "downtime_h": 5.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000066"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000067"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 3,
+    "downtime_h": 4.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000068"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 2.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000069"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 5,
+    "downtime_h": 5.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000070"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000071"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000072"
+    },
+    "week": "2026-10-05",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000073"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 2,
+    "downtime_h": 2.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000074"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 5,
+    "downtime_h": 5.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000075"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 6,
+    "downtime_h": 2.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000076"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 1,
+    "downtime_h": 0.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000077"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 5,
+    "downtime_h": 5.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000078"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000079"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000080"
+    },
+    "week": "2026-10-05",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 4.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000081"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 6,
+    "downtime_h": 9.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000082"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000083"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 2,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000084"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 3,
+    "downtime_h": 4.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000085"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 5.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000086"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 1.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000087"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000088"
+    },
+    "week": "2026-10-12",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 0.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000089"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 4,
+    "downtime_h": 5.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000090"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 2,
+    "downtime_h": 2.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000091"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000092"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 3,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000093"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 3.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000094"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000095"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000096"
+    },
+    "week": "2026-10-12",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000097"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 7,
+    "downtime_h": 9.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000098"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 6,
+    "downtime_h": 5.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000099"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 6,
+    "downtime_h": 4.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000100"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 5.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000101"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 5,
+    "downtime_h": 2.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000102"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 1.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000103"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000104"
+    },
+    "week": "2026-10-19",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 1.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000105"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 9,
+    "downtime_h": 11.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000106"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 6,
+    "downtime_h": 4.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000107"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 5,
+    "downtime_h": 3.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000108"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 1,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000109"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 4,
+    "downtime_h": 3.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000110"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 0.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000111"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 2.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000112"
+    },
+    "week": "2026-10-19",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 4,
+    "downtime_h": 7.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000113"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 10,
+    "downtime_h": 6.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000114"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 7,
+    "downtime_h": 6.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000115"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 4,
+    "downtime_h": 4.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000116"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 1,
+    "downtime_h": 0.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000117"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 2.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000118"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000119"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000120"
+    },
+    "week": "2026-10-26",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000121"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 6,
+    "downtime_h": 3.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000122"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 5.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000123"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000124"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 3,
+    "downtime_h": 4.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000125"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000126"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 1.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000127"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 0.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000128"
+    },
+    "week": "2026-10-26",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 4.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000129"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 5,
+    "downtime_h": 8.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000130"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000131"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 2,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000132"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000133"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 3,
+    "downtime_h": 4.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000134"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000135"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000136"
+    },
+    "week": "2026-11-02",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 0.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000137"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 2,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000138"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 4.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000139"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000140"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 1.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000141"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 5,
+    "downtime_h": 4.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000142"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 1.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000143"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000144"
+    },
+    "week": "2026-11-02",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 2,
+    "downtime_h": 3.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000145"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 10,
+    "downtime_h": 10.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000146"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 5,
+    "downtime_h": 2.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000147"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 5,
+    "downtime_h": 7.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000148"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 2.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000149"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 1,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000150"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 3.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000151"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 0,
+    "downtime_h": 0.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000152"
+    },
+    "week": "2026-11-09",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 3.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000153"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 9,
+    "downtime_h": 17.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000154"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 4,
+    "downtime_h": 7.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000155"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 4,
+    "downtime_h": 3.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000156"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 1.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000157"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 4,
+    "downtime_h": 3.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000158"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 2.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000159"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000160"
+    },
+    "week": "2026-11-09",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 0.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000161"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 3,
+    "downtime_h": 2.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000162"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 4,
+    "downtime_h": 5.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000163"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000164"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 2,
+    "downtime_h": 2.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000165"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 1,
+    "downtime_h": 1.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000166"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 0.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000167"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000168"
+    },
+    "week": "2026-11-16",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 1.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000169"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 6,
+    "downtime_h": 2.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000170"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 4,
+    "downtime_h": 4.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000171"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 1,
+    "downtime_h": 1.1
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000172"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 1,
+    "downtime_h": 1.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000173"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 2,
+    "downtime_h": 2.3
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000174"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000175"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 2,
+    "downtime_h": 0.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000176"
+    },
+    "week": "2026-11-16",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 5.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000177"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Electrical",
+    "faults": 10,
+    "downtime_h": 12.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000178"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Hydraulics",
+    "faults": 1,
+    "downtime_h": 1.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000179"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Sensors and instrumentation",
+    "faults": 4,
+    "downtime_h": 3.4
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000180"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 2.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000181"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Mechanical wear",
+    "faults": 2,
+    "downtime_h": 4.0
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000182"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Cooling",
+    "faults": 1,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000183"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 0.6
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000184"
+    },
+    "week": "2026-11-23",
+    "site": "North plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 3,
+    "downtime_h": 1.7
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000185"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Electrical",
+    "faults": 3,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000186"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Hydraulics",
+    "faults": 3,
+    "downtime_h": 4.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000187"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Sensors and instrumentation",
+    "faults": 2,
+    "downtime_h": 1.2
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000188"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Control software",
+    "faults": 4,
+    "downtime_h": 5.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000189"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Mechanical wear",
+    "faults": 5,
+    "downtime_h": 6.5
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000190"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Cooling",
+    "faults": 2,
+    "downtime_h": 2.8
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000191"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Network",
+    "faults": 1,
+    "downtime_h": 1.9
+  },
+  {
+    "__meta": {
+      "id": "00000000-0000-4000-8000-000000000192"
+    },
+    "week": "2026-11-23",
+    "site": "South plant",
+    "category": "Pneumatics and compressed air",
+    "faults": 1,
+    "downtime_h": 1.0
+  }
+]

@@ -51,6 +51,7 @@ describe("the demo collections in the registry", () => {
       "buckets",
       "comments",
       "companies",
+      "faults",
       "files",
       "flights",
       "mail_audit",
@@ -87,6 +88,7 @@ describe("the demo collections in the registry", () => {
     ]);
     expect(Object.fromEntries(assets.map((a) => [a.name, a.source.kind]))).toMatchObject({
       companies: "postgres_jsonb",
+      faults: "postgres_jsonb",
       tickets: "postgres_jsonb",
       files: "filesystem",
       quakes: "http_api",

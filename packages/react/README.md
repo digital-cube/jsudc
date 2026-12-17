@@ -180,7 +180,7 @@ table.
 | `@jsudc/react/calendar`      | `calendarRenderer`, `CalendarRenderer`                        | —                                                          |
 | `@jsudc/react/tree`          | `treeRenderer`, `TreeRenderer`                                | `@dnd-kit/core`                                            |
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
-| `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`                              | `recharts`                                                 |
+| `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
 | `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
@@ -1370,6 +1370,54 @@ element blurs on its own, so strips drew seams, and a pseudo-element of a
 blurred head sees nothing behind the head. The surface sticks with the heads
 (they still do not slide, K4) and takes the pointer where the strips did.
 React Native accepts `width_px` and ignores it; it has no lanes.
+
+### The chart: horizontal bars, values at the bars' ends, Chart · Table (M15)
+
+Four keys of `chart_options` (0.21.0; `@jsudc/core` refuses each where it makes no sense):
+
+```yaml
+chart_options:
+  type: bar
+  x_field: category              # a category axis: horizontal bars and the sort need one
+  series:
+    - {field: faults, agg: sum}
+  orientation: horizontal        # vertical (default) | horizontal — bar only
+  sort: desc                     # none (default: the order the categories first appear) | desc | asc — bar only
+  value_labels: true             # default false — bar only, not with a `stack`
+  table_toggle: true             # default false — any type
+```
+
+- **`orientation: horizontal`** draws the categories down the left and the one value axis along
+  the bottom. That axis is still configured as `y_axis.left` (`baseline`, `format`). A series
+  cannot be on `axis: right` here, and a time x axis is refused (`chartOptionsProblems`). A
+  long category is cut with an ellipsis, and its whole name is the tick's `<title>`. The label
+  column is `--udc-chart-category-width` wide (px or rem, default 7.5rem). The chart grows past
+  `height_px` so that every category gets at least 28 px.
+- **`sort`** orders the categories by their total over the series (with one series, its
+  value). Ties keep the order of first appearance.
+- **`value_labels`** writes each bar's value at its end, in the side's `y_axis` `format` and
+  the locale, in the text ink. A label stands after the bar's end, or inside the end when
+  outside would leave the plot. Inside, its ink is the slot's `--chart-N-ink` (white or
+  near-black, set for both themes). When it fits neither place it is left out, and the tooltip
+  and the table keep the value. On vertical bars the label stands above the bar, and only when
+  it is no wider than its bar, so a thin time bar keeps its value in the tooltip.
+- **`table_toggle`** draws "Chart · Table" (the kit's `Segmented`, `data-testid="chart-view"`)
+  above the plot. The table holds the same aggregated values as the bars (categories or time
+  buckets, every series, a pie's slices with their share), in the chart's order and formatted
+  as the value labels. It is a plain `<table>` with a screen-reader caption ("Faults by
+  Category"), `scope`d column headers, and each row's x as its row header.
+
+The host can hold the view: `<UdcDataView chartView={view} onChartViewChange={setView} />`.
+When `chartView` is given, the tab shows it even without `table_toggle`, and a flip only calls
+`onChartViewChange`. When it is left out, the tab keeps the person's pick while it stays open.
+The tab carries `data-view="chart" | "table"`.
+
+The table elsewhere: `useChartTable({ collection, describe, rows, opts, timeZone })` returns
+`{ columns, rows, caption }`. Columns are `{ key, label, numeric }`, and each row is
+`{ key, cells: [{ value, text }] }`. `<ChartTable collection describe rows opts />` draws that
+table. Both come from `@jsudc/react/chart`, and both read rows that are already loaded (as
+`ChartView` does). The model behind them (`cartesianTable`, `pieTable`, `sortPoints`,
+`valueLabelPlacement`, `insideInk`) is in `@jsudc/react/headless`.
 
 ### Planner
 

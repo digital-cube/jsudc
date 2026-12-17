@@ -131,6 +131,18 @@
  */
 
 /*
+ * Chart tokens (M15). The chart renderer reads these with its own measures as the fallback;
+ * NOT set here. Set them on :root, .dark or any wrapper around a view.
+ *
+ *   --udc-chart-category-width    the column of category labels left of horizontal bars, in
+ *                                 px or rem; a longer label is cut with an ellipsis and its
+ *                                 whole text kept as the tick's <title> [7.5rem]
+ *
+ * The inks of value labels set inside a bar are colour tokens, set below beside the palette:
+ * --chart-1-ink … --chart-8-ink.
+ */
+
+/*
  * Sheet tokens (M12). `SheetContent` from `@jsudc/react/ui` reads these with the dialog's look
  * as the fallback; NOT set here. Set them on :root / .dark, or on the panel through its
  * className / style. Hooks: `data-part="sheet"` with `data-side="right" | "left"` and Radix's
@@ -290,6 +302,17 @@
   --chart-7: #6250d6;
   --chart-8: #e34948;
 
+  /* M15: the ink of a value label set inside a bar of that slot: white or near-black,
+     whichever contrasts more with it. A host that changes a slot sets its ink too. */
+  --chart-1-ink: #ffffff;
+  --chart-2-ink: #111111;
+  --chart-3-ink: #111111;
+  --chart-4-ink: #111111;
+  --chart-5-ink: #111111;
+  --chart-6-ink: #ffffff;
+  --chart-7-ink: #ffffff;
+  --chart-8-ink: #111111;
+
   color-scheme: light;
 }
 
@@ -332,6 +355,17 @@
   --chart-6: #008300;
   --chart-7: #9085e9;
   --chart-8: #e66767;
+
+  /* M15: the ink of a value label set inside a bar of that slot: white or near-black,
+     whichever contrasts more with it. A host that changes a slot sets its ink too. */
+  --chart-1-ink: #111111;
+  --chart-2-ink: #111111;
+  --chart-3-ink: #111111;
+  --chart-4-ink: #111111;
+  --chart-5-ink: #111111;
+  --chart-6-ink: #ffffff;
+  --chart-7-ink: #111111;
+  --chart-8-ink: #111111;
 
   color-scheme: dark;
 }

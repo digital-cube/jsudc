@@ -3,6 +3,7 @@
 // moduleResolution NodeNext and once under Bundler (smoke/tsconfig.*.json). An import the
 // declarations cannot resolve turns its types into `any`; the @ts-expect-error lines fail then.
 import type {
+  ChartViewMode,
   DescribeResponse,
   FilterNode,
   PlannerUnplaced,
@@ -233,6 +234,8 @@ export const rendererContract: Equal<
     selectVisibility?: RowSelectVisibility | undefined;
     selectionLabels?: RowSelectionLabels | undefined;
     planner?: PlannerHostOptions | undefined;
+    chartView?: ChartViewMode | undefined;
+    onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
   }
 > = true;
 
@@ -717,8 +720,8 @@ setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
-// columnDividers, requiredMarkers, selectVisibility and selectionLabels, and the planner's host
-// channel.
+// columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
+// channel and the chart tab's view (M15).
 export const webProps: Equal<
   Omit<
     RendererProps,
@@ -731,6 +734,8 @@ export const webProps: Equal<
     | "selectVisibility"
     | "selectionLabels"
     | "planner"
+    | "chartView"
+    | "onChartViewChange"
   >,
   RendererPropsBase
 > = true;
