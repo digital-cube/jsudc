@@ -112,6 +112,20 @@
 }
 
 /*
+ * `/planner?heads=host` (TCK6Q65QUP, M10 2/2): the design's bars — 28px tall in a 34px line, a
+ * 1px border, 6px corners —, a Week weekend shade of its own (the Day keeps the shared one) and
+ * the team heads on a ground of their own.
+ */
+[data-heads="host"] {
+  --udc-planner-bar-height: 28px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-bar-radius: 6px;
+  --udc-planner-week-shade: oklch(0.94 0.012 250 / 0.7);
+  --udc-planner-group-head-bg: var(--muted);
+}
+
+/*
  * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
  * its own around the grid, its teams further apart, the unplaced column on the page's ground.
  */

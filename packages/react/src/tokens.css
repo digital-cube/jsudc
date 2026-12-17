@@ -578,6 +578,14 @@
       color-mix(in oklch, var(--primary) 60%, transparent)
     );
   }
+  /* The Week's own shade (its weekends and days off), over `--udc-planner-shade`, so a Week's
+     weekend may differ from the Day's. */
+  .udc-planner-frame[data-preset="weeks"] {
+    --udc-planner-shade-color: var(
+      --udc-planner-week-shade,
+      var(--udc-planner-shade, color-mix(in oklch, var(--muted) 70%, transparent))
+    );
+  }
   .udc-planner-frame[data-dragging] {
     cursor: grabbing;
     user-select: none;
@@ -724,6 +732,14 @@
    *   --udc-planner-bar-fg       the text [the tone's fg]
    *   --udc-planner-bar-padding  a bar's padding (not a card's) [0 0.5rem]
    *   --udc-planner-bar-gap      the gap between the content's parts [0.25rem]
+   *   --udc-planner-bar-border   an outer border, e.g. `1px solid var(--border)` [none]; the
+   *                              left edge stays `--udc-planner-bar-edge`'s 3px over it
+   *   --udc-planner-bar-radius   the corners [calc(var(--radius) * 0.75)]
+   *   --udc-planner-bar-height   a Week bar's height in its line [100%: the line less the
+   *                              cell's 0.1875rem above and below, 30px]. The line is
+   *                              `--udc-planner-line-height` (2.25rem): a 28px bar in a tight
+   *                              line is `--udc-planner-bar-height: 28px` with
+   *                              `--udc-planner-line-height: 34px`; a shorter bar is centred.
    * The resolved values are `--udc-planner-bar-*-color`, for the parts drawn in them.
    */
   .udc-planner-bar {
@@ -738,10 +754,11 @@
     position: relative;
     display: flex;
     align-items: center;
-    height: 100%;
+    height: var(--udc-planner-bar-height, 100%);
     min-width: 0.75rem;
     padding: var(--udc-planner-bar-padding, 0 0.5rem);
-    border-radius: calc(var(--radius) * 0.75);
+    border-radius: var(--udc-planner-bar-radius, calc(var(--radius) * 0.75));
+    border: var(--udc-planner-bar-border, none);
     border-left: 3px solid var(--udc-planner-bar-edge-color);
     background: var(--udc-planner-bar-bg-color);
     color: var(--udc-planner-bar-fg-color);
@@ -864,6 +881,30 @@
     font-weight: 400;
     color: var(--muted-foreground);
   }
+  /* A group head's ground, `--udc-planner-group-head-bg` (unset: the panel's own), in the
+     panel's top corners (all four while folded). */
+  .udc-planner-frame .udc-scroll-frame-panel-label {
+    background: var(--udc-planner-group-head-bg, transparent);
+    border-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
+  }
+  .udc-planner-frame
+    :not([data-folded])
+    > .udc-scroll-frame-panel-head
+    > .udc-scroll-frame-panel-label {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  /* `renderGroupHead`: the fold button holds the chevron alone, the host's content beside it. */
+  .udc-planner-group-toggle {
+    flex: none;
+  }
+  .udc-planner-group-head-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
   /* J8c: the presets' toolbar, the Day preset's cards, an item's menu, the cursor cell, the
    * unplaced column. Colours from the tokens only, so light and dark follow them. */
   .udc-planner-toolbar {
@@ -963,6 +1004,14 @@
       var(--udc-planner-shade-color)
     );
   }
+  /* An empty day cell's text (`empty_cell_label`, `renderEmptyCell`): muted, visual only. */
+  .udc-planner-empty-cell {
+    align-self: center;
+    color: var(--udc-planner-empty-cell-fg, var(--muted-foreground));
+    font-size: 0.75rem;
+    pointer-events: none;
+    user-select: none;
+  }
   .udc-planner-card-title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1052,7 +1101,7 @@
   .udc-planner-card-frame > .udc-planner-card {
     width: 100%;
     max-width: none;
-    border-left: 0;
+    border: 0;
     background: transparent;
   }
   .udc-planner-card-frame > .udc-planner-card:focus-visible {

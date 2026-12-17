@@ -137,10 +137,12 @@ import {
   PlannerCard,
   type PlannerDayColumn,
   PlannerDayHead,
+  type PlannerDayHeadFn,
   type PlannerDayInfo,
   PlannerDayRangeHead,
   PlannerDayRangeRowView,
   PlannerDayRowView,
+  type PlannerEmptyCellFn,
   PlannerGroupHead,
   PlannerHead,
   PlannerRowView,
@@ -1177,6 +1179,71 @@ function Planner({
     ]),
   );
 
+  // The items of the grid's rows per day of the window (`renderDayHead`'s `count`): each item
+  // once (an item in two rows has the same days), the unplaced column's not.
+  const dayCounts = useMemo(() => {
+    const out = new Array<number>(win.days + 1).fill(0);
+    if (!planner?.renderDayHead) return out;
+    const seen = new Set<string>();
+    for (const r of gridRows) {
+      for (const i of drawnByRow.get(r.key) ?? NO_DRAWN) {
+        if (seen.has(i.id)) continue;
+        seen.add(i.id);
+        const from = Math.max(0, daysBetween(win.first, i.first));
+        const to = Math.min(win.days - 1, daysBetween(win.first, i.last));
+        if (to < from) continue;
+        out[from] = (out[from] ?? 0) + 1;
+        out[to + 1] = (out[to + 1] ?? 0) - 1;
+      }
+    }
+    for (let k = 1; k < out.length; k++) out[k] = (out[k] ?? 0) + (out[k - 1] ?? 0);
+    return out;
+  }, [planner?.renderDayHead, gridRows, drawnByRow, win]);
+  const renderDayHead = hostOpts?.renderDayHead;
+  const dayHead: PlannerDayHeadFn | undefined = renderDayHead
+    ? (d, column) =>
+        renderDayHead(d.key, {
+          preset,
+          today: d.today,
+          weekend: d.weekend,
+          off: d.off,
+          count: dayCounts[column] ?? 0,
+          focused: d.focus === true,
+        })
+    : undefined;
+  const renderWeekHead = hostOpts?.renderWeekHead;
+  const weekHead = renderWeekHead
+    ? (w: (typeof weeks)[number], label: string) =>
+        renderWeekHead(
+          {
+            week: w.week,
+            year: w.year,
+            first: dayKey(addDays(win.first, w.column)),
+            last: dayKey(addDays(win.first, w.column + w.span - 1)),
+          },
+          {
+            label,
+            current: win.todayIndex >= w.column && win.todayIndex < w.column + w.span,
+          },
+        )
+    : undefined;
+  // An empty day cell's text (the Day): the host's, else the view's; none while loading.
+  const renderEmptyCell = hostOpts?.renderEmptyCell;
+  const emptyCellLabel = opts.empty_cell_label ?? null;
+  const emptyCell: PlannerEmptyCellFn | undefined =
+    isDay && !q.isLoading && (renderEmptyCell || emptyCellLabel)
+      ? (info, row) =>
+          renderEmptyCell
+            ? renderEmptyCell(info.key, row, {
+                preset,
+                today: info.today,
+                weekend: info.weekend,
+                off: info.off,
+                label: emptyCellLabel,
+              })
+            : emptyCellLabel
+      : undefined;
+
   // The unplaced column's lists.
   const datedUnplaced = useMemo<DrawnCard[]>(() => {
     if (!unplacedOn) return [];
@@ -1651,6 +1718,7 @@ function Planner({
     ) : null;
 
   const navRowKey = effCursor.line.startsWith("row:") ? effCursor.line.slice(4) : null;
+  const renderGroupHead = hostOpts?.renderGroupHead;
   const dayInfo = dayInfos[0];
 
   const grid = (
@@ -1683,10 +1751,11 @@ function Planner({
           <PlannerDayRangeHead
             days={dayInfos}
             tabColumn={effCursor.line === "head" ? effCursor.column : null}
+            dayHead={dayHead}
           />
         ) : isDay ? (
           dayInfo ? (
-            <PlannerDayHead day={dayInfo} tab={effCursor.line === "head"} />
+            <PlannerDayHead day={dayInfo} tab={effCursor.line === "head"} dayHead={dayHead} />
           ) : null
         ) : (
           <PlannerHead
@@ -1695,6 +1764,8 @@ function Planner({
             days={dayInfos}
             onDayOpen={onDayOpen}
             tabColumn={effCursor.line === "head" ? effCursor.column : null}
+            dayHead={dayHead}
+            weekHead={weekHead}
           />
         )
       }
@@ -1718,6 +1789,22 @@ function Planner({
                   collection={collection}
                   tab={effCursor.line === `group:${panel.group.key}`}
                   onToggle={() => folds.set(panel.group?.key ?? "", !folded)}
+                  content={
+                    renderGroupHead
+                      ? (rowsLabel) =>
+                          panel.group
+                            ? renderGroupHead(panel.group, {
+                                folded,
+                                rowCount: panel.rows.length,
+                                itemCount: panel.rows.reduce(
+                                  (n, r) => n + (counts.get(r.key) ?? 0),
+                                  0,
+                                ),
+                                rowsLabel,
+                              })
+                            : null
+                      : undefined
+                  }
                 />
               ) : undefined
             }
@@ -1758,6 +1845,7 @@ function Planner({
                     cellLabel={cellLabel(r)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    empty={emptyCell}
                     card={(c, column, _i, tab) =>
                       renderCard(
                         c,
@@ -1785,6 +1873,7 @@ function Planner({
                     cellLabel={cellLabel(r)(0)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    empty={emptyCell}
                     card={(c, i, tab) =>
                       renderCard(
                         c,

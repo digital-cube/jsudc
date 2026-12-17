@@ -699,6 +699,7 @@ registry checks the fields against the schema at startup.
 | `week_starts_on` | 0–6 or a weekday | 1 | The first day of a week (0 Sunday, 1 Monday, … or `monday`, `sunday`…). |
 | `day_width` | CSS length or px | `"3.5rem"` | A day column's width. |
 | `empty_label` | string | absent | The name of the row of items with no value (else "Unassigned", translated). |
+| `empty_cell_label` | string | absent | A muted text in each empty day cell of the Day preset ("Free"); not while loading, not under a drop preview, hidden from screen readers. A host's `renderEmptyCell` draws its own. |
 | `label_days` | 0–30 | 3 | Days kept free after a bar on its line, for its title. |
 | `load_weeks` | 0–52 | 4 | Weeks added when the strip is scrolled to an end; `0` keeps the window fixed. |
 | `unplaced.enabled` | boolean | `false` | A column of unplaced items beside the grid: the window's items with no value in `row_field` (they leave the grid's no-value row). A source and a target of the drag (0.16.0). |

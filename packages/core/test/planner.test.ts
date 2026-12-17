@@ -117,6 +117,12 @@ describe("PlannerOptions", () => {
         .side,
     ).toBe("start");
     expect(PLANNER_UNPLACED_SIDES).toEqual(["start", "end"]);
+    // M10 (2/2): an empty day cell's text; absent by default, never empty.
+    expect(PlannerOptionsSchema.parse(base).empty_cell_label).toBeUndefined();
+    expect(PlannerOptionsSchema.parse({ ...base, empty_cell_label: "Free" }).empty_cell_label).toBe(
+      "Free",
+    );
+    expect(() => PlannerOptionsSchema.parse({ ...base, empty_cell_label: "" })).toThrow();
     expect(isPlannerPreset("day")).toBe(true);
     expect(isPlannerPreset("week")).toBe(false);
   });

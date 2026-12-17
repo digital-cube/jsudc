@@ -160,6 +160,71 @@ export interface PlannerUnplacedHeadContext {
   narrow: boolean;
 }
 
+/**
+ * What `renderDayHead` gets besides the day: a day head of the Week, of the Day, or of a Day
+ * over a range of days, as the library marks it.
+ */
+export interface PlannerDayHeadContext {
+  /** The preset the head belongs to. */
+  preset: PlannerPreset;
+  today: boolean;
+  /** Saturday or Sunday. */
+  weekend: boolean;
+  /** The host's `nonWorkingDay`. */
+  off: boolean;
+  /**
+   * The items of the grid's rows on that day (an item over several days counts on each of
+   * them; the unplaced column's items and a drag's preview do not count). In the Week: those of
+   * the loaded window.
+   */
+  count: number;
+  /** A day of the Week's `focusRange` (the head's `data-focus`); always `false` in the Day. */
+  focused: boolean;
+}
+
+/** What `renderWeekHead` gets: one week of the Week's head (its ISO number). */
+export interface PlannerWeekHead {
+  /** The ISO week number and its year. */
+  week: number;
+  year: number;
+  /** Its first and last day in the strip (a week cut at either end of the window: those shown). */
+  first: PlannerDay;
+  last: PlannerDay;
+}
+
+/** What `renderWeekHead` gets besides the week. */
+export interface PlannerWeekHeadContext {
+  /** The library's own text ("W50"; the i18n key `PLANNER_WEEK`). */
+  label: string;
+  /** Today is one of its days. */
+  current: boolean;
+}
+
+/** What `renderEmptyCell` gets besides the day and the row. */
+export interface PlannerEmptyCellContext {
+  /** Always `"day"`: only the Day preset's cells hold a text (the Week's are a strip). */
+  preset: PlannerPreset;
+  today: boolean;
+  weekend: boolean;
+  off: boolean;
+  /** The view's `planner_options.empty_cell_label` (`null` when unset). */
+  label: string | null;
+}
+
+/** One group of rows, as `renderGroupHead` gets it (`groups`' entry). */
+export type PlannerGroup = PlannerGroupSpec;
+
+/** What `renderGroupHead` gets besides the group. */
+export interface PlannerGroupHeadContext {
+  folded: boolean;
+  /** Its rows drawn (after `hideEmptyRows`). */
+  rowCount: number;
+  /** The items in its rows (as each row's head counts them, summed). */
+  itemCount: number;
+  /** The library's own text for the count ("3 people", `PLANNER_ROWS`). */
+  rowsLabel: string;
+}
+
 /** The default `narrowBelow`: under 768px of the planner's own width it is narrow. */
 export const PLANNER_NARROW_BELOW = 768;
 
@@ -284,6 +349,37 @@ export interface PlannerHostOptions {
   barProps?: ((row: Row, ctx: PlannerBarContext) => PlannerBoxProps | undefined) | undefined;
   /** A row head's content; default its label and its count (`ctx.narrow`: the narrow layout). */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
+  /**
+   * A day head's content — the Week's days, the Day's day and a Day range's days. The head cell
+   * stays the library's: its `role`, the roving `tabIndex`, `onDayOpen`'s button (the content
+   * goes inside it), `data-day` / `data-today` / `data-weekend` / `data-off` / `data-focus`, its
+   * name (the full date, so the content is what is seen, not what is read), the shade and
+   * today's mark. Without it: the short weekday and the date (the Day: the full date). Keep the
+   * content free of controls (it may sit in a button). Called while drawing: keep it cheap.
+   */
+  renderDayHead?: ((day: PlannerDay, ctx: PlannerDayHeadContext) => ReactNode) | undefined;
+  /**
+   * A week's head in the Week ("Week 50"); the cell, its sticky label and its name stay the
+   * library's. Without it: `ctx.label` ("W50"; the app's i18n may reword `PLANNER_WEEK`).
+   */
+  renderWeekHead?: ((week: PlannerWeekHead, ctx: PlannerWeekHeadContext) => ReactNode) | undefined;
+  /**
+   * The content of an empty day cell of the Day preset (one day or a range), over
+   * `planner_options.empty_cell_label` (`ctx.label`). Not drawn while the window is loading, nor
+   * in a cell the drag's drop preview is in. It is hidden from assistive technology (the cell's
+   * own name says the row and the day, and an empty cell has no card to read): visual only. `null`
+   * leaves that cell empty.
+   */
+  renderEmptyCell?:
+    | ((day: PlannerDay, row: PlannerRow, ctx: PlannerEmptyCellContext) => ReactNode)
+    | undefined;
+  /**
+   * A group head's content, beside the library's fold button (its chevron, its name "Fold …",
+   * `aria-expanded`, the keyboard's stop) — the host's content is not inside the button, so it
+   * may hold controls of its own. Without it: the group's label and its rows' count, inside the
+   * button. Its ground is `--udc-planner-group-head-bg`.
+   */
+  renderGroupHead?: ((group: PlannerGroup, ctx: PlannerGroupHeadContext) => ReactNode) | undefined;
   /**
    * A card's content (the Day preset, the unplaced column); the card's box stays jsudc's.
    * Without it a card draws `renderBar` when there is one (with the card's days; `""` for an

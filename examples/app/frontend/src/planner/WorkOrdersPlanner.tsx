@@ -75,6 +75,15 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * goes in the narrow layout (`ctx.narrow`); and a preview line that follows the focus of a bar
  * or a card (`barProps` / `cardProps`' `onFocus` / `onBlur`), the arrows' as a click's. Under
  * 768px of the planner's own width (a phone) the column stacks above the grid either way.
+ *
+ * "Host heads" is the second half of Vivex's M10 design (`?heads=host`, TCK6Q65QUP): the Week's
+ * day heads as "M 07" with a pill on today and its weeks as "Week 50" (`renderDayHead`,
+ * `renderWeekHead`), the Day's head as "Tuesday 08/12" with the number of work orders that day
+ * (`ctx.count`), "No work orders" in a technician's empty day cell (`renderEmptyCell`; a view
+ * may say it in YAML instead, `planner_options.empty_cell_label`), a team's head with chips for
+ * its people and orders beside the library's fold button (`renderGroupHead`), and the page's
+ * stylesheet (`[data-heads="host"]`) setting the bar's tokens — 28px tall in a 34px line, a 1px
+ * border, 6px corners — a Week weekend shade of its own and the team heads' ground.
  */
 
 type Writes = "jsudc" | "host";
@@ -123,6 +132,42 @@ const initials = (name: string) =>
     .map((w) => w[0] ?? "")
     .join("")
     .slice(0, 2);
+
+/** The page's M10 (2/2) heads from a link (`?heads=host`). */
+const hostHeadsFromUrl = () => new URLSearchParams(window.location.search).get("heads") === "host";
+
+const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" });
+/** "Tuesday" of a `YYYY-MM-DD`. */
+const weekdayOf = (day: string) => WEEKDAY.format(new Date(`${day}T12:00:00Z`));
+/** "08/12" (day / month) of a `YYYY-MM-DD`. */
+const dayMonth = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+/** The design's day heads: "M 07" in the Week (a pill on today), "Tuesday 08/12 · 5" in the Day. */
+const designDayHead: NonNullable<PlannerHostOptions["renderDayHead"]> = (day, ctx) =>
+  ctx.preset === "weeks" ? (
+    <span
+      data-testid="host-day-head"
+      className={
+        ctx.today
+          ? "rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+          : "text-[11px] tabular-nums"
+      }
+    >
+      {weekdayOf(day).slice(0, 1)} {day.slice(8, 10)}
+    </span>
+  ) : (
+    <span data-testid="host-day-head" className="flex min-w-0 items-center gap-2">
+      <span className="truncate">
+        {weekdayOf(day)} {dayMonth(day)}
+      </span>
+      <span
+        data-testid="host-day-count"
+        className="rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums"
+      >
+        {ctx.count} {ctx.count === 1 ? "work order" : "work orders"}
+      </span>
+    </span>
+  );
 
 /** The page's look from a link (`?look=priority`). */
 const lookFromUrl = () => new URLSearchParams(window.location.search).get("look") === "priority";
@@ -199,6 +244,7 @@ export function WorkOrdersPlanner() {
   const [opened, setOpened] = useState<string | null>(null);
   const [priorityLook, setPriorityLook] = useState(lookFromUrl);
   const [hostLayout] = useState(hostLayoutFromUrl);
+  const [hostHeads] = useState(hostHeadsFromUrl);
   const handle = useRef<PlannerHandle>(null);
   const [view, setView] = useState<PlannerView | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -253,6 +299,30 @@ export function WorkOrdersPlanner() {
                   </span>
                 )}
                 <span className="truncate">{r.label}</span>
+              </span>
+            ),
+          }
+        : {}),
+      ...(hostHeads
+        ? {
+            renderDayHead: designDayHead,
+            renderWeekHead: (w) => <span data-testid="host-week-head">Week {w.week}</span>,
+            renderEmptyCell: () => "No work orders",
+            renderGroupHead: (g, ctx) => (
+              <span data-testid="host-group-head" className="flex min-w-0 items-center gap-2">
+                <span className="truncate font-semibold">{g.label}</span>
+                <span
+                  data-testid="host-group-people"
+                  className="rounded-full border border-border bg-surface px-2 text-[11px] font-medium tabular-nums"
+                >
+                  {ctx.rowCount} people
+                </span>
+                <span
+                  data-testid="host-group-orders"
+                  className="rounded-full bg-primary/10 px-2 text-[11px] font-medium text-primary tabular-nums"
+                >
+                  {ctx.itemCount} orders
+                </span>
               </span>
             ),
           }
@@ -324,7 +394,7 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree, unplaced, hostLayout, previewBox],
+    [client, writes, plannedDays, showFree, unplaced, hostLayout, hostHeads, previewBox],
   );
 
   return (
@@ -333,6 +403,7 @@ export function WorkOrdersPlanner() {
       className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5 max-md:overflow-y-auto max-md:px-3"
       data-testid="planner-page"
       data-look={priorityLook ? "priority" : undefined}
+      data-heads={hostHeads ? "host" : undefined}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold tracking-tight">Work orders</h1>

@@ -1549,6 +1549,39 @@ planner_options:
   `unplaced.sections: false` in `view.yaml` (or `planner.unplacedSections`
   for one render) draws ONE list — the window's items, then those with no
   day, the same order — with no "Scheduled" / "No date" titles.
+- **The heads, an empty day, a group's head** (0.21.0, M10 2/2).
+  `planner.renderDayHead(day, ctx)` draws the content of a day head — the
+  Week's, the Day's, a Day range's; `ctx` (`PlannerDayHeadContext`): `preset`,
+  `today`, `weekend`, `off`, `count` (the grid rows' items that day, each once;
+  not the unplaced column's) and `focused` (a day of `focusRange`). The cell
+  stays the library's: its role, the roving tab stop, `onDayOpen`'s button
+  (the content goes inside it: no controls), `data-day` / `-today` /
+  `-weekend` / `-off` / `-focus`, its name (the full date), the shade and
+  today's mark. `planner.renderWeekHead(week, ctx)` draws a week's ("Week 50";
+  `week`: `{ week, year, first, last }`, `ctx`: `{ label, current }`, `label`
+  the library's "W50" — an app's i18n may also just reword `PLANNER_WEEK`).
+  `planner_options.empty_cell_label` (`view.yaml`) and / or
+  `planner.renderEmptyCell(day, row, ctx)` put a muted text in each empty day
+  cell of the Day (`ctx`: `preset`, `today`, `weekend`, `off`, `label`; `null`
+  leaves the cell empty) — not while the window loads, not in the cell a
+  drag's drop preview is in, and `aria-hidden` (the cell's name already says
+  the row and the day; a screen reader is not read "Free" per cell).
+  `planner.renderGroupHead(group, ctx)` draws a group head's content beside the
+  library's fold button (its chevron, name, `aria-expanded` and keyboard stop
+  stay; the content is outside it, so it may hold controls); `ctx`: `folded`,
+  `rowCount`, `itemCount`, `rowsLabel`. Its ground is
+  `--udc-planner-group-head-bg`.
+- **The bar's border, height, corners; the Week's shade** (0.21.0).
+  `--udc-planner-bar-border` (an outer border, e.g. `1px solid var(--border)`;
+  none by default — the 3px left edge stays over it),
+  `--udc-planner-bar-radius` (`calc(var(--radius) * 0.75)`),
+  `--udc-planner-bar-height` (a Week bar's height: `100%` of its line, which
+  is `--udc-planner-line-height`, 2.25rem, less the cell's 0.1875rem above and
+  below — 30px; a 28px bar in a tight line is `--udc-planner-bar-height: 28px`
+  with `--udc-planner-line-height: 34px`, a shorter bar is centred). The Day's cards
+  keep their own height. `--udc-planner-week-shade` is the Week's weekend and
+  day-off shade (else `--udc-planner-shade`, which the Day keeps). **The row
+  heads' width was already a token**: `--udc-frame-row-head-width` (12rem).
 
 ```tsx
 <UdcDataView
@@ -1581,6 +1614,11 @@ planner_options:
     handle: plannerRef, // useRef<PlannerHandle>(null)
     onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
     preset, onPresetChange, // optional: the preset controlled (no ?preset=)
+    // 0.21.0 (M10 2/2):
+    renderDayHead: (day, { preset, today, weekend, off, count, focused }) => <MyDay day={day} />,
+    renderWeekHead: ({ week, year, first, last }, { label, current }) => `Week ${week}`,
+    renderEmptyCell: (day, plannerRow, { label }) => label ?? "Free", // the Day's empty cells
+    renderGroupHead: (group, { folded, rowCount, itemCount, rowsLabel }) => <TeamHead team={group} />,
   }}
 />
 ```
@@ -1617,7 +1655,8 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `data-day`, one per day of a row), `planner-cell` (`data-day`, `data-focus`),
 `planner-focus-cell` (`data-day`, `data-focus-start` / `-end`; one per day of
 the `focusRange` under each row),
-`planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
+`planner-group-toggle`, `planner-group-head-host` (with `renderGroupHead`),
+`planner-empty-cell` (an empty Day cell's text), `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
 / `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
@@ -1642,7 +1681,12 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 (0.5rem), `--udc-planner-unplaced-bg` / `-border` / `-radius`,
 `--udc-planner-unplaced-max-height` (12rem, narrow),
 `--udc-planner-grid-min-height-narrow` (10rem) and
-`--udc-planner-row-head-width-narrow` (6rem). Not in the planner: hours inside a day,
+`--udc-planner-row-head-width-narrow` (6rem), `--udc-planner-bar-border`
+(none), `--udc-planner-bar-radius`, `--udc-planner-bar-height` (100%),
+`--udc-planner-week-shade` (the Week's; `--udc-planner-shade`),
+`--udc-planner-group-head-bg` (transparent) and `--udc-planner-empty-cell-fg`
+(`--muted-foreground`); the row heads' width is the frame's
+`--udc-frame-row-head-width` (12rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract

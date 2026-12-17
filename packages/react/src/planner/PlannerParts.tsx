@@ -57,6 +57,26 @@ export interface PlannerDayInfo {
   focus?: boolean | undefined;
 }
 
+/** A day head's host content (`renderDayHead`), its context bound by the renderer. */
+export type PlannerDayHeadFn = (day: PlannerDayInfo, column: number) => ReactNode;
+
+/**
+ * An empty day cell's host content (`renderEmptyCell` / `empty_cell_label`), bound by the
+ * renderer; `null` while the window loads. Drawn only in a cell with no card (the drag's
+ * preview counts as one).
+ */
+export type PlannerEmptyCellFn = (day: PlannerDayInfo, row: PlannerRow) => ReactNode;
+
+/** An empty cell's text: visual only (the cell's name says its row and day). */
+function EmptyCell({ children }: { children: ReactNode }) {
+  if (children === null || children === undefined || children === false) return null;
+  return (
+    <span aria-hidden className="udc-planner-empty-cell" data-testid="planner-empty-cell">
+      {children}
+    </span>
+  );
+}
+
 // --- head -----------------------------------------------------------------------------------
 
 /** The keyboard's marks on a focusable part: its line, its column, its bar. */
@@ -72,6 +92,8 @@ export function PlannerHead({
   days,
   onDayOpen,
   tabColumn,
+  dayHead,
+  weekHead,
 }: {
   months: readonly MonthRun[];
   weeks: readonly WeekRun[];
@@ -79,6 +101,10 @@ export function PlannerHead({
   onDayOpen?: ((day: string) => void) | undefined;
   /** The day that is the grid's tab stop (the roving focus is on the head), else none. */
   tabColumn?: number | null | undefined;
+  /** The host's content of a day head (`renderDayHead`, its context bound). */
+  dayHead?: PlannerDayHeadFn | undefined;
+  /** The host's content of a week head (`renderWeekHead`, its context bound). */
+  weekHead?: ((week: WeekRun, label: string) => ReactNode) | undefined;
 }) {
   const { t, intlLocale } = useI18n();
   return (
@@ -108,7 +134,9 @@ export function PlannerHead({
             data-week={w.key}
             aria-label={t("APP", "PLANNER_WEEK_LABEL", { n: w.week })}
           >
-            {t("APP", "PLANNER_WEEK", { n: w.week })}
+            {weekHead
+              ? weekHead(w, t("APP", "PLANNER_WEEK", { n: w.week }))
+              : t("APP", "PLANNER_WEEK", { n: w.week })}
           </ScrollFrameHeadCell>
         ))}
       </ScrollFrameHeadLine>
@@ -116,7 +144,9 @@ export function PlannerHead({
         {days.map((d, i) => {
           const full = formatDay(d.day, intlLocale, { dateStyle: "full" });
           const label = d.focus ? t("APP", "PLANNER_DAY_FOCUS", { day: full }) : full;
-          const inner = (
+          const inner = dayHead ? (
+            dayHead(d, i)
+          ) : (
             <>
               <span className="udc-planner-weekday">
                 {formatDay(d.day, intlLocale, { weekday: "short" })}
@@ -541,7 +571,15 @@ export function PlannerItemMenu({
 // --- the Day preset (J8c) -------------------------------------------------------------------
 
 /** The Day preset's head: its one day. */
-export function PlannerDayHead({ day, tab }: { day: PlannerDayInfo; tab: boolean }) {
+export function PlannerDayHead({
+  day,
+  tab,
+  dayHead,
+}: {
+  day: PlannerDayInfo;
+  tab: boolean;
+  dayHead?: PlannerDayHeadFn | undefined;
+}) {
   const { intlLocale } = useI18n();
   const label = formatDay(day.day, intlLocale, { dateStyle: "full" });
   return (
@@ -555,11 +593,13 @@ export function PlannerDayHead({ day, tab }: { day: PlannerDayInfo; tab: boolean
         data-weekend={day.weekend || undefined}
         data-off={day.off || undefined}
         aria-current={day.today ? "date" : undefined}
+        // The host's content is seen; the head's name stays the full date.
+        aria-label={dayHead ? label : undefined}
         tabIndex={tab ? 0 : -1}
         {...navAttrs("head", 0)}
         className="udc-planner-day udc-planner-day-whole"
       >
-        {label}
+        {dayHead ? dayHead(day, 0) : label}
       </ScrollFrameHeadCell>
     </ScrollFrameHeadLine>
   );
@@ -831,6 +871,8 @@ export interface PlannerDayRowViewProps {
   refused?: boolean;
   /** Draws one card (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, index: number, tab: boolean) => ReactNode;
+  /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
+  empty?: PlannerEmptyCellFn | undefined;
 }
 
 /** A row of the Day preset: its head, its cards side by side, wrapping (the row grows). */
@@ -860,6 +902,9 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
         className="udc-planner-day-cards"
       >
         {cards.map((c, i) => props.card(c, i, cursor?.bar === c.id))}
+        {cards.length === 0 && props.empty && props.day ? (
+          <EmptyCell>{props.empty(props.day, row)}</EmptyCell>
+        ) : null}
       </ScrollFrameCell>
     </ScrollFrameRow>
   );
@@ -874,10 +919,12 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
 export function PlannerDayRangeHead({
   days,
   tabColumn,
+  dayHead,
 }: {
   days: readonly PlannerDayInfo[];
   /** The day that is the grid's tab stop (the roving focus is on the head), else none. */
   tabColumn?: number | null | undefined;
+  dayHead?: PlannerDayHeadFn | undefined;
 }) {
   const { intlLocale } = useI18n();
   return (
@@ -898,12 +945,18 @@ export function PlannerDayRangeHead({
           {...navAttrs("head", i)}
           className="udc-planner-day udc-planner-day-range"
         >
-          <span className="udc-planner-weekday">
-            {formatDay(d.day, intlLocale, { weekday: "short" })}
-          </span>
-          <span className="udc-planner-daynum">
-            {formatDay(d.day, intlLocale, { day: "numeric", month: "short" })}
-          </span>
+          {dayHead ? (
+            dayHead(d, i)
+          ) : (
+            <>
+              <span className="udc-planner-weekday">
+                {formatDay(d.day, intlLocale, { weekday: "short" })}
+              </span>
+              <span className="udc-planner-daynum">
+                {formatDay(d.day, intlLocale, { day: "numeric", month: "short" })}
+              </span>
+            </>
+          )}
         </ScrollFrameHeadCell>
       ))}
     </ScrollFrameHeadLine>
@@ -930,6 +983,8 @@ export interface PlannerDayRangeRowViewProps {
   refused?: boolean;
   /** Draws one card of a column (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
+  /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
+  empty?: PlannerEmptyCellFn | undefined;
 }
 
 /**
@@ -966,6 +1021,9 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
           {col.cards.map((c, j) =>
             props.card(c, i, j, cursor?.bar === c.id && cursor.column === i),
           )}
+          {col.cards.length === 0 && props.empty ? (
+            <EmptyCell>{props.empty(col.info, row)}</EmptyCell>
+          ) : null}
         </ScrollFrameCell>
       ))}
     </ScrollFrameRow>
@@ -982,12 +1040,18 @@ export function PlannerGroupHead({
   groupKey,
   tab = false,
   collection,
+  content,
 }: {
   label: string;
   rows: number;
   folded: boolean;
   onToggle: () => void;
   groupKey: string;
+  /**
+   * The host's content (`renderGroupHead`, its context bound; it gets the count's text): beside
+   * the fold button, which then holds the chevron alone.
+   */
+  content?: ((rowsLabel: string) => ReactNode) | undefined;
   /** The roving focus's tab stop is on this head. */
   tab?: boolean;
   /**
@@ -1001,7 +1065,7 @@ export function PlannerGroupHead({
     (collection ? tMaybe(tableSection(collection), "PLANNER_ROWS", { n: rows }) : null) ??
     t("APP", "PLANNER_ROWS", { n: rows });
   const Chevron = folded ? ChevronRight : ChevronDown;
-  return (
+  const toggle = (
     <button
       type="button"
       data-testid="planner-group-toggle"
@@ -1010,14 +1074,33 @@ export function PlannerGroupHead({
       {...navAttrs(`group:${groupKey}`, 0)}
       aria-expanded={!folded}
       aria-label={t("APP", folded ? "PLANNER_UNFOLD" : "PLANNER_FOLD", { name: label })}
-      className="udc-planner-group-head"
+      className={cn("udc-planner-group-head", content && "udc-planner-group-toggle")}
       onClick={onToggle}
     >
       <Chevron aria-hidden className="udc-planner-group-chevron" />
-      <span className="udc-planner-group-label">{label}</span>
-      <span className="udc-planner-group-count" data-testid="planner-group-count">
-        {rowsLabel}
-      </span>
+      {content ? null : (
+        <>
+          <span className="udc-planner-group-label">{label}</span>
+          <span className="udc-planner-group-count" data-testid="planner-group-count">
+            {rowsLabel}
+          </span>
+        </>
+      )}
     </button>
+  );
+  if (!content) return toggle;
+  // The library's fold button, then the host's content (not inside the button: it may hold
+  // controls of its own). The panel's head row lays both out (a flex row).
+  return (
+    <>
+      {toggle}
+      <div
+        className="udc-planner-group-head-content"
+        data-testid="planner-group-head-host"
+        data-group={groupKey}
+      >
+        {content(rowsLabel)}
+      </div>
+    </>
   );
 }

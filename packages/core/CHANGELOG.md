@@ -11,6 +11,8 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 - **`planner_options.unplaced.sections`** (M10, TCKQYP9UPK): default `true`; `false` draws the
   unplaced column's two lists as one, in the same order, with no section titles.
+- **`planner_options.empty_cell_label`** (M10 2/2, TCK6Q65QUP): a text drawn in each empty day
+  cell of the Day preset ("Free"); absent by default, never empty.
 
 ## [0.20.0] - 2026-12-16
 

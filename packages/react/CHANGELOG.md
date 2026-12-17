@@ -79,6 +79,34 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   - **Keyboard** (H): `PlannerBoxProps` gains `onFocus` / `onBlur`, on a bar's box and a card's
     (its frame with `renderCardActions`): the arrows move the DOM focus onto the bar or card they
     reach, so a host's preview opens from the keyboard.
+- **M10 (2/2): the planner's heads, an empty day's text, a group's head and the bar's look the
+  host's** (Vivex CRM, TCK6Q65QUP). Without the new options the markup is M10 1/2's (the DOM of
+  the Week, the Day and a Day range compared, identical).
+  - **Day heads** (B): `planner.renderDayHead(day, ctx)` draws the content of the Week's day
+    heads, the Day's and a Day range's (`PlannerDayHeadContext`: `preset`, `today`, `weekend`,
+    `off`, `count` — the grid rows' items that day —, `focused` — a day of `focusRange`). The
+    cell stays the library's: its role, the roving tab stop, `onDayOpen`'s button (the content
+    inside it), `data-day` / `-today` / `-weekend` / `-off` / `-focus`, its name (the full date;
+    the Day's head gains it as `aria-label` when the host draws the content), the shade and
+    today's mark. `planner.renderWeekHead(week, ctx)` ("Week 50"; `PlannerWeekHead`: `week`,
+    `year`, `first`, `last`; `ctx`: `label` — the library's "W50" — and `current`).
+  - **An empty day cell's text** (C): `planner_options.empty_cell_label` (core) and / or
+    `planner.renderEmptyCell(day, row, ctx)` (`PlannerEmptyCellContext`: `preset`, `today`,
+    `weekend`, `off`, `label`) in each empty cell of the Day (one day or a range), muted
+    (`--udc-planner-empty-cell-fg`, `planner-empty-cell`). Not while the window loads, not in a
+    cell the drag's drop preview is in, and `aria-hidden`: the cell's own name says the row and
+    the day, so a screen reader does not hear "Free" once per cell.
+  - **Group heads** (F): `planner.renderGroupHead(group, ctx)` (`PlannerGroupHeadContext`:
+    `folded`, `rowCount`, `itemCount`, `rowsLabel`) beside the library's fold button, which keeps
+    its chevron, name, `aria-expanded` and keyboard stop (`planner-group-head-host`); the head's
+    ground is `--udc-planner-group-head-bg` (transparent: the panel's, as before).
+  - **Tokens** (G): `--udc-planner-bar-border` (an outer border, default none; the left edge
+    stays over it), `--udc-planner-bar-radius` (`calc(var(--radius) * 0.75)`),
+    `--udc-planner-bar-height` (a Week bar's height, `100%` of its line — `--udc-planner-line-height`,
+    2.25rem — less the cell's 0.1875rem above and below; 28px in a 34px line is the design's), and
+    `--udc-planner-week-shade` (the Week's weekends and days off, else `--udc-planner-shade`; the
+    Day keeps `--udc-planner-shade`). The row heads' width was already
+    `--udc-frame-row-head-width` (12rem).
 - **M1: submenus and radio items in `@jsudc/react/ui`'s DropdownMenu**: `DropdownMenuSub`,
   `DropdownMenuSubTrigger` (a chevron at its end), `DropdownMenuSubContent`,
   `DropdownMenuRadioGroup` (`value`, `onValueChange`) and `DropdownMenuRadioItem` (a dot marks the

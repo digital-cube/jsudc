@@ -7,6 +7,7 @@ import focusRangeTsx from "../../../../../snippets/planner/focus-range.tsx?raw";
 import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?raw";
 import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
 import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw";
+import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 
 ## The Week planner
 
@@ -31,6 +32,7 @@ planner_options:
   week_starts_on: 1            # 0 Sunday … 6 Saturday, or monday / sunday
   day_width: 3.5rem
   empty_label: Unassigned      # the row of items with no value
+  # empty_cell_label: Free     # a text in each empty day cell of the Day
   # label_days: 3              # days kept free after a bar for its title
   # load_weeks: 4              # weeks added when the strip reaches an end; 0: fixed
 ```
@@ -247,6 +249,14 @@ private ones, so a public variable a host sets — on the bar, or on any ancesto
 | `--udc-planner-bar-fg` | the text | the tone's colour |
 | `--udc-planner-bar-padding` | a bar's padding (a card keeps its own) | `0 0.5rem` |
 | `--udc-planner-bar-gap` | the gap between the parts of the content | `0.25rem` |
+| `--udc-planner-bar-border` | an outer border (`1px solid var(--border)`); the left edge stays over it | none |
+| `--udc-planner-bar-radius` | the corners | `0.75 × --radius` |
+| `--udc-planner-bar-height` | a Week bar's height in its line (the Day's cards keep theirs) | `100%`: the line less `0.1875rem` above and below |
+
+A bar fills its line, `--udc-planner-line-height` (`2.25rem`), less the cell's `0.1875rem` above
+and below: 30px. A 28px bar in a tight line is both: `--udc-planner-bar-height: 28px` and
+`--udc-planner-line-height: 34px`; a bar shorter than its line is centred in it. The row heads'
+width was already the frame's `--udc-frame-row-head-width` (`12rem`).
 
 ```css
 .work-orders {
@@ -274,6 +284,8 @@ ground (`--udc-frame-corner-bg`, else `--udc-frame-head-bg`) and the row heads t
 (`--udc-frame-panel-bg`), so the people column and the corner can stay white over a grey grid.
 A weekend's and a host's day off's shade, `--udc-planner-shade`, lies over those grounds on the
 heads and on the cells, in the Day as in the Week; today's mark and the focus ring stay on top.
+`--udc-planner-week-shade` gives the Week a shade of its own (its weekends and days off; unset,
+`--udc-planner-shade`), so the Week's weekend may differ from the Day's.
 
 ```css
 .work-orders {
@@ -383,6 +395,39 @@ and `narrow` — beside the library's fold button, which keeps its arrow and its
 content is outside that button, so it may hold controls. `unplaced.sections: false` in
 `view.yaml` (or `planner.unplacedSections` for one render) draws the column as **one list** — the
 window's items, then those with no day, in that order — with no "Scheduled" / "No date" titles.
+
+### The heads, an empty day, a group's head
+
+The host draws the content; the cell stays the planner's — its role, the grid's tab stop, its
+`data-day` / `data-today` / `data-weekend` / `data-off` / `data-focus`, its name, the shade and
+today's mark. Without these options every head is drawn as before.
+
+| Option | Draws | Its context |
+| --- | --- | --- |
+| `renderDayHead(day, ctx)` | a day head of the Week, the Day and a Day range (inside `onDayOpen`'s button when there is one: no controls) | `preset`, `today`, `weekend`, `off`, `count` (the grid rows' items that day), `focused` (a day of `focusRange`) |
+| `renderWeekHead(week, ctx)` | a week of the Week's head ("Week 50") | `week`: `{ week, year, first, last }`; `ctx`: `label` (the planner's "W50"), `current` |
+| `renderEmptyCell(day, row, ctx)` | an empty day cell of the Day (one day or a range); `null` leaves it empty | `preset`, `today`, `weekend`, `off`, `label` (`empty_cell_label`) |
+| `renderGroupHead(group, ctx)` | a group head's content, beside the planner's fold button (which keeps its chevron, name and keyboard stop; the content may hold controls) | `folded`, `rowCount`, `itemCount`, `rowsLabel` |
+
+A day head's name stays the full date ("Tuesday, December 8, 2026"): what the host draws is what
+is seen, the name is what a screen reader reads. An empty cell's text — `empty_cell_label` in
+`view.yaml`, or `renderEmptyCell` — is muted (`--udc-planner-empty-cell-fg`), is not drawn while
+the window loads nor in the cell a drag's drop preview is in, and is hidden from screen readers:
+the cell's own name says the person and the day, and "Free" read once per cell would flood the
+grid. A group head stands on `--udc-planner-group-head-bg` (unset: the panel's ground).
+
+<Code code={hostHeadsTsx} lang="tsx" title="WorkOrdersPlanner.tsx" />
+
+```css
+.work-orders {
+  --udc-planner-bar-height: 28px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-bar-radius: 6px;
+  --udc-planner-week-shade: oklch(0.94 0.012 250 / 0.7);
+  --udc-planner-group-head-bg: var(--muted);
+}
+```
 
 ### The keyboard and a host's focus
 
