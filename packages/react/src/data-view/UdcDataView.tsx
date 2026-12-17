@@ -130,6 +130,12 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    */
   columnDividers?: boolean | undefined;
   /**
+   * The red `*` after the header label of a table column whose field is required, laid over
+   * the view's `required_markers` (on by default). `false`: none in the table's header, e.g. a
+   * read-only list; forms and the inline cell editor keep theirs. See README "Table header".
+   */
+  requiredMarkers?: boolean | undefined;
+  /**
    * J4 (0.19.0): hiding the table's columns at run time, laid over the view's
    * `column_visibility`: the host's word wins. `true` / `false` turn the "Table columns" menu on
    * or off; `{ persist: "none" }` sets single keys. See README "Hiding columns".
@@ -206,6 +212,7 @@ function DataViewBody(props: UdcDataViewProps) {
     columnResize,
     sortIndicator,
     columnDividers,
+    requiredMarkers,
   } = props;
   const { Button, Segmented, Skeleton, useToast } = useUiKit();
   const { toast } = useToast();
@@ -695,6 +702,7 @@ function DataViewBody(props: UdcDataViewProps) {
                 {...(columnResize === undefined ? {} : { columnResize })}
                 {...(sortIndicator === undefined ? {} : { sortIndicator })}
                 {...(columnDividers === undefined ? {} : { columnDividers })}
+                {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
                 {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
                 {...(props.calendar ? { calendar: props.calendar } : {})}
                 {...(props.kanban ? { kanban: props.kanban } : {})}

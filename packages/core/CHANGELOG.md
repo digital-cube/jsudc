@@ -8,6 +8,9 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`required_markers`** on the view (M6, TCKHXQ3DN5): default `true`; `false` leaves the `*`
+  out of the table header of a required field's column. `TABLE_HEADER_DEFAULTS`,
+  `TableHeaderSettings` and `resolveTableHeader` carry it.
 - **`kanban_options.buckets.show_more`** (M2, TCKJ2X39EW): `"step"` (default, as before) or
   `"all"` — one click on a column's "Show more" shows the rest.
 - **`kanban_options.lanes.hide_empty: "no-value"`** (M3, TCKJ2X39EW): besides `true` / `false`;

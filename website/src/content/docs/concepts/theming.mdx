@@ -110,8 +110,33 @@ The table's header and its cell padding read tokens the same way, unset by defau
 The ground reaches every header cell, pinned columns, the checkbox and row-actions columns and
 the column menu included. The body's row height does not change, and column widths do not depend
 on the padding. The last two tokens paint the header options `sort_indicator` and
-`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers)).
+`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers-required_markers)).
 The full table is in the `@jsudc/react` README, "Table tokens".
+
+### The segmented controls: the "Pages · Infinite" toggle
+
+The default kit's `Segmented` — the pages / infinite toggle, the renderer tabs, the calendar's
+and planner's presets — has stable hooks, `data-part="segmented"` on the group and
+`data-part="segmented-item"` with `data-state="on" | "off"` on each option, and reads
+`--udc-segmented-*` tokens (new in 0.21.0), unset by default. Scoped to one control by its test
+id, a bordered toggle with the picked option on `--selected` at weight 600:
+
+```css
+[data-testid="paging-toggle"] {
+  --udc-segmented-bg: var(--surface);          /* unset: var(--muted) */
+  --udc-segmented-border-width: 1px;           /* unset: 0px; colour --udc-segmented-border */
+  --udc-segmented-on-bg: var(--selected);      /* unset: var(--surface) */
+  --udc-segmented-on-weight: 600;              /* unset: 500 */
+  --udc-segmented-on-shadow: none;             /* unset: shadow-sm */
+}
+```
+
+The others are `--udc-segmented-border` (colour), `-radius`, `-item-height`, `-item-px`,
+`-item-radius`, `-fg`, `-weight` and `-on-fg`. The border takes no room from the options; in the
+toolbar the toggle stays `--udc-toolbar-control-height` high. The full table is in the
+`@jsudc/react` README, "Segmented tokens". A host that wants its own component replaces
+`Segmented` in [its kit](#2-the-ui-kit-your-own-components), which changes every segmented
+control at once.
 
 ## 2. The UI kit: your own components
 

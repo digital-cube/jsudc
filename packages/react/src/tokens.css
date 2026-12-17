@@ -72,6 +72,38 @@
  */
 
 /*
+ * Segmented tokens (M5). The ui kit's default `Segmented` (the pages / infinite toggle, the
+ * renderer tabs, the planner's and calendar's presets, the filter builder's switches) reads
+ * these with today's look as the fallback; NOT set here. Hooks: `data-part="segmented"` on the
+ * group, `data-part="segmented-item"` with `data-state="on" | "off"` on each option. Scope them
+ * to one control with its test id, e.g. [data-testid="paging-toggle"].
+ *
+ *   --udc-segmented-bg            the group's ground [var(--muted)]
+ *   --udc-segmented-border-width  the group's border width; the group grows by twice it, the
+ *                                 items keep their height (in the toolbar the items give it
+ *                                 back, so the toggle stays --udc-toolbar-control-height) [0px]
+ *   --udc-segmented-border        the group's border colour [var(--border)]
+ *   --udc-segmented-radius        the group's corners [calc(var(--radius) * 0.75)]
+ *   --udc-segmented-item-height   an option's height; the group is it + 0.25rem (+ border)
+ *                                 [1.75rem; in the toolbar: --udc-toolbar-control-height - 0.25rem]
+ *   --udc-segmented-item-px       an option's left / right padding [0.625rem]
+ *   --udc-segmented-item-radius   an option's corners [calc(var(--radius) * 0.625)]
+ *   --udc-segmented-fg            an option's text [var(--muted-foreground)]
+ *   --udc-segmented-weight        an option's weight [500]
+ *   --udc-segmented-on-bg         the picked option's ground [var(--surface)]
+ *   --udc-segmented-on-fg         the picked option's text [var(--foreground)]
+ *   --udc-segmented-on-weight     the picked option's weight [500]
+ *   --udc-segmented-on-shadow     the picked option's box-shadow, or none
+ *                                 [0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a: shadow-sm]
+ *
+ * e.g. a bordered group, the picked option on --selected, weight 600, only the paging toggle:
+ *   [data-testid="paging-toggle"] { --udc-segmented-bg: var(--surface);
+ *     --udc-segmented-border-width: 1px; --udc-segmented-border: var(--border);
+ *     --udc-segmented-on-bg: var(--selected); --udc-segmented-on-weight: 600;
+ *     --udc-segmented-on-shadow: none; }
+ */
+
+/*
  * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
  * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
  * first four on the frame itself. The values in brackets are used while unset.

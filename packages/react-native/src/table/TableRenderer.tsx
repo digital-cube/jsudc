@@ -17,7 +17,7 @@
 // the pinned-right column; a swipe left shows the row's tray when the table does not scroll
 // sideways (it would be the table's scroll otherwise; the "⋮" carries the same actions); the
 // active and the selected rows are drawn in the `selected` tone.
-import type { Row, SortKey } from "@jsudc/core";
+import { type Row, resolveTableHeader, type SortKey } from "@jsudc/core";
 import {
   columnSortable,
   LookupBatchContext,
@@ -275,6 +275,7 @@ export function TableRenderer(props: RendererProps) {
               sort={sort}
               onSort={props.onSort}
               sortable={sourceSortable(describe)}
+              markers={resolveTableHeader(describe.view).required_markers}
             />
             <FlashList
               ref={list}
@@ -427,11 +428,14 @@ function HeaderRow({
   sort,
   onSort,
   sortable,
+  markers,
 }: {
   ctx: RowContext;
   sort: SortKey[];
   onSort: RendererProps["onSort"];
   sortable: ReadonlySet<string> | null;
+  /** The `*` after a required field's label: the view's `required_markers` (M6). */
+  markers: boolean;
 }) {
   const { theme } = ctx;
   const c = theme.colors;
@@ -452,7 +456,7 @@ function HeaderRow({
         >
           {label}
         </Text>
-        {col.def?.required ? (
+        {markers && col.def?.required ? (
           <Text testID="required-marker" style={[styles.head, { color: c.semDanger }]}>
             *
           </Text>

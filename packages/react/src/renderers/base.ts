@@ -185,6 +185,12 @@ export interface RendererProps extends RendererPropsBase {
    */
   columnDividers?: boolean | undefined;
   /**
+   * The table's `*` after a required field's header label (M6): `UdcDataView`'s
+   * `requiredMarkers`, passed only when the host set it. The table lays it over the view's
+   * `required_markers`; other renderers ignore it.
+   */
+  requiredMarkers?: boolean | undefined;
+  /**
    * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
    * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,
    * `renderRowHead`. Passed only when the host set it; the planner renderer reads it.

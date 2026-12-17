@@ -8,6 +8,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M5: stable hooks and tokens on `Segmented`** (Vivex CRM, TCKHXQ3DN5): the default kit's
+  segmented control (the "Pages · Infinite" toggle, the renderer tabs, the presets) carries
+  `data-part="segmented"` on the group and `data-part="segmented-item"` (with Radix's
+  `data-state`) on each option, and reads `--udc-segmented-bg`, `-border-width`, `-border`,
+  `-radius`, `-item-height`, `-item-px`, `-item-radius`, `-fg`, `-weight`, `-on-bg`, `-on-fg`,
+  `-on-weight` and `-on-shadow`, each with 0.20.0's value as the fallback (README "Segmented
+  tokens"). The toolbar's toggle gives a border's width back so it stays
+  `--udc-toolbar-control-height` high.
+  Usage: `[data-testid="paging-toggle"] { --udc-segmented-border-width: 1px; --udc-segmented-on-bg: var(--selected); --udc-segmented-on-weight: 600; }`.
+- **M6: no required marker in the table header on request** (Vivex CRM, TCKHXQ3DN5): the view's
+  `required_markers` (default `true`) and `UdcDataView`'s / `TableRenderer`'s `requiredMarkers`
+  over it; `false` draws no `required-marker` after a required field's header label. Forms and
+  the inline cell editor are unchanged. `resolveTableHeader` / `DEFAULT_TABLE_HEADER` gain
+  `requiredMarkers`.
+  Usage: `<UdcDataView collection="companies" requiredMarkers={false} />`.
+- **M8 (docs)**: README "Row height that follows the columns" and the website's table page say
+  in one place that a row has one height, not its content's, with the two-line `row_height: 52`
+  example.
 - **M2: "Show more" all at once, "Show fewer", a styleable row** (Vivex CRM, TCKJ2X39EW), on the
   plain board and the lanes board. `kanban_options.buckets.show_more: "all"` shows the rest of a
   column (cell) in one click (`"step"`, the default, adds `max_visible_tickets` as before). Once

@@ -428,28 +428,40 @@ export const SortIndicatorSchema = z.enum(SORT_INDICATOR_MODES);
 export type SortIndicator = z.infer<typeof SortIndicatorSchema>;
 
 /**
- * The table header's two drawing options with their value when the view
- * leaves them out (J3, 0.16.0): today's look, no icon at rest and no dividers.
+ * The table header's drawing options with their value when the view leaves
+ * them out (J3, 0.16.0; `required_markers` M6, 0.21.0): today's look, no icon
+ * at rest, no dividers, and the `*` after a required field's label.
  */
 export const TABLE_HEADER_DEFAULTS = {
   sort_indicator: "sorted",
   column_dividers: false,
-} as const satisfies { sort_indicator: SortIndicator; column_dividers: boolean };
+  required_markers: true,
+} as const satisfies {
+  sort_indicator: SortIndicator;
+  column_dividers: boolean;
+  required_markers: boolean;
+};
 
 /** The table header's drawing options of a view, every key filled: `resolveTableHeader`. */
 export interface TableHeaderSettings {
   sort_indicator: SortIndicator;
   column_dividers: boolean;
+  required_markers: boolean;
 }
 
-/** The view's `sort_indicator` and `column_dividers` over `TABLE_HEADER_DEFAULTS` (J3, 0.16.0). */
+/**
+ * The view's `sort_indicator`, `column_dividers` and `required_markers` over
+ * `TABLE_HEADER_DEFAULTS` (J3, 0.16.0; M6, 0.21.0).
+ */
 export function resolveTableHeader(view: {
   sort_indicator?: SortIndicator | undefined;
   column_dividers?: boolean | undefined;
+  required_markers?: boolean | undefined;
 }): TableHeaderSettings {
   return {
     sort_indicator: view.sort_indicator ?? TABLE_HEADER_DEFAULTS.sort_indicator,
     column_dividers: view.column_dividers ?? TABLE_HEADER_DEFAULTS.column_dividers,
+    required_markers: view.required_markers ?? TABLE_HEADER_DEFAULTS.required_markers,
   };
 }
 
@@ -710,6 +722,13 @@ export const ViewConfigSchema = z
      * Absent: `false`, no dividers. See `resolveTableHeader`.
      */
     column_dividers: z.boolean().optional(),
+    /**
+     * The red `*` after the header label of a column whose field is required
+     * (M6, 0.21.0). Absent: `true`, as before; `false`: no marker in the
+     * table's header (a read-only list). Forms and the inline cell editor
+     * keep theirs. See `resolveTableHeader`.
+     */
+    required_markers: z.boolean().optional(),
     search: SearchConfigSchema.optional(),
     /**
      * The order the rows come in when the user has picked none (0.6.0): the

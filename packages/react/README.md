@@ -410,15 +410,33 @@ centred to it, say). Setting the variable does not change the rows' height: set
 `useRowWindow` takes `nominalHeight` and `measureRow` for a host renderer that
 changes its row height. React Native honours the key (see its README).
 
-### Table header: the sort icon at rest, column dividers
+**A cell with two lines.** A row has ONE height and does not grow with its
+content: the windowed rows (infinite mode, `useRowWindow`) place every row at
+`index × height` and count on it, so a cell is clipped to the row, never the
+row stretched to the cell. A cell that draws a second line (a name over an
+e-mail, a subject over a preview) asks for the height those lines need, either
+for the whole view or on the column that has the second line, where it holds
+only while that column is shown:
 
-Two view keys (see `@jsudc/core`'s README) and two props laid over them, the
+```yaml
+row_height: 52 # every row 52 px: room for two lines of text and the cell's padding
+# or only while the two-line column is drawn:
+row_height: 40
+columns:
+  - { field: name, row_height: 52 } # 52 px rows while `name` is shown, 40 px without it
+  - { field: city }
+```
+
+### Table header: the sort icon at rest, column dividers, required markers
+
+Three view keys (see `@jsudc/core`'s README) and three props laid over them, the
 host's word winning, as with `columnResize`:
 
-| View key         | Prop             | Values                                    | Unset                                       |
-| ---------------- | ---------------- | ----------------------------------------- | ------------------------------------------- |
-| `sort_indicator` | `sortIndicator`  | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
-| `column_dividers`| `columnDividers` | `boolean`                                 | `false`: no dividers                        |
+| View key           | Prop              | Values                                    | Unset                                       |
+| ------------------ | ----------------- | ----------------------------------------- | ------------------------------------------- |
+| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
+| `column_dividers`  | `columnDividers`  | `boolean`                                 | `false`: no dividers                        |
+| `required_markers` | `requiredMarkers` | `boolean`                                 | `true`: a `*` after a required field's label |
 
 ```tsx
 <UdcDataView collection="tickets" sortIndicator="always" columnDividers />
@@ -438,11 +456,17 @@ host's word winning, as with `columnResize`:
   (`.udc-col-divider`, `aria-hidden`) and nothing to drag. The checkbox, row
   actions and add-column cells get none: they are the table's furniture, not
   columns of the data, and a line beside a 40 px checkbox cell reads as noise.
+- **`requiredMarkers={false}`** (`required_markers: false`, M6, 0.21.0): no red
+  `*` (`data-testid="required-marker"`, titled `APP.FORM_REQUIRED`) after the
+  label of a column whose field is `required`. In a read-only list the marker
+  says nothing a reader can act on. Only the table's header changes: the record
+  form and the inline cell editor keep their markers and their checks. Unset, a
+  0.20.0 view draws what it drew.
 
 `resolveTableHeader(view, props)` and `DEFAULT_TABLE_HEADER` are exported from
 `@jsudc/react`, `@jsudc/react/headless` and `@jsudc/react/table`;
 `ColumnDivider` from `@jsudc/react/table`. `@jsudc/react-native`'s table
-ignores both options.
+ignores the first two and honours `required_markers` (its README).
 
 ### What a header click does: `sort_cycle`
 
@@ -4177,6 +4201,57 @@ forward `className` — and then the classes carry their fallbacks as well, so
 an unset token gives your search box, Filter button and toolbar toggle the
 default look's height, text, ground, line and corners. Set the tokens to your
 kit's values to keep your kit's look in the toolbar.
+
+### Segmented tokens: the "Pages · Infinite" toggle
+
+The ui kit's default `Segmented` is the pages / infinite toggle
+(`data-testid="paging-toggle"`), the renderer tabs (`tab-switch`), the
+calendar's and the planner's presets, the chart's window and the filter
+builder's switches. It carries two stable hooks (M5, 0.21.0) — the group
+`data-part="segmented"`, each option `data-part="segmented-item"` with Radix's
+`data-state="on" | "off"` — and reads these tokens, each with the look of
+0.20.0 as its fallback, so nothing changes until a host sets one:
+
+| Variable                       | What it sizes or paints                         | Unset                                                         |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------- |
+| `--udc-segmented-bg`           | the group's ground                              | `var(--muted)`                                                |
+| `--udc-segmented-border-width` | the group's border width                        | `0px`                                                         |
+| `--udc-segmented-border`       | the group's border colour                       | `var(--border)`                                               |
+| `--udc-segmented-radius`       | the group's corners                             | `calc(var(--radius) * 0.75)` (`rounded-md`)                   |
+| `--udc-segmented-item-height`  | an option's height; the group is it + 4 px      | `1.75rem` (in the toolbar: `--udc-toolbar-control-height` − 4 px) |
+| `--udc-segmented-item-px`      | an option's left / right padding                | `0.625rem`                                                    |
+| `--udc-segmented-item-radius`  | an option's corners                             | `calc(var(--radius) * 0.625)`                                 |
+| `--udc-segmented-fg`           | an option's text                                | `var(--muted-foreground)`                                     |
+| `--udc-segmented-weight`       | an option's weight                              | `500`                                                         |
+| `--udc-segmented-on-bg`        | the picked option's ground                      | `var(--surface)`                                              |
+| `--udc-segmented-on-fg`        | the picked option's text                        | `var(--foreground)`                                           |
+| `--udc-segmented-on-weight`    | the picked option's weight                      | `500`                                                         |
+| `--udc-segmented-on-shadow`    | the picked option's `box-shadow`, or `none`     | `0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a` (`shadow-sm`) |
+
+A bordered group with the picked option on `--selected`, weight 600, set on the
+paging toggle only (scope to `.udc-toolbar` or `:root` to reach more of them):
+
+```css
+[data-testid="paging-toggle"] {
+  --udc-segmented-bg: var(--surface);
+  --udc-segmented-border-width: 1px;
+  --udc-segmented-on-bg: var(--selected);
+  --udc-segmented-on-weight: 600;
+  --udc-segmented-on-shadow: none;
+}
+```
+
+The border takes no room from the options: the group grows by twice its width,
+except in the toolbar (`chrome.pagingTogglePlacement: "toolbar"`), where the
+options give it back so the toggle stays as high as the search box
+(`--udc-toolbar-control-height`, which there also sets the options' height and
+text). The focus ring (`--ring`) is unchanged.
+
+A host that wants its own component instead replaces `Segmented` in its ui kit
+(`UdcProvider kit={{ ...defaultUiKit, Segmented: MySegmented }}`, the props are
+`UiSegmentedProps`: `value`, `onChange`, `options`, `aria-label`, `className`,
+`data-testid`). That changes every segmented control of every view; the tokens
+can stay as narrow as one test id.
 
 ### Table tokens
 

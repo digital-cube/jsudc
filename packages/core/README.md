@@ -497,14 +497,19 @@ columns:
   - { field: avatar, row_height: 52 } # the rows are 52 px while avatar is shown, 40 px when hidden
 ```
 
-Two more view keys draw the **table header** (J3, 0.16.0), both optional and
-absent from a parsed view that does not set them; `resolveTableHeader(view)`
-fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:
+Three more view keys draw the **table header** (J3, 0.16.0; `required_markers`
+M6, 0.21.0), all optional and absent from a parsed view that does not set them;
+`resolveTableHeader(view)` fills in `TABLE_HEADER_DEFAULTS`, which is the look
+of 0.15.0:
 
 ```yaml
 sort_indicator: always  # always | sorted (default): a sortable column's ↕ at rest, or on hover only
 column_dividers: true   # default false: a short line at the right edge of each header but the last
+required_markers: false # default true: the red * after the header label of a required field
 ```
+
+`required_markers: false` leaves the `*` out of the table's header only (a
+read-only list); forms and the inline cell editor keep theirs.
 
 With `sort_indicator: always` the ↕ of every sortable column that is not sorted
 stays visible beside the label, dimmed; `sorted` shows it only on hover of the
@@ -512,7 +517,7 @@ header (the sorted column always shows its ↑ / ↓). With `column_dividers: tr
 the header draws a 1 px × 16 px line between the columns; on a resizable column
 it is the resize handle's line at rest. They sit beside `column_resize`, not in
 a `table_options` block: the view has none, and the table's options stay in one
-place. Native tables ignore both. The sizes and colours of the header are CSS
+place. Native tables ignore the first two and honour `required_markers`. The sizes and colours of the header are CSS
 tokens of `@jsudc/react` ("Table tokens" in its README).
 
 What a **header click** does to the sort is `sort_cycle` (J6, 0.19.0), optional

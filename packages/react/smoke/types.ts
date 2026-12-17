@@ -203,6 +203,7 @@ export const rendererContract: Equal<
     hiddenColumns?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
+    requiredMarkers?: boolean | undefined;
     planner?: PlannerHostOptions | undefined;
   }
 > = true;
@@ -608,12 +609,18 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator and
-// columnDividers, and the planner's host channel.
+// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
+// columnDividers and requiredMarkers, and the planner's host channel.
 export const webProps: Equal<
   Omit<
     RendererProps,
-    "virtualize" | "columnResize" | "hiddenColumns" | "sortIndicator" | "columnDividers" | "planner"
+    | "virtualize"
+    | "columnResize"
+    | "hiddenColumns"
+    | "sortIndicator"
+    | "columnDividers"
+    | "requiredMarkers"
+    | "planner"
   >,
   RendererPropsBase
 > = true;

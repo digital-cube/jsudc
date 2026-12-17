@@ -106,18 +106,23 @@ describe("the toolbar's tokens, default kit", () => {
     const toggle = byId("paging-toggle");
     expect(toggle).toHaveClass(
       "udc:h-[var(--udc-toolbar-control-height,2rem)]",
-      "udc:[&_button]:h-[calc(var(--udc-toolbar-control-height,2rem)-0.25rem)]",
+      "udc:[&_button]:h-[calc(var(--udc-toolbar-control-height,2rem)-0.25rem-2*var(--udc-segmented-border-width,0px))]",
       "udc:[&_button]:text-[length:var(--udc-toolbar-font-size,0.75rem)]",
       "udc:[&_button]:leading-[var(--udc-toolbar-line-height,1rem)]",
     );
-    expect(classes(toggle)).not.toContain("udc:h-8");
+    // The toolbar's height replaced the group's own (tailwind-merge), not added to it.
+    expect(classes(toggle).filter((c) => c.startsWith("udc:h-"))).toEqual([
+      "udc:h-[var(--udc-toolbar-control-height,2rem)]",
+    ]);
   });
 
   it("above the view (the default placement) the toggle keeps its own classes", async () => {
     mountWith(<UdcDataView collection="messages" />);
     await waitFor(() => expect(byId("row-count")).toHaveAttribute("data-total", "5"));
     const toggle = byId("paging-toggle");
-    expect(toggle).toHaveClass("udc:h-8");
+    expect(toggle).toHaveClass(
+      "udc:h-[calc(var(--udc-segmented-item-height,1.75rem)+0.25rem+2*var(--udc-segmented-border-width,0px))]",
+    );
     expect(toggle.getAttribute("class")).not.toContain("--udc-toolbar");
   });
 });

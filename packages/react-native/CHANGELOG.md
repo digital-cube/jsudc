@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Notes
 
+- **M6 (TCKHXQ3DN5)**: the view's `required_markers: false` is honoured — the native table's
+  header draws no `required-marker`; the record screen keeps its markers. No prop on native.
+- **M5 (TCKHXQ3DN5)**: the web's `--udc-segmented-*` tokens and `data-part` hooks do not apply
+  here; the native segmented control keeps the theme's look.
+
 - **M2 (TCKJ2X39EW)**: `kanban_options.buckets.show_more: "all"` is honoured — one press on
   "Show {n} more" shows the rest of the column. There is no "Show fewer" and no `data-part` hook
   (web only); `"step"` is as before.

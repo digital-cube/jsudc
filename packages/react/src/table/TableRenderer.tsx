@@ -197,6 +197,11 @@ export interface TableRendererProps extends RowActivationProps {
    */
   columnDividers?: boolean | undefined;
   /**
+   * The red `*` after the label of a required field's column (M6), laid over the view's
+   * `required_markers`; `false` draws none.
+   */
+  requiredMarkers?: boolean | undefined;
+  /**
    * J4 (0.19.0): the columns a person hid (ids), left out of the header, the cells and the
    * layout; `hide_below` still applies on top. A column with `hideable: false` is never left
    * out. `UdcDataView` passes it while its column hiding is on.
@@ -319,6 +324,7 @@ export function TableRenderer(props: TableRendererProps) {
   const headerOptions = resolveTableHeader(view as object, {
     sortIndicator: props.sortIndicator,
     columnDividers: props.columnDividers,
+    requiredMarkers: props.requiredMarkers,
   });
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
 
@@ -716,7 +722,7 @@ export function TableRenderer(props: TableRendererProps) {
     const text = (
       <span className="udc:flex udc:min-w-0 udc:items-baseline udc:gap-0.5">
         <span className="udc:truncate">{label}</span>
-        {def?.required ? (
+        {def?.required && headerOptions.requiredMarkers ? (
           // The star is CSS content, so the header's text stays the bare label.
           <span
             data-testid="required-marker"
