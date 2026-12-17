@@ -4150,6 +4150,100 @@ Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the pane
 :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
 ```
 
+### Stepper and Progress
+
+Two small parts of `@jsudc/react/ui` (0.21.0) for a host's multi-step page, an import of parts
+from Excel or a diagnostic: **`Stepper`**, a numbered row of steps (done / current / upcoming),
+and **`Progress`**, a thin progress bar. Like `Sheet` they are standalone exports, **not**
+`UiKit` members, one module each; their prop types are exported from `@jsudc/react` too. The
+wizard around them (the steps' content, validation, Back / Next) is the host's. **Web only.**
+
+```tsx
+import { Button, Progress, Stepper, type StepperStep } from "@jsudc/react/ui";
+
+const steps: StepperStep[] = [
+  { id: "file", label: "Choose the file", description: "parts.xlsx" },
+  { id: "columns", label: "Match the columns" },
+  { id: "check", label: "Check and import" },
+];
+const [current, setCurrent] = useState("file");
+
+<Stepper steps={steps} current={current} onStepSelect={setCurrent} aria-label="Import of parts" />
+<p id="import-line">Imported {done} of {total} rows</p>
+<Progress value={done} max={total} aria-labelledby="import-line" />
+<Progress aria-label="Reading the file" />  {/* no value: indeterminate */}
+```
+
+**`Stepper`** is presentational: the host holds `current` and moves it.
+
+| Prop                | Meaning                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `steps`             | `readonly { id; label; description?; disabled?; state?: "error" }[]`                                 |
+| `current`           | the `id` of the step the person is on. Every step before it is `done`, the rest `upcoming`; an `id` not in `steps` leaves them all upcoming |
+| `orientation`       | `"horizontal"` (default) or `"vertical"`                                                             |
+| `onStepSelect(id)`  | given, a done step is a `<button>` back to it (Tab reaches it, Enter / Space press it); the current and the upcoming steps never are, nor a step with `disabled`. Not given, every step is a plain item |
+| `aria-label` / `aria-labelledby` | names the list                                                                          |
+| `doneLabel`, `errorLabel` | read after a done / failed step's label (visually hidden); default "completed" / "error" |
+| a step's `state: "error"` | a cross in its marker and the label in the danger colour, whatever its place; `data-state` keeps the place, `data-error` marks it |
+
+The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
+`<li data-part="stepper-item" data-state="done" | "current" | "upcoming">` per step
+(`aria-current="step"` on the current one, `data-step` its id, `data-error`, `data-disabled`),
+inside it `stepper-trigger` (the `<button>`, or a `<div>`), `stepper-marker` (the number, or a
+check when done; `aria-hidden`), `stepper-text` with `stepper-label` and `stepper-description`,
+and `stepper-connector`, the line to the next step.
+
+**Narrow:** a horizontal stepper is a size container (`container: udc-stepper / inline-size`).
+Narrower than **32rem (512 px)** — a phone, a 320 px side column — the labels and descriptions
+of the steps that are not current are visually hidden (still read, and still a done button's
+name), the numbers and the current step's label stay. The threshold is a fixed width, not a
+count of steps: three or four steps with short labels fit at 512 px, and a container query
+cannot read a custom property. A host that wants every label at any width turns the container
+off: `[data-part="stepper"] { container-type: normal; }`. A vertical stepper never collapses.
+A stepper placed directly on a page (no data view around it) needs an ancestor with
+`UDC_SCOPE_CLASS` under `styles.scoped.css`, like `Command`.
+
+**`Progress`**: `value` from 0 to `max` (default 100; clamped), `role="progressbar"` with
+`aria-valuenow`, `aria-valuemin` (0) and `aria-valuemax`; `null`, a missing value or `NaN` is
+**indeterminate**: no `aria-valuenow` / `-min` / `-max`, a stripe running along the track. Name
+it with `aria-label` or `aria-labelledby`; `aria-valuetext` and the other `div` props pass
+through. It fills from the inline start, so from the right in a right-to-left document. A new
+value slides the fill in 200 ms; under `prefers-reduced-motion: reduce` it jumps, and the
+indeterminate stripe stands still, a tint over the whole track. `data-part="progress"` with
+`data-state="loading" | "complete" | "indeterminate"`, `data-value`, `data-max`, and
+`progress-fill` inside.
+
+#### Stepper and Progress tokens
+
+Read with the defaults below as the fallback, not set by the library: put them on `:root` /
+`.dark`, or on one stepper or bar through its `className` / `style`.
+
+| Token                                   | Default                                                     |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `--udc-progress-height`                 | `4px`                                                       |
+| `--udc-progress-track`                  | `var(--primary)` at 15 %                                    |
+| `--udc-progress-fill`                   | `var(--primary)`                                            |
+| `--udc-progress-radius`                 | `calc(var(--radius) * 0.5)`: round ends at 4 px, square under `--radius: 0` |
+| `--udc-stepper-marker-size`             | `1.5rem`                                                    |
+| `--udc-stepper-marker-font-size`        | `0.75rem`                                                   |
+| `--udc-stepper-done-bg` / `-fg` / `-border`     | `var(--primary)` / `var(--primary-foreground)` / `var(--primary)` |
+| `--udc-stepper-current-bg` / `-fg` / `-border`  | `var(--surface)` / `var(--primary)` / `var(--primary)`       |
+| `--udc-stepper-upcoming-bg` / `-fg` / `-border` | `var(--surface)` / `var(--muted-foreground)` / `var(--border-strong)` |
+| `--udc-stepper-error-bg` / `-fg` / `-border`    | `var(--sem-danger)` / `var(--primary-foreground)` / `var(--sem-danger)` |
+| `--udc-stepper-done-label`, `-current-label`, `-upcoming-label`, `-error-label` | `var(--foreground)`, `var(--foreground)`, `var(--muted-foreground)`, `var(--sem-danger)` |
+| `--udc-stepper-line` / `--udc-stepper-line-done` | the connector, after a done step: `var(--border-strong)` / `var(--primary)` |
+| `--udc-stepper-line-width`              | `1px`                                                       |
+
+```css
+:root {
+  --udc-progress-height: 6px;
+  --udc-stepper-marker-size: 2rem;
+  --udc-stepper-done-bg: var(--sem-success);
+  --udc-stepper-done-border: var(--sem-success);
+  --udc-stepper-line-done: var(--sem-success);
+}
+```
+
 ## Peer dependencies
 
 Everything the components import that a host is likely to have too is a peer,
@@ -4802,7 +4896,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families, `Stepper` and `Progress`), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.

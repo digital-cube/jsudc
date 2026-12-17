@@ -75,6 +75,15 @@ export {
 // is in `@jsudc/react/headless`.
 export { Calendar } from "./components/ui/calendar.js";
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// The standalone Progress and Stepper (M13): their types here, the components themselves in
+// `@jsudc/react/ui` (type-only, so the main entry does not ship them).
+export type { ProgressProps, ProgressState } from "./components/ui/progress.js";
+export type {
+  StepperOrientation,
+  StepperProps,
+  StepperStep,
+  StepperStepState,
+} from "./components/ui/stepper.js";
 // L7: the host's `renderCount` for a renderer's footer (also in headless).
 export {
   DataViewCountContext,

@@ -68,6 +68,7 @@ export {
   PopoverTrigger,
   usePopoverClose,
 } from "../components/ui/popover.js";
+export { Progress, type ProgressProps, type ProgressState } from "../components/ui/progress.js";
 export { Segmented, type SegmentedOption } from "../components/ui/segmented.js";
 export { Select, type SelectOption } from "../components/ui/select.js";
 export {
@@ -83,6 +84,13 @@ export {
   SheetTitle,
   SheetTrigger,
 } from "../components/ui/sheet.js";
+export {
+  Stepper,
+  type StepperOrientation,
+  type StepperProps,
+  type StepperStep,
+  type StepperStepState,
+} from "../components/ui/stepper.js";
 export { Toaster, type ToastInput, type ToastVariant, useToast } from "../components/ui/toast.js";
 export { Tip, TooltipProvider } from "../components/ui/tooltip.js";
 export { UDC_SCOPE_CLASS } from "../lib/scope.js";

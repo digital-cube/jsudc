@@ -190,3 +190,30 @@ describe("@jsudc/react/ui Sheet", () => {
     expect(moduleGraph("ui-kit/ui.ts").modules).toContain(SHEET);
   });
 });
+
+// M13: Progress and Stepper are standalone exports of ./ui like Sheet: a host that imports
+// neither ships neither. The main entry carries their types only (erased at run time).
+describe("@jsudc/react/ui Progress and Stepper", () => {
+  const M13 = ["components/ui/progress.tsx", "components/ui/stepper.tsx"];
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} reaches neither`, () => {
+      expect(moduleGraph(src).modules.filter((m) => M13.includes(m))).toEqual([]);
+    });
+  }
+
+  it("./ui reaches both", () => {
+    const g = moduleGraph("ui-kit/ui.ts");
+    expect(M13.every((m) => g.modules.includes(m))).toBe(true);
+  });
+
+  it("the main entry's declarations name both (their types)", () => {
+    const g = moduleGraph("index.ts", { types: true });
+    expect(M13.every((m) => g.modules.includes(m))).toBe(true);
+  });
+});

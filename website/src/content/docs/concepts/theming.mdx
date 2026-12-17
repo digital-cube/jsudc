@@ -308,6 +308,55 @@ the dialog's: `--udc-sheet-bg` (`var(--surface-raised)`), `--udc-sheet-border` (
 
 Props, hooks and tokens are in the `@jsudc/react` README, "Sheet" and "Sheet tokens".
 
+### Stepper and Progress for a host page
+
+Since 0.21.0 `@jsudc/react/ui` also has a **`Stepper`**, a numbered row of steps, and a
+**`Progress`**, a thin bar, for a host's multi-step page (an import from Excel, a diagnostic).
+Like `Sheet` they are standalone exports, one module each, and web only; the wizard around them
+(each step's content, validation, Back / Next) stays the host's.
+
+`Stepper` is presentational: the host holds `current` (a step's `id`). Every step before it is
+done and shows a check, the current one carries `aria-current="step"`, the rest show their
+number; a step with `state: "error"` shows a cross. With `onStepSelect` a done step is a button
+back to it (Tab, Enter, Space); without it every step is a plain item. `orientation="vertical"`
+stands it in a column. `Progress` takes a `value` from 0 to `max` (100 by default) and is a
+`progressbar` with its value range; without a value it is indeterminate, a stripe running along
+the track that stands still under `prefers-reduced-motion`. Both follow a right-to-left document.
+
+```tsx
+<Stepper
+  steps={[
+    { id: "file", label: "Choose the file" },
+    { id: "columns", label: "Match the columns" },
+    { id: "check", label: "Check and import" },
+  ]}
+  current={step}
+  onStepSelect={setStep}
+  aria-label="Import of parts"
+/>
+<Progress value={rowsDone} max={rowsTotal} aria-label="Import" />
+```
+
+A horizontal stepper narrower than 32rem (512 px), on a phone or in a side column, keeps only the
+current step's label on the screen; the other labels are still read, and the numbers stay.
+`[data-part="stepper"] { container-type: normal; }` keeps every label. Every step is an `<li>`
+with `data-state="done" | "current" | "upcoming"` and `data-part`s for its marker, label,
+description and connector, so a host restyles it in CSS; the colours are tokens:
+
+```css
+:root {
+  --udc-progress-height: 6px;
+  --udc-progress-fill: var(--sem-success);
+  --udc-stepper-marker-size: 2rem;
+  --udc-stepper-done-bg: var(--sem-success);
+  --udc-stepper-done-border: var(--sem-success);
+  --udc-stepper-line-done: var(--sem-success);
+}
+```
+
+Props, hooks and tokens are in the `@jsudc/react` README, "Stepper and Progress" and "Stepper and
+Progress tokens".
+
 ## 3. Headless: your own renderers
 
 `@jsudc/react/headless` is the data layer under the renderers, with no JSX, no CSS and no renderer

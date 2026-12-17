@@ -16,6 +16,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Progress,
   Sheet,
   SheetBody,
   SheetClose,
@@ -25,9 +26,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
+  Stepper,
+  type StepperStep,
 } from "@jsudc/react/ui";
 import { CalendarRange, ChevronsUpDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 const PEOPLE = [
   { id: "ada", name: "Ada Lovelace", role: "Analyst", team: "Engines" },
@@ -46,7 +49,8 @@ const FRUITS = {
 /**
  * `/ui-kit` (0.19.0, J14): `HoverCard` and `Command` from `@jsudc/react/ui` on a host page of
  * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
- * at the side of the window. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * at the side of the window; `Stepper` and `Progress` (M13), the parts import's step row and its
+ * bar. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -55,7 +59,7 @@ export function UiKitPage() {
       {/* Room under the last section: the filter chip's popover opens downwards. */}
       <div className="mx-auto max-w-3xl space-y-6 px-6 pt-6 pb-[70vh]">
         <h1 className="text-xl font-semibold tracking-tight">
-          HoverCard, Command, Calendar and Sheet
+          HoverCard, Command, Calendar, Sheet, Stepper and Progress
         </h1>
         <HoverCardDemo />
         <CommandDemo />
@@ -63,6 +67,8 @@ export function UiKitPage() {
         <ComboboxDemo />
         <CalendarDemo />
         <SheetDemo />
+        <StepperDemo />
+        <ProgressDemo />
       </div>
     </div>
   );
@@ -552,6 +558,128 @@ function SheetDemo() {
           Panel: <span data-testid="sheet-state">{part ? part.no : "closed"}</span> · Ordered:{" "}
           <span data-testid="sheet-saved">{saved ?? "nothing"}</span>
         </p>
+      </div>
+    </Section>
+  );
+}
+
+const IMPORT_STEPS: readonly StepperStep[] = [
+  { id: "file", label: "Choose the file", description: "parts.xlsx" },
+  { id: "columns", label: "Match the columns", description: "Excel → parts" },
+  { id: "check", label: "Check and import", description: "412 rows" },
+];
+
+const DIAGNOSTIC_STEPS: readonly StepperStep[] = [
+  { id: "battery", label: "Battery", description: "12.6 V" },
+  { id: "can", label: "CAN bus", description: "No answer from the ABS unit", state: "error" },
+  { id: "sensors", label: "Sensors" },
+  { id: "report", label: "Report" },
+];
+
+/**
+ * M13: `Stepper`, the parts import from Excel. The page holds `current` and its own Back / Next
+ * (the wizard is the host's); a done step is a button back to it (`onStepSelect`). The same row
+ * in a 320 px column keeps only the current label; the Diagnostic is a vertical one with an
+ * error step and no way back.
+ */
+function StepperDemo() {
+  const [current, setCurrent] = useState("file");
+  const at = IMPORT_STEPS.findIndex((s) => s.id === current);
+  const go = (i: number) => setCurrent(IMPORT_STEPS[i]?.id ?? current);
+  return (
+    <Section title="Stepper: the parts import" id="stepper-section">
+      <Stepper
+        steps={IMPORT_STEPS}
+        current={current}
+        onStepSelect={setCurrent}
+        aria-label="Import of parts"
+        data-testid="stepper-import"
+      />
+      <div className="mt-4 flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="stepper-back"
+          disabled={at === 0}
+          onClick={() => go(at - 1)}
+        >
+          Back
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="stepper-next"
+          disabled={at === IMPORT_STEPS.length - 1}
+          onClick={() => go(at + 1)}
+        >
+          Next
+        </Button>
+        <p className="ms-auto text-xs text-muted-foreground">
+          Step: <span data-testid="stepper-state">{current}</span>
+        </p>
+      </div>
+      <h3 className="mt-6 mb-2 text-[13px] font-semibold">In a 320 px column</h3>
+      <div className="w-80 max-w-full rounded-md border border-border p-3">
+        <Stepper
+          steps={IMPORT_STEPS}
+          current={current}
+          onStepSelect={setCurrent}
+          aria-label="Import of parts, narrow"
+          data-testid="stepper-narrow"
+        />
+      </div>
+      <h3 className="mt-6 mb-2 text-[13px] font-semibold">Diagnostic, vertical</h3>
+      <Stepper
+        steps={DIAGNOSTIC_STEPS}
+        current="sensors"
+        orientation="vertical"
+        aria-label="Diagnostic"
+        data-testid="stepper-diagnostic"
+      />
+    </Section>
+  );
+}
+
+/**
+ * M13: `Progress`, the import's bar: 0 / 40 / 100 or indeterminate (reading the file), named
+ * by the line above it; the same value in a right-to-left box fills from the right.
+ */
+function ProgressDemo() {
+  const [value, setValue] = useState<number | null>(40);
+  const label = useId();
+  return (
+    <Section title="Progress: the import's bar" id="progress-section">
+      <p id={label} className="mb-2 text-[13px]">
+        {value == null ? "Reading parts.xlsx…" : `Imported ${value} %`}
+      </p>
+      <Progress value={value} aria-labelledby={label} data-testid="progress-import" />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {[0, 40, 100].map((v) => (
+          <Button
+            key={v}
+            variant="outline"
+            size="sm"
+            data-testid={`progress-set-${v}`}
+            onClick={() => setValue(v)}
+          >
+            {v} %
+          </Button>
+        ))}
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="progress-set-indeterminate"
+          onClick={() => setValue(null)}
+        >
+          Indeterminate
+        </Button>
+        <p className="ms-auto text-xs text-muted-foreground">
+          Value: <span data-testid="progress-state">{value ?? "indeterminate"}</span>
+        </p>
+      </div>
+      <h3 className="mt-6 mb-2 text-[13px] font-semibold">Right to left</h3>
+      <div dir="rtl">
+        <Progress value={value} aria-label="Import, right to left" data-testid="progress-rtl" />
       </div>
     </Section>
   );

@@ -28,6 +28,8 @@ import {
   type KanbanHostOptions,
   type KanbanLanesProp,
   type KanbanPendingMove,
+  type ProgressProps as MainProgressProps,
+  type StepperStep as MainStepperStep,
   type PagingMode,
   prefixUrlStateAdapter,
   type RendererCount,
@@ -150,6 +152,8 @@ import {
   HoverCardContent,
   type HoverCardProps,
   HoverCardTrigger,
+  Progress,
+  type ProgressProps,
   Sheet,
   SheetBody,
   SheetClose,
@@ -161,6 +165,9 @@ import {
   type SheetSide,
   SheetTitle,
   SheetTrigger,
+  Stepper,
+  type StepperProps,
+  type StepperStep,
   Toaster,
   usePopoverClose,
 } from "@jsudc/react/ui";
@@ -614,6 +621,30 @@ export const sheet = createElement(
     createElement(SheetFooter, null, createElement(SheetClose, null, "Cancel")),
   ),
 );
+
+// M13: Progress and Stepper, standalone exports of ./ui; their types from the main entry too.
+export const progressProps: ProgressProps = { value: 40, max: 120, "aria-label": "Import" };
+export const progressIndeterminate: MainProgressProps = { value: null, "aria-labelledby": "t" };
+// @ts-expect-error a progress value is a number
+export const progressWrongValue: ProgressProps = { value: "40%" };
+export const progress = createElement(Progress, progressProps);
+export const importSteps: readonly MainStepperStep[] = [
+  { id: "file", label: "File" },
+  { id: "columns", label: "Columns", description: "Excel → parts", state: "error" },
+  { id: "import", label: "Import", disabled: true },
+];
+export const stepperProps: StepperProps = {
+  steps: importSteps,
+  current: "columns",
+  orientation: "vertical",
+  onStepSelect: (id: string) => void id,
+  "aria-label": "Import of parts",
+};
+// @ts-expect-error a step's only state of its own is "error"
+export const stepWrongState: StepperStep = { id: "x", label: "X", state: "done" };
+// @ts-expect-error a stepper stands "horizontal" or "vertical"
+export const stepperWrongOrientation: StepperProps = { ...stepperProps, orientation: "row" };
+export const stepper = createElement(Stepper, stepperProps);
 
 // L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
 export const rangeCalendar: UiCalendarProps = {

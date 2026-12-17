@@ -153,6 +153,49 @@
  */
 
 /*
+ * Progress tokens (M13). `Progress` from `@jsudc/react/ui` reads these; NOT set here. Set them
+ * on :root / .dark, or on one bar through its className / style. Hooks: `data-part="progress"`
+ * with `data-state="loading" | "complete" | "indeterminate"`, `data-value`, `data-max`, and
+ * `progress-fill` inside it.
+ *
+ *   --udc-progress-height  the bar's thickness [4px]
+ *   --udc-progress-track   the ground the fill runs on [var(--primary) at 15%]
+ *   --udc-progress-fill    the fill, and the indeterminate stripe [var(--primary)]
+ *   --udc-progress-radius  the corners of the track and the fill [calc(var(--radius) * 0.5):
+ *                          round ends at 4px; square under --radius: 0]
+ *   --udc-progress-value   written by the component on the bar: how far it is, a percentage
+ */
+
+/*
+ * Stepper tokens (M13). `Stepper` from `@jsudc/react/ui` reads these; NOT set here. Hooks:
+ * `data-part="stepper"` (an <ol>, `data-orientation`), `stepper-item` (<li>, `data-state=
+ * "done" | "current" | "upcoming"`, `data-error`, `data-disabled`), `stepper-trigger` (the
+ * <button> of a step one can go back to, else a <div>), `stepper-marker`, `stepper-text`,
+ * `stepper-label`, `stepper-description`, `stepper-connector`.
+ *
+ *   --udc-stepper-marker-size       the round marker's diameter [1.5rem]
+ *   --udc-stepper-marker-font-size  its number [0.75rem]
+ *   --udc-stepper-done-bg / -fg / -border      a done step's marker (a check)
+ *                                   [var(--primary) / var(--primary-foreground) / var(--primary)]
+ *   --udc-stepper-current-bg / -fg / -border   the current step's marker (its number)
+ *                                   [var(--surface) / var(--primary) / var(--primary)]
+ *   --udc-stepper-upcoming-bg / -fg / -border  a step still to come (its number)
+ *                                   [var(--surface) / var(--muted-foreground) / var(--border-strong)]
+ *   --udc-stepper-error-bg / -fg / -border     a step with `state: "error"` (a cross)
+ *                                   [var(--sem-danger) / var(--primary-foreground) / var(--sem-danger)]
+ *   --udc-stepper-done-label / -current-label / -upcoming-label / -error-label
+ *                                   the label's colour [var(--foreground) twice,
+ *                                   var(--muted-foreground), var(--sem-danger)]
+ *   --udc-stepper-line              the connector after a step [var(--border-strong)]
+ *   --udc-stepper-line-done         the connector after a done step [var(--primary)]
+ *   --udc-stepper-line-width        its thickness [1px]
+ *
+ * A horizontal stepper is a size container (`udc-stepper`): narrower than 32rem (512px), the
+ * labels of the steps that are not current are hidden but still read (visually hidden), the
+ * markers stay. `[data-part="stepper"] { container-type: normal; }` keeps every label.
+ */
+
+/*
  * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
  * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
  * first four on the frame itself. The values in brackets are used while unset.
@@ -1568,6 +1611,215 @@
     .udc-sheet-overlay[data-state] {
       animation: none;
     }
+  }
+
+  /*
+   * M13 (TCK3EKHK2U): the kit's Progress. A track with the fill at its inline start (so at the
+   * right under dir="rtl"), `--udc-progress-value` wide; without a value a stripe runs along it,
+   * logically too, and under prefers-reduced-motion the whole track is tinted instead.
+   */
+  .udc-progress {
+    position: relative;
+    overflow: hidden;
+    inline-size: 100%;
+    block-size: var(--udc-progress-height, 4px);
+    border-radius: var(--udc-progress-radius, calc(var(--radius) * 0.5));
+    background: var(--udc-progress-track, color-mix(in oklch, var(--primary) 15%, transparent));
+  }
+  .udc-progress-fill {
+    block-size: 100%;
+    inline-size: var(--udc-progress-value, 0%);
+    border-radius: var(--udc-progress-radius, calc(var(--radius) * 0.5));
+    background: var(--udc-progress-fill, var(--primary));
+    transition: inline-size 200ms ease-out;
+  }
+  .udc-progress[data-state="indeterminate"] .udc-progress-fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 40%;
+    transition: none;
+    animation: udc-progress-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .udc-progress-fill {
+      transition: none;
+    }
+    .udc-progress[data-state="indeterminate"] .udc-progress-fill {
+      inline-size: 100%;
+      opacity: 0.45;
+      animation: none;
+    }
+  }
+
+  /*
+   * M13 (TCK3EKHK2U): the kit's Stepper. Numbered markers in a row (or a column), joined by a
+   * connector; each state's colours are a --udc-stepper-* token. The horizontal row is a size
+   * container: under 32rem only the current step keeps its label on the screen.
+   */
+  .udc-stepper {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    gap: 0.5rem;
+  }
+  .udc-stepper[data-orientation="horizontal"] {
+    container: udc-stepper / inline-size;
+    align-items: flex-start;
+  }
+  .udc-stepper[data-orientation="vertical"] {
+    flex-direction: column;
+    gap: 0;
+  }
+  .udc-stepper-item {
+    --udc-stepper-m: var(--udc-stepper-marker-size, 1.5rem);
+    --udc-stepper-bg: var(--udc-stepper-upcoming-bg, var(--surface));
+    --udc-stepper-fg: var(--udc-stepper-upcoming-fg, var(--muted-foreground));
+    --udc-stepper-bd: var(--udc-stepper-upcoming-border, var(--border-strong));
+    --udc-stepper-lc: var(--udc-stepper-upcoming-label, var(--muted-foreground));
+    position: relative;
+    display: flex;
+    min-inline-size: 0;
+    gap: 0.5rem;
+  }
+  .udc-stepper-item[data-state="done"] {
+    --udc-stepper-bg: var(--udc-stepper-done-bg, var(--primary));
+    --udc-stepper-fg: var(--udc-stepper-done-fg, var(--primary-foreground));
+    --udc-stepper-bd: var(--udc-stepper-done-border, var(--primary));
+    --udc-stepper-lc: var(--udc-stepper-done-label, var(--foreground));
+  }
+  .udc-stepper-item[data-state="current"] {
+    --udc-stepper-bg: var(--udc-stepper-current-bg, var(--surface));
+    --udc-stepper-fg: var(--udc-stepper-current-fg, var(--primary));
+    --udc-stepper-bd: var(--udc-stepper-current-border, var(--primary));
+    --udc-stepper-lc: var(--udc-stepper-current-label, var(--foreground));
+  }
+  .udc-stepper-item[data-error] {
+    --udc-stepper-bg: var(--udc-stepper-error-bg, var(--sem-danger));
+    --udc-stepper-fg: var(--udc-stepper-error-fg, var(--primary-foreground));
+    --udc-stepper-bd: var(--udc-stepper-error-border, var(--sem-danger));
+    --udc-stepper-lc: var(--udc-stepper-error-label, var(--sem-danger));
+  }
+  .udc-stepper[data-orientation="horizontal"] > .udc-stepper-item {
+    align-items: flex-start;
+  }
+  .udc-stepper[data-orientation="horizontal"] > .udc-stepper-item:not(:last-child) {
+    flex: 1 1 0;
+  }
+  .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:not(:last-child) {
+    padding-block-end: 1.25rem;
+  }
+  .udc-stepper-trigger {
+    display: flex;
+    min-inline-size: 0;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: var(--udc-stepper-lc);
+    text-align: start;
+    font: inherit;
+  }
+  button.udc-stepper-trigger {
+    background: none;
+    border: 0;
+    outline: none;
+    cursor: pointer;
+  }
+  button.udc-stepper-trigger:focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-stepper-marker {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--udc-stepper-m);
+    block-size: var(--udc-stepper-m);
+    border: 1.5px solid var(--udc-stepper-bd);
+    /* a circle, as `rounded-full` */
+    border-radius: 2147483647px;
+    background: var(--udc-stepper-bg);
+    color: var(--udc-stepper-fg);
+    font-size: var(--udc-stepper-marker-font-size, 0.75rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .udc-stepper-marker svg {
+    inline-size: 60%;
+    block-size: 60%;
+  }
+  .udc-stepper-text {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.125rem;
+    /* the label's first line beside the marker's middle, so every marker stands on one line */
+    padding-block-start: max(0px, calc((var(--udc-stepper-m) - 1.25em) / 2));
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .udc-stepper-label {
+    font-weight: 500;
+  }
+  .udc-stepper-item[data-state="current"] .udc-stepper-label {
+    font-weight: 600;
+  }
+  button.udc-stepper-trigger:hover .udc-stepper-label {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .udc-stepper-description {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+  .udc-stepper-connector {
+    flex: 1 1 0;
+    min-inline-size: 1rem;
+    block-size: var(--udc-stepper-line-width, 1px);
+    /* at the marker's middle */
+    margin-block-start: calc((var(--udc-stepper-m) - var(--udc-stepper-line-width, 1px)) / 2);
+    background: var(--udc-stepper-line, var(--border-strong));
+  }
+  .udc-stepper[data-orientation="vertical"] .udc-stepper-connector {
+    position: absolute;
+    inset-block: calc(var(--udc-stepper-m) + 0.25rem) 0.25rem;
+    inset-inline-start: calc((var(--udc-stepper-m) - var(--udc-stepper-line-width, 1px)) / 2);
+    inline-size: var(--udc-stepper-line-width, 1px);
+    min-inline-size: 0;
+    block-size: auto;
+    margin: 0;
+  }
+  .udc-stepper-item[data-state="done"]:not([data-error]) > .udc-stepper-connector {
+    background: var(--udc-stepper-line-done, var(--primary));
+  }
+  @container udc-stepper (max-width: 32rem) {
+    /* the current step's label takes the room the hidden ones left */
+    .udc-stepper[data-orientation="horizontal"]
+      > .udc-stepper-item[data-state="current"]:not(:last-child) {
+      flex-grow: 3;
+    }
+    .udc-stepper-item:not([data-state="current"]) .udc-stepper-text {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+}
+
+@keyframes udc-progress-run {
+  from {
+    inset-inline-start: -40%;
+  }
+  to {
+    inset-inline-start: 100%;
   }
 }
 

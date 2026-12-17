@@ -8,6 +8,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M13: `Stepper` and `Progress` in `@jsudc/react/ui`** (Vivex CRM, TCK3EKHK2U), for a host's
+  multi-step page (an import of parts from Excel, a diagnostic); the wizard stays the host's.
+  `Stepper` (`StepperProps`, `StepperStep`, `StepperStepState`, `StepperOrientation`):
+  `steps` (`{ id, label, description?, disabled?, state?: "error" }`), `current` (an id),
+  `orientation` (`"horizontal"` default, `"vertical"`), `onStepSelect` (given, a done step is a
+  button back to it), `aria-label`, `doneLabel` / `errorLabel` (read, visually hidden). An
+  ordered list; each item `data-state="done" | "current" | "upcoming"` (a check / its number,
+  `aria-current="step"` on the current one), `data-error` for a failed step (a cross), and
+  `data-part`s for the marker, label, description, trigger and connector. A horizontal stepper is
+  a size container: under 32rem (512 px) only the current step keeps its label on the screen.
+  `Progress` (`ProgressProps`, `ProgressState`): `value` 0..`max` (default 100, clamped),
+  `role="progressbar"` with `aria-valuenow` / `-min` / `-max`; no value is indeterminate (none
+  of the three, a running stripe that stands still under `prefers-reduced-motion`); fills from
+  the right in a right-to-left document. Tokens `--udc-progress-height` / `-track` / `-fill` /
+  `-radius` and `--udc-stepper-*` (marker size, each state's colours, the connector). Standalone
+  exports, not `UiKit` members, one module each; the types also from `@jsudc/react`. Web only.
+  Usage: `<Stepper steps={steps} current={id} onStepSelect={setId} aria-label="Import" />`,
+  `<Progress value={done} max={total} aria-label="Import" />`.
 - **M12: `Sheet` in `@jsudc/react/ui`** (Vivex CRM, TCKHEQPNRD): a modal panel at the side of
   the window, on Radix `Dialog`. `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`,
   `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetBody`, `SheetFooter` (`SheetContentProps`,
