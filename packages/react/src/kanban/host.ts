@@ -91,8 +91,12 @@ export interface KanbanLanesProp {
   lanes?: ReadonlyArray<KanbanLaneSpec> | undefined;
   /** The no-value lane's label (else `lanes.empty_label`, else the i18n default). */
   emptyLabel?: string | undefined;
-  /** A lane with no card is not drawn (else `lanes.hide_empty`). */
-  hideEmpty?: boolean | undefined;
+  /**
+   * A lane with no card is not drawn (else `lanes.hide_empty`): `true` every such lane;
+   * `"no-value"` (M3) only the no-value lane, the empty lanes of real values staying as drop
+   * targets. A lane left out is not brought back while a card is dragged.
+   */
+  hideEmpty?: boolean | "no-value" | undefined;
   /**
    * K4: the text of the corner over the lane heads (`kanban-lanes-corner`, its text
    * `[data-part="corner-label"]`), drawn instead of the lane field's name; `""` draws no text.

@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Notes
 
+- **M2 (TCKJ2X39EW)**: `kanban_options.buckets.show_more: "all"` is honoured — one press on
+  "Show {n} more" shows the rest of the column. There is no "Show fewer" and no `data-part` hook
+  (web only); `"step"` is as before.
+- **M3 (TCKJ2X39EW)**: `kanban_options.lanes.hide_empty: "no-value"` is accepted and ignored, as
+  all of `lanes`: this package draws the plain board.
 - **M1 (the web kanban's card menu, TCKMTP6H3W)**: React Native ignores `kanban.cardMenu`,
   `cardMenuMoveTo` and `cardMenuIcon`; its cards keep their own "Move to…" and "Details".
 - **M9 (the selection the host reads and sets, TCKRQRJJEQ)**: `selection`, `onSelectionChange`

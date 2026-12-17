@@ -823,6 +823,12 @@ export const TRANSLATIONS: Translations = {
       de: "{n} weitere anzeigen",
       it: "Mostra altri {n}",
     },
+    KANBAN_SHOW_FEWER: {
+      en: "Show fewer",
+      sr: "Prikaži manje",
+      de: "Weniger anzeigen",
+      it: "Mostra meno",
+    },
     KANBAN_OVERDUE: { en: "Overdue", sr: "Rok je prošao", de: "Überfällig", it: "Scaduto" },
     KANBAN_CONFLICT_TITLE: {
       en: "Someone else moved this card",

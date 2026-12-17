@@ -58,8 +58,11 @@ export interface LanesOfArgs {
   host?: readonly KanbanLaneSpec[] | undefined;
   /** The no-value lane's label (host, option, else the i18n default). */
   emptyLabel: string;
-  /** A lane holding no card is left out. */
-  hideEmpty?: boolean;
+  /**
+   * A lane holding no card is left out: `true` every such lane, `"no-value"` (M3) only the
+   * no-value lane (`NO_LANE`), the empty lanes of real values staying drawn as drop targets.
+   */
+  hideEmpty?: boolean | "no-value" | undefined;
   /** The label of a lookup key (the board's lookup batch); `undefined` while unknown. */
   labelOf?: ((key: unknown) => string | undefined) | undefined;
   /** The colour of a lookup key's lane (the lookup's `color_field`). */
@@ -71,7 +74,8 @@ export interface LanesOfArgs {
 /**
  * The board's lanes, top to bottom: the host's list; else an enum's values in its order; else
  * (lookup, relation, string array) one per value the cards hold, by label. The no-value lane is
- * always last. With `hideEmpty`, a lane no card is drawn in is left out.
+ * always last. With `hideEmpty: true`, a lane no card is drawn in is left out; with
+ * `hideEmpty: "no-value"`, only the no-value lane when no card is drawn in it.
  */
 export function lanesOf(args: LanesOfArgs): KanbanLane[] {
   const { cards, field } = args;
@@ -129,6 +133,8 @@ export function lanesOf(args: LanesOfArgs): KanbanLane[] {
   if (!args.hideEmpty) return lanes;
   const used = new Set<string>();
   for (const card of cards) for (const k of laneKeysOf(card, field, keys)) used.add(k);
+  if (args.hideEmpty === "no-value")
+    return lanes.filter((l) => l.key !== NO_LANE || used.has(l.key));
   return lanes.filter((l) => used.has(l.key));
 }
 

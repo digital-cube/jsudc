@@ -24,6 +24,7 @@ kanban_options:
     # field: priority             # open in lanes; absent: open plain
     # empty_label: "No priority"  # the no-value lane, always last
     # hide_empty: true            # leave out lanes with no card
+    # hide_empty: no-value        # leave out only an empty "No value" lane
 ```
 
 - **Lane fields.** An `enum` (its values, in the enum's order), a `lookup` or
@@ -55,6 +56,13 @@ kanban_options:
     buckets:
       add_ticket_visibility: always # every row on screen, as in 0.14.0
   ```
+- **Empty lanes** are drawn, as drop targets. `hide_empty: true` leaves out
+  every lane no card is in; `hide_empty: "no-value"` (also
+  `kanbanLanes.hideEmpty: "no-value"`) leaves out only the no-value lane while
+  no card is in it, so the empty lanes of real values stay drop targets. A
+  lane left out is not brought back while a card is dragged: with
+  `"no-value"` and no card without a value, a card cannot be dropped to "no
+  value" from the board (by a drag or *Move to…*), only through its form.
 - **Not there:** editing lanes on the board, lanes inside lanes, WIP limits.
   React Native ignores `lanes` and draws the plain board.
 
@@ -260,6 +268,10 @@ not, and change in any refactor without notice.
 | `[data-part="corner-label"]` | the corner's text |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, and one behind the corner (see [The lane-names column as glass](#the-lane-names-column-as-glass)) |
 | `[data-part="card-menu-trigger"]` | a card's menu trigger, `data-testid="kanban-card-menu"` (see [A card menu from the host](#a-card-menu-from-the-host)) |
+| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`) |
+| `[data-part="kanban-cell"]` | a cell of the lanes board (`kanban-cell`, bucket × lane) |
+| `[data-part="show-more"]` | a column's (cell's) "Show more" / "Show fewer" row, `data-state="more"` or `"fewer"` (see ["Show more" and "Show fewer"](#show-more-and-show-fewer)) |
+| `[data-dragging]` | the board's root while a card (`"card"`) or a column (`"bucket"`) is dragged |
 
 ```yaml
 kanban_options:
@@ -279,6 +291,42 @@ kanban_options:
   board's left padding, where they rest, so they stay put from the first pixel
   of a sideways scroll; what scrolls under them is covered, to their left and
   in the gap to the first column. At scroll 0 the board is drawn as before.
+
+## "Show more" and "Show fewer"
+
+A column (a lanes cell) draws its first `buckets.max_visible_tickets` cards,
+then "Show {n} more". `buckets.show_more` decides what a click does:
+`step` (the default) shows that many more, `all` the rest of the column at
+once. Once more than the first step is drawn, **"Show fewer"** returns to it
+(`APP.KANBAN_SHOW_FEWER`, in the four built-in languages), in both modes;
+the row stays under the pointer (the scroller moves by as much as the row
+did) and the keyboard focus stays in it.
+
+```yaml
+kanban_options:
+  buckets:
+    max_visible_tickets: 20
+    show_more: all   # one click shows the rest; "Show fewer" returns to 20
+```
+
+The row is a stable hook: `data-part="show-more"`, `data-state="more"` while a
+card is hidden and `"fewer"` once all are shown, as tall as one button in
+both states. With the column (`data-part="kanban-column"`), the lanes cell
+(`data-part="kanban-cell"`) and the board root's `data-dragging`, a design
+that shows the row only while its cell is hovered or holds the focus, and
+never while a card is dragged, is three rules — no `!important`:
+
+```css
+.my-app [data-part="show-more"] { opacity: 0; }
+.my-app :is([data-part="kanban-column"], [data-part="kanban-cell"]):is(:hover, :focus-within) [data-part="show-more"] { opacity: 1; }
+.my-app [data-dragging] :is([data-part="kanban-column"], [data-part="kanban-cell"]) [data-part="show-more"] { opacity: 0; }
+```
+
+The last two rules weigh the same, so the drag rule, written later, wins.
+`opacity` keeps the row's height and its buttons in the tab order (Tab shows
+them through `:focus-within`); wrap the rules in `@media (hover: hover)` to
+keep the row on touch screens. React Native reads `show_more: all` and has
+no "Show fewer".
 
 ## A fixed column width, and the widths as CSS variables
 

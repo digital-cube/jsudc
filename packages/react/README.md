@@ -679,6 +679,10 @@ changelog. The stable selectors:
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, one behind the corner (L2, see [Kanban widths and the lane-names column](#kanban-widths-and-the-lane-names-column-css-variables)) |
+| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`): the "cell" of "Show more" (M2) |
+| `[data-part="kanban-cell"]` | a cell of the lanes board (`kanban-cell`, bucket × lane) |
+| `[data-part="show-more"]` | a column's (cell's) "Show more" / "Show fewer" row, `data-state="more"` (a card is hidden) or `"fewer"` (every card shown); see [Kanban "Show more" and "Show fewer"](#kanban-show-more-and-show-fewer) |
+| `[data-dragging]` | the board's root (`kanban`, `kanban-lanes`) while a card (`"card"`) or a column (`"bucket"`) is dragged |
 
 <a id="kanban-drop-states-and-the-drag-overlay"></a>
 **Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
@@ -993,7 +997,7 @@ kanban_options:
     field: priority                       # the lane field the board opens with; absent: no lanes
     fields: [priority, type, assignees]   # what a "Lanes:" select offers (plus "None")
     empty_label: "No priority"            # the no-value lane's label (else "No value")
-    hide_empty: false                     # true: a lane with no card is not drawn
+    hide_empty: false                     # true: a lane with no card is not drawn; "no-value": only the empty no-value lane
 ```
 
 A lane field is an `enum`, a `lookup` / `relation`, a `lookup_array` or a
@@ -1007,7 +1011,13 @@ the filter chips show it; toned like the priority dot when the field is
 label (a lookup's label from the board's lookup batch, its `color_field` as
 the lane's colour; a `relation`'s key). A lane for cards **without a value**
 (`null`, `""`, `[]`, or a value the lanes do not know) is always last
-(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`.
+(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`:
+`true` leaves out every lane no card is in, `"no-value"` (M3) only the
+no-value lane when no card is in it — the empty lanes of real values stay,
+as drop targets. A lane left out is not brought back while a card is dragged:
+under `"no-value"` with no card in the no-value lane, a card cannot be dropped
+to "no value" from the board, neither by a drag nor by *Move to…* (which
+offers the drawn lanes); the card's own form still can.
 
 **Order.** Each bucket keeps its one order (`ticket_order_field`): a cell shows
 its bucket's cards of that lane, in bucket order, and a drop between two cards
@@ -1080,6 +1090,50 @@ kanban_options:
     add_ticket_visibility: always # every cell's row on screen, as in 0.14.0
 ```
 
+### Kanban "Show more" and "Show fewer"
+
+A column of the plain board (a cell of the lanes board) draws its first
+`buckets.max_visible_tickets` cards, then a row "Show {n} more"
+(`kanban-show-more`). `buckets.show_more` (M2) decides what one click does:
+
+```yaml
+kanban_options:
+  buckets:
+    max_visible_tickets: 20
+    show_more: all   # "step" (default): 20 more per click; "all": the rest of the column at once
+```
+
+Once more than the first step is drawn, the row offers **"Show fewer"**
+(`kanban-show-fewer`, `APP.KANBAN_SHOW_FEWER`, in the four built-in
+languages), in both modes: it returns to the first `max_visible_tickets`.
+Under `step` the two buttons stand side by side while cards are still hidden.
+After "Show fewer" **the row stays under the pointer**: the nearest scroller
+(the plain column's card list, the lanes board) scrolls by as much as the row
+moved, as far as it can; the keyboard focus stays in the row (on "Show more").
+Without `show_more` a board behaves as in 0.20.0, plus "Show fewer".
+
+**The row as a hook.** The row is `data-part="show-more"` with
+`data-state="more"` while a card is hidden, `"fewer"` when every card is
+shown; it is as tall as one button in both states, so a host that hides it
+with `opacity` keeps the cell's height. The column is
+`data-part="kanban-column"`, the lanes cell `data-part="kanban-cell"`, and the
+board's root carries `data-dragging` while a card is dragged. The library draws
+the row always (as before); a design that shows it only on hover or focus, and
+never during a drag, is three rules of the host's stylesheet, no `!important`:
+
+```css
+.my-app [data-part="show-more"] { opacity: 0; }
+.my-app :is([data-part="kanban-column"], [data-part="kanban-cell"]):is(:hover, :focus-within) [data-part="show-more"] { opacity: 1; }
+.my-app [data-dragging] :is([data-part="kanban-column"], [data-part="kanban-cell"]) [data-part="show-more"] { opacity: 0; }
+```
+
+The second and third rules weigh the same (four attributes or pseudo-classes
+each), so the later one wins while a card is dragged over a hovered cell.
+`opacity` (not `visibility` or `display`) keeps the buttons in the tab order,
+so Tab reaches them and `:focus-within` shows them. Wrap the rules in
+`@media (hover: hover)` to keep the row on touch screens. React Native reads
+`show_more: all` (one press shows the rest) and has no "Show fewer".
+
 ### Kanban headers: a plain count, the whole name, "6 tickets"
 
 Three switches (J5) give the column and lane heads another look; without them
@@ -1147,7 +1201,7 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
       { value: "blocked", label: "Blocked", droppable: false },
     ],
     emptyLabel: "No priority",
-    hideEmpty: false,
+    hideEmpty: false,                  // or true, or "no-value": only an empty no-value lane is left out
     cornerLabel: "Prioritet",          // optional: the corner's text (else the field's name; "" none)
     folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,

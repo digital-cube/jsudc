@@ -8,6 +8,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **M2: "Show more" all at once, "Show fewer", a styleable row** (Vivex CRM, TCKJ2X39EW), on the
+  plain board and the lanes board. `kanban_options.buckets.show_more: "all"` shows the rest of a
+  column (cell) in one click (`"step"`, the default, adds `max_visible_tickets` as before). Once
+  more than the first step is shown the row offers "Show fewer" (`kanban-show-fewer`,
+  `APP.KANBAN_SHOW_FEWER`, all four languages), in both modes; it returns to the first step and
+  the row stays under the pointer (the nearest scroller moves by as much as the row did), the
+  focus in the row. New stable hooks: the row `data-part="show-more"` with `data-state="more" |
+  "fewer"` (one button's height in both states), `data-part="kanban-column"` on the plain column
+  and `data-part="kanban-cell"` on the lanes cell; the board root's `data-dragging` is now in
+  the hooks list. The library still draws the row always; the README has the three host CSS
+  rules that show it only on hover / focus and hide it while a card is dragged.
+  Usage: `kanban_options: { buckets: { show_more: all } }`.
+- **M3: hide only the empty no-value lane** (Vivex CRM, TCKJ2X39EW): `kanban_options.lanes.
+  hide_empty` and `kanbanLanes.hideEmpty` take `"no-value"`: the "No value" lane is left out while
+  no card is in it, the empty lanes of real values stay as drop targets. It is not brought back
+  during a drag, so a card cannot then be dropped to "no value" from the board.
+  Usage: `kanbanLanes={{ hideEmpty: "no-value" }}`.
+
 
 - **M1: a kanban card menu supplied by the host, on both boards** (Vivex CRM, TCKMTP6H3W):
   `kanban.cardMenu(row, ctx)` returns the content of a menu on every card — the host's

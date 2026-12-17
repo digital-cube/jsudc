@@ -8,6 +8,11 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`kanban_options.buckets.show_more`** (M2, TCKJ2X39EW): `"step"` (default, as before) or
+  `"all"` — one click on a column's "Show more" shows the rest.
+- **`kanban_options.lanes.hide_empty: "no-value"`** (M3, TCKJ2X39EW): besides `true` / `false`;
+  only the no-value lane is left out, while no card is in it. `true` / `false` mean what they did.
+
 
 - **`planner_options.unplaced.sections`** (M10, TCKQYP9UPK): default `true`; `false` draws the
   unplaced column's two lists as one, in the same order, with no section titles.

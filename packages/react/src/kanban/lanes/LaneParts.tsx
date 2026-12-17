@@ -3,7 +3,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { addTicketVisibility, type KanbanOptions, type Row, type SchemaDoc } from "@jsudc/core";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, useState } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { tableSection, useI18n } from "../../i18n/i18n.js";
 import { humanize } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
@@ -21,6 +21,7 @@ import {
 } from "../KanbanColumn.js";
 import type { Landed } from "../landed.js";
 import { type Bucket, priorityTone } from "../model.js";
+import { ShowMoreRow, useShowMore } from "../ShowMore.js";
 import { cellKey, type KanbanLane, NO_LANE } from "./model.js";
 
 /** The dnd-kit id of a cell: its droppable, and its cards' sortable container. */
@@ -257,25 +258,23 @@ function CountPill({ n }: { n: number }) {
 
 /** One cell (bucket × lane): its cards in bucket order, "show more", and "+ Add" at the foot. */
 export function LaneCell(props: LaneCellProps) {
-  const { Button } = useUiKit();
-  const { t, intlLocale } = useI18n();
   const { bucket, lane, copies, opts, readOnly } = props;
   const key = cellKey(bucket.id, lane.key);
   const folded = Boolean(props.laneFolded || props.columnFolded);
-  const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
+  const showMore = useShowMore(copies.length, opts.buckets);
   const { setNodeRef } = useDroppable({
     id: cellDndId(key),
     data: { type: "cell", cell: key },
     disabled: props.refused || folded,
   });
-  const shown = copies.slice(0, visible);
-  const hidden = copies.length - shown.length;
+  const shown = copies.slice(0, showMore.shown);
   const showAdd = opts.buckets.show_add_ticket_button && !readOnly;
   const addVisibility = addTicketVisibility(opts.buckets, true);
   return (
     <div
       ref={setNodeRef}
       data-testid="kanban-cell"
+      data-part="kanban-cell"
       data-bucket-id={bucket.id}
       data-lane={lane.key}
       data-count={copies.length}
@@ -338,18 +337,7 @@ export function LaneCell(props: LaneCellProps) {
               ) : null;
             })}
           </SortableContext>
-          {hidden > 0 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              data-testid="kanban-show-more"
-              onClick={() => setVisible((v) => v + opts.buckets.max_visible_tickets)}
-            >
-              {t("APP", "KANBAN_SHOW_MORE", {
-                n: new Intl.NumberFormat(intlLocale).format(hidden),
-              })}
-            </Button>
-          ) : null}
+          <ShowMoreRow ctl={showMore} />
           {props.pending.map((p) => (
             <PendingCard key={p.key} title={p.title} />
           ))}
