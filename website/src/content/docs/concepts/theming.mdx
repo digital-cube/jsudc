@@ -12,6 +12,10 @@ import stylesTs from "../../../../snippets/theming/styles.ts?raw";
 import kitTsx from "../../../../snippets/theming/kit.tsx?raw";
 import hoverCommandTsx from "../../../../snippets/theming/hover-command.tsx?raw";
 import calendarTsx from "../../../../snippets/theming/calendar.tsx?raw";
+import commandStatusTsx from "../../../../snippets/theming/command-status.tsx?raw";
+import sheetTsx from "../../../../snippets/theming/sheet.tsx?raw";
+import stepperTsx from "../../../../snippets/theming/stepper.tsx?raw";
+import fileDropzoneTsx from "../../../../snippets/theming/file-dropzone.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -237,16 +241,7 @@ Since 0.21.0 three more choices and a status line:
   `aria-live="polite"`, never an option and never focused; the keys and the filter pass it by.
   Keep it rendered, empty while there is nothing to say, so the text is announced when it comes.
 
-```tsx
-<Command label="Company" shouldFilter={false} search={q} onSearchChange={setQ}
-  checkPosition="end" homeEnd="input">
-  <CommandInput />
-  <CommandList>
-    {hits.map((c) => <CommandItem key={c.id} value={c.id}>{c.name}</CommandItem>)}
-  </CommandList>
-  <CommandStatus>{loading ? "Searching…" : `The first ${hits.length} of ${total}`}</CommandStatus>
-</Command>
-```
+<Code code={region(commandStatusTsx, "command")} lang="tsx" />
 
 Its measures are tokens, each with 0.20.0's value as the fallback: `--udc-command-input-px`
 (the search row's and the status line's side padding, `0.625rem`), `--udc-command-list-padding`
@@ -293,21 +288,7 @@ The header and the footer stay, the body scrolls between them; `showCloseButton=
 × at the top corner, and Radix's content props (`onOpenAutoFocus`, `onEscapeKeyDown`, …) pass
 through.
 
-```tsx
-<Sheet open={partId != null} onOpenChange={(open) => !open && setPartId(null)}>
-  <SheetContent>
-    <SheetHeader>
-      <SheetTitle>Brake pad, front axle</SheetTitle>
-      <SheetDescription>Part 4711 · bin A-03-2</SheetDescription>
-    </SheetHeader>
-    <SheetBody>…</SheetBody>
-    <SheetFooter>
-      <SheetClose asChild><Button>Cancel</Button></SheetClose>
-      <Button variant="primary" onClick={order}>Order</Button>
-    </SheetFooter>
-  </SheetContent>
-</Sheet>
-```
+<Code code={region(sheetTsx, "sheet")} lang="tsx" />
 
 It is the window's height and `--udc-sheet-width` wide (`min(44rem, 100vw)`, 704 px), the whole
 width under 640 px whatever the token says. It slides in from its side in about 200 ms
@@ -340,19 +321,7 @@ stands it in a column. `Progress` takes a `value` from 0 to `max` (100 by defaul
 `progressbar` with its value range; without a value it is indeterminate, a stripe running along
 the track that stands still under `prefers-reduced-motion`. Both follow a right-to-left document.
 
-```tsx
-<Stepper
-  steps={[
-    { id: "file", label: "Choose the file" },
-    { id: "columns", label: "Match the columns" },
-    { id: "check", label: "Check and import" },
-  ]}
-  current={step}
-  onStepSelect={setStep}
-  aria-label="Import of parts"
-/>
-<Progress value={rowsDone} max={rowsTotal} aria-label="Import" />
-```
+<Code code={region(stepperTsx, "stepper")} lang="tsx" />
 
 A horizontal stepper narrower than 32rem (512 px), on a phone or in a side column, keeps only the
 current step's label on the screen; the other labels are still read, and the numbers stay.
@@ -390,16 +359,7 @@ unless the host passes its own `error` (from the server, say), which takes that 
 sits behind one button, the zone's only tab stop (Enter and Space open the picker); each chosen
 file is listed with its name, its size in the locale and a remove button.
 
-```tsx
-<FileDropzone
-  value={files}
-  onChange={setFiles}
-  accept=".xlsx,.xls"
-  maxSize={5 * 1024 * 1024}
-  error={serverError}
-  onReject={(rejected) => console.info(rejected.map((r) => r.reason))}
-/>
-```
+<Code code={region(fileDropzoneTsx, "dropzone")} lang="tsx" />
 
 While it is mounted, a file dropped on the page beside it does not open in the browser (file
 drags nothing else handled are prevented on the window); `preventDocumentDrop={false}` leaves
