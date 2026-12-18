@@ -3,6 +3,7 @@
 // moduleResolution NodeNext and once under Bundler (smoke/tsconfig.*.json). An import the
 // declarations cannot resolve turns its types into `any`; the @ts-expect-error lines fail then.
 import type {
+  ChartViewMode,
   DescribeResponse,
   FilterNode,
   PlannerUnplaced,
@@ -28,6 +29,9 @@ import {
   type KanbanHostOptions,
   type KanbanLanesProp,
   type KanbanPendingMove,
+  type FileRejection as MainFileRejection,
+  type ProgressProps as MainProgressProps,
+  type StepperStep as MainStepperStep,
   type PagingMode,
   prefixUrlStateAdapter,
   type RendererCount,
@@ -37,6 +41,8 @@ import {
   RowActionsControls,
   type RowActivationProps,
   type RowSelection,
+  type RowSelectionLabels,
+  type RowSelectVisibility,
   type SortIndicatorMode,
   type TableVirtualizeProp,
   type UdcCollectionResult,
@@ -140,12 +146,33 @@ import {
   CommandList,
   type CommandProps,
   CommandSeparator,
+  CommandStatus,
+  type CommandStatusProps,
   commandFilter,
   defaultUiKit,
+  FileDropzone,
+  type FileDropzoneProps,
+  fileMatchesAccept,
   HoverCard,
   HoverCardContent,
   type HoverCardProps,
   HoverCardTrigger,
+  Progress,
+  type ProgressProps,
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  type SheetContentProps,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  type SheetSide,
+  SheetTitle,
+  SheetTrigger,
+  Stepper,
+  type StepperProps,
+  type StepperStep,
   Toaster,
   usePopoverClose,
 } from "@jsudc/react/ui";
@@ -203,7 +230,12 @@ export const rendererContract: Equal<
     hiddenColumns?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
+    requiredMarkers?: boolean | undefined;
+    selectVisibility?: RowSelectVisibility | undefined;
+    selectionLabels?: RowSelectionLabels | undefined;
     planner?: PlannerHostOptions | undefined;
+    chartView?: ChartViewMode | undefined;
+    onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
   }
 > = true;
 
@@ -556,9 +588,88 @@ export const commandParts = [
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandStatus,
   commandFilter,
   usePopoverClose,
 ];
+
+// M11: the check mark at the end, Home / End left to the text, a status line under the list.
+export const crmCommand: CommandProps = { checkPosition: "end", homeEnd: "input" };
+// @ts-expect-error the mark stands at "start" or "end"
+export const wrongSide: CommandProps = { checkPosition: "left" };
+// @ts-expect-error Home / End go to the "list" or the "input"
+export const wrongHomeEnd: CommandProps = { homeEnd: "caret" };
+export const statusProps: CommandStatusProps = { children: "The first 20 of 140" };
+
+// M12: Sheet, a modal panel at the side, standalone exports of ./ui (not UiKit members).
+export const sheetSide: SheetSide = "left";
+export const sheetContentProps: SheetContentProps = {
+  side: "right",
+  showCloseButton: false,
+  closeLabel: "Zatvori",
+  onOpenAutoFocus: (e: Event) => e.preventDefault(),
+};
+// @ts-expect-error a sheet stands at the "right" or the "left"
+export const sheetWrongSide: SheetContentProps = { side: "top" };
+export const sheet = createElement(
+  Sheet,
+  { open: true, onOpenChange: (o: boolean) => void o },
+  createElement(SheetTrigger, null, "Open"),
+  createElement(
+    SheetContent,
+    sheetContentProps,
+    createElement(
+      SheetHeader,
+      null,
+      createElement(SheetTitle, null, "Part"),
+      createElement(SheetDescription, null, "Front axle"),
+    ),
+    createElement(SheetBody, null, "…"),
+    createElement(SheetFooter, null, createElement(SheetClose, null, "Cancel")),
+  ),
+);
+
+// M13: Progress and Stepper, standalone exports of ./ui; their types from the main entry too.
+export const progressProps: ProgressProps = { value: 40, max: 120, "aria-label": "Import" };
+export const progressIndeterminate: MainProgressProps = { value: null, "aria-labelledby": "t" };
+// @ts-expect-error a progress value is a number
+export const progressWrongValue: ProgressProps = { value: "40%" };
+export const progress = createElement(Progress, progressProps);
+export const importSteps: readonly MainStepperStep[] = [
+  { id: "file", label: "File" },
+  { id: "columns", label: "Columns", description: "Excel → parts", state: "error" },
+  { id: "import", label: "Import", disabled: true },
+];
+export const stepperProps: StepperProps = {
+  steps: importSteps,
+  current: "columns",
+  orientation: "vertical",
+  onStepSelect: (id: string) => void id,
+  "aria-label": "Import of parts",
+};
+// @ts-expect-error a step's only state of its own is "error"
+export const stepWrongState: StepperStep = { id: "x", label: "X", state: "done" };
+// @ts-expect-error a stepper stands "horizontal" or "vertical"
+export const stepperWrongOrientation: StepperProps = { ...stepperProps, orientation: "row" };
+export const stepper = createElement(Stepper, stepperProps);
+
+// M14: FileDropzone, a standalone export of ./ui; its types from the main entry too.
+export const dropzoneProps: FileDropzoneProps = {
+  value: [] as readonly File[],
+  onChange: (files: File[]) => void files,
+  accept: ".xlsx,.xls",
+  maxSize: 5 * 1024 * 1024,
+  error: "The server could not read row 12.",
+  onReject: (rejected: MainFileRejection[]) => void rejected.map((r) => r.reason),
+  children: ({ dragOver, hint }) => (dragOver ? "Let go" : hint),
+  "aria-label": "Parts file",
+};
+// @ts-expect-error a dropzone's value is a list of files, also when it takes one
+export const dropzoneSingleValue: FileDropzoneProps = { ...dropzoneProps, value: null };
+// @ts-expect-error the reasons are "type", "size" and "count"
+export const dropzoneWrongReason: MainFileRejection = { file: new File([], "a"), reason: "big" };
+export const dropzone = createElement(FileDropzone, dropzoneProps);
+export const accepted: boolean = fileMatchesAccept(new File([], "a.xlsx"), ".xlsx");
 
 // L10: the month grid inline, a slot of the kit; range mode is controlled to the half-picked step.
 export const rangeCalendar: UiCalendarProps = {
@@ -608,12 +719,23 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator and
-// columnDividers, and the planner's host channel.
+// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
+// columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
+// channel and the chart tab's view (M15).
 export const webProps: Equal<
   Omit<
     RendererProps,
-    "virtualize" | "columnResize" | "hiddenColumns" | "sortIndicator" | "columnDividers" | "planner"
+    | "virtualize"
+    | "columnResize"
+    | "hiddenColumns"
+    | "sortIndicator"
+    | "columnDividers"
+    | "requiredMarkers"
+    | "selectVisibility"
+    | "selectionLabels"
+    | "planner"
+    | "chartView"
+    | "onChartViewChange"
   >,
   RendererPropsBase
 > = true;

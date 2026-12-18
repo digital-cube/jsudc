@@ -66,6 +66,20 @@ export const ChartWindowSchema = z
   });
 export type ChartWindow = z.output<typeof ChartWindowSchema>;
 
+/** M15: how bars stand. `horizontal` puts the categories down the left, the value axis along the bottom. */
+export const CHART_ORIENTATIONS = ["vertical", "horizontal"] as const;
+export const ChartOrientationSchema = z.enum(CHART_ORIENTATIONS);
+export type ChartOrientation = z.infer<typeof ChartOrientationSchema>;
+
+/** M15: the order of a bar chart's categories, by each category's total over its series. */
+export const CHART_SORTS = ["none", "desc", "asc"] as const;
+export const ChartSortSchema = z.enum(CHART_SORTS);
+export type ChartSort = z.infer<typeof ChartSortSchema>;
+
+/** M15: what the chart tab shows when it has the Chart · Table switch. */
+export const CHART_VIEWS = ["chart", "table"] as const;
+export type ChartViewMode = (typeof CHART_VIEWS)[number];
+
 export const AXIS_FORMATS = ["number_format", "percent", "bytes"] as const;
 export const AxisFormatSchema = z.enum(AXIS_FORMATS);
 export type AxisFormat = z.infer<typeof AxisFormatSchema>;
@@ -106,8 +120,61 @@ export const ChartOptionsSchema = z
     max_rows: z.number().int().min(1).max(50_000).default(5000),
     /** The empty state's text when the window holds no rows. */
     empty_label: z.string().optional(),
+    /**
+     * M15, bar only: `horizontal` draws the categories down the left and the one value axis
+     * along the bottom (still configured as `y_axis.left`). Needs a category x axis.
+     */
+    orientation: ChartOrientationSchema.default("vertical"),
+    /**
+     * M15, bar only: the categories by their total over the series, largest first (`desc`) or
+     * smallest first (`asc`); `none` keeps the order they first appear in. Needs a category x axis.
+     */
+    sort: ChartSortSchema.default("none"),
+    /**
+     * M15, bar only: each bar's value written at its end, in the axis' `format` and the locale;
+     * inside the bar's end when outside would leave the plot. Not with stacked series.
+     */
+    value_labels: z.boolean().default(false),
+    /** M15: a "Chart · Table" switch above the plot; the table shows the same aggregated values. */
+    table_toggle: z.boolean().default(false),
   })
   .superRefine((o, ctx) => {
+    const barOnly = (key: "orientation" | "sort" | "value_labels", what: string) => {
+      ctx.addIssue({
+        code: "custom",
+        path: [key],
+        message: `${what} is for bar charts, not ${o.type}`,
+      });
+    };
+    if (o.type !== "bar") {
+      if (o.orientation !== "vertical") barOnly("orientation", "orientation: horizontal");
+      if (o.sort !== "none") barOnly("sort", `sort: ${o.sort}`);
+      if (o.value_labels) barOnly("value_labels", "value_labels");
+    } else {
+      if (o.orientation === "horizontal") {
+        o.series.forEach((s, i) => {
+          if (s.axis === "right") {
+            ctx.addIssue({
+              code: "custom",
+              path: ["series", i, "axis"],
+              message: "horizontal bars have one value axis: a series cannot be on the right",
+            });
+          }
+        });
+      }
+      if (o.value_labels) {
+        o.series.forEach((s, i) => {
+          if (s.stack) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["series", i, "stack"],
+              message:
+                "value_labels are not drawn on stacked bars: a segment has no end of its own",
+            });
+          }
+        });
+      }
+    }
     if (o.type === "pie") {
       for (const key of ["category_field", "value_field"] as const) {
         if (!o[key]) {
@@ -178,6 +245,16 @@ export function chartOptionsProblems(opts: ChartOptions, schema: SchemaDoc): str
     opts.series.forEach((s, i) => {
       need(`series[${i}].field`, s.field, NUMBER_TYPES, "a number");
     });
+    if (chartXKind(opts, schema) === "time") {
+      if (opts.orientation === "horizontal") {
+        problems.push(
+          `orientation: horizontal bars need a category x axis, ${opts.x_field} is time`,
+        );
+      }
+      if (opts.sort !== "none") {
+        problems.push(`sort: a time axis keeps time order, ${opts.x_field} is time`);
+      }
+    }
   }
   if (opts.window) need("window.field", opts.window.field, new Set(["datetime"]), "datetime");
   return problems;

@@ -7,6 +7,12 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+No change; released with core and react (the M series for Vivex CRM, M1–M15). The new view keys
+of M2, M3, M6, M10 and M15 are `@jsudc/core`'s and reach a client through the views the server
+already serves. **No 0.20.0 host and no host's own 0.20.0 source needs a change.**
+
 ## [0.20.0] - 2026-12-16
 
 L8 of the L series for Vivex CRM; L1–L7, L9 and L10 need nothing of the server. **Additive
@@ -723,7 +729,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0

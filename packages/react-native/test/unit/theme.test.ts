@@ -33,8 +33,12 @@ describe("the generated themes", () => {
       for (const v of Object.values(theme.colors))
         expect(v).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);
     }
-    // Every colour custom property of the web's :root has a native name (nothing forgotten).
-    const webColors = Object.keys(css.light).filter((k) => !/^(radius|font-)/.test(k));
+    // Every colour custom property of the web's :root has a native name (nothing forgotten),
+    // but the web-only ones: `--chart-N-ink` (M15) colours a value label inside a bar, which the
+    // native chart does not draw.
+    const webColors = Object.keys(css.light).filter(
+      (k) => !/^(radius|font-)/.test(k) && !/^chart-\d+-ink$/.test(k),
+    );
     expect(webColors.length).toBe(COLOR_TOKENS.length);
     expect(lightTheme.dark).toBe(false);
     expect(darkTheme.dark).toBe(true);

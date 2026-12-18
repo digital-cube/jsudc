@@ -12,6 +12,10 @@ import stylesTs from "../../../../snippets/theming/styles.ts?raw";
 import kitTsx from "../../../../snippets/theming/kit.tsx?raw";
 import hoverCommandTsx from "../../../../snippets/theming/hover-command.tsx?raw";
 import calendarTsx from "../../../../snippets/theming/calendar.tsx?raw";
+import commandStatusTsx from "../../../../snippets/theming/command-status.tsx?raw";
+import sheetTsx from "../../../../snippets/theming/sheet.tsx?raw";
+import stepperTsx from "../../../../snippets/theming/stepper.tsx?raw";
+import fileDropzoneTsx from "../../../../snippets/theming/file-dropzone.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -110,8 +114,50 @@ The table's header and its cell padding read tokens the same way, unset by defau
 The ground reaches every header cell, pinned columns, the checkbox and row-actions columns and
 the column menu included. The body's row height does not change, and column widths do not depend
 on the padding. The last two tokens paint the header options `sort_indicator` and
-`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers)).
+`column_dividers` ([Table columns](/concepts/table-columns/#the-header-sort_indicator-column_dividers-required_markers)).
 The full table is in the `@jsudc/react` README, "Table tokens".
+
+### The segmented controls: the "Pages · Infinite" toggle
+
+The default kit's `Segmented` — the pages / infinite toggle, the renderer tabs, the calendar's
+and planner's presets — has stable hooks, `data-part="segmented"` on the group and
+`data-part="segmented-item"` with `data-state="on" | "off"` on each option, and reads
+`--udc-segmented-*` tokens (new in 0.21.0), unset by default. Scoped to one control by its test
+id, a bordered toggle with the picked option on `--selected` at weight 600:
+
+```css
+[data-testid="paging-toggle"] {
+  --udc-segmented-bg: var(--surface);          /* unset: var(--muted) */
+  --udc-segmented-border-width: 1px;           /* unset: 0px; colour --udc-segmented-border */
+  --udc-segmented-on-bg: var(--selected);      /* unset: var(--surface) */
+  --udc-segmented-on-weight: 600;              /* unset: 500 */
+  --udc-segmented-on-shadow: none;             /* unset: shadow-sm */
+}
+```
+
+The others are `--udc-segmented-border` (colour), `-radius`, `-item-height`, `-item-px`,
+`-item-radius`, `-fg`, `-weight` and `-on-fg`. The border takes no room from the options; in the
+toolbar the toggle stays `--udc-toolbar-control-height` high. The full table is in the
+`@jsudc/react` README, "Segmented tokens". A host that wants its own component replaces
+`Segmented` in [its kit](#2-the-ui-kit-your-own-components), which changes every segmented
+control at once.
+
+### The chart: category labels and the inks inside a bar
+
+Horizontal bars (`chart_options.orientation: horizontal`, new in 0.21.0) put the category names in
+a column left of the plot. It reads `--udc-chart-category-width` (px or rem), which is unset by
+default and then 7.5rem. A longer name is cut with an ellipsis, and the whole name is the
+tick's `<title>`. A value label set inside a bar (`value_labels`) wears its slot's
+`--chart-N-ink`, white or near-black, which `tokens.css` sets for both themes beside
+`--chart-N`. A host that changes a slot's colour sets its ink too:
+
+```css
+.reports {
+  --udc-chart-category-width: 12rem;   /* unset: 7.5rem */
+  --chart-1: #0f766e;
+  --chart-1-ink: #ffffff;               /* the label inside a bar of --chart-1 */
+}
+```
 
 ## 2. The UI kit: your own components
 
@@ -132,6 +178,12 @@ and the chart's custom window. A kit without them gets the default ones, drawn w
 default ones show the value in a `date_format` pattern (`format="DD/MM/YYYY"`) or the UI locale's
 medium date, never in the browser's own format, and their values are ISO `YYYY-MM-DD` strings. The
 props and the keyboard are in the `@jsudc/react` README, "Date pickers".
+
+The menu's submenu and radio items are optional slots too (0.21.0): `DropdownMenuSub`,
+`DropdownMenuSubTrigger`, `DropdownMenuSubContent`, `DropdownMenuRadioGroup` and
+`DropdownMenuRadioItem`. A kanban card's host menu (`kanban.cardMenu`) is built with them. A kit
+without them gets the default Radix parts, which work inside the kit's `DropdownMenu` only when
+that is Radix's too; a kit with its own menu supplies all five.
 
 **`Calendar`** is the month grid the two pickers draw in their popover, on its own: no trigger, no
 popover, no portal, so it goes inside a popover of the host's (a filter chip's "Custom dates"
@@ -163,9 +215,9 @@ without `asChild` it is a focusable span of its own), described by the card whil
 <Code code={region(hoverCommandTsx, "hover-card")} lang="tsx" />
 
 **`Command`** (`Command`, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`,
-`CommandItem`, `CommandSeparator`) is a search row over a filtered list: the search matches each
+`CommandItem`, `CommandSeparator`, `CommandStatus`) is a search row over a filtered list: the search matches each
 item's text (`textValue`, else its string children) and its `keywords`, every word, in any case.
-ArrowUp / ArrowDown, Home / End move and Enter chooses; the focus stays in the search row, which
+ArrowUp / ArrowDown, Home / End (and Ctrl+Home / Ctrl+End) move and Enter chooses; the focus stays in the search row, which
 points at the active item (`aria-activedescendant`). `value` / `onValueChange` hold the choice,
 one key or, with `multiple`, a list that each choice toggles; chosen items carry a check mark.
 Inside the kit's `Popover` it is a combobox: a choice closes the popover, unless `keepOpen` (the
@@ -175,10 +227,156 @@ popover.
 
 <Code code={region(hoverCommandTsx, "combobox")} lang="tsx" />
 
+Since 0.21.0 three more choices and a status line:
+
+- `checkPosition="end"` lets the label take the row and puts the check mark at its right
+  (default `"start"`, before the label). An unchosen item keeps the mark's invisible box, so
+  the labels line up either way. The root carries `data-check-position`, the mark
+  `data-part="command-check"`.
+- `homeEnd="input"` leaves Home / End to the search row, where they move the caret (default
+  `"list"`: the first / last item). Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last
+  item in both modes.
+- **`CommandStatus`**, placed after `CommandList`, is a line under the list for a search the
+  host runs on a server ("Searching…", "The first 20 of 140"). It is `role="status"` and
+  `aria-live="polite"`, never an option and never focused; the keys and the filter pass it by.
+  Keep it rendered, empty while there is nothing to say, so the text is announced when it comes.
+
+<Code code={region(commandStatusTsx, "command")} lang="tsx" />
+
+Its measures are tokens, each with 0.20.0's value as the fallback: `--udc-command-input-px`
+(the search row's and the status line's side padding, `0.625rem`), `--udc-command-list-padding`
+(`0.25rem`), `--udc-command-list-gutter` (the list's `scrollbar-gutter`, `auto`),
+`--udc-command-scrollbar-width` (`thin`), `--udc-command-group-padding` (`0.25rem 0`; the first
+group keeps no top padding) and `--udc-command-item-height` (`2rem`). A 14 px search row, groups
+inset 6 px, a stable gutter for a thin bar on a mouse and none on touch, a roomier list on touch:
+
+```css
+.crm-command {
+  --udc-command-input-px: 14px;
+  --udc-command-group-padding: 4px 0 4px 6px;
+  --udc-command-item-height: 32px;
+  --udc-command-list-padding: 4px;
+}
+@media (pointer: fine) {
+  .crm-command { --udc-command-list-gutter: stable; }
+}
+@media (pointer: coarse) {
+  .crm-command { --udc-command-list-padding: 12px; --udc-command-scrollbar-width: none; }
+}
+```
+
 Both draw with the kit's tokens. Under `styles.scoped.css` the hover card and the popover carry
 the scope class themselves; a `Command` placed directly on a page needs an ancestor with
 `UDC_SCOPE_CLASS` (`udc-scope`), like any other library component outside a data view. Props
-and keys are in the `@jsudc/react` README, "HoverCard and Command".
+and keys are in the `@jsudc/react` README, "HoverCard and Command" and "Command tokens".
+
+### Sheet for a host page
+
+Since 0.21.0 `@jsudc/react/ui` has a **`Sheet`**: a modal panel at the side of the window for a
+record's detail next to a list, 704 px wide at the right on a desktop and the whole width of a
+phone. Like `HoverCard` and `Command` it is a standalone export, not a member of the kit (no
+renderer draws one), and web only.
+
+`Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader`, `SheetTitle`,
+`SheetDescription`, `SheetBody` and `SheetFooter` sit on Radix `Dialog`: the focus is trapped in
+the panel and goes back to the trigger (or, for a sheet opened by state from a row, to that row's
+control), Escape and a click on the overlay close it, the page does
+not scroll under it, and the title names it. `open` / `onOpenChange` hold it as they hold a
+`Dialog`, or `defaultOpen` and a `SheetTrigger` leave it to itself. `side="left"` puts it at the
+left (`"right"` is the default; in a right-to-left document both are the logical end / start).
+The header and the footer stay, the body scrolls between them; `showCloseButton={false}` drops the
+× at the top corner, and Radix's content props (`onOpenAutoFocus`, `onEscapeKeyDown`, …) pass
+through.
+
+<Code code={region(sheetTsx, "sheet")} lang="tsx" />
+
+It is the window's height and `--udc-sheet-width` wide (`min(44rem, 100vw)`, 704 px), the whole
+width under 640 px whatever the token says. It slides in from its side in about 200 ms
+(`--udc-sheet-duration`) and does not move under `prefers-reduced-motion`. Its look falls back to
+the dialog's: `--udc-sheet-bg` (`var(--surface-raised)`), `--udc-sheet-border` (its inner edge,
+`1px solid var(--border)`), `--udc-sheet-shadow` and `--udc-sheet-overlay`:
+
+```css
+:root {
+  --udc-sheet-width: min(35rem, 100vw);
+  --udc-sheet-shadow: none;
+  --udc-sheet-overlay: rgb(0 0 0 / 0.2);
+}
+```
+
+Props, hooks and tokens are in the `@jsudc/react` README, "Sheet" and "Sheet tokens".
+
+### Stepper and Progress for a host page
+
+Since 0.21.0 `@jsudc/react/ui` also has a **`Stepper`**, a numbered row of steps, and a
+**`Progress`**, a thin bar, for a host's multi-step page (an import from Excel, a diagnostic).
+Like `Sheet` they are standalone exports, one module each, and web only; the wizard around them
+(each step's content, validation, Back / Next) stays the host's.
+
+`Stepper` is presentational: the host holds `current` (a step's `id`). Every step before it is
+done and shows a check, the current one carries `aria-current="step"`, the rest show their
+number; a step with `state: "error"` shows a cross. With `onStepSelect` a done step is a button
+back to it (Tab, Enter, Space); without it every step is a plain item. `orientation="vertical"`
+stands it in a column. `Progress` takes a `value` from 0 to `max` (100 by default) and is a
+`progressbar` with its value range; without a value it is indeterminate, a stripe running along
+the track that stands still under `prefers-reduced-motion`. Both follow a right-to-left document.
+
+<Code code={region(stepperTsx, "stepper")} lang="tsx" />
+
+A horizontal stepper narrower than 32rem (512 px), on a phone or in a side column, keeps only the
+current step's label on the screen; the other labels are still read, and the numbers stay.
+`[data-part="stepper"] { container-type: normal; }` keeps every label. Every step is an `<li>`
+with `data-state="done" | "current" | "upcoming"` and `data-part`s for its marker, label,
+description and connector, so a host restyles it in CSS; the colours are tokens:
+
+```css
+:root {
+  --udc-progress-height: 6px;
+  --udc-progress-fill: var(--sem-success);
+  --udc-stepper-marker-size: 2rem;
+  --udc-stepper-done-bg: var(--sem-success);
+  --udc-stepper-done-border: var(--sem-success);
+  --udc-stepper-line-done: var(--sem-success);
+}
+```
+
+Props, hooks and tokens are in the `@jsudc/react` README, "Stepper and Progress" and "Stepper and
+Progress tokens".
+
+### FileDropzone for a host page
+
+Since 0.21.0 `@jsudc/react/ui` also has a **`FileDropzone`**: a frame to drop a file on, or to
+click for the system's file picker, for a host's import (parts from Excel). Like `Sheet` it is a
+standalone export, one module, web only. It is controlled and uploads nothing: the host gets
+`File` objects and reads or sends them as it wants.
+
+`value` is always a `readonly File[]`, at most one file long unless `multiple` (then a new pick
+replaces the file). `accept` takes the `<input accept>` syntax (`.xlsx,.xls`, `text/csv`,
+`image/*`) and is checked again on a drop; `maxSize` is in bytes. A refused file is not added:
+`onReject` gets `{ file, reason: "type" | "size" | "count" }[]` and the zone says why under it,
+unless the host passes its own `error` (from the server, say), which takes that place, sets
+`aria-invalid` and is tied to the button with `aria-describedby`. A real `<input type="file">`
+sits behind one button, the zone's only tab stop (Enter and Space open the picker); each chosen
+file is listed with its name, its size in the locale and a remove button.
+
+<Code code={region(fileDropzoneTsx, "dropzone")} lang="tsx" />
+
+While it is mounted, a file dropped on the page beside it does not open in the browser (file
+drags nothing else handled are prevented on the window); `preventDocumentDrop={false}` leaves
+that to the host. The zone is `data-part="file-dropzone"` with `data-state="idle" | "drag-over" |
+"has-file" | "error"`, `data-drag-over` and `data-disabled`, and its frame is tokens:
+
+```css
+:root {
+  --udc-file-dropzone-border-style: solid;
+  --udc-file-dropzone-bg: var(--muted);
+  --udc-file-dropzone-border-drag-over: var(--sem-success);
+  --udc-file-dropzone-radius: calc(var(--radius) * 1.5);
+}
+```
+
+Props, hooks and tokens are in the `@jsudc/react` README, "FileDropzone" and "FileDropzone
+tokens".
 
 ## 3. Headless: your own renderers
 

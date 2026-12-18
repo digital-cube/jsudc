@@ -180,7 +180,7 @@ table.
 | `@jsudc/react/calendar`      | `calendarRenderer`, `CalendarRenderer`                        | —                                                          |
 | `@jsudc/react/tree`          | `treeRenderer`, `TreeRenderer`                                | `@dnd-kit/core`                                            |
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
-| `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`                              | `recharts`                                                 |
+| `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
 | `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
@@ -410,15 +410,33 @@ centred to it, say). Setting the variable does not change the rows' height: set
 `useRowWindow` takes `nominalHeight` and `measureRow` for a host renderer that
 changes its row height. React Native honours the key (see its README).
 
-### Table header: the sort icon at rest, column dividers
+**A cell with two lines.** A row has ONE height and does not grow with its
+content: the windowed rows (infinite mode, `useRowWindow`) place every row at
+`index × height` and count on it, so a cell is clipped to the row, never the
+row stretched to the cell. A cell that draws a second line (a name over an
+e-mail, a subject over a preview) asks for the height those lines need, either
+for the whole view or on the column that has the second line, where it holds
+only while that column is shown:
 
-Two view keys (see `@jsudc/core`'s README) and two props laid over them, the
+```yaml
+row_height: 52 # every row 52 px: room for two lines of text and the cell's padding
+# or only while the two-line column is drawn:
+row_height: 40
+columns:
+  - { field: name, row_height: 52 } # 52 px rows while `name` is shown, 40 px without it
+  - { field: city }
+```
+
+### Table header: the sort icon at rest, column dividers, required markers
+
+Three view keys (see `@jsudc/core`'s README) and three props laid over them, the
 host's word winning, as with `columnResize`:
 
-| View key         | Prop             | Values                                    | Unset                                       |
-| ---------------- | ---------------- | ----------------------------------------- | ------------------------------------------- |
-| `sort_indicator` | `sortIndicator`  | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
-| `column_dividers`| `columnDividers` | `boolean`                                 | `false`: no dividers                        |
+| View key           | Prop              | Values                                    | Unset                                       |
+| ------------------ | ----------------- | ----------------------------------------- | ------------------------------------------- |
+| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
+| `column_dividers`  | `columnDividers`  | `boolean`                                 | `false`: no dividers                        |
+| `required_markers` | `requiredMarkers` | `boolean`                                 | `true`: a `*` after a required field's label |
 
 ```tsx
 <UdcDataView collection="tickets" sortIndicator="always" columnDividers />
@@ -438,11 +456,17 @@ host's word winning, as with `columnResize`:
   (`.udc-col-divider`, `aria-hidden`) and nothing to drag. The checkbox, row
   actions and add-column cells get none: they are the table's furniture, not
   columns of the data, and a line beside a 40 px checkbox cell reads as noise.
+- **`requiredMarkers={false}`** (`required_markers: false`, M6, 0.21.0): no red
+  `*` (`data-testid="required-marker"`, titled `APP.FORM_REQUIRED`) after the
+  label of a column whose field is `required`. In a read-only list the marker
+  says nothing a reader can act on. Only the table's header changes: the record
+  form and the inline cell editor keep their markers and their checks. Unset, a
+  0.20.0 view draws what it drew.
 
 `resolveTableHeader(view, props)` and `DEFAULT_TABLE_HEADER` are exported from
 `@jsudc/react`, `@jsudc/react/headless` and `@jsudc/react/table`;
 `ColumnDivider` from `@jsudc/react/table`. `@jsudc/react-native`'s table
-ignores both options.
+ignores the first two and honours `required_markers` (its README).
 
 ### What a header click does: `sort_cycle`
 
@@ -628,9 +652,12 @@ same prop on React Native's `UdcDataView`):
   column always takes it back (a reorder) and is not asked.
 - `onCardOpen(row)`: a click or Enter on a card calls it, and the kanban's
   own read-only card dialog does not open.
-- `renderCardBody(row, { opts, schema })` (web only): what is drawn inside a
+- `renderCardBody(row, { opts, schema, menu })` (web only): what is drawn inside a
   card, in place of the kanban's own body — see
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
+- `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, 0.21.0, web only): a
+  menu on every card with the host's items — see
+  [The kanban card menu](#the-kanban-card-menu-cardmenu).
 - `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
   bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
   action off for that bucket — its menu item is drawn disabled, `rename:
@@ -676,6 +703,10 @@ changelog. The stable selectors:
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, one behind the corner (L2, see [Kanban widths and the lane-names column](#kanban-widths-and-the-lane-names-column-css-variables)) |
+| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`): the "cell" of "Show more" (M2, 0.21.0) |
+| `[data-part="kanban-cell"]` | a cell of the lanes board (`kanban-cell`, bucket × lane) |
+| `[data-part="show-more"]` | a column's (cell's) "Show more" / "Show fewer" row, `data-state="more"` (a card is hidden) or `"fewer"` (every card shown); see [Kanban "Show more" and "Show fewer"](#kanban-show-more-and-show-fewer) |
+| `[data-dragging]` | the board's root (`kanban`, `kanban-lanes`) while a card (`"card"`) or a column (`"bucket"`) is dragged |
 
 <a id="kanban-drop-states-and-the-drag-overlay"></a>
 **Drop states and the drag overlay (J12, J13; 0.19.0).** While a card is
@@ -892,6 +923,91 @@ It is a render function, called as the card draws: a host that needs hooks
 returns a component of its own, as above. A control inside it that must not
 open the card stops the click's propagation. `null` draws an empty card.
 
+### The kanban card menu (`cardMenu`)
+
+Every card can carry a menu of the host's own items (M1, 0.21.0), on the plain board
+and on the lanes board. The host gives its **content**; the kanban keeps the
+trigger, the menu's root, the focus and the drag.
+
+```tsx
+import { useUiKit, type KanbanCardMenuContext } from "@jsudc/react";
+
+function TicketMenu({ row, ctx }: { row: Row; ctx: KanbanCardMenuContext }) {
+  const kit = useUiKit(); // the kit's parts: a host kit draws them too
+  return (
+    <>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger>Move to</kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          {columns.map((c) => (
+            <kit.DropdownMenuItem key={c.id} disabled={c.id === ctx.bucketId} onSelect={() => move(row, c.id)}>
+              {c.name}
+            </kit.DropdownMenuItem>
+          ))}
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuSub>
+        <kit.DropdownMenuSubTrigger>Priority</kit.DropdownMenuSubTrigger>
+        <kit.DropdownMenuSubContent>
+          <kit.DropdownMenuRadioGroup value={String(row.priority)} onValueChange={(p) => setPriority(row, p)}>
+            <kit.DropdownMenuRadioItem value="low">Low</kit.DropdownMenuRadioItem>
+            <kit.DropdownMenuRadioItem value="high">High</kit.DropdownMenuRadioItem>
+          </kit.DropdownMenuRadioGroup>
+        </kit.DropdownMenuSubContent>
+      </kit.DropdownMenuSub>
+      <kit.DropdownMenuSeparator />
+      <kit.DropdownMenuItem onSelect={() => archive(row)}>Archive</kit.DropdownMenuItem>
+    </>
+  );
+}
+
+<UdcDataView
+  collection="tickets"
+  kanban={{ cardMenu: (row, ctx) => (ctx.readOnly ? null : <TicketMenu row={row} ctx={ctx} />) }}
+/>;
+```
+
+- **`cardMenu(row, ctx)`** returns the menu's content. `ctx` is
+  `KanbanCardMenuContext`: `{ opts, schema, board: "plain" | "lanes", bucketId,
+  lane, readOnly, moveTo? }` — `lane` is the copy's lane value (`null` for the
+  no-value lane and on the plain board); `moveTo()` opens the board's built-in
+  "Move to…" dialog for the card where there is one (the lanes board, not
+  read-only), `undefined` elsewhere. `null` / `undefined` / `false`: no host
+  items for that card. It is called as the card draws (cheap: the items only
+  mount when the menu opens).
+- **The built-in "Move to…"** (the lanes board) comes after the host's items,
+  behind a separator. **`cardMenuMoveTo: false`** leaves it out (a host item
+  can call `ctx.moveTo`); the card's `M` shortcut stays. A card with neither
+  host items nor the built-in item has no trigger — so without `cardMenu`
+  both boards are exactly 0.20.0's (the lanes board's one item, the plain
+  board none).
+- **The trigger**: `data-testid="kanban-card-menu"`,
+  `data-part="card-menu-trigger"`, `aria-label` "Actions for {title}", its
+  icon **`cardMenuIcon`** (default the horizontal dots). Hidden until its card
+  is hovered or holds the focus (and while its menu is open), always shown
+  under `(hover: none)`; opacity only, so its box stays and nothing jumps.
+  By default it stands in the card's top right corner, a sibling of the
+  card's `role="button"` (on the plain board, a card with a menu is wrapped
+  in a `data-part="card-frame"` box that holds both).
+- **Placed by the host**: `renderCardBody`'s context carries **`menu`**, the
+  same trigger. Rendered in the body (say, at the end of the first row), it
+  stands there and the kanban draws none in the corner (it notices the
+  trigger mount before the paint). `menu` is `null` when the card has no
+  menu, and on the copy under the pointer while a card is dragged.
+- **The drag and the click**: a press on the trigger, or anywhere in its
+  menu, never starts the card's drag and never opens the card — the
+  trigger's `pointerdown`, `click` and keys (a menu item's, through the
+  portal) stop at the trigger, wherever it stands.
+- **The keyboard**: Tab from the card reaches its trigger; Enter, Space or
+  ArrowDown opens the menu; the arrows move, ArrowRight opens a submenu,
+  Enter chooses, Escape closes; the focus goes back to the trigger.
+
+The submenu and the radio items are `@jsudc/react/ui`'s `DropdownMenuSub`,
+`DropdownMenuSubTrigger` (with a chevron), `DropdownMenuSubContent`,
+`DropdownMenuRadioGroup` and `DropdownMenuRadioItem` (a dot marks the
+chosen one), and optional slots of the [UI kit](#bring-your-own-primitives). React Native
+ignores `cardMenu`.
+
 ### Kanban lanes (swimlanes)
 
 A board can also split its cards **down** by a field: the buckets stay across,
@@ -905,7 +1021,7 @@ kanban_options:
     field: priority                       # the lane field the board opens with; absent: no lanes
     fields: [priority, type, assignees]   # what a "Lanes:" select offers (plus "None")
     empty_label: "No priority"            # the no-value lane's label (else "No value")
-    hide_empty: false                     # true: a lane with no card is not drawn
+    hide_empty: false                     # true: a lane with no card is not drawn; "no-value": only the empty no-value lane
 ```
 
 A lane field is an `enum`, a `lookup` / `relation`, a `lookup_array` or a
@@ -919,7 +1035,13 @@ the filter chips show it; toned like the priority dot when the field is
 label (a lookup's label from the board's lookup batch, its `color_field` as
 the lane's colour; a `relation`'s key). A lane for cards **without a value**
 (`null`, `""`, `[]`, or a value the lanes do not know) is always last
-(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`.
+(`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`:
+`true` leaves out every lane no card is in, `"no-value"` (M3, 0.21.0) only the
+no-value lane when no card is in it — the empty lanes of real values stay,
+as drop targets. A lane left out is not brought back while a card is dragged:
+under `"no-value"` with no card in the no-value lane, a card cannot be dropped
+to "no value" from the board, neither by a drag nor by *Move to…* (which
+offers the drawn lanes); the card's own form still can.
 
 **Order.** Each bucket keeps its one order (`ticket_order_field`): a cell shows
 its bucket's cards of that lane, in bucket order, and a drop between two cards
@@ -992,6 +1114,50 @@ kanban_options:
     add_ticket_visibility: always # every cell's row on screen, as in 0.14.0
 ```
 
+### Kanban "Show more" and "Show fewer"
+
+A column of the plain board (a cell of the lanes board) draws its first
+`buckets.max_visible_tickets` cards, then a row "Show {n} more"
+(`kanban-show-more`). `buckets.show_more` (M2, 0.21.0) decides what one click does:
+
+```yaml
+kanban_options:
+  buckets:
+    max_visible_tickets: 20
+    show_more: all   # "step" (default): 20 more per click; "all": the rest of the column at once
+```
+
+Once more than the first step is drawn, the row offers **"Show fewer"**
+(`kanban-show-fewer`, `APP.KANBAN_SHOW_FEWER`, in the four built-in
+languages), in both modes: it returns to the first `max_visible_tickets`.
+Under `step` the two buttons stand side by side while cards are still hidden.
+After "Show fewer" **the row stays under the pointer**: the nearest scroller
+(the plain column's card list, the lanes board) scrolls by as much as the row
+moved, as far as it can; the keyboard focus stays in the row (on "Show more").
+Without `show_more` a board behaves as in 0.20.0, plus "Show fewer".
+
+**The row as a hook.** The row is `data-part="show-more"` with
+`data-state="more"` while a card is hidden, `"fewer"` when every card is
+shown; it is as tall as one button in both states, so a host that hides it
+with `opacity` keeps the cell's height. The column is
+`data-part="kanban-column"`, the lanes cell `data-part="kanban-cell"`, and the
+board's root carries `data-dragging` while a card is dragged. The library draws
+the row always (as before); a design that shows it only on hover or focus, and
+never during a drag, is three rules of the host's stylesheet, no `!important`:
+
+```css
+.my-app [data-part="show-more"] { opacity: 0; }
+.my-app :is([data-part="kanban-column"], [data-part="kanban-cell"]):is(:hover, :focus-within) [data-part="show-more"] { opacity: 1; }
+.my-app [data-dragging] :is([data-part="kanban-column"], [data-part="kanban-cell"]) [data-part="show-more"] { opacity: 0; }
+```
+
+The second and third rules weigh the same (four attributes or pseudo-classes
+each), so the later one wins while a card is dragged over a hovered cell.
+`opacity` (not `visibility` or `display`) keeps the buttons in the tab order,
+so Tab reaches them and `:focus-within` shows them. Wrap the rules in
+`@media (hover: hover)` to keep the row on touch screens. React Native reads
+`show_more: all` (one press shows the rest) and has no "Show fewer".
+
 ### Kanban headers: a plain count, the whole name, "6 tickets"
 
 Three switches (J5) give the column and lane heads another look; without them
@@ -1059,7 +1225,7 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
       { value: "blocked", label: "Blocked", droppable: false },
     ],
     emptyLabel: "No priority",
-    hideEmpty: false,
+    hideEmpty: false,                  // or true, or "no-value": only an empty no-value lane is left out
     cornerLabel: "Prioritet",          // optional: the corner's text (else the field's name; "" none)
     folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,
@@ -1204,6 +1370,54 @@ element blurs on its own, so strips drew seams, and a pseudo-element of a
 blurred head sees nothing behind the head. The surface sticks with the heads
 (they still do not slide, K4) and takes the pointer where the strips did.
 React Native accepts `width_px` and ignores it; it has no lanes.
+
+### The chart: horizontal bars, values at the bars' ends, Chart · Table (M15, 0.21.0)
+
+Four keys of `chart_options` (0.21.0; `@jsudc/core` refuses each where it makes no sense):
+
+```yaml
+chart_options:
+  type: bar
+  x_field: category              # a category axis: horizontal bars and the sort need one
+  series:
+    - {field: faults, agg: sum}
+  orientation: horizontal        # vertical (default) | horizontal — bar only
+  sort: desc                     # none (default: the order the categories first appear) | desc | asc — bar only
+  value_labels: true             # default false — bar only, not with a `stack`
+  table_toggle: true             # default false — any type
+```
+
+- **`orientation: horizontal`** draws the categories down the left and the one value axis along
+  the bottom. That axis is still configured as `y_axis.left` (`baseline`, `format`). A series
+  cannot be on `axis: right` here, and a time x axis is refused (`chartOptionsProblems`). A
+  long category is cut with an ellipsis, and its whole name is the tick's `<title>`. The label
+  column is `--udc-chart-category-width` wide (px or rem, default 7.5rem). The chart grows past
+  `height_px` so that every category gets at least 28 px.
+- **`sort`** orders the categories by their total over the series (with one series, its
+  value). Ties keep the order of first appearance.
+- **`value_labels`** writes each bar's value at its end, in the side's `y_axis` `format` and
+  the locale, in the text ink. A label stands after the bar's end, or inside the end when
+  outside would leave the plot. Inside, its ink is the slot's `--chart-N-ink` (white or
+  near-black, set for both themes). When it fits neither place it is left out, and the tooltip
+  and the table keep the value. On vertical bars the label stands above the bar, and only when
+  it is no wider than its bar, so a thin time bar keeps its value in the tooltip.
+- **`table_toggle`** draws "Chart · Table" (the kit's `Segmented`, `data-testid="chart-view"`)
+  above the plot. The table holds the same aggregated values as the bars (categories or time
+  buckets, every series, a pie's slices with their share), in the chart's order and formatted
+  as the value labels. It is a plain `<table>` with a screen-reader caption ("Faults by
+  Category"), `scope`d column headers, and each row's x as its row header.
+
+The host can hold the view: `<UdcDataView chartView={view} onChartViewChange={setView} />`.
+When `chartView` is given, the tab shows it even without `table_toggle`, and a flip only calls
+`onChartViewChange`. When it is left out, the tab keeps the person's pick while it stays open.
+The tab carries `data-view="chart" | "table"`.
+
+The table elsewhere: `useChartTable({ collection, describe, rows, opts, timeZone })` returns
+`{ columns, rows, caption }`. Columns are `{ key, label, numeric }`, and each row is
+`{ key, cells: [{ value, text }] }`. `<ChartTable collection describe rows opts />` draws that
+table. Both come from `@jsudc/react/chart`, and both read rows that are already loaded (as
+`ChartView` does). The model behind them (`cartesianTable`, `pieTable`, `sortPoints`,
+`valueLabelPlacement`, `insideInk`) is in `@jsudc/react/headless`.
 
 ### Planner
 
@@ -1407,7 +1621,93 @@ planner_options:
   the strip scrolls to keep the focus in view (the frame's controller). Enter on
   a bar is a click (`onRowActivate`), on a day of the head `onDayOpen`, on a
   group's head its fold. The focus follows an item "Move to…" moved. In the
-  unplaced column Up / Down move between its cards.
+  unplaced column Up / Down move between its cards. The roving focus is the
+  DOM focus: the bar or card the arrows reach IS focused (`tabindex` 0 on it,
+  -1 on the rest), so `:focus-visible` matches and a host's handlers on its box
+  run — `barProps` / `cardProps` may return **`onFocus` / `onBlur`** (0.21.0),
+  e.g. to open a preview from the keyboard as on hover. With
+  `renderCardActions` the box is the card's frame, so they also hear its
+  controls (React's `onFocus` bubbles; `e.target` says which).
+- **Narrow screens** (0.21.0). Under **768px of the planner's own width** —
+  measured on its root, not the window, so a planner in a narrow panel is
+  narrow too — the root carries `data-narrow` and: the unplaced column stacks
+  ABOVE the grid (either `side`), full width, at most
+  `--udc-planner-unplaced-max-height` (12rem) tall with its list scrolling
+  inside, folding to one line (in a short planner it gives way, down to its
+  head line, before the grid goes under `--udc-planner-grid-min-height-narrow`,
+  10rem); the row heads are
+  `--udc-planner-row-head-width-narrow` (6rem) wide, and `renderRowHead`'s
+  context says `narrow: true` (leave the avatar out); the corner's "Today" is
+  its icon. `planner.narrowBelow` moves the threshold (px) or, `false`, turns
+  it off; at the threshold and wider nothing changes. A drag from the stacked
+  column into the grid works as beside it.
+- **Touch** (0.21.0). A finger held still on a bar or a card (300ms) picks it
+  up — its drop preview shows at once — and the drag follows the finger; a
+  swipe that starts on one scrolls the grid or the column, as before. While an
+  item is held the page does not scroll, and a long press opens no menu.
+- **A toolbar of the host's** (0.21.0). `planner.toolbar: false` draws no
+  built-in toolbar (the presets' switch, the Day's "Today", ‹ › and label); the
+  corner's fold-all and "Today" stay. The host draws its own with
+  `planner.handle` (a ref to a `PlannerHandle`: `setPreset(preset)`, `today()`
+  — the Week scrolls to today, the Day goes to today —, `step(±1)` — the Day by
+  its length, the Week a week —, `getView()`) and `onViewChange(view)`, told on
+  mount and whenever what it shows changes: `{ preset, presets, days, label,
+  navLocked }` (`days` / `label` the Day's, `null` in the Week; `navLocked`: the
+  host's `dayRange` with no `onDayRangeChange`). The preset may be controlled
+  too: `planner.preset` (one of the view's `presets`) with `onPresetChange` —
+  the URL's `?preset=` is then neither read nor written. What 0.20.0 already
+  allowed stays: the Day's days are controllable (`dayRange` /
+  `onDayRangeChange`), the URL state (`usePlannerUrl`) can be read and written.
+- **Flat in a host's panel.** The card around the data view is its own
+  `chrome.frame` (`false`: no border, radius, background or margins);
+  `--udc-planner-padding` (0.5rem; 0.21.0) is the space around the planner's
+  grid and column, and the panels' look is the frame's tokens
+  (`--udc-frame-panel-border: transparent`, `--udc-frame-radius: 0`,
+  `--udc-frame-panel-bg`). **Groups are already separate panels**: each
+  group is a panel of its own, `--udc-frame-gap` (0.5rem) apart and from the
+  head.
+- **The unplaced column's look** (0.21.0). Its surface is
+  `--udc-planner-unplaced-bg` (else `--udc-frame-panel-bg`), its border
+  `--udc-planner-unplaced-border`, its corners `--udc-planner-unplaced-radius`.
+  `planner.renderUnplacedHead(ctx)` draws the host's head — `ctx`: `count`,
+  `folded`, `label`, `narrow` — beside the library's fold button (its arrow
+  and name stay; the host's content is outside it, so it may hold controls).
+  `unplaced.sections: false` in `view.yaml` (or `planner.unplacedSections`
+  for one render) draws ONE list — the window's items, then those with no
+  day, the same order — with no "Scheduled" / "No date" titles.
+- **The heads, an empty day, a group's head** (0.21.0, M10 2/2).
+  `planner.renderDayHead(day, ctx)` draws the content of a day head — the
+  Week's, the Day's, a Day range's; `ctx` (`PlannerDayHeadContext`): `preset`,
+  `today`, `weekend`, `off`, `count` (the grid rows' items that day, each once;
+  not the unplaced column's) and `focused` (a day of `focusRange`). The cell
+  stays the library's: its role, the roving tab stop, `onDayOpen`'s button
+  (the content goes inside it: no controls), `data-day` / `-today` /
+  `-weekend` / `-off` / `-focus`, its name (the full date), the shade and
+  today's mark. `planner.renderWeekHead(week, ctx)` draws a week's ("Week 50";
+  `week`: `{ week, year, first, last }`, `ctx`: `{ label, current }`, `label`
+  the library's "W50" — an app's i18n may also just reword `PLANNER_WEEK`).
+  `planner_options.empty_cell_label` (`view.yaml`) and / or
+  `planner.renderEmptyCell(day, row, ctx)` put a muted text in each empty day
+  cell of the Day (`ctx`: `preset`, `today`, `weekend`, `off`, `label`; `null`
+  leaves the cell empty) — not while the window loads, not in the cell a
+  drag's drop preview is in, and `aria-hidden` (the cell's name already says
+  the row and the day; a screen reader is not read "Free" per cell).
+  `planner.renderGroupHead(group, ctx)` draws a group head's content beside the
+  library's fold button (its chevron, name, `aria-expanded` and keyboard stop
+  stay; the content is outside it, so it may hold controls); `ctx`: `folded`,
+  `rowCount`, `itemCount`, `rowsLabel`. Its ground is
+  `--udc-planner-group-head-bg`.
+- **The bar's border, height, corners; the Week's shade** (0.21.0).
+  `--udc-planner-bar-border` (an outer border, e.g. `1px solid var(--border)`;
+  none by default — the 3px left edge stays over it),
+  `--udc-planner-bar-radius` (`calc(var(--radius) * 0.75)`),
+  `--udc-planner-bar-height` (a Week bar's height: `100%` of its line, which
+  is `--udc-planner-line-height`, 2.25rem, less the cell's 0.1875rem above and
+  below — 30px; a 28px bar in a tight line is `--udc-planner-bar-height: 28px`
+  with `--udc-planner-line-height: 34px`, a shorter bar is centred). The Day's cards
+  keep their own height. `--udc-planner-week-shade` is the Week's weekend and
+  day-off shade (else `--udc-planner-shade`, which the Day keeps). **The row
+  heads' width was already a token**: `--udc-frame-row-head-width` (12rem).
 
 ```tsx
 <UdcDataView
@@ -1432,8 +1732,43 @@ planner_options:
     cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
+    // 0.21.0 (M10):
+    narrowBelow: 768, // px of the planner's own width; false: never narrow
+    renderUnplacedHead: ({ count, folded, label, narrow }) => <MyHead count={count} />,
+    unplacedSections: false, // one list; else the view's unplaced.sections
+    toolbar: false, // the host draws its own, with handle / onViewChange (below)
+    handle: plannerRef, // useRef<PlannerHandle>(null)
+    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
+    preset, onPresetChange, // optional: the preset controlled (no ?preset=)
+    // 0.21.0 (M10 2/2):
+    renderDayHead: (day, { preset, today, weekend, off, count, focused }) => <MyDay day={day} />,
+    renderWeekHead: ({ week, year, first, last }, { label, current }) => `Week ${week}`,
+    renderEmptyCell: (day, plannerRow, { label }) => label ?? "Free", // the Day's empty cells
+    renderGroupHead: (group, { folded, rowCount, itemCount, rowsLabel }) => <TeamHead team={group} />,
   }}
 />
+```
+
+A host toolbar for that planner (`toolbar: false`), as the example app's
+`/planner?layout=host` draws it:
+
+```tsx
+const plannerRef = useRef<PlannerHandle>(null);
+const [view, setPlannerView] = useState<PlannerView | null>(null);
+
+<div className="flex items-center gap-2">
+  {view && view.presets.length > 1 ? (
+    <Segmented
+      value={view.preset}
+      onChange={(p) => plannerRef.current?.setPreset(p)}
+      options={view.presets.map((p) => ({ value: p, label: p === "day" ? "Day" : "Weeks" }))}
+    />
+  ) : null}
+  <Button disabled={view?.navLocked} onClick={() => plannerRef.current?.today()}>Today</Button>
+  <Button aria-label="Back" onClick={() => plannerRef.current?.step(-1)}><ChevronLeft /></Button>
+  <Button aria-label="On" onClick={() => plannerRef.current?.step(1)}><ChevronRight /></Button>
+  <span>{view?.label ?? "Weeks"}</span>
+</div>
 ```
 
 The grid is the frame's ARIA grid (`row`, `rowheader`, `columnheader`,
@@ -1446,11 +1781,14 @@ focused empty day cell "person, date". Test ids: `planner` (`data-preset`),
 `data-day`, one per day of a row), `planner-cell` (`data-day`, `data-focus`),
 `planner-focus-cell` (`data-day`, `data-focus-start` / `-end`; one per day of
 the `focusRange` under each row),
-`planner-group-toggle`, `planner-fold-all`, `planner-today`, `planner-toolbar`,
+`planner-group-toggle`, `planner-group-head-host` (with `renderGroupHead`),
+`planner-empty-cell` (an empty Day cell's text), `planner-fold-all`, `planner-today`, `planner-toolbar`,
 `planner-presets` (`planner-preset-weeks` / `-day`), `planner-day-prev` / `-next`
 / `-today` / `-label`, `planner-layout` (`data-unplaced-side`; with the column),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
+`planner-unplaced-list` (`unplaced.sections: false`), `planner-unplaced-head`
+and `-head-host` (with `renderUnplacedHead`), `planner` carries `data-narrow`,
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
 `data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
@@ -1465,7 +1803,16 @@ empty ones too; transparent), `--udc-planner-day-head-bg` (the Day's day heads,
 not the corner; transparent), the frame's `--udc-frame-corner-bg` (the head's
 corner; `--udc-frame-head-bg`),
 `--udc-planner-unplaced-width` (16rem), `--udc-planner-day-column-width` (10rem,
-a day column of a Day range at least). Not in the planner: hours inside a day,
+a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
+(0.5rem), `--udc-planner-unplaced-bg` / `-border` / `-radius`,
+`--udc-planner-unplaced-max-height` (12rem, narrow),
+`--udc-planner-grid-min-height-narrow` (10rem) and
+`--udc-planner-row-head-width-narrow` (6rem), `--udc-planner-bar-border`
+(none), `--udc-planner-bar-radius`, `--udc-planner-bar-height` (100%),
+`--udc-planner-week-shade` (the Week's; `--udc-planner-shade`),
+`--udc-planner-group-head-bg` (transparent) and `--udc-planner-empty-cell-fg`
+(`--muted-foreground`); the row heads' width is the frame's
+`--udc-frame-row-head-width` (12rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
 ### Writing a renderer: the `RendererProps` contract
@@ -1500,6 +1847,8 @@ when this table drifts).
 | `activeRowId`                        | `string \| null` (optional)                | the row to draw as active; set whenever activation is on (the view keeps it when the host does not)                               |
 | `onActiveRowChange(row \| null)`     | function (optional)                        | report the active row moving (keys, a click on another row); set whenever activation is on                                        |
 | `selection`                          | `RowSelection` (optional)                  | the row selection ([Selection and bulk actions](#selection-and-bulk-actions)); set while the view selects and the renderer pages  |
+| `selectVisibility`                   | `"always" \| "hover"` (optional)           | M9: when the table draws its checkboxes ([The host holds the selection](#the-host-holds-the-selection)); passed only when the host set it |
+| `selectionLabels`                    | `RowSelectionLabels` (optional)            | M9: the checkboxes' accessible names (`all`, `row(row)`); passed only when the host set it                                        |
 | `rowActions`                         | `RowActions` (optional)                    | the actions of each row ([Row actions](#row-actions)); set when the view declares `row_action_defs` or `row_actions`              |
 | `calendar`                           | `CalendarHostOptions` (optional)           | the host's calendar functions ([The calendar's host](#the-calendars-host-beforechange-and-series)); passed only when the host set `UdcDataView calendar` |
 | `kanban`                             | `KanbanHostOptions` (optional)             | the host's kanban functions ([The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen)); passed only when the host set `UdcDataView kanban` |
@@ -2007,7 +2356,7 @@ Every prop below is optional; without them the view is what it always was.
 | `urlState`                   | `"url"` (default: the adapter in effect), `"memory"`, or any `UrlStateAdapter`                                                                                                                  |
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
-| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, and the host's content inside a card; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
+| `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody, cardMenu, … }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, the host's content inside a card, and a card's menu; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
 | `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
@@ -2053,6 +2402,11 @@ left out takes the preset's value (`full`: all on, `embedded`: all off):
 | `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                                            |
 | `sourceTab`    | the Source pseudo-tab (the source file)                                                                                                                 |
 | `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+
+**The bulk bar** (M9, 0.21.0) is a switch of its own, on in either preset:
+`chrome={{ bulkBar: false }}` draws no bulk bar whatever is selected, and the
+view's `bulk_actions` are then the host's to offer, from the ids it hears
+(see [The host holds the selection](#the-host-holds-the-selection)).
 
 `chrome="embedded"` leaves the toolbar and the rows only;
 `chrome={{ preset: "embedded", tabs: true }}` adds the tabs back. The parts
@@ -2809,7 +3163,8 @@ the selection to "every row the filter matches, except the ones you uncheck"
 server by filter, not by ids. When everything is loaded already the page is
 everything, and nothing is offered.
 
-**The selection is cleared** when the filter changes (the search, a chip,
+**The selection is cleared** (unless the host holds it, see
+[The host holds the selection](#the-host-holds-the-selection)) when the filter changes (the search, a chip,
 the filter builder, the host's `filter`) or the collection does (under a
 source search, see [Search answered by the source](#search-answered-by-the-source),
 "all that match" is not offered); a sort, a
@@ -2821,6 +3176,67 @@ handler.
 lists with `total: null`. The offer then reads "Select all that match", with
 no number, the bar "All matching rows are selected", with no number, and the
 result message reports the count the server answers (`updated`).
+
+### The host holds the selection
+
+M9 (`UdcDataView` props; on React Native `selection` and the two callbacks work the same, the other three are accepted and do nothing, see its CHANGELOG):
+
+| Prop                     | Type                                         | What it does                                                                                                                                                                                                                                                                                                         |
+| ------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selection`              | `readonly string[]`                          | The selected row ids, controlled. The view shows exactly these as selected and never clears them itself: not on a filter, a search, a sort, a page or a refetch. An id whose row is not loaded, or not in the current filter, stays in the list.                                                                       |
+| `onSelectionChange`      | `(ids: string[]) => void`                    | The ids after each change. Controlled: every change the user makes. Uncontrolled: every change while the selection is ids, including the clearing a new filter or search does; not called while it is "every row that matches".                                                                                         |
+| `onSelectionStateChange` | `(state: RowSelectionState) => void`         | The whole state after each change, in either mode: `{ mode: "ids", ids }` or `{ mode: "matching", except }`, both with the shift-range `anchor`.                                                                                                                                                                         |
+| `selectVisibility`       | `"always"` (default) \| `"hover"`            | The table's checkboxes (`data-select-visibility` on `udc-table`). `hover`: a row's shows while the row is hovered, holds the focus or is selected, the header's while the head is hovered or focused, all of them while anything is selected, and always where the device cannot hover (`@media (hover: none)`).         |
+| `selectionLabels`        | `{ all?: string; row?: (row) => string }`    | The accessible names of the table's header checkbox (`all`, default `APP.SELECT_PAGE`) and of each row's or card's (`row`, default `APP.SELECT_ROW`).                                                                                                                                                                  |
+| `chrome.bulkBar`         | `boolean` (default `true`)                   | `false`: no bulk bar, whatever is selected.                                                                                                                                                                                                                                                                          |
+
+**"Survives the filter" is controlled selection.** Pass `selection` and the
+host's list is the truth: a person ticks two devices, filters to another site,
+ticks one more, clears the filter, and three are selected. There is no
+separate switch for it.
+
+**Ids only.** A list of ids cannot say "every row that matches", so with
+`selection` the bulk bar offers no "Select all 1,234 that match" (nor its hint
+under a source search). The header checkbox selects or clears the rows as
+loaded and leaves the other ids alone; its checked / mixed / empty state is
+that of the loaded rows, so with two ids from another filter and none of the
+loaded rows ticked it reads empty while the bar says "2 selected". Shift-range,
+Space and Shift+Space work as before. What the view still changes is what the
+user asks for: a checkbox, the header checkbox, the bulk bar's clear, and what
+a bulk action leaves selected (the failed rows), each reported through
+`onSelectionChange`.
+
+**A host that only listens.** Leave `selection` out and pass
+`onSelectionChange`: the view keeps the selection, clears it on a new filter
+as before, and tells the host each time, `[]` for the clearing. While the user
+has taken "all that match" there are no ids to report; `onSelectionStateChange`
+carries that state.
+
+**Hover checkboxes.** With `selectVisibility="hover"` a hidden checkbox is
+transparent, not removed: the column keeps its 40px in every state (nothing
+jumps), and each checkbox stays a tab stop that shows when it takes the focus.
+The rule is in the stylesheet (`.udc-table[data-select-visibility="hover"]`,
+`.udc-select-reveal`, `data-checked` on a checked one's label,
+`data-has-selection` on the table); the cards ignore it.
+
+```tsx
+// A "Generate QR labels" button in the page header, outside the data view.
+const [ids, setIds] = useState<readonly string[]>([]);
+<PageHeader>
+  <Button disabled={ids.length === 0} onClick={() => printLabels(ids)}>
+    Generate QR labels ({ids.length})
+  </Button>
+</PageHeader>
+<UdcDataView
+  collection="devices"
+  selectable
+  selection={ids}
+  onSelectionChange={setIds}
+  chrome={{ bulkBar: false }}
+  selectVisibility="hover"
+  selectionLabels={{ all: "Select every device shown", row: (d) => `Select ${d.name}` }}
+/>
+```
 
 ### Running an action
 
@@ -3398,6 +3814,7 @@ so on). It lists exactly the props the renderers pass, no more:
 | Small   | `Spinner`, `Skeleton`, `Kbd`                                                                                                                        |
 | Dialog  | `Dialog` (controlled), `DialogContent` (`title`, `description`, a close button), `DialogBody`, `DialogFooter`                                       |
 | Menu    | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`onSelect`, `tone`), `DropdownMenuLabel`, `DropdownMenuSeparator` |
+| Submenu | `DropdownMenuSub?`, `DropdownMenuSubTrigger?`, `DropdownMenuSubContent?`, `DropdownMenuRadioGroup?` (`value`, `onValueChange`), `DropdownMenuRadioItem?` (`value`) (optional, 0.21.0: a kit without them gets the default Radix parts, which need the kit's `DropdownMenu` to be Radix's too) |
 | Popover | `Popover` (controlled or not), `PopoverTrigger`, `PopoverContent`, `PopoverAnchor` (a `virtualRef`)                                                 |
 | Tooltip | `TooltipProvider`, `Tip` (`label` on its single child)                                                                                              |
 | Toast   | `Toaster` (the stack and its viewport), `useToast()` → `{ toast({ title, description?, variant? }) }`                                               |
@@ -3569,8 +3986,8 @@ A card is extra detail: put nothing there that a keyboard or touch user cannot r
 (touch does not open it).
 
 **`Command`**, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`,
-`CommandSeparator`: a search row over a filtered list, on its own or in the kit's `Popover` as a
-combobox. No new dependency: the list, its filter and its keys are the library's own (the
+`CommandSeparator`, `CommandStatus`: a search row over a filtered list, on its own or in the kit's
+`Popover` as a combobox. No new dependency: the list, its filter and its keys are the library's own (the
 `LookupCombobox` pattern: the input keeps the focus and points at the active option).
 
 ```tsx
@@ -3616,6 +4033,8 @@ const [owner, setOwner] = useState<string | null>(null);
 | `filter`                                     | `(item: { value, text, keywords }, search) => boolean`; default `commandFilter`: every word of the search in the text or the keywords, any case |
 | `loop`                                       | ArrowDown on the last item goes to the first, and back                                                    |
 | `checkmarks`                                 | the check-mark column; default `true` (`false` for a list of actions)                                     |
+| `checkPosition`                              | `"start"` (default) puts the mark before the label; `"end"` lets the label take the row and puts the mark at its right. An unchosen item keeps the mark's (invisible) box in both, so the labels line up. On the root as `data-check-position` |
+| `homeEnd`                                    | `"list"` (default): Home / End go to the first / last item. `"input"`: they are the search row's and move the caret. Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last item in both |
 
 `CommandItem` takes `value` (its key, unique in the list), `textValue` (what the search matches;
 default its children when they are a string, else `value`), `keywords`, `disabled` and
@@ -3624,8 +4043,28 @@ of its items; `CommandSeparator` is hidden while there is a search; `CommandEmpt
 when nothing matches ("No match", translated, without children). `CommandInput`'s placeholder is
 "Search…", translated, unless given.
 
+`CommandStatus` (0.21.0) is a line under the list for the state of a search the host runs
+("Searching…", "The first 20 of 140"). Place it after `CommandList`, inside `Command`: it stays
+put while the list scrolls. It is `role="status"` with `aria-live="polite"`, not an option and
+never focused; the keys and the filter pass it by, and a click on it leaves the focus in the
+search row. Keep it rendered, empty while there is nothing to say (it then draws no border), so
+that a screen reader announces the text when it arrives:
+
+```tsx
+<Command label="Company" shouldFilter={false} search={q} onSearchChange={setQ} homeEnd="input"
+  checkPosition="end">
+  <CommandInput />
+  <CommandList>
+    {hits.map((c) => <CommandItem key={c.id} value={c.id}>{c.name}</CommandItem>)}
+  </CommandList>
+  <CommandStatus>{loading ? "Searching…" : `The first ${hits.length} of ${total}`}</CommandStatus>
+</Command>
+```
+
 Keys (on the search row, or on the list when there is no search row): ArrowDown / ArrowUp move
-over the enabled items, Home / End go to the first / last, Enter chooses the active item. Escape
+over the enabled items, Home / End go to the first / last (with `homeEnd="input"` they move the
+caret instead; without a search row they always move the list), Ctrl+Home / Ctrl+End (Cmd on a
+Mac) go to the first / last, Enter chooses the active item. Escape
 is the popover's: it closes it. The search row is a `combobox` (`aria-expanded`,
 `aria-controls` the `listbox`, `aria-autocomplete="list"`, `aria-activedescendant` the active
 `option`); options carry `aria-selected` (chosen) and `aria-disabled`; a group is a `group`
@@ -3637,6 +4076,312 @@ The kit's `Popover` became a thin wrapper around Radix `Popover.Root` (same prop
 host's. Both components draw with the kit's tokens. Under `styles.scoped.css` the hover card
 and the popover carry `udc-scope` themselves; a `Command` placed directly on a host page needs an
 ancestor with `UDC_SCOPE_CLASS`, like any library component outside a data view.
+
+#### Command tokens
+
+`Command`'s measures (0.21.0) are tokens, each with 0.20.0's value as its fallback, so nothing
+changes until a host sets one. Set them on any ancestor, or on the `Command` itself
+(`className` / `style`). The parts are `data-slot="command"` (with `data-check-position`),
+`command-input`, `command-list`, `command-group`, `command-item`; an item's mark is
+`data-part="command-check"`, the status line `data-part="command-status"`.
+
+| Variable                         | What it sizes                                                                | Unset          |
+| -------------------------------- | ---------------------------------------------------------------------------- | -------------- |
+| `--udc-command-input-px`         | the search row's left / right padding, also the status line's               | `0.625rem`     |
+| `--udc-command-list-padding`     | the list's padding (any `padding` value)                                     | `0.25rem`      |
+| `--udc-command-list-gutter`      | the list's `scrollbar-gutter`: `stable` keeps the bar's room whether the list scrolls or not | `auto` |
+| `--udc-command-scrollbar-width`  | the list's `scrollbar-width`                                                 | `thin`         |
+| `--udc-command-group-padding`    | a group's padding (any `padding` value); the first group keeps no top padding | `0.25rem 0`   |
+| `--udc-command-item-height`      | an item's height                                                             | `2rem`         |
+
+The Vivex CRM design: a 14 px search row, groups inset 6 px, 32 px items, a stable gutter for
+the thin bar on a mouse and none on touch (where the bar overlays the list), a roomier list on
+touch:
+
+```css
+.crm-command {
+  --udc-command-input-px: 14px;
+  --udc-command-group-padding: 4px 0 4px 6px;
+  --udc-command-item-height: 32px;
+  --udc-command-list-padding: 4px;
+}
+@media (pointer: fine) {
+  .crm-command { --udc-command-list-gutter: stable; }
+}
+@media (pointer: coarse) {
+  .crm-command { --udc-command-list-padding: 12px; --udc-command-scrollbar-width: none; }
+}
+```
+
+### Sheet
+
+A modal panel at the side of the window (0.21.0), the part of `@jsudc/react/ui` for a record's
+detail next to a list: 704 px wide at the right on a desktop, the whole width of a phone. Like
+`HoverCard` and `Command` it is a standalone export, **not** a `UiKit` member (no renderer
+draws one), one module of its own. **Web only.**
+
+`Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader`, `SheetTitle`,
+`SheetDescription`, `SheetBody`, `SheetFooter`, on Radix `Dialog`, modal: the focus is trapped
+in the panel and goes back to the trigger when it closes (a sheet opened by state, from a row
+or a shortcut, gives it back to whatever had it when it opened; `onCloseAutoFocus` with
+`preventDefault()` keeps it where the host puts it), Escape and a click on the overlay
+close it, the page does not scroll under it, and `SheetTitle` names it (`aria-labelledby`;
+`SheetDescription`, when there is one, describes it).
+
+```tsx
+import {
+  Button, Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter,
+  SheetHeader, SheetTitle,
+} from "@jsudc/react/ui";
+
+const [partId, setPartId] = useState<string | null>(null);
+
+<Sheet open={partId != null} onOpenChange={(open) => !open && setPartId(null)}>
+  <SheetContent>
+    <SheetHeader>
+      <SheetTitle>Brake pad, front axle</SheetTitle>
+      <SheetDescription>Part 4711 · bin A-03-2</SheetDescription>
+    </SheetHeader>
+    <SheetBody>…</SheetBody>
+    <SheetFooter>
+      <SheetClose asChild>
+        <Button>Cancel</Button>
+      </SheetClose>
+      <Button variant="primary" onClick={order}>Order</Button>
+    </SheetFooter>
+  </SheetContent>
+</Sheet>;
+
+// Uncontrolled, from a trigger, at the left.
+<Sheet>
+  <SheetTrigger asChild><Button>Filters</Button></SheetTrigger>
+  <SheetContent side="left">…</SheetContent>
+</Sheet>;
+```
+
+| Part / prop                               | Meaning                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Sheet` `open` / `defaultOpen` / `onOpenChange` | controlled or not, as `Dialog` (Radix `Dialog.Root`)                                                 |
+| `SheetTrigger`, `SheetClose`              | Radix `Dialog.Trigger` / `Dialog.Close` (`asChild` onto a `Button`)                                        |
+| `SheetContent` `side`                     | `"right"` (default) or `"left"`; in a right-to-left document the logical end / start, so `"right"` stands at the left there |
+| `SheetContent` `showCloseButton`          | the × at the top corner; default `true`. `closeLabel` names it (default "Close")                          |
+| `SheetContent` Radix props                | `onOpenAutoFocus`, `onCloseAutoFocus`, `onEscapeKeyDown`, `onPointerDownOutside`, … passed through; `overlayClassName` for the overlay |
+| `SheetHeader`                             | the fixed top: title, description, the host's own controls (room left for the ×)                          |
+| `SheetBody`                               | takes the room left and scrolls (`overscroll-behavior: contain`)                                           |
+| `SheetFooter`                             | the fixed bottom: the button row, clear of a phone's home indicator (`safe-area-inset-bottom`)             |
+
+The panel is the window's height (`100dvh`) and `--udc-sheet-width` wide, `min(44rem, 100vw)`
+(704 px) by default; under 640 px it takes the whole width whatever the token says. It slides in
+from its side in about 200 ms and out a little faster; under `prefers-reduced-motion: reduce` it
+does not move. Radix focuses the first focusable element in the panel; `onOpenAutoFocus` with
+`preventDefault()` lets the host choose. Under `styles.scoped.css` the panel and the overlay
+carry `udc-scope` themselves.
+
+#### Sheet tokens
+
+Read with the dialog's look as the fallback, not set by the library: put them on `:root` /
+`.dark`, or on one panel through its `className` / `style`.
+
+| Token                   | Default                                                     |
+| ----------------------- | ----------------------------------------------------------- |
+| `--udc-sheet-width`     | `min(44rem, 100vw)`; the whole width under 640 px regardless |
+| `--udc-sheet-bg`        | `var(--surface-raised)`                                     |
+| `--udc-sheet-border`    | the inner edge, a `border` value: `1px solid var(--border)` |
+| `--udc-sheet-shadow`    | the dialog's: `0 25px 50px -12px` black at 15 %, 50 % in `.dark` |
+| `--udc-sheet-overlay`   | the dialog's: black at 35 %, 55 % in `.dark`                |
+| `--udc-sheet-duration`  | `200ms` (out: three quarters of it)                         |
+
+Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the panel,
+`sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`, `sheet-close`.
+
+```css
+:root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
+```
+
+### Stepper and Progress
+
+Two small parts of `@jsudc/react/ui` (0.21.0) for a host's multi-step page, an import of parts
+from Excel or a diagnostic: **`Stepper`**, a numbered row of steps (done / current / upcoming),
+and **`Progress`**, a thin progress bar. Like `Sheet` they are standalone exports, **not**
+`UiKit` members, one module each; their prop types are exported from `@jsudc/react` too. The
+wizard around them (the steps' content, validation, Back / Next) is the host's. **Web only.**
+
+```tsx
+import { Button, Progress, Stepper, type StepperStep } from "@jsudc/react/ui";
+
+const steps: StepperStep[] = [
+  { id: "file", label: "Choose the file", description: "parts.xlsx" },
+  { id: "columns", label: "Match the columns" },
+  { id: "check", label: "Check and import" },
+];
+const [current, setCurrent] = useState("file");
+
+<Stepper steps={steps} current={current} onStepSelect={setCurrent} aria-label="Import of parts" />
+<p id="import-line">Imported {done} of {total} rows</p>
+<Progress value={done} max={total} aria-labelledby="import-line" />
+<Progress aria-label="Reading the file" />  {/* no value: indeterminate */}
+```
+
+**`Stepper`** is presentational: the host holds `current` and moves it.
+
+| Prop                | Meaning                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `steps`             | `readonly { id; label; description?; disabled?; state?: "error" }[]`                                 |
+| `current`           | the `id` of the step the person is on. Every step before it is `done`, the rest `upcoming`; an `id` not in `steps` leaves them all upcoming |
+| `orientation`       | `"horizontal"` (default) or `"vertical"`                                                             |
+| `onStepSelect(id)`  | given, a done step is a `<button>` back to it (Tab reaches it, Enter / Space press it); the current and the upcoming steps never are, nor a step with `disabled`. Not given, every step is a plain item |
+| `aria-label` / `aria-labelledby` | names the list                                                                          |
+| `doneLabel`, `errorLabel` | read after a done / failed step's label (visually hidden); default "completed" / "error" |
+| a step's `state: "error"` | a cross in its marker and the label in the danger colour, whatever its place; `data-state` keeps the place, `data-error` marks it |
+
+The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
+`<li data-part="stepper-item" data-state="done" | "current" | "upcoming">` per step
+(`aria-current="step"` on the current one, `data-step` its id, `data-error`, `data-disabled`),
+inside it `stepper-trigger` (the `<button>`, or a `<div>`), `stepper-marker` (the number, or a
+check when done; `aria-hidden`), `stepper-text` with `stepper-label` and `stepper-description`,
+and `stepper-connector`, the line to the next step.
+
+**Narrow:** a horizontal stepper is a size container (`container: udc-stepper / inline-size`).
+Narrower than **32rem (512 px)** — a phone, a 320 px side column — the labels and descriptions
+of the steps that are not current are visually hidden (still read, and still a done button's
+name), the numbers and the current step's label stay. The threshold is a fixed width, not a
+count of steps: three or four steps with short labels fit at 512 px, and a container query
+cannot read a custom property. A host that wants every label at any width turns the container
+off: `[data-part="stepper"] { container-type: normal; }`. A vertical stepper never collapses.
+A stepper placed directly on a page (no data view around it) needs an ancestor with
+`UDC_SCOPE_CLASS` under `styles.scoped.css`, like `Command`.
+
+**`Progress`**: `value` from 0 to `max` (default 100; clamped), `role="progressbar"` with
+`aria-valuenow`, `aria-valuemin` (0) and `aria-valuemax`; `null`, a missing value or `NaN` is
+**indeterminate**: no `aria-valuenow` / `-min` / `-max`, a stripe running along the track. Name
+it with `aria-label` or `aria-labelledby`; `aria-valuetext` and the other `div` props pass
+through. It fills from the inline start, so from the right in a right-to-left document. A new
+value slides the fill in 200 ms; under `prefers-reduced-motion: reduce` it jumps, and the
+indeterminate stripe stands still, a tint over the whole track. `data-part="progress"` with
+`data-state="loading" | "complete" | "indeterminate"`, `data-value`, `data-max`, and
+`progress-fill` inside.
+
+#### Stepper and Progress tokens
+
+Read with the defaults below as the fallback, not set by the library: put them on `:root` /
+`.dark`, or on one stepper or bar through its `className` / `style`.
+
+| Token                                   | Default                                                     |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `--udc-progress-height`                 | `4px`                                                       |
+| `--udc-progress-track`                  | `var(--primary)` at 15 %                                    |
+| `--udc-progress-fill`                   | `var(--primary)`                                            |
+| `--udc-progress-radius`                 | `calc(var(--radius) * 0.5)`: round ends at 4 px, square under `--radius: 0` |
+| `--udc-stepper-marker-size`             | `1.5rem`                                                    |
+| `--udc-stepper-marker-font-size`        | `0.75rem`                                                   |
+| `--udc-stepper-done-bg` / `-fg` / `-border`     | `var(--primary)` / `var(--primary-foreground)` / `var(--primary)` |
+| `--udc-stepper-current-bg` / `-fg` / `-border`  | `var(--surface)` / `var(--primary)` / `var(--primary)`       |
+| `--udc-stepper-upcoming-bg` / `-fg` / `-border` | `var(--surface)` / `var(--muted-foreground)` / `var(--border-strong)` |
+| `--udc-stepper-error-bg` / `-fg` / `-border`    | `var(--sem-danger)` / `var(--primary-foreground)` / `var(--sem-danger)` |
+| `--udc-stepper-done-label`, `-current-label`, `-upcoming-label`, `-error-label` | `var(--foreground)`, `var(--foreground)`, `var(--muted-foreground)`, `var(--sem-danger)` |
+| `--udc-stepper-line` / `--udc-stepper-line-done` | the connector, after a done step: `var(--border-strong)` / `var(--primary)` |
+| `--udc-stepper-line-width`              | `1px`                                                       |
+
+```css
+:root {
+  --udc-progress-height: 6px;
+  --udc-stepper-marker-size: 2rem;
+  --udc-stepper-done-bg: var(--sem-success);
+  --udc-stepper-done-border: var(--sem-success);
+  --udc-stepper-line-done: var(--sem-success);
+}
+```
+
+### FileDropzone
+
+A place to drop a file on, or to click for the system's file picker (0.21.0), for a host's
+import (parts from Excel). Like `Sheet` it is a standalone export of `@jsudc/react/ui`, **not** a
+`UiKit` member, one module; its prop types are exported from `@jsudc/react` too. It is
+controlled and has **no upload of its own**: the host gets `File` objects through `onChange` and
+reads, parses or uploads them as it wants. **Web only.**
+
+```tsx
+import { FileDropzone, type FileRejection } from "@jsudc/react/ui";
+
+const [files, setFiles] = useState<readonly File[]>([]);
+
+<FileDropzone
+  value={files}
+  onChange={setFiles}
+  accept=".xlsx,.xls"
+  maxSize={5 * 1024 * 1024}
+  error={serverError}                       // the host's own, e.g. from the server
+  onReject={(rejected: FileRejection[]) => log(rejected)}
+/>
+```
+
+| Prop                  | Meaning                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `value`               | `readonly File[]`, held by the host. **Always an array**, also without `multiple` (then at most one file long): one shape to read |
+| `onChange(files)`     | the new list, after a pick or a drop that took something, and after a remove                        |
+| `accept`              | as `<input accept>`: extensions (`.xlsx,.xls`), MIME types (`text/csv`), `image/*`. The picker filters by it, and every file is checked against it again (a drop, the picker's "All files"); extensions and types compare without case |
+| `multiple`            | default `false`: a new pick **replaces** the file, and of several dropped at once the first acceptable one is taken. `true`: files are added to the list (a file already in it, same name, size and date, is skipped) |
+| `maxSize`             | the largest file in bytes                                                                            |
+| `maxFiles`            | with `multiple`, how many the list may hold                                                          |
+| `disabled`            | no pick, no drop, no remove                                                                          |
+| `error`               | the host's error (a `ReactNode`). It **replaces** the zone's own message, sets `data-state="error"` and `aria-invalid`, and is tied to the button by `aria-describedby` |
+| `onReject(rejected)`  | `{ file, reason: "type" \| "size" \| "count" }[]`: the files a pick or a drop brought that were not taken |
+| `children`            | the idle content inside the button: a node, or `({ dragOver, disabled, multiple, hasFile, hint }) => node` (`hint` is the accepted types and size worded in the locale). Default: an icon, "Drag a file here or click to choose" ("Drop here" while files are over it) and the hint, "Accepted: .xlsx, .xls · Max. 5 MB" |
+| `aria-label` / `aria-labelledby` / `aria-describedby` | go to the **button**, not to the outer `div` |
+| `preventDocumentDrop` | default `true`, see below                                                                            |
+
+**Behaviour.** A real `<input type="file">` (hidden, `tabindex="-1"`) sits behind one `<button>`,
+the zone's single tab stop: a click, Enter or Space opens the picker. The button is also the
+dashed frame files are dropped on. A refused file (not in `accept`, over `maxSize`, past the
+count) is not added; `onReject` hears of it, and without a host `error` the zone says why under
+it in a `role="alert"` paragraph ("“notes.pdf” is not an accepted type.", "“big.xlsx” is larger
+than 5 MB.", "Only 1 file can be chosen."), until the next pick or remove. Each chosen file is a
+row of a list named "Chosen files": its name, its size formatted in the locale (`1.6 KB`,
+`1,6 KB` in German; the same formatter as the table's `bytes` format) and a remove button
+("Remove parts.xlsx") that gives the focus back to the zone's button. The strings are in the
+i18n catalogue (`APP.FILE_DROP_*`) in all four languages.
+
+**A drop outside the zone.** A browser opens a file dropped anywhere on the page, replacing the
+app. While a `FileDropzone` is mounted it prevents that: on the window, a `dragover` / `drop`
+**that carries files** and that nothing on the page handled already (`defaultPrevented`) is
+prevented, with the cursor showing "no drop" outside the zone. Drags of text, links or the
+page's own elements (the kanban's cards) are left alone, and so is another drop target of the
+host's that calls `preventDefault` itself. `preventDocumentDrop={false}` leaves the whole page to
+the host.
+
+**Hooks for CSS:** `data-part="file-dropzone"` with `data-state="idle" | "drag-over" |
+"has-file" | "error"` (in that order of precedence: drag-over first, an error over a chosen
+file), `data-drag-over` and `data-disabled`; inside it `file-dropzone-trigger` (the button,
+`aria-invalid="true"` while an error shows), `-prompt`, `-hint`, `-list`, `-file`, `-name`,
+`-size`, `-remove` and `-error`. `fileMatchesAccept(file, accept)` is exported for a host that
+checks a file the same way. A zone placed directly on a page (no data view around it) needs an
+ancestor with `UDC_SCOPE_CLASS` under `styles.scoped.css`, like `Command`.
+
+#### FileDropzone tokens
+
+Read with the defaults below as the fallback, not set by the library.
+
+| Token                                   | Default                                                     |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `--udc-file-dropzone-border`            | `var(--border-strong)`                                      |
+| `--udc-file-dropzone-border-style`      | `dashed`                                                    |
+| `--udc-file-dropzone-border-drag-over`  | `var(--primary)`                                            |
+| `--udc-file-dropzone-border-error`      | `var(--sem-danger)`                                         |
+| `--udc-file-dropzone-bg`                | `var(--surface)`                                            |
+| `--udc-file-dropzone-bg-hover`          | `var(--hover)`                                              |
+| `--udc-file-dropzone-bg-drag-over`      | `var(--primary)` at 6 %                                     |
+| `--udc-file-dropzone-radius`            | `var(--radius)`                                             |
+| `--udc-file-dropzone-file-radius`       | a listed file's corners: `calc(var(--radius) * 0.75)`       |
+| `--udc-file-dropzone-padding`           | `1.25rem 1rem`                                              |
+
+```css
+:root {
+  --udc-file-dropzone-border-style: solid;
+  --udc-file-dropzone-bg: var(--muted);
+  --udc-file-dropzone-bg-drag-over: color-mix(in oklch, var(--sem-success) 10%, transparent);
+  --udc-file-dropzone-border-drag-over: var(--sem-success);
+}
+```
 
 ## Peer dependencies
 
@@ -3832,6 +4577,57 @@ forward `className` — and then the classes carry their fallbacks as well, so
 an unset token gives your search box, Filter button and toolbar toggle the
 default look's height, text, ground, line and corners. Set the tokens to your
 kit's values to keep your kit's look in the toolbar.
+
+### Segmented tokens: the "Pages · Infinite" toggle
+
+The ui kit's default `Segmented` is the pages / infinite toggle
+(`data-testid="paging-toggle"`), the renderer tabs (`tab-switch`), the
+calendar's and the planner's presets, the chart's window and the filter
+builder's switches. It carries two stable hooks (M5, 0.21.0) — the group
+`data-part="segmented"`, each option `data-part="segmented-item"` with Radix's
+`data-state="on" | "off"` — and reads these tokens, each with the look of
+0.20.0 as its fallback, so nothing changes until a host sets one:
+
+| Variable                       | What it sizes or paints                         | Unset                                                         |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------- |
+| `--udc-segmented-bg`           | the group's ground                              | `var(--muted)`                                                |
+| `--udc-segmented-border-width` | the group's border width                        | `0px`                                                         |
+| `--udc-segmented-border`       | the group's border colour                       | `var(--border)`                                               |
+| `--udc-segmented-radius`       | the group's corners                             | `calc(var(--radius) * 0.75)` (`rounded-md`)                   |
+| `--udc-segmented-item-height`  | an option's height; the group is it + 4 px      | `1.75rem` (in the toolbar: `--udc-toolbar-control-height` − 4 px) |
+| `--udc-segmented-item-px`      | an option's left / right padding                | `0.625rem`                                                    |
+| `--udc-segmented-item-radius`  | an option's corners                             | `calc(var(--radius) * 0.625)`                                 |
+| `--udc-segmented-fg`           | an option's text                                | `var(--muted-foreground)`                                     |
+| `--udc-segmented-weight`       | an option's weight                              | `500`                                                         |
+| `--udc-segmented-on-bg`        | the picked option's ground                      | `var(--surface)`                                              |
+| `--udc-segmented-on-fg`        | the picked option's text                        | `var(--foreground)`                                           |
+| `--udc-segmented-on-weight`    | the picked option's weight                      | `500`                                                         |
+| `--udc-segmented-on-shadow`    | the picked option's `box-shadow`, or `none`     | `0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a` (`shadow-sm`) |
+
+A bordered group with the picked option on `--selected`, weight 600, set on the
+paging toggle only (scope to `.udc-toolbar` or `:root` to reach more of them):
+
+```css
+[data-testid="paging-toggle"] {
+  --udc-segmented-bg: var(--surface);
+  --udc-segmented-border-width: 1px;
+  --udc-segmented-on-bg: var(--selected);
+  --udc-segmented-on-weight: 600;
+  --udc-segmented-on-shadow: none;
+}
+```
+
+The border takes no room from the options: the group grows by twice its width,
+except in the toolbar (`chrome.pagingTogglePlacement: "toolbar"`), where the
+options give it back so the toggle stays as high as the search box
+(`--udc-toolbar-control-height`, which there also sets the options' height and
+text). The focus ring (`--ring`) is unchanged.
+
+A host that wants its own component instead replaces `Segmented` in its ui kit
+(`UdcProvider kit={{ ...defaultUiKit, Segmented: MySegmented }}`, the props are
+`UiSegmentedProps`: `value`, `onChange`, `options`, `aria-label`, `className`,
+`data-testid`). That changes every segmented control of every view; the tokens
+can stay as narrow as one test id.
 
 ### Table tokens
 
@@ -4239,7 +5035,7 @@ The subpaths: one per renderer and `@jsudc/react/all` (see
 `@jsudc/react/i18n` (the i18n exports alone: see
 [Platform seams](#platform-seams)),
 `@jsudc/react/ui` (`defaultUiKit` and its primitives: `Button`, `Dialog`,
-`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard` and `Command` families), `@jsudc/react/react-router`
+`Toaster`, `TooltipProvider`, …, and the standalone `HoverCard`, `Command` and `Sheet` families, `Stepper`, `Progress` and `FileDropzone`), `@jsudc/react/react-router`
 (`UdcReactRouterUrlState`), `@jsudc/react/styles.css`,
 `@jsudc/react/styles.scoped.css` (see [Styling](#styling)) and
 `@jsudc/react/tokens.css`.

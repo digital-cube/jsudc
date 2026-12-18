@@ -1,14 +1,25 @@
 // The platform-neutral renderer contract (React Native ticket 1): no DOM component, no icon set.
 // The web's `RendererDefinition` / `RendererEntry` / `RendererRegistry` (types.ts) are these with
 // the web's props and lucide-react's icon type filled in. Reached from `@jsudc/react/headless`.
-import type { DescribeResponse, FilterNode, FolderOptions, Row, SortKey } from "@jsudc/core";
+import type {
+  ChartViewMode,
+  DescribeResponse,
+  FilterNode,
+  FolderOptions,
+  Row,
+  SortKey,
+} from "@jsudc/core";
 import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
-import type { RowSelection } from "../rows/useRowSelection.js";
+import type {
+  RowSelection,
+  RowSelectionLabels,
+  RowSelectVisibility,
+} from "../rows/useRowSelection.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
 import type { SortIndicatorMode } from "../table/tableHeader.js";
@@ -145,6 +156,23 @@ export interface RendererPropsBase {
 /** What `<UdcDataView>` hands every renderer; each takes the parts it uses. */
 export interface RendererProps extends RendererPropsBase {
   /**
+   * M15: the chart tab's view (`UdcDataView`'s `chartView`), passed only when the host set it:
+   * the chart or its data as a table. The chart renderer reads it; other renderers ignore it.
+   */
+  chartView?: ChartViewMode | undefined;
+  /** M15: the person flipped the chart tab's "Chart · Table" switch (`UdcDataView`'s prop). */
+  onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
+  /**
+   * M9: when the table draws its selection checkboxes (`UdcDataView`'s `selectVisibility`),
+   * passed only when the host set it. The table reads it; other renderers ignore it.
+   */
+  selectVisibility?: RowSelectVisibility | undefined;
+  /**
+   * M9: the selection checkboxes' accessible names (`UdcDataView`'s `selectionLabels`), passed
+   * only when the host set it. The table reads `all` and `row`, the cards `row`.
+   */
+  selectionLabels?: RowSelectionLabels | undefined;
+  /**
    * Long lists (0.5.0): `UdcDataView`'s `virtualize`, passed only when the host set it. The
    * table windows its rows in infinite mode by it; other renderers ignore it.
    */
@@ -170,6 +198,12 @@ export interface RendererProps extends RendererPropsBase {
    * set it. The table lays it over the view's `column_dividers`; other renderers ignore it.
    */
   columnDividers?: boolean | undefined;
+  /**
+   * The table's `*` after a required field's header label (M6): `UdcDataView`'s
+   * `requiredMarkers`, passed only when the host set it. The table lays it over the view's
+   * `required_markers`; other renderers ignore it.
+   */
+  requiredMarkers?: boolean | undefined;
   /**
    * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
    * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,

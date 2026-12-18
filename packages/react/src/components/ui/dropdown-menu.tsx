@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import { type ComponentProps, forwardRef } from "react";
 import { UDC_SCOPE_CLASS } from "../../lib/scope.js";
@@ -62,3 +63,72 @@ export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof
     />
   );
 }
+
+/** The look every row of the menu shares: an item, a sub trigger, a radio item. */
+const ROW =
+  "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:rounded-md udc:px-2 udc:text-[13px] udc:outline-none udc:[&_svg]:size-4 udc:[&_svg]:shrink-0 udc:data-[highlighted]:bg-hover udc:[&_svg]:text-muted-foreground udc:data-[disabled]:pointer-events-none udc:data-[disabled]:opacity-50";
+
+/** A submenu: a `DropdownMenuSubTrigger` and its `DropdownMenuSubContent` (M1, 0.21.0). */
+export const DropdownMenuSub = M.Sub;
+
+/** The row that opens a submenu (on hover, ArrowRight or Enter), with a chevron at its end. */
+export const DropdownMenuSubTrigger = forwardRef<
+  HTMLDivElement,
+  ComponentProps<typeof M.SubTrigger>
+>(function DropdownMenuSubTrigger({ className, children, ...props }, ref) {
+  return (
+    <M.SubTrigger
+      ref={ref}
+      className={cn(ROW, "udc:data-[state=open]:bg-hover", className)}
+      {...props}
+    >
+      {children}
+      <ChevronRight aria-hidden data-part="sub-chevron" className="udc:ml-auto" />
+    </M.SubTrigger>
+  );
+});
+
+/** A submenu's items, beside its trigger; styled like `DropdownMenuContent`. */
+export const DropdownMenuSubContent = forwardRef<
+  HTMLDivElement,
+  ComponentProps<typeof M.SubContent>
+>(function DropdownMenuSubContent({ className, sideOffset = 4, ...props }, ref) {
+  return (
+    <M.Portal>
+      <M.SubContent
+        ref={ref}
+        sideOffset={sideOffset}
+        className={cn(
+          UDC_SCOPE_CLASS,
+          "udc:z-50 udc:min-w-40 udc:rounded-lg udc:border udc:border-border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:shadow-lg udc:shadow-black/5 udc:outline-none",
+          "udc:data-[state=open]:animate-in udc:dark:shadow-black/40",
+          className,
+        )}
+        {...props}
+      />
+    </M.Portal>
+  );
+});
+
+/** One choice among its `DropdownMenuRadioItem`s: `value` and `onValueChange`. */
+export const DropdownMenuRadioGroup = M.RadioGroup;
+
+/** A choice of a `DropdownMenuRadioGroup`: a dot marks the chosen one (`aria-checked`). */
+export const DropdownMenuRadioItem = forwardRef<HTMLDivElement, ComponentProps<typeof M.RadioItem>>(
+  function DropdownMenuRadioItem({ className, children, ...props }, ref) {
+    return (
+      <M.RadioItem ref={ref} className={cn(ROW, "udc:relative udc:pl-7", className)} {...props}>
+        <span className="udc:absolute udc:left-2 udc:flex udc:size-4 udc:items-center udc:justify-center">
+          <M.ItemIndicator>
+            <span
+              aria-hidden
+              data-part="radio-mark"
+              className="udc:block udc:size-2 udc:rounded-full udc:bg-current"
+            />
+          </M.ItemIndicator>
+        </span>
+        {children}
+      </M.RadioItem>
+    );
+  },
+);

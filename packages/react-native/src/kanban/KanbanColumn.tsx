@@ -298,7 +298,14 @@ export function KanbanColumn(props: KanbanColumnProps) {
             size="sm"
             variant="ghost"
             label={t("APP", "KANBAN_SHOW_MORE", { n: fmt(hidden) })}
-            onPress={() => setVisible((v) => v + opts.buckets.max_visible_tickets)}
+            // M2: `show_more: "all"` shows the rest in one press; no "Show fewer" here.
+            onPress={() =>
+              setVisible((v) =>
+                opts.buckets.show_more === "all"
+                  ? Number.POSITIVE_INFINITY
+                  : v + opts.buckets.max_visible_tickets,
+              )
+            }
           />
         ) : null}
         {ids.length === 0 && props.pending.length === 0 ? (

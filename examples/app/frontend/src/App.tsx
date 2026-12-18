@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
+import { HostSelectionRoute } from "./hostSelection";
 import { HostToolbarRoute } from "./hostToolbar";
 import { EXAMPLE_ICONS } from "./icons";
 import { EXAMPLE_CELLS } from "./mail/cells";
@@ -236,6 +237,10 @@ export function App() {
                             <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
                             <Route path="host-columns/companies" element={<HostColumnsRoute />} />
+                            <Route
+                              path="host-selection/companies"
+                              element={<HostSelectionRoute />}
+                            />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

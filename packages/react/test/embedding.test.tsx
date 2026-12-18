@@ -182,6 +182,7 @@ describe("chrome", () => {
       freshness: true,
       count: true,
       columnsMenu: true,
+      bulkBar: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
     });
@@ -200,6 +201,7 @@ describe("chrome", () => {
       freshness: true,
       count: true,
       columnsMenu: true,
+      bulkBar: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
     });

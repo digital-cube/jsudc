@@ -44,6 +44,13 @@ export const KanbanCardsSchema = z.looseObject({
 export const KanbanBucketsSchema = z.looseObject({
   /** Cards drawn per column before a "show more". */
   max_visible_tickets: z.number().int().min(1).default(50),
+  /**
+   * M2: what one click on a column's (a lanes cell's) "Show {n} more" does: `step` (default) —
+   * shows `max_visible_tickets` more; `all` — shows the rest of the column (cell) at once. In
+   * both modes "Show fewer" returns to the first `max_visible_tickets` once more are shown.
+   * React Native reads `all` too; it has no "Show fewer".
+   */
+  show_more: z.enum(["step", "all"]).default("step"),
   show_count: z.boolean().default(true),
   show_add_ticket_button: z.boolean().default(true),
   /**
@@ -142,8 +149,12 @@ export const KanbanLanesSchema = z.looseObject({
   fields: z.array(Field).optional(),
   /** The label of the lane of cards without a value; else the i18n default ("No value"). */
   empty_label: z.string().optional(),
-  /** A lane with no card is not drawn. */
-  hide_empty: z.boolean().default(false),
+  /**
+   * A lane with no card is not drawn: `true` — every such lane; `"no-value"` (M3) — only the
+   * lane of cards without a value, the empty lanes of real values staying as drop targets.
+   * A lane left out is not brought back while a card is dragged.
+   */
+  hide_empty: z.union([z.boolean(), z.literal("no-value")]).default(false),
   /**
    * Under a lane's name, its count with the cards' noun ("6 tickets"; folded, on its one line)
    * instead of the bare number. The noun is the i18n message `KANBAN_LANE_COUNT_LABEL` — the

@@ -25,11 +25,12 @@ export const TOOLBAR_CONTROL = cn(
 
 /**
  * The pages / infinite toggle when it stands in the toolbar: the control 32 px high, its
- * segments 4 px less (the control's inset), 12 px / 16 px text.
+ * segments 4 px less (the control's inset) and twice `--udc-segmented-border-width` less
+ * (0 by default), so a bordered toggle stays as high as the search box; 12 px / 16 px text.
  */
 export const TOOLBAR_TOGGLE = cn(
   "udc:h-[var(--udc-toolbar-control-height,2rem)]",
-  "udc:[&_button]:h-[calc(var(--udc-toolbar-control-height,2rem)-0.25rem)]",
+  "udc:[&_button]:h-[calc(var(--udc-toolbar-control-height,2rem)-0.25rem-2*var(--udc-segmented-border-width,0px))]",
   "udc:[&_button]:text-[length:var(--udc-toolbar-font-size,0.75rem)]",
   "udc:[&_button]:leading-[var(--udc-toolbar-line-height,1rem)]",
 );

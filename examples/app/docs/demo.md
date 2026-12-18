@@ -371,7 +371,7 @@ one, Postgres). The sidebar groups the collections that way: **Database**,
    `UDC_HTTP_FIXTURES=backend/test/fixtures/http` serves recorded answers
    (what `npm run e2e` does, so Cypress never needs the network).
 
-## Charts: `metrics`, the `repos` pie, the `quakes` bars
+## Charts: `metrics`, the `repos` pie, the `quakes` bars, `faults` by category
 
 The **chart** tab draws whatever `chart_options` in `view.yaml` says (typed by
 `ChartOptionsSchema` in `udc-core`; the server refuses to start when a series
@@ -424,6 +424,15 @@ another day.
    over the last 7 days, height = magnitude, the axis framed on the
    magnitudes (`baseline: data`) rather than on zero. 24h · 7d · 30d move the
    window; the page polls every minute as the map does.
+9. **Faults by category (0.21.0).** Open **Faults**: twelve weeks of a plant's
+   faults summed per category, as horizontal bars (`orientation: horizontal`)
+   with the largest on top (`sort: desc`) and each total at its bar's end
+   (`value_labels`). The top bar ends on the axis' last tick, so its label
+   stands inside the bar. "Pneumatics and compressed air" is cut to the label
+   column, and hovering it shows the whole name. **Table** in the switch above
+   the plot (`table_toggle`) shows the same eight totals in the same order. Pick
+   *North plant* in the **Site** chip and both views redraw with that site's
+   totals.
 
 Light and dark use the categorical palette `--chart-1 … --chart-8` in
 `index.css`, a validated order with its own dark steps. Cypress

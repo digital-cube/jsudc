@@ -7,6 +7,299 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+The M series for Vivex CRM (M1–M15, design round 3: the ticket page, the Support Kanban card, the
+registry lists, QR labels, the Work orders planner), all of it in, ordered by M number; the request
+has no M4 and no M7. **Everything in this release is additive: every new option, prop, token,
+component and export is optional, and no 0.20.0 host needs a change.** Without them the views draw
+as in 0.20.0, with the few differences under Changed (a planner narrower than 768 px, touch drag on
+the planner, one chart read-out, Ctrl+Home / Ctrl+End in `Command`). TypeScript code that writes
+core's parsed types by hand is named in `@jsudc/core`'s entry. What React Native does for each
+item is in its CHANGELOG; the answer to each request is at the end of this entry.
+
+### Added
+
+- **M1: a kanban card menu supplied by the host, on both boards** (Vivex CRM, TCKMTP6H3W):
+  `kanban.cardMenu(row, ctx)` returns the content of a menu on every card — the host's
+  `DropdownMenuItem`s, submenus and radio groups — on the plain board and the lanes board. The
+  kanban keeps the trigger (`kanban-card-menu`, `data-part="card-menu-trigger"`, revealed on the
+  card's hover or focus like the lanes board's, its box kept), the menu's root, the focus (Tab
+  from the card, back to the trigger on close) and the drag: a press on the trigger or in its menu
+  never drags or opens the card. `ctx` is `KanbanCardMenuContext`: `{ opts, schema, board,
+  bucketId, lane, readOnly, moveTo? }`, `moveTo` opening the lanes board's "Move to…" dialog. That
+  built-in item stays after the host's items, behind a separator; `cardMenuMoveTo: false` leaves
+  it out (the `M` shortcut stays). `cardMenuIcon` replaces the dots. `renderCardBody`'s context
+  gains `menu`, the trigger: rendered in the host's body (its first row), the corner one is not
+  drawn. Without `cardMenu` both boards are as in 0.20.0. React Native ignores it.
+  Usage: `kanban={{ cardMenu: (row, ctx) => <TicketMenu row={row} ctx={ctx} />, cardMenuMoveTo: false }}`.
+- **M1: submenus and radio items in `@jsudc/react/ui`'s DropdownMenu** (TCKMTP6H3W): `DropdownMenuSub`,
+  `DropdownMenuSubTrigger` (a chevron at its end), `DropdownMenuSubContent`,
+  `DropdownMenuRadioGroup` (`value`, `onValueChange`) and `DropdownMenuRadioItem` (a dot marks the
+  chosen one), styled like the other items. They are OPTIONAL slots of the UI kit (types
+  `UiDropdownMenuSubProps` … `UiDropdownMenuRadioItemProps`): a kit written for 0.20.0 still
+  type-checks, and `resolveUiKit` fills them with the default parts.
+  Usage: `<DropdownMenuSub><DropdownMenuSubTrigger>Priority</DropdownMenuSubTrigger><DropdownMenuSubContent><DropdownMenuRadioGroup value={p} onValueChange={setP}><DropdownMenuRadioItem value="high">High</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuSubContent></DropdownMenuSub>`.
+- **M2: "Show more" all at once, "Show fewer", a styleable row** (Vivex CRM, TCKJ2X39EW), on the
+  plain board and the lanes board. `kanban_options.buckets.show_more: "all"` shows the rest of a
+  column (cell) in one click (`"step"`, the default, adds `max_visible_tickets` as before). Once
+  more than the first step is shown the row offers "Show fewer" (`kanban-show-fewer`,
+  `APP.KANBAN_SHOW_FEWER`, all four languages), in both modes; it returns to the first step and
+  the row stays under the pointer (the nearest scroller moves by as much as the row did), the
+  focus in the row. New stable hooks: the row `data-part="show-more"` with `data-state="more" |
+  "fewer"` (one button's height in both states), `data-part="kanban-column"` on the plain column
+  and `data-part="kanban-cell"` on the lanes cell; the board root's `data-dragging` is now in
+  the hooks list. The library still draws the row always; the README has the three host CSS
+  rules that show it only on hover / focus and hide it while a card is dragged.
+  Usage: `kanban_options: { buckets: { show_more: all } }`.
+- **M3: hide only the empty no-value lane** (Vivex CRM, TCKJ2X39EW): `kanban_options.lanes.
+  hide_empty` and `kanbanLanes.hideEmpty` take `"no-value"`: the "No value" lane is left out while
+  no card is in it, the empty lanes of real values stay as drop targets. It is not brought back
+  during a drag, so a card cannot then be dropped to "no value" from the board.
+  Usage: `kanbanLanes={{ hideEmpty: "no-value" }}`.
+- **M5: stable hooks and tokens on `Segmented`** (Vivex CRM, TCKHXQ3DN5): the default kit's
+  segmented control (the "Pages · Infinite" toggle, the renderer tabs, the presets) carries
+  `data-part="segmented"` on the group and `data-part="segmented-item"` (with Radix's
+  `data-state`) on each option, and reads `--udc-segmented-bg`, `-border-width`, `-border`,
+  `-radius`, `-item-height`, `-item-px`, `-item-radius`, `-fg`, `-weight`, `-on-bg`, `-on-fg`,
+  `-on-weight` and `-on-shadow`, each with 0.20.0's value as the fallback (README "Segmented
+  tokens"). The toolbar's toggle gives a border's width back so it stays
+  `--udc-toolbar-control-height` high.
+  Usage: `[data-testid="paging-toggle"] { --udc-segmented-border-width: 1px; --udc-segmented-on-bg: var(--selected); --udc-segmented-on-weight: 600; }`.
+- **M6: no required marker in the table header on request** (Vivex CRM, TCKHXQ3DN5): the view's
+  `required_markers` (default `true`) and `UdcDataView`'s / `TableRenderer`'s `requiredMarkers`
+  over it; `false` draws no `required-marker` after a required field's header label. Forms and
+  the inline cell editor are unchanged. `resolveTableHeader` / `DEFAULT_TABLE_HEADER` gain
+  `requiredMarkers`.
+  Usage: `<UdcDataView collection="companies" requiredMarkers={false} />`.
+- **M8 (docs): rows with a two-line cell** (Vivex CRM, TCKHXQ3DN5), already possible since 0.19.0 (J7): README "Row height that follows the columns" and the website's table page say
+  in one place that a row has one height, not its content's, with the two-line `row_height: 52`
+  example.
+  Usage: `row_height: 52` on the view, or on the column with the two-line cell.
+- **M9: row selection the host reads and sets** (Vivex CRM, TCKRQRJJEQ), for a page that acts on
+  the selected rows itself (a "Generate QR labels" button in the page header, outside the view).
+  `UdcDataView` (and `useDataViewModel`, `useRowSelection` of the headless layer) take:
+  - `selection?: readonly string[]` with `onSelectionChange?: (ids) => void`: controlled by id.
+    The view shows exactly these ids and never clears them itself (not on a filter, a search, a
+    sort, a page or a refetch); an id whose row is not loaded stays. That is what "the selection
+    survives the filter" is: there is no separate switch. Ids only: "Select all N that match" is
+    not offered (`RowSelection.canSelectAllMatching` is `false`); the header checkbox selects or
+    clears the loaded rows, leaves the other ids alone, and reads checked / mixed / empty over the
+    loaded rows. Shift-range and the keys as before.
+  - `onSelectionChange` without `selection`: the host only listens. Called with the ids on every
+    change while the selection is ids, `[]` when a new filter clears it; not called while it is
+    "every row that matches". `onSelectionStateChange?: (state: RowSelectionState) => void`
+    carries the whole state in either mode.
+  - `chrome.bulkBar?: boolean` (default `true` in either preset): `false` draws no bulk bar
+    whatever is selected.
+  - `selectVisibility?: "always" | "hover"` (default `"always"`), `data-select-visibility` on the
+    table: `hover` shows a row's checkbox while the row is hovered, holds the focus or is selected,
+    the header's while the head is hovered or focused, all of them while anything is selected,
+    and always under `@media (hover: none)`. Opacity only: the column keeps its width and every
+    checkbox its tab stop (shown when focused). `data-has-selection` on the table and
+    `data-checked` on a checked checkbox's label (`udc-select-reveal`) carry the state.
+  - `selectionLabels?: { all?: string; row?: (row) => string }`: the header checkbox's accessible
+    name ("Select every device shown") and each row's or card's; default `APP.SELECT_PAGE` /
+    `APP.SELECT_ROW`.
+  New types `RowSelectionLabels`, `RowSelectVisibility`; `RendererProps` gains `selectVisibility`
+  and `selectionLabels` (passed only when the host set them). Without the new props everything is
+  as in 0.20.0. See README "The host holds the selection".
+  Usage: `<UdcDataView collection="devices" selection={ids} onSelectionChange={setIds} chrome={{ bulkBar: false }} selectVisibility="hover" selectionLabels={{ all: "Select every device shown" }} />`.
+- **M10 (1/2): the planner on narrow screens, without its toolbar, with its column's look the
+  host's, and the focus a host hears** (Vivex CRM, TCKQYP9UPK). Without the new options the
+  planner at 768px and wider is as in 0.20.0.
+  - **Narrow** (A): under `planner.narrowBelow` (default `PLANNER_NARROW_BELOW`, 768) px of the
+    planner's OWN width — measured on its root, so an embedded planner in a narrow panel too —
+    the root carries `data-narrow`: the unplaced column stacks above the grid (either side), full
+    width, at most `--udc-planner-unplaced-max-height` (12rem) with its list scrolling inside,
+    folding to one line, giving way before the grid goes under
+    `--udc-planner-grid-min-height-narrow` (10rem); the row heads are
+    `--udc-planner-row-head-width-narrow` (6rem) and
+    `renderRowHead`'s context gains `narrow: boolean`; the corner's "Today" is its icon.
+    `narrowBelow: false` turns it off.
+  - **Touch**: a finger held still 300ms on a bar or a card picks it up and drags it (into the
+    grid from the stacked column too); a swipe scrolls as before. `PlannerDragPointer` gains
+    `pointerType`.
+  - **A host's toolbar** (D): `planner.toolbar: false` (no presets' switch, Day "Today", ‹ ›,
+    label); `planner.handle` (`PlannerHandle`: `setPreset`, `today`, `step`, `getView`),
+    `planner.onViewChange(view)` (`PlannerView`: `preset`, `presets`, `days`, `label`,
+    `navLocked`), and a controlled `planner.preset` with `onPresetChange` (the URL's `?preset=`
+    then untouched). `--udc-planner-padding` (0.5rem) is the space around the grid and column, for
+    a planner flat in a host's panel with `chrome.frame: false` and the frame's panel tokens.
+  - **The unplaced column** (E): `--udc-planner-unplaced-bg` (else `--udc-frame-panel-bg`),
+    `--udc-planner-unplaced-border`, `--udc-planner-unplaced-radius`;
+    `planner.renderUnplacedHead(ctx)` (`PlannerUnplacedHeadContext`: `count`, `folded`, `label`,
+    `narrow`) beside the library's fold button; `unplaced.sections: false` (core) or
+    `planner.unplacedSections` draws one list with no section titles (`planner-unplaced-list`).
+  - **Keyboard** (H): `PlannerBoxProps` gains `onFocus` / `onBlur`, on a bar's box and a card's
+    (its frame with `renderCardActions`): the arrows move the DOM focus onto the bar or card they
+    reach, so a host's preview opens from the keyboard.
+  Usage: `planner={{ toolbar: false, handle: plannerRef, onViewChange: setPlannerView, renderUnplacedHead: ({ count }) => <Head count={count} />, unplacedSections: false }}`, and on a flat planner `chrome={{ frame: false }}` with `--udc-planner-padding: 0`.
+- **M10 (2/2): the planner's heads, an empty day's text, a group's head and the bar's look the
+  host's** (Vivex CRM, TCK6Q65QUP). Without the new options the markup is M10 1/2's (the DOM of
+  the Week, the Day and a Day range compared, identical).
+  - **Day heads** (B): `planner.renderDayHead(day, ctx)` draws the content of the Week's day
+    heads, the Day's and a Day range's (`PlannerDayHeadContext`: `preset`, `today`, `weekend`,
+    `off`, `count` — the grid rows' items that day —, `focused` — a day of `focusRange`). The
+    cell stays the library's: its role, the roving tab stop, `onDayOpen`'s button (the content
+    inside it), `data-day` / `-today` / `-weekend` / `-off` / `-focus`, its name (the full date;
+    the Day's head gains it as `aria-label` when the host draws the content), the shade and
+    today's mark. `planner.renderWeekHead(week, ctx)` ("Week 50"; `PlannerWeekHead`: `week`,
+    `year`, `first`, `last`; `ctx`: `label` — the library's "W50" — and `current`).
+  - **An empty day cell's text** (C): `planner_options.empty_cell_label` (core) and / or
+    `planner.renderEmptyCell(day, row, ctx)` (`PlannerEmptyCellContext`: `preset`, `today`,
+    `weekend`, `off`, `label`) in each empty cell of the Day (one day or a range), muted
+    (`--udc-planner-empty-cell-fg`, `planner-empty-cell`). Not while the window loads, not in a
+    cell the drag's drop preview is in, and `aria-hidden`: the cell's own name says the row and
+    the day, so a screen reader does not hear "Free" once per cell.
+  - **Group heads** (F): `planner.renderGroupHead(group, ctx)` (`PlannerGroupHeadContext`:
+    `folded`, `rowCount`, `itemCount`, `rowsLabel`) beside the library's fold button, which keeps
+    its chevron, name, `aria-expanded` and keyboard stop (`planner-group-head-host`); the head's
+    ground is `--udc-planner-group-head-bg` (transparent: the panel's, as before).
+  - **Tokens** (G): `--udc-planner-bar-border` (an outer border, default none; the left edge
+    stays over it), `--udc-planner-bar-radius` (`calc(var(--radius) * 0.75)`),
+    `--udc-planner-bar-height` (a Week bar's height, `100%` of its line — `--udc-planner-line-height`,
+    2.25rem — less the cell's 0.1875rem above and below; 28px in a 34px line is the design's), and
+    `--udc-planner-week-shade` (the Week's weekends and days off, else `--udc-planner-shade`; the
+    Day keeps `--udc-planner-shade`). The row heads' width was already
+    `--udc-frame-row-head-width` (12rem).
+  Usage: `planner={{ renderDayHead: (day, { count }) => <DayHead day={day} count={count} />, renderGroupHead: (group, { itemCount }) => <TeamHead team={group} count={itemCount} /> }}`, `planner_options: { empty_cell_label: Free }`, and in CSS `--udc-planner-bar-height: 28px; --udc-planner-line-height: 34px`.
+- **M11: `Command`'s check mark side, Home / End, a status line and tokens** (Vivex CRM,
+  TCKD5T5WNY), in `@jsudc/react/ui`. `checkPosition: "start" | "end"` (default `"start"`) puts
+  the mark before the label or at the row's end, the unchosen items keeping its box; the root
+  carries `data-check-position`, the mark `data-part="command-check"`. `homeEnd: "list" |
+  "input"` (default `"list"`): with `"input"` Home / End move the caret in the search row. In
+  both, Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last item. `CommandStatus`, a
+  polite `role="status"` line after the list for a server search's state, outside the keys and
+  the filter (`data-part="command-status"`). The measures read `--udc-command-input-px`,
+  `-list-padding`, `-list-gutter`, `-scrollbar-width`, `-group-padding` and `-item-height`,
+  each with 0.20.0's value as the fallback (README "Command tokens").
+  Usage: `<Command checkPosition="end" homeEnd="input">…<CommandList>…</CommandList><CommandStatus>Searching…</CommandStatus></Command>`.
+- **M12: `Sheet` in `@jsudc/react/ui`** (Vivex CRM, TCKHEQPNRD): a modal panel at the side of
+  the window, on Radix `Dialog`. `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`,
+  `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetBody`, `SheetFooter` (`SheetContentProps`,
+  `SheetSide`): focus trapped and given back to the trigger (opened by state: to what had it before), Escape and the overlay close, scroll
+  locked, `aria-labelledby` the title (described only when a `SheetDescription` is there),
+  controlled or not as `Dialog`. `SheetContent`: `side?: "right" | "left"` (default `"right"`, the
+  logical end / start under `dir="rtl"`), `showCloseButton` (default `true`), `closeLabel`,
+  `overlayClassName`, Radix's content props passed through. The window's height (`100dvh`), the
+  body scrolling between a fixed header and footer; `--udc-sheet-width` wide (`min(44rem, 100vw)`,
+  704 px), the whole width under 640 px. Tokens with the dialog's look as the fallback:
+  `--udc-sheet-bg`, `-border`, `-shadow`, `-overlay`, `-duration` (200 ms slide, none under
+  `prefers-reduced-motion`). A standalone export, not a `UiKit` member; one module, so a host that
+  does not import it does not ship it. Web only.
+  Usage: `<Sheet open={open} onOpenChange={setOpen}><SheetContent><SheetHeader><SheetTitle>Part</SheetTitle></SheetHeader><SheetBody>…</SheetBody></SheetContent></Sheet>`.
+- **M13: `Stepper` and `Progress` in `@jsudc/react/ui`** (Vivex CRM, TCK3EKHK2U), for a host's
+  multi-step page (an import of parts from Excel, a diagnostic); the wizard stays the host's.
+  `Stepper` (`StepperProps`, `StepperStep`, `StepperStepState`, `StepperOrientation`):
+  `steps` (`{ id, label, description?, disabled?, state?: "error" }`), `current` (an id),
+  `orientation` (`"horizontal"` default, `"vertical"`), `onStepSelect` (given, a done step is a
+  button back to it), `aria-label`, `doneLabel` / `errorLabel` (read, visually hidden). An
+  ordered list; each item `data-state="done" | "current" | "upcoming"` (a check / its number,
+  `aria-current="step"` on the current one), `data-error` for a failed step (a cross), and
+  `data-part`s for the marker, label, description, trigger and connector. A horizontal stepper is
+  a size container: under 32rem (512 px) only the current step keeps its label on the screen.
+  `Progress` (`ProgressProps`, `ProgressState`): `value` 0..`max` (default 100, clamped),
+  `role="progressbar"` with `aria-valuenow` / `-min` / `-max`; no value is indeterminate (none
+  of the three, a running stripe that stands still under `prefers-reduced-motion`); fills from
+  the right in a right-to-left document. Tokens `--udc-progress-height` / `-track` / `-fill` /
+  `-radius` and `--udc-stepper-*` (marker size, each state's colours, the connector). Standalone
+  exports, not `UiKit` members, one module each; the types also from `@jsudc/react`. Web only.
+  Usage: `<Stepper steps={steps} current={id} onStepSelect={setId} aria-label="Import" />`,
+  `<Progress value={done} max={total} aria-label="Import" />`.
+- **M14: `FileDropzone` in `@jsudc/react/ui`** (Vivex CRM, TCKRQFT3T6), for a host's import of a
+  file (parts from Excel): drag a file onto it or click to pick. Controlled, with no upload of
+  its own. `FileDropzoneProps`: `value` (`readonly File[]`, always an array; at most one file
+  without `multiple`, and a new pick replaces it), `onChange`, `accept` (the `<input accept>`
+  syntax, checked again on a drop), `multiple`, `maxSize` (bytes), `maxFiles`, `disabled`,
+  `error` (the host's, replacing the zone's own message), `onReject` (`FileRejection[]`, `{ file,
+  reason: "type" | "size" | "count" }`), `children` (a node or a render prop of `{ dragOver,
+  disabled, multiple, hasFile, hint }`), `preventDocumentDrop` (default true: while mounted, a
+  file dropped beside the zone does not open in the browser). A hidden `<input type="file">`
+  behind one button (the tab stop; Enter / Space open the picker); each file listed with its name,
+  its size in the locale and a remove button; the error in a `role="alert"` paragraph tied by
+  `aria-describedby`, `aria-invalid` on the button. `data-state="idle" | "drag-over" | "has-file"
+  | "error"`, `data-drag-over`, `data-disabled`, `data-part`s; tokens `--udc-file-dropzone-*`
+  (border, its style, drag-over and error colours, ground, radius, padding). Strings
+  `APP.FILE_DROP_*` in en / sr / de / it. `fileMatchesAccept(file, accept)` exported too. The
+  byte formatter of the `bytes` format moved to a module of its own (same output), so the zone
+  does not pull in the table's formatting. Standalone export, not a `UiKit` member; the types
+  also from `@jsudc/react`. Web only.
+  Usage: `<FileDropzone value={files} onChange={setFiles} accept=".xlsx,.xls" maxSize={5 * 1024 * 1024} error={serverError} />`.
+- **M15: horizontal bars, values at the bars' ends, and the chart as a table** (Vivex CRM's
+  "Faults by category", TCKYTXRCCW).
+  - The chart renderer draws `chart_options.orientation: horizontal`: categories down the left,
+    cut with an ellipsis and kept whole in the tick's `<title>` (column `--udc-chart-category-width`,
+    default 7.5rem), and the value axis along the bottom (`y_axis.left`). Bars are at most
+    24 px thick, and the chart grows past `height_px` so that every category gets 28 px.
+  - `sort` orders the categories by their total. Ties keep the order of first appearance.
+  - `value_labels` writes each value at its bar's end, in the axis format and the locale. It
+    goes inside the end, in the slot's new `--chart-N-ink` token (white or near-black, both
+    themes), when outside would leave the plot, and is left out when it fits neither place.
+    Vertical bars get it above the bar when it fits the bar's width.
+  - `table_toggle` draws "Chart · Table" (the kit's `Segmented`) above the plot. The table is a
+    plain semantic `<table>` of the same aggregated values, in the same order and format.
+  - `UdcDataView` takes `chartView` / `onChartViewChange` (passed to the renderer as props of
+    the same names; a host renderer's `RendererProps` grows two optional props).
+  - New exports from `@jsudc/react/chart`: `ChartTable`, `useChartTable` (`{ columns, rows,
+    caption }`), `ChartView`, and the `ChartTable*` types. New in `@jsudc/react/headless`:
+    `sortPoints`, `pointTotal`, `isHorizontal`, `horizontalHeight`, `valueLabelPlacement`,
+    `insideInk`, `truncateLabel`, `textWidth`, `parseCssLength`, `cartesianTable`, `pieTable`.
+  - Strings `APP.CHART_VIEW`, `APP.CHART_SHARE` and `APP.CHART_TABLE_CAPTION` in en / sr / de / it.
+  - Example: the `faults` collection (`/udc/faults`), with Cypress `faults-chart.cy.ts`.
+  Usage: `chart_options: { type: bar, orientation: horizontal, sort: desc, value_labels: true, table_toggle: true }`, and `<UdcDataView collection="faults" chartView={view} onChartViewChange={setView} />` to hold the switch.
+
+### Changed
+
+- **M10 (1/2), a narrow planner** (TCKQYP9UPK): a planner whose own width is under 768 px now
+  draws the narrow layout by default (the unplaced column stacked above the grid, narrower row
+  heads, the corner's "Today" as its icon). `planner={{ narrowBelow: false }}` keeps 0.20.0's
+  layout. At 768 px and wider nothing changes (the 1280 px screenshots are pixel-identical).
+- **M10 (1/2), touch** (TCKQYP9UPK): a finger held still 300 ms on a bar or a card picks it up and
+  drags it; in 0.20.0 a finger only scrolled. A swipe still scrolls.
+- **M10 (1/2), `onFocus` / `onBlur`** (TCKQYP9UPK): returned by `barProps` / `cardProps`, they now
+  reach the box; in 0.20.0 they were dropped.
+- **M10 (2/2)** (TCK6Q65QUP): a card inside a card frame (`renderCardActions`) has `border: 0`,
+  where it had `border-left: 0`.
+- **M11** (TCKD5T5WNY): Ctrl+Home / Ctrl+End (Cmd on a Mac) in `Command` go to the first / last
+  item, in the default `homeEnd: "list"` too.
+- **M15** (TCKYTXRCCW): a category point's read-out says "N rows in this category"
+  (`APP.CHART_CATEGORY_ROWS`) where it said "N rows at this instant", which only a time point
+  means. A host's own renderer's `RendererProps` gains the optional `chartView` /
+  `onChartViewChange`.
+
+### The answer to Vivex CRM (M1–M15)
+
+Each request of 17 Dec 2026, what it became and where. Everything ships in 0.21.0; nothing is
+deferred. "RN" is `@jsudc/react-native` 0.21.0.
+
+| M | Answer | Version | Name as shipped |
+|---|---|---|---|
+| M1 | accepted | 0.21.0 | `kanban.cardMenu(row, ctx)` (`KanbanCardMenuContext`: `opts`, `schema`, `board`, `bucketId`, `lane`, `readOnly`, `moveTo?` — the last on the lanes board only), `cardMenuMoveTo`, `cardMenuIcon`, `renderCardBody`'s `ctx.menu`; `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem` in `@jsudc/react/ui` (optional kit slots). RN: ignored |
+| M2 | accepted; the hover-only reveal is three lines of host CSS (README), the library always draws the row | 0.21.0 | `kanban_options.buckets.show_more: "all"` (core), "Show fewer" (`kanban-show-fewer`, `APP.KANBAN_SHOW_FEWER`), `data-part="show-more"` + `data-state="more" \| "fewer"`, `data-part="kanban-column"` / `"kanban-cell"`; the board's existing `data-dragging`. RN: `"all"` honoured, no "Show fewer" |
+| M3 | accepted | 0.21.0 | `kanban_options.lanes.hide_empty: "no-value"` (core), `kanbanLanes.hideEmpty: "no-value"`. While it is hidden a card cannot be moved to "no value" from the board. RN: ignored (no lanes board) |
+| M4 | — | — | no such item: the request has no M4 |
+| M5 | different shape: the border is two tokens, width and colour, not one `--udc-segmented-border` | 0.21.0 | `data-part="segmented"` / `"segmented-item"`; `--udc-segmented-bg`, `-border-width`, `-border`, `-radius`, `-item-height`, `-item-px`, `-item-radius`, `-fg`, `-weight`, `-on-bg`, `-on-fg`, `-on-weight`, `-on-shadow`. Web only |
+| M6 | different shape: a top-level view key next to `sort_indicator` / `column_dividers`, not in `render_options` (that one is per column) | 0.21.0 | view `required_markers: false` (core), `UdcDataView` / `TableRenderer` `requiredMarkers` (the prop wins). RN: the view key honoured |
+| M7 | — | — | no such item: the request has no M7 |
+| M8 | already possible since 0.19.0 (J7): a table row has ONE height and does not follow its content (the virtualisation counts on it); a two-line cell sets `row_height: 52` on the view or on the column | 0.19.0 (documented in 0.21.0) | `row_height` (view or column); README "Row height that follows the columns", the website's table page |
+| M9 | accepted; "survives the filter" is the controlled selection itself, not a switch of its own | 0.21.0 | `selection` + `onSelectionChange`, `onSelectionStateChange`, `chrome.bulkBar`, `selectVisibility: "always" \| "hover"`, `selectionLabels: { all, row }` (`UdcDataView`, `useDataViewModel`, `useRowSelection`). A controlled selection offers no "select all N that match". RN: the selection props work; the drawing props accepted |
+| M10 A | accepted; on by default under 768 px (see Changed) | 0.21.0 | `planner.narrowBelow` (768; `false` off), `data-narrow`, `renderRowHead`'s `ctx.narrow`, `--udc-planner-unplaced-max-height`, `--udc-planner-row-head-width-narrow`, `--udc-planner-grid-min-height-narrow`; touch drag (a 300 ms hold) |
+| M10 B | accepted; `ctx.preset` is `"weeks" \| "day"`, the library's preset names | 0.21.0 | `planner.renderDayHead(day, ctx)` (`PlannerDayHeadContext`), `planner.renderWeekHead(week, ctx)` |
+| M10 C | accepted (the Day, one day or a range) | 0.21.0 | `planner_options.empty_cell_label` (core), `planner.renderEmptyCell(day, row, ctx)`, `--udc-planner-empty-cell-fg` |
+| M10 D | accepted; the flat frame was already possible (`chrome={{ frame: false }}`, every group already a panel, `--udc-frame-gap`) | 0.21.0 | `planner.toolbar: false`, `planner.handle` (`PlannerHandle`: `setPreset`, `today`, `step`, `getView`), `planner.onViewChange` (`PlannerView`), `planner.preset` + `onPresetChange`, `--udc-planner-padding` |
+| M10 E | accepted | 0.21.0 | `--udc-planner-unplaced-bg`, `-border`, `-radius`; `planner.renderUnplacedHead(ctx)`; `planner_options.unplaced.sections: false` (core) / `planner.unplacedSections` |
+| M10 F | accepted; the host's content stands beside the library's fold button, not inside it | 0.21.0 | `planner.renderGroupHead(group, ctx)` (`PlannerGroupHeadContext`), `--udc-planner-group-head-bg` |
+| M10 G | accepted; the row heads' width was already the token `--udc-frame-row-head-width`; a Week bar's line is `--udc-planner-line-height`, not `--udc-frame-row-height` (the design's 28 px bar: `--udc-planner-bar-height: 28px` and `--udc-planner-line-height: 34px`); one shade token for weekends and days off | 0.21.0 | `--udc-planner-bar-border`, `--udc-planner-bar-height`, `--udc-planner-bar-radius`, `--udc-planner-week-shade` |
+| M10 H | already possible for the focus (the arrows move the DOM focus onto bars and cards); accepted for the hook | 0.21.0 | `PlannerBoxProps.onFocus` / `onBlur` from `barProps` / `cardProps` |
+| M11 | accepted, with two differences: `CommandStatus` is exported from `@jsudc/react/ui` only (with its siblings), and the stable 6 px scrollbar is not a token (`thin` measures about 10 px; exactly 6 px is the host's own `::-webkit-scrollbar` rule) | 0.21.0 | `Command` `checkPosition: "start" \| "end"`, `homeEnd: "list" \| "input"`, `CommandStatus`; `--udc-command-input-px`, `-list-padding`, `-list-gutter`, `-scrollbar-width`, `-group-padding`, `-item-height` |
+| M12 | accepted; the close switch is `showCloseButton` (`DialogContent` has none to copy) | 0.21.0 | `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent` (`side`, `showCloseButton`, `closeLabel`, `overlayClassName`), `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetBody`, `SheetFooter`; `--udc-sheet-width`, `-bg`, `-border`, `-shadow`, `-overlay`, `-duration`. Web only |
+| M13 | accepted; the stepper folds at a fixed 32rem (512 px) of its own width | 0.21.0 | `Stepper` (`steps`, `current`, `orientation`, `onStepSelect`, `doneLabel`, `errorLabel`), `Progress` (`value`, `max`; none = indeterminate); `--udc-stepper-*`, `--udc-progress-height`, `-track`, `-fill`, `-radius`. Web only |
+| M14 | accepted; `value` is always `readonly File[]` | 0.21.0 | `FileDropzone` (`value`, `onChange`, `accept`, `multiple`, `maxSize`, `maxFiles`, `disabled`, `error`, `onReject`, `children`, `preventDocumentDrop`), `fileMatchesAccept`, `--udc-file-dropzone-*`, `APP.FILE_DROP_*`. Web only |
+| M15 | accepted | 0.21.0 | `chart_options.orientation`, `sort`, `value_labels`, `table_toggle` (core); `UdcDataView` `chartView` / `onChartViewChange`; `ChartTable`, `useChartTable` (`@jsudc/react/chart`); `--udc-chart-category-width`, `--chart-1-ink` … `--chart-8-ink`. RN: `sort` honoured, the rest accepted and ignored |
+
+Not planned: none.
+
 ## [0.20.0] - 2026-12-16
 
 The L series for Vivex CRM (L1–L10, design round 2: the Support Kanban, the list pages, the Work
@@ -2310,7 +2603,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0

@@ -32,6 +32,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -70,9 +71,11 @@ import {
 } from "./dnd.js";
 import { usePlannerFolds, usePlannerUnplacedFold } from "./fold.js";
 import {
+  PLANNER_NARROW_BELOW,
   type PlannerCardDay,
   type PlannerChangeKind,
   type PlannerHostOptions,
+  type PlannerView,
   usePlannerHost,
 } from "./host.js";
 import {
@@ -123,6 +126,7 @@ import {
   windowCards,
   windowLast,
 } from "./model.js";
+import { usePlannerNarrow } from "./narrow.js";
 import { PlannerMoveToDialog, type PlannerMoveToRequest } from "./PlannerMoveTo.js";
 import {
   type BarLook,
@@ -133,10 +137,12 @@ import {
   PlannerCard,
   type PlannerDayColumn,
   PlannerDayHead,
+  type PlannerDayHeadFn,
   type PlannerDayInfo,
   PlannerDayRangeHead,
   PlannerDayRangeRowView,
   PlannerDayRowView,
+  type PlannerEmptyCellFn,
   PlannerGroupHead,
   PlannerHead,
   PlannerRowView,
@@ -155,6 +161,12 @@ const NO_DRAWN: readonly DrawnItem[] = [];
 const FOCUS_LEAD = 1;
 /** How far (px) the pointer moves before a press on a bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
+/**
+ * Touch (M10): how long (ms) a finger rests on a bar or a card before it is picked up, and how
+ * far (px) it may move meanwhile — further is a swipe, which scrolls as it always did.
+ */
+const TOUCH_HOLD_MS = 300;
+const TOUCH_SLOP = 8;
 /** The Day preset's one column: the visible width after the row heads (at least 16rem). */
 const DAY_COLUMN =
   "max(16rem, calc(var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)))";
@@ -236,13 +248,27 @@ function Planner({
   const { timeZone } = useTimezone();
   const { schema, capabilities } = describe;
   const host = usePlannerHost(planner);
+  // The narrow layout (M10): the planner's own width under the host's threshold.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const narrowBelow =
+    planner?.narrowBelow === false ? 0 : (planner?.narrowBelow ?? PLANNER_NARROW_BELOW);
+  const narrow = usePlannerNarrow(rootRef, narrowBelow);
   const now = useUdcNow();
   const today = dayOf(now, timeZone);
   const todayKey = dayKey(today);
 
   // --- the preset and the window -------------------------------------------------------------
   const url = usePlannerUrl(opts, today);
-  const preset: PlannerPreset = url.preset;
+  // The host's preset (controlled) wins over the URL's, which is then neither read nor written.
+  const hostPreset = planner?.preset;
+  const presetControlled = hostPreset !== undefined && url.presets.includes(hostPreset);
+  const preset: PlannerPreset = presetControlled ? hostPreset : url.preset;
+  /** The presets' switch, a day opened from the Week's head, `handle.setPreset`. */
+  const setPreset = (p: PlannerPreset) => {
+    if (!url.presets.includes(p)) return;
+    if (!presetControlled) url.setPreset(p);
+    host.get()?.onPresetChange?.(p);
+  };
   const isDay = preset === "day";
   // The Day's days: the host's range (its own filter) wins over the URL's.
   const hostRange = planner?.dayRange;
@@ -767,6 +793,10 @@ function Planner({
   const beginDrag = (pointer: Omit<PlannerDragPointer, "button">, src: DragSource) => {
     const el = frame.current?.element;
     if (!el || readOnly) return;
+    // A finger: picked up after a still press (the page scrolls under a swipe); a mouse or a
+    // pen at once.
+    const touch = pointer.pointerType === "touch";
+    let armed = !touch;
     const doc = el.ownerDocument;
     const { pointerId } = pointer;
     const startX = pointer.clientX;
@@ -903,14 +933,22 @@ function Planner({
       setDrag(next);
       publish(next);
     };
+    const start = () => {
+      started = true;
+      doc.getSelection?.()?.removeAllRanges();
+      el.setAttribute("data-dragging", "");
+    };
     const onMove = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
       last = { x: ev.clientX, y: ev.clientY };
+      if (!armed) {
+        // Moved before the hold: a swipe, the browser's to scroll.
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > TOUCH_SLOP) finish(false);
+        return;
+      }
       if (!started) {
         if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
-        started = true;
-        doc.getSelection?.()?.removeAllRanges();
-        el.setAttribute("data-dragging", "");
+        start();
       }
       ev.preventDefault();
       auto?.update(ev.clientX, ev.clientY);
@@ -920,6 +958,9 @@ function Planner({
       if (started) update();
     };
     const finish = (commit: boolean) => {
+      window.clearTimeout(hold);
+      touchDrag.current = false;
+      doc.removeEventListener("contextmenu", onContextMenu, true);
       doc.removeEventListener("pointermove", onMove);
       doc.removeEventListener("pointerup", onUp);
       doc.removeEventListener("pointercancel", onCancel);
@@ -932,11 +973,15 @@ function Planner({
       setDrag(null);
       publish(null);
       if (!started) return;
-      // The click that ends a drag is not a click on the bar.
+      // The click that ends a drag is not a click on the bar (a finger's comes later than a
+      // mouse's: after the touch ends).
       suppressClick.current = true;
-      setTimeout(() => {
-        suppressClick.current = false;
-      }, 0);
+      setTimeout(
+        () => {
+          suppressClick.current = false;
+        },
+        touch ? 600 : 0,
+      );
       if (!commit || !d?.allowed || !d.to) return;
       const to = d.to.type === "row" ? rowsRef.current.get(d.to.key) : null;
       if (d.to.type === "row" && !to) return;
@@ -965,6 +1010,19 @@ function Planner({
       ev.stopPropagation();
       finish(false);
     };
+    // The long press's menu (Android) and callout are not shown while a finger holds an item.
+    const onContextMenu = (ev: Event) => ev.preventDefault();
+    // The hold: the item is picked up where the finger rests (its drop preview shows at once);
+    // from now on the planner's touch listener keeps the page from scrolling under the finger.
+    const hold = touch
+      ? window.setTimeout(() => {
+          armed = true;
+          touchDrag.current = true;
+          start();
+          update();
+        }, TOUCH_HOLD_MS)
+      : 0;
+    if (touch) doc.addEventListener("contextmenu", onContextMenu, true);
     doc.addEventListener("pointermove", onMove);
     doc.addEventListener("pointerup", onUp);
     doc.addEventListener("pointercancel", onCancel);
@@ -973,6 +1031,21 @@ function Planner({
   };
   const beginRef = useRef(beginDrag);
   beginRef.current = beginDrag;
+  /**
+   * A finger holds an item (the touch drag is armed): the planner's own `touchmove` listener —
+   * not passive, on its root before any touch starts, so the browser waits for it — keeps the
+   * page from scrolling. Nothing else changes for touch: a swipe scrolls as before.
+   */
+  const touchDrag = useRef(false);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onTouchMove = (ev: TouchEvent) => {
+      if (touchDrag.current && ev.cancelable) ev.preventDefault();
+    };
+    root.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => root.removeEventListener("touchmove", onTouchMove);
+  }, []);
 
   const onBarPointerDown = useCallback(
     (
@@ -1105,6 +1178,71 @@ function Planner({
       (isDay ? cardsByRow.get(r.key) : drawnByRow.get(r.key))?.length ?? 0,
     ]),
   );
+
+  // The items of the grid's rows per day of the window (`renderDayHead`'s `count`): each item
+  // once (an item in two rows has the same days), the unplaced column's not.
+  const dayCounts = useMemo(() => {
+    const out = new Array<number>(win.days + 1).fill(0);
+    if (!planner?.renderDayHead) return out;
+    const seen = new Set<string>();
+    for (const r of gridRows) {
+      for (const i of drawnByRow.get(r.key) ?? NO_DRAWN) {
+        if (seen.has(i.id)) continue;
+        seen.add(i.id);
+        const from = Math.max(0, daysBetween(win.first, i.first));
+        const to = Math.min(win.days - 1, daysBetween(win.first, i.last));
+        if (to < from) continue;
+        out[from] = (out[from] ?? 0) + 1;
+        out[to + 1] = (out[to + 1] ?? 0) - 1;
+      }
+    }
+    for (let k = 1; k < out.length; k++) out[k] = (out[k] ?? 0) + (out[k - 1] ?? 0);
+    return out;
+  }, [planner?.renderDayHead, gridRows, drawnByRow, win]);
+  const renderDayHead = hostOpts?.renderDayHead;
+  const dayHead: PlannerDayHeadFn | undefined = renderDayHead
+    ? (d, column) =>
+        renderDayHead(d.key, {
+          preset,
+          today: d.today,
+          weekend: d.weekend,
+          off: d.off,
+          count: dayCounts[column] ?? 0,
+          focused: d.focus === true,
+        })
+    : undefined;
+  const renderWeekHead = hostOpts?.renderWeekHead;
+  const weekHead = renderWeekHead
+    ? (w: (typeof weeks)[number], label: string) =>
+        renderWeekHead(
+          {
+            week: w.week,
+            year: w.year,
+            first: dayKey(addDays(win.first, w.column)),
+            last: dayKey(addDays(win.first, w.column + w.span - 1)),
+          },
+          {
+            label,
+            current: win.todayIndex >= w.column && win.todayIndex < w.column + w.span,
+          },
+        )
+    : undefined;
+  // An empty day cell's text (the Day): the host's, else the view's; none while loading.
+  const renderEmptyCell = hostOpts?.renderEmptyCell;
+  const emptyCellLabel = opts.empty_cell_label ?? null;
+  const emptyCell: PlannerEmptyCellFn | undefined =
+    isDay && !q.isLoading && (renderEmptyCell || emptyCellLabel)
+      ? (info, row) =>
+          renderEmptyCell
+            ? renderEmptyCell(info.key, row, {
+                preset,
+                today: info.today,
+                weekend: info.weekend,
+                off: info.off,
+                label: emptyCellLabel,
+              })
+            : emptyCellLabel
+      : undefined;
 
   // The unplaced column's lists.
   const datedUnplaced = useMemo<DrawnCard[]>(() => {
@@ -1408,6 +1546,57 @@ function Planner({
     );
   };
 
+  // --- a host's own toolbar: what it shows, and the controls (`handle`) -----------------------
+  /** The Week's "Today" (the corner's button): the strip to today, smoothly. */
+  const scrollToToday = () =>
+    frame.current?.scrollToColumn(openingColumn(weekWin, opts.today_offset_days), {
+      behavior: "smooth",
+    });
+  const dayLabel = isDay
+    ? isRange
+      ? formatPlannerDayRange(win.first, windowLast(win), intlLocale, dateFormat)
+      : formatDay(shownDay, intlLocale, { dateStyle: "full" })
+    : null;
+  const view: PlannerView = {
+    preset,
+    presets: url.presets,
+    days: isDay ? rangeOf(win.first, win.days) : null,
+    label: dayLabel,
+    navLocked: isDay && dayNavLocked,
+  };
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const viewKey = `${preset}\u0000${url.presets.join(",")}\u0000${view.days ? `${view.days.from}/${view.days.to}` : ""}\u0000${dayLabel ?? ""}\u0000${view.navLocked}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told on a change of what it shows
+  useEffect(() => {
+    host.get()?.onViewChange?.(viewRef.current);
+  }, [viewKey]);
+  const controls = {
+    setPreset,
+    today: () => (isDay ? goToday() : scrollToToday()),
+    step: (dir: 1 | -1) => {
+      if (isDay) {
+        stepDays(dir);
+        return;
+      }
+      const f = frame.current;
+      if (!f) return;
+      f.scrollToColumn(Math.max(0, f.position().column + dir * 7), { behavior: "smooth" });
+    },
+  };
+  const controlsRef = useRef(controls);
+  controlsRef.current = controls;
+  useImperativeHandle(
+    planner?.handle,
+    () => ({
+      getView: () => viewRef.current,
+      setPreset: (p) => controlsRef.current.setPreset(p),
+      today: () => controlsRef.current.today(),
+      step: (dir) => controlsRef.current.step(dir),
+    }),
+    [],
+  );
+
   const frameStyle = {
     "--udc-frame-row-height": "var(--udc-planner-line-height, 2.25rem)",
   } as CSSProperties;
@@ -1418,9 +1607,16 @@ function Planner({
       ? (day: string) => {
           const d = parseDayKey(day);
           if (!d) return;
-          // The Day on that one day: the URL's, or (the host's range) the preset only.
-          if (hostControlled) url.setPreset("day");
-          else url.openDay(d);
+          // The Day on that one day: the URL's, or (the host's range) the preset only; the host's
+          // preset (controlled) is asked for through `onPresetChange`.
+          if (hostControlled) setPreset("day");
+          else if (presetControlled) {
+            url.setDay(d);
+            setPreset("day");
+          } else {
+            url.openDay(d);
+            host.get()?.onPresetChange?.("day");
+          }
           tellRange(rangeOf(d, 1));
         }
       : undefined;
@@ -1445,21 +1641,19 @@ function Planner({
           data-testid="planner-today"
           className="udc-planner-corner-button udc-planner-today-button"
           title={t("APP", "PLANNER_GO_TODAY")}
-          onClick={() =>
-            frame.current?.scrollToColumn(openingColumn(weekWin, opts.today_offset_days), {
-              behavior: "smooth",
-            })
-          }
+          // Narrow: the icon alone in the narrow corner, named as the word was.
+          aria-label={narrow ? t("APP", "PLANNER_TODAY") : undefined}
+          onClick={scrollToToday}
         >
           <CalendarCheck aria-hidden />
-          {t("APP", "PLANNER_TODAY")}
+          {narrow ? null : t("APP", "PLANNER_TODAY")}
         </button>
       )}
     </div>
   );
 
   const toolbar =
-    url.presets.length > 1 || isDay ? (
+    (url.presets.length > 1 || isDay) && hostOpts?.toolbar !== false ? (
       <div data-testid="planner-toolbar" className="udc-planner-toolbar">
         {isDay ? (
           <>
@@ -1502,9 +1696,7 @@ function Planner({
               </Button>
             </div>
             <h2 className="udc-planner-toolbar-label" data-testid="planner-day-label">
-              {isRange
-                ? formatPlannerDayRange(win.first, windowLast(win), intlLocale, dateFormat)
-                : formatDay(shownDay, intlLocale, { dateStyle: "full" })}
+              {dayLabel}
             </h2>
           </>
         ) : null}
@@ -1514,7 +1706,7 @@ function Planner({
             aria-label={t("APP", "PLANNER_PRESETS")}
             data-testid="planner-presets"
             value={preset}
-            onChange={url.setPreset}
+            onChange={setPreset}
             options={url.presets.map((p) => ({
               value: p,
               testId: `planner-preset-${p}`,
@@ -1526,6 +1718,7 @@ function Planner({
     ) : null;
 
   const navRowKey = effCursor.line.startsWith("row:") ? effCursor.line.slice(4) : null;
+  const renderGroupHead = hostOpts?.renderGroupHead;
   const dayInfo = dayInfos[0];
 
   const grid = (
@@ -1558,10 +1751,11 @@ function Planner({
           <PlannerDayRangeHead
             days={dayInfos}
             tabColumn={effCursor.line === "head" ? effCursor.column : null}
+            dayHead={dayHead}
           />
         ) : isDay ? (
           dayInfo ? (
-            <PlannerDayHead day={dayInfo} tab={effCursor.line === "head"} />
+            <PlannerDayHead day={dayInfo} tab={effCursor.line === "head"} dayHead={dayHead} />
           ) : null
         ) : (
           <PlannerHead
@@ -1570,6 +1764,8 @@ function Planner({
             days={dayInfos}
             onDayOpen={onDayOpen}
             tabColumn={effCursor.line === "head" ? effCursor.column : null}
+            dayHead={dayHead}
+            weekHead={weekHead}
           />
         )
       }
@@ -1593,6 +1789,22 @@ function Planner({
                   collection={collection}
                   tab={effCursor.line === `group:${panel.group.key}`}
                   onToggle={() => folds.set(panel.group?.key ?? "", !folded)}
+                  content={
+                    renderGroupHead
+                      ? (rowsLabel) =>
+                          panel.group
+                            ? renderGroupHead(panel.group, {
+                                folded,
+                                rowCount: panel.rows.length,
+                                itemCount: panel.rows.reduce(
+                                  (n, r) => n + (counts.get(r.key) ?? 0),
+                                  0,
+                                ),
+                                rowsLabel,
+                              })
+                            : null
+                      : undefined
+                  }
                 />
               ) : undefined
             }
@@ -1606,7 +1818,11 @@ function Planner({
                 drag?.moved && !drag.allowed && drag.to?.type === "row" && drag.to.key === r.key;
               const rowHead = hostOpts?.renderRowHead
                 ? (row: PlannerRow, ctx: { count: number }) =>
-                    hostOpts.renderRowHead?.(row, { ...ctx, count: counts.get(row.key) ?? 0 })
+                    hostOpts.renderRowHead?.(row, {
+                      ...ctx,
+                      count: counts.get(row.key) ?? 0,
+                      narrow,
+                    })
                 : undefined;
               if (isRange) {
                 const perDay = columnsByRow.get(r.key) ?? [];
@@ -1629,6 +1845,7 @@ function Planner({
                     cellLabel={cellLabel(r)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    empty={emptyCell}
                     card={(c, column, _i, tab) =>
                       renderCard(
                         c,
@@ -1656,6 +1873,7 @@ function Planner({
                     cellLabel={cellLabel(r)(0)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    empty={emptyCell}
                     card={(c, i, tab) =>
                       renderCard(
                         c,
@@ -1709,8 +1927,10 @@ function Planner({
   return (
     <UdcLookupBatch value={lookups}>
       <div
+        ref={rootRef}
         className="udc-planner udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
         data-testid="planner"
+        data-narrow={narrow || undefined}
         data-preset={preset}
         data-from={dayKey(win.first)}
         data-days={win.days}
@@ -1733,12 +1953,12 @@ function Planner({
           // `side: start`: the column is the layout's first child, before the row heads (the
           // right in a right-to-left document: the flex row follows the direction).
           <div
-            className="udc:relative udc:flex udc:min-h-0 udc:flex-1 udc:gap-2 udc:p-2"
+            className="udc-planner-layout udc:relative udc:flex udc:min-h-0 udc:flex-1 udc:gap-2"
             data-testid="planner-layout"
             data-unplaced-side={unplacedSide}
           >
             {unplacedSide === "end" ? (
-              <div className="udc:relative udc:min-h-0 udc:min-w-0 udc:flex-1">{grid}</div>
+              <div className="udc-planner-grid udc:relative udc:min-w-0 udc:flex-1">{grid}</div>
             ) : null}
             <PlannerUnplacedColumn
               collection={collection}
@@ -1752,13 +1972,16 @@ function Planner({
               undatedError={undatedOn ? uq.error : null}
               onRetryUndated={() => void uq.refetch()}
               card={(c, tab) => renderCard(c, "unplaced", null, tab)}
+              sections={hostOpts?.unplacedSections ?? opts.unplaced?.sections !== false}
+              renderHead={hostOpts?.renderUnplacedHead}
+              narrow={narrow}
             />
             {unplacedSide === "start" ? (
-              <div className="udc:relative udc:min-h-0 udc:min-w-0 udc:flex-1">{grid}</div>
+              <div className="udc-planner-grid udc:relative udc:min-w-0 udc:flex-1">{grid}</div>
             ) : null}
           </div>
         ) : (
-          <div className="udc:relative udc:min-h-0 udc:flex-1 udc:p-2">{grid}</div>
+          <div className="udc-planner-layout udc:relative udc:min-h-0 udc:flex-1">{grid}</div>
         )}
         <PlannerMoveToDialog
           request={moveReq}

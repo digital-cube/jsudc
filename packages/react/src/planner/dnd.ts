@@ -36,6 +36,8 @@ export interface PlannerDragPointer {
   clientX: number;
   clientY: number;
   button: number;
+  /** `touch`: the drag starts after a press held still (M10), a swipe scrolls. */
+  pointerType?: string | undefined;
 }
 
 /** A planner's way in: start its drag of `row` from an element outside its grid. */
@@ -119,7 +121,13 @@ export function usePlannerDraggable({ collection, row, disabled }: PlannerDragga
       const start = list?.[list.length - 1];
       if (!start) return;
       start(
-        { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, button: e.button },
+        {
+          pointerId: e.pointerId,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          button: e.button,
+          pointerType: e.pointerType,
+        },
         row,
       );
     },

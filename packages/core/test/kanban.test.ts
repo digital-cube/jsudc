@@ -38,6 +38,7 @@ describe("KanbanOptions", () => {
       },
       buckets: {
         max_visible_tickets: 50,
+        show_more: "step",
         show_count: true,
         show_add_ticket_button: true,
         min_width_px: 280,
@@ -150,6 +151,17 @@ describe("KanbanOptions", () => {
       count_label: false,
     });
     expect(KanbanOptionsSchema.safeParse({ ...minimal, lanes: { field: "" } }).success).toBe(false);
+  });
+
+  it('takes buckets.show_more "step" | "all" (M2) and lanes.hide_empty "no-value" (M3)', () => {
+    const parse = (v: unknown) => KanbanOptionsSchema.safeParse({ ...minimal, ...(v as object) });
+    expect(parse({ buckets: { show_more: "all" } }).data?.buckets.show_more).toBe("all");
+    expect(parse({ buckets: { show_more: "step" } }).data?.buckets.show_more).toBe("step");
+    expect(parse({ buckets: { show_more: "some" } }).success).toBe(false);
+    expect(parse({ lanes: { hide_empty: "no-value" } }).data?.lanes?.hide_empty).toBe("no-value");
+    expect(parse({ lanes: { hide_empty: true } }).data?.lanes?.hide_empty).toBe(true);
+    expect(parse({ lanes: { hide_empty: false } }).data?.lanes?.hide_empty).toBe(false);
+    expect(parse({ lanes: { hide_empty: "empty" } }).success).toBe(false);
   });
 
   it("takes the header looks: count_style, name_overflow, lanes.count_label", () => {

@@ -2,21 +2,13 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   type ColumnColor,
-  type ColumnConfig,
   type KanbanOptions,
   lookupOf,
   type Row,
   type SchemaDoc,
 } from "@jsudc/core";
 import { CalendarDays, type LucideIcon } from "lucide-react";
-import {
-  type CSSProperties,
-  createContext,
-  type KeyboardEvent,
-  type ReactNode,
-  useContext,
-  useMemo,
-} from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { avatarTone, initials } from "../cards/cardModel.js";
 import { useI18n } from "../i18n/i18n.js";
 import { LUCIDE_ICONS } from "../icons/lucide.generated.js";
@@ -29,9 +21,10 @@ import { BADGE_TONE, fieldValueText, formatDate } from "../table/format.js";
 import { useUdcClock } from "../time/clock.js";
 import { useTimezone } from "../time/timezone.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { useKanbanCardMenu } from "./CardMenu.js";
 import { warnUnknownCardIcon } from "./cardIcon.js";
+import { useKanbanCardLook } from "./cardLook.js";
 import { type CardTag, useCardTags } from "./cardTags.js";
-import type { KanbanHostOptions } from "./host.js";
 import { isOverdue, priorityTone } from "./model.js";
 
 /** Literal classes, so Tailwind sees them. */
@@ -77,26 +70,7 @@ const clamp = (lines: number): CSSProperties => ({
   overflow: "hidden",
 });
 
-/**
- * What every card of a board reads besides its row: the view's columns (a tag's
- * `render_options.map`) and the host's `renderCardBody`. The renderer provides it once, so the
- * column, the drag overlay and the lanes board draw the same card.
- */
-export interface KanbanCardLook {
-  columns?: readonly ColumnConfig[] | undefined;
-  renderCardBody?: KanbanHostOptions["renderCardBody"];
-}
-
-const CardLookContext = createContext<KanbanCardLook>({});
-
-export function KanbanCardLookProvider({
-  columns,
-  renderCardBody,
-  children,
-}: KanbanCardLook & { children: ReactNode }) {
-  const value = useMemo(() => ({ columns, renderCardBody }), [columns, renderCardBody]);
-  return <CardLookContext.Provider value={value}>{children}</CardLookContext.Provider>;
-}
+export { type KanbanCardLook, KanbanCardLookProvider } from "./cardLook.js";
 
 /**
  * The component `card.body_icon` names: the host's registered icon, else the bundled lucide icon
@@ -159,6 +133,8 @@ export interface KanbanCardBodyProps {
   schema: SchemaDoc;
   /** Leave the priority dot out (the lanes board, in lanes by the priority field). */
   hidePriority?: boolean | undefined;
+  /** M1: the card menu's trigger, for `renderCardBody`'s `ctx.menu` (`null`: none). */
+  menu?: ReactNode;
 }
 
 /**
@@ -166,16 +142,27 @@ export interface KanbanCardBodyProps {
  * host's `renderCardBody` when it gives something for the row, else the kanban's own.
  */
 export function KanbanCardBody(props: KanbanCardBodyProps) {
-  const { renderCardBody } = useContext(CardLookContext);
-  const own = renderCardBody?.(props.row, { opts: props.opts, schema: props.schema });
+  const { renderCardBody } = useKanbanCardLook();
+  const own = renderCardBody?.(props.row, {
+    opts: props.opts,
+    schema: props.schema,
+    menu: props.menu ?? null,
+  });
   if (own !== undefined) return <>{own}</>;
-  return <BuiltInCardBody {...props} />;
+  return (
+    <BuiltInCardBody
+      row={props.row}
+      opts={props.opts}
+      schema={props.schema}
+      hidePriority={props.hidePriority}
+    />
+  );
 }
 
-function BuiltInCardBody({ row, opts, schema, hidePriority }: KanbanCardBodyProps) {
+function BuiltInCardBody({ row, opts, schema, hidePriority }: Omit<KanbanCardBodyProps, "menu">) {
   const { t, locale, intlLocale, datePatterns } = useI18n();
   const { timeZone } = useTimezone();
-  const { columns } = useContext(CardLookContext);
+  const { columns } = useKanbanCardLook();
   const icons = useIconRegistry();
   const { card, cards } = opts;
   const title = String(row[card.title_field] ?? "");
@@ -353,7 +340,7 @@ export function KanbanCard({
   readOnly,
   landed,
   onOpen,
-}: KanbanCardBodyProps & {
+}: Omit<KanbanCardBodyProps, "menu"> & {
   bucketId: string;
   readOnly: boolean;
   /** K3: it has just landed here (`data-landed`). */
@@ -361,11 +348,24 @@ export function KanbanCard({
   onOpen: (row: Row) => void;
 }) {
   const id = row.__meta.id;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id,
     data: { type: "card", bucketId },
     disabled: readOnly,
   });
+  // M1: the host's card menu (the plain board has no "Move to…" of its own).
+  const menu = useKanbanCardMenu(
+    { row, opts, schema, board: "plain", bucketId, lane: null, readOnly },
+    isDragging,
+  );
   const tone = opts.card.priority_field
     ? priorityTone(row[opts.card.priority_field], schema.fields[opts.card.priority_field])
     : null;
@@ -378,18 +378,19 @@ export function KanbanCard({
     listeners?.onKeyDown?.(e);
     if (e.key === "Enter" && !e.defaultPrevented) onOpen(row);
   };
-  return (
+  const transformStyle = { transform: CSS.Translate.toString(transform), transition };
+  const card = (
     // A div, not a button: the card holds headings and paragraphs. dnd-kit's
     // `attributes` give it the sortable description.
     // biome-ignore lint/a11y/useSemanticElements: a <button> cannot hold the card's headings
     <div
-      ref={setNodeRef}
+      ref={menu.hasMenu ? setActivatorNodeRef : setNodeRef}
       data-testid="kanban-card"
       data-card-id={id}
       data-bucket-id={bucketId}
       data-dragging={isDragging || undefined}
       data-landed={landed ? "" : undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={menu.hasMenu ? undefined : transformStyle}
       {...attributes}
       {...listeners}
       onKeyDown={onKeyDown}
@@ -409,7 +410,21 @@ export function KanbanCard({
         isDragging && "udc:opacity-40",
       )}
     >
-      <KanbanCardBody row={row} opts={opts} schema={schema} />
+      <KanbanCardBody row={row} opts={opts} schema={schema} menu={menu.inline} />
+    </div>
+  );
+  if (!menu.hasMenu) return card;
+  // With a menu, as on the lanes board: the sortable box holds the card's button and, beside
+  // it rather than inside it, the corner trigger (when the host does not place it).
+  return (
+    <div
+      ref={setNodeRef}
+      style={transformStyle}
+      data-part="card-frame"
+      className="udc-lanes-reveal-host udc:relative udc:min-w-0"
+    >
+      {card}
+      {menu.corner}
     </div>
   );
 }

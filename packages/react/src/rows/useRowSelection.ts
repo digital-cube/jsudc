@@ -2,10 +2,10 @@
 // except these ids". The model is plain data with pure operations (so a virtualised list,
 // which draws only some rows, ranges over the rows as loaded, not over the DOM), and
 // `useRowSelection` keeps one for a list, clearing it when the list's key (collection and
-// filter) changes. The data view uses it; a host renderer gets the same from
+// filter) changes, or (M9) takes the selected ids from the host, which it never clears. The data view uses it; a host renderer gets the same from
 // `@jsudc/react/headless` through `RendererProps.selection`. No JSX.
 import type { Row } from "@jsudc/core";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
  * What is selected. `ids`: exactly these rows. `matching`: every row the
@@ -15,6 +15,25 @@ import { useCallback, useMemo, useRef, useState } from "react";
 export type RowSelectionState =
   | { mode: "ids"; ids: ReadonlySet<string>; anchor: string | null }
   | { mode: "matching"; except: ReadonlySet<string>; anchor: string | null };
+
+/**
+ * M9: when a table draws its selection checkboxes. `always` (default): every one, always.
+ * `hover`: a row's while the row is hovered, holds the focus or is selected, the header's while
+ * the head is hovered or focused, and all of them while anything is selected; always where the
+ * device cannot hover (`@media (hover: none)`). The column keeps its width; a hidden checkbox
+ * is transparent, still a tab stop, and shows when focused.
+ */
+export type RowSelectVisibility = "always" | "hover";
+
+/**
+ * M9: the accessible names of the selection checkboxes. `all`: the header's ("Select every
+ * device shown"), default `APP.SELECT_PAGE`; `row`: a row's (or a card's), default
+ * `APP.SELECT_ROW`.
+ */
+export interface RowSelectionLabels {
+  all?: string | undefined;
+  row?: ((row: Row) => string) | undefined;
+}
 
 /** Nothing selected. */
 export const EMPTY_SELECTION: RowSelectionState = Object.freeze({
@@ -138,8 +157,17 @@ export interface RowSelection {
   toggle: (id: string, opts?: { range?: boolean }) => void;
   /** Select (`true`) or clear (`false`) every loaded row. */
   setPage: (on: boolean) => void;
-  /** Select every row that matches the filter, loaded or not. */
+  /**
+   * Select every row that matches the filter, loaded or not. Does nothing while the host
+   * controls the selection (`canSelectAllMatching` is `false`).
+   */
   selectAllMatching: () => void;
+  /**
+   * "Every row that matches" may be offered (M9): `false` while the host controls the
+   * selection by id (`UseRowSelectionOptions.selection`), which a list of ids cannot express.
+   * Left out (a selection built by hand before M9): `true`.
+   */
+  canSelectAllMatching?: boolean | undefined;
   /** Keep exactly these ids selected (id mode). */
   setIds: (ids: readonly string[]) => void;
   /** Select nothing. */
@@ -154,28 +182,104 @@ export interface UseRowSelectionOptions {
   /**
    * Changes when the selection no longer applies: the collection or the
    * filter (search, chips, the filter tree, the host's filter). A sort, a
-   * refetch or another page loading keep the key, and the selection.
+   * refetch or another page loading keep the key, and the selection. Not read while the
+   * selection is controlled (`selection`).
    */
   resetKey: string;
+  /**
+   * M9: the selected ids, controlled by the host. Given, the selection is exactly these ids
+   * (id mode only: "every row that matches" is never entered) and is never cleared by the
+   * list: a new `resetKey`, a sort, a page or a refetch leave it as it is. An id whose row is
+   * not loaded stays in the list. Every change the user makes is reported to
+   * `onSelectionChange`, and shows once the host passes the new list back.
+   */
+  selection?: readonly string[] | undefined;
+  /**
+   * M9: the selected ids after each change. Controlled (`selection` given): every change.
+   * Uncontrolled: every change while the selection is in id mode, including the clearing a new
+   * `resetKey` does; not called while it is in matching mode ("every row that matches",
+   * which ids cannot name): `onSelectionStateChange` carries that.
+   */
+  onSelectionChange?: ((ids: string[]) => void) | undefined;
+  /**
+   * M9: the whole `RowSelectionState` after each change, in either mode: for a host that
+   * listens to an uncontrolled selection which may be "every row that matches".
+   */
+  onSelectionStateChange?: ((state: RowSelectionState) => void) | undefined;
 }
 
-/** One list's selection, cleared whenever `resetKey` changes. */
-export function useRowSelection({ rows, total, resetKey }: UseRowSelectionOptions): RowSelection {
+/** A host's list of ids as an id-mode state. */
+function idsState(ids: readonly string[], anchor: string | null): RowSelectionState {
+  return { mode: "ids", ids: new Set(ids), anchor };
+}
+
+/**
+ * One list's selection. Uncontrolled: kept here and cleared whenever `resetKey` changes.
+ * Controlled (`selection`): the host's ids, never cleared here.
+ */
+export function useRowSelection({
+  rows,
+  total,
+  resetKey,
+  selection: controlledIds,
+  onSelectionChange,
+  onSelectionStateChange,
+}: UseRowSelectionOptions): RowSelection {
+  const controlled = controlledIds !== undefined;
   const [held, setHeld] = useState<{ key: string; state: RowSelectionState }>({
     key: resetKey,
     state: EMPTY_SELECTION,
   });
+  // Controlled: the anchor of a shift-range is the only thing kept here.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const controlledState = useMemo(
+    () => (controlledIds === undefined ? null : idsState(controlledIds, anchor)),
+    [controlledIds, anchor],
+  );
   // A new key reads as empty at once (no effect, no frame with a stale selection).
-  const state = held.key === resetKey ? held.state : EMPTY_SELECTION;
-  const latest = useRef({ rows, resetKey });
-  latest.current = { rows, resetKey };
+  const state = controlledState ?? (held.key === resetKey ? held.state : EMPTY_SELECTION);
+  const latest = useRef({
+    rows,
+    resetKey,
+    controlledState,
+    onSelectionChange,
+    onSelectionStateChange,
+  });
+  latest.current = { rows, resetKey, controlledState, onSelectionChange, onSelectionStateChange };
+
+  // Uncontrolled: report each new state once it is drawn (a new key's clearing included), not
+  // the first one.
+  const reported = useRef(state);
+  useEffect(() => {
+    if (controlled) {
+      reported.current = state;
+      return;
+    }
+    if (reported.current === state) return;
+    const was = reported.current;
+    reported.current = state;
+    // A reset of an already empty selection is no change.
+    if (selectionIsEmpty(was) && selectionIsEmpty(state)) return;
+    const { onSelectionChange: onIds, onSelectionStateChange: onState } = latest.current;
+    if (state.mode === "ids") onIds?.([...state.ids]);
+    onState?.(state);
+  }, [controlled, state]);
   // Rows selected while loaded, so `rows` still names them after a refetch drops them.
   const known = useRef(new Map<string, Row>());
   for (const r of rows) if (known.current.has(idOf(r))) known.current.set(idOf(r), r);
 
   const update = useCallback(
     (f: (s: RowSelectionState, rows: readonly Row[]) => RowSelectionState) => {
-      const { rows: now, resetKey: key } = latest.current;
+      const { rows: now, resetKey: key, controlledState: current } = latest.current;
+      if (current) {
+        // Controlled: the host's list is the truth; report the next one, keep only the anchor.
+        const next = f(current, now);
+        if (next.mode !== "ids") return;
+        setAnchor(next.anchor);
+        latest.current.onSelectionChange?.([...next.ids]);
+        latest.current.onSelectionStateChange?.(next);
+        return;
+      }
       setHeld((h) => ({ key, state: f(h.key === key ? h.state : EMPTY_SELECTION, now) }));
     },
     [],
@@ -225,8 +329,9 @@ export function useRowSelection({ rows, total, resetKey }: UseRowSelectionOption
       toggle,
       setPage,
       selectAllMatching: selectAll,
+      canSelectAllMatching: !controlled,
       setIds,
       clear,
     };
-  }, [state, rows, total, toggle, setPage, selectAll, setIds, clear]);
+  }, [state, rows, total, toggle, setPage, selectAll, setIds, clear, controlled]);
 }

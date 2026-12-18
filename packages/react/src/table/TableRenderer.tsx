@@ -52,7 +52,11 @@ import {
   type RowActivationProps,
   useRowActivation,
 } from "../rows/useRowActivation.js";
-import type { RowSelection } from "../rows/useRowSelection.js";
+import type {
+  RowSelection,
+  RowSelectionLabels,
+  RowSelectVisibility,
+} from "../rows/useRowSelection.js";
 import { ColumnHeaderMenu } from "../schema-editor/ColumnHeaderMenu.js";
 import type { SchemaAction } from "../schema-editor/fieldForm.js";
 import { useTimezone } from "../time/timezone.js";
@@ -162,6 +166,13 @@ export interface TableRendererProps extends RowActivationProps {
   folder?: FolderNav | undefined;
   /** Row selection (0.5.0): a checkbox column pinned at the start; Space toggles the active row. */
   selection?: RowSelection | undefined;
+  /**
+   * M9: when the checkboxes are drawn (`data-select-visibility` on the table): `always`
+   * (default) or `hover` (see `RowSelectVisibility`).
+   */
+  selectVisibility?: RowSelectVisibility | undefined;
+  /** M9: the checkboxes' accessible names: `all` the header's, `row(row)` a row's. */
+  selectionLabels?: RowSelectionLabels | undefined;
   /** Row actions (0.5.0): a trailing column pinned at the end, inline buttons or a "more" menu. */
   rowActions?: RowActions | undefined;
   /**
@@ -185,6 +196,11 @@ export interface TableRendererProps extends RowActivationProps {
    * view's `column_dividers`.
    */
   columnDividers?: boolean | undefined;
+  /**
+   * The red `*` after the label of a required field's column (M6), laid over the view's
+   * `required_markers`; `false` draws none.
+   */
+  requiredMarkers?: boolean | undefined;
   /**
    * J4 (0.19.0): the columns a person hid (ids), left out of the header, the cells and the
    * layout; `hide_below` still applies on top. A column with `hideable: false` is never left
@@ -308,6 +324,7 @@ export function TableRenderer(props: TableRendererProps) {
   const headerOptions = resolveTableHeader(view as object, {
     sortIndicator: props.sortIndicator,
     columnDividers: props.columnDividers,
+    requiredMarkers: props.requiredMarkers,
   });
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
 
@@ -705,7 +722,7 @@ export function TableRenderer(props: TableRendererProps) {
     const text = (
       <span className="udc:flex udc:min-w-0 udc:items-baseline udc:gap-0.5">
         <span className="udc:truncate">{label}</span>
-        {def?.required ? (
+        {def?.required && headerOptions.requiredMarkers ? (
           // The star is CSS content, so the header's text stays the bare label.
           <span
             data-testid="required-marker"
@@ -876,7 +893,8 @@ export function TableRenderer(props: TableRendererProps) {
     >
       <SelectCheckbox
         data-testid="select-page"
-        label={t("APP", "SELECT_PAGE")}
+        label={props.selectionLabels?.all ?? t("APP", "SELECT_PAGE")}
+        reveal
         checked={pageState === "all"}
         indeterminate={pageState === "some"}
         disabled={data.rows.length === 0}
@@ -894,8 +912,9 @@ export function TableRenderer(props: TableRendererProps) {
       >
         <SelectCheckbox
           data-testid="select-row"
-          label={t("APP", "SELECT_ROW")}
+          label={props.selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
           checked={selection.isSelected(row.__meta.id)}
+          reveal
           onToggle={(range) => selection.toggle(row.__meta.id, { range })}
         />
       </td>
@@ -1202,6 +1221,9 @@ export function TableRenderer(props: TableRendererProps) {
           aria-rowcount={virtual ? data.rows.length : total}
           role={activation.enabled ? "grid" : undefined}
           aria-multiselectable={activation.enabled && selection ? true : undefined}
+          // M9: `hover` hides the checkboxes at rest (CSS in tokens.css), all shown while anything is selected.
+          data-select-visibility={selection ? (props.selectVisibility ?? "always") : undefined}
+          data-has-selection={selection && !selection.isEmpty ? true : undefined}
           className="udc-table udc:border-separate udc:border-spacing-0 udc:text-[13px]"
           // J5: `auto` while the columns are sized by their content; then fixed, as before.
           data-layout={contentLayout ? "auto" : "fixed"}

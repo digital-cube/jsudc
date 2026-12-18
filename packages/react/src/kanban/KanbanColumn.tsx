@@ -33,6 +33,7 @@ import { ALL_BUCKET_ACTIONS, type BucketActionsAllowed } from "./host.js";
 import { KanbanCard, PendingCard, TONE_DOT } from "./KanbanCard.js";
 import type { Landed } from "./landed.js";
 import type { AddWhere, Bucket } from "./model.js";
+import { ShowMoreRow, useShowMore } from "./ShowMore.js";
 import { bucketGrow, bucketWidth, FOLDED_WIDTH } from "./widths.js";
 
 export const bucketDndId = (id: string) => `bucket:${id}`;
@@ -242,10 +243,9 @@ export function QuickAdd({
 }
 
 export function KanbanColumn(props: KanbanColumnProps) {
-  const { Button } = useUiKit();
   const { bucket, ids, rowById, opts, schema, readOnly } = props;
-  const { t, intlLocale } = useI18n();
-  const [visible, setVisible] = useState(opts.buckets.max_visible_tickets);
+  const { t } = useI18n();
+  const showMore = useShowMore(ids.length, opts.buckets);
   const actions = props.actions ?? ALL_BUCKET_ACTIONS;
   // The head drags the column; `bucketActions().move === false` holds this one still.
   const sortable = Boolean(opts.board.buckets_sortable) && !readOnly && actions.move;
@@ -263,8 +263,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
     // Always a drop target for cards; draggable only when the board allows it.
     disabled: { draggable: !sortable, droppable: false },
   });
-  const shown = ids.slice(0, visible);
-  const hidden = ids.length - shown.length;
+  const shown = ids.slice(0, showMore.shown);
   const top = props.pending.filter((p) => p.where === "top");
   const bottom = props.pending.filter((p) => p.where === "bottom");
   const folded = Boolean(props.folded);
@@ -279,6 +278,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
     <section
       ref={setNodeRef}
       data-testid="kanban-column"
+      data-part="kanban-column"
       data-bucket-id={bucket.id}
       data-bucket-name={bucket.label}
       data-count={ids.length}
@@ -376,18 +376,7 @@ export function KanbanColumn(props: KanbanColumnProps) {
                 />
               ) : null;
             })}
-            {hidden > 0 ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                data-testid="kanban-show-more"
-                onClick={() => setVisible((v) => v + opts.buckets.max_visible_tickets)}
-              >
-                {t("APP", "KANBAN_SHOW_MORE", {
-                  n: new Intl.NumberFormat(intlLocale).format(hidden),
-                })}
-              </Button>
-            ) : null}
+            <ShowMoreRow ctl={showMore} />
             {ids.length === 0 && props.pending.length === 0 ? (
               <div className="udc:grid udc:h-16 udc:place-items-center udc:rounded-lg udc:border udc:border-dashed udc:border-border udc:text-xs udc:text-muted-foreground/80">
                 {t("APP", "KANBAN_EMPTY_COLUMN")}

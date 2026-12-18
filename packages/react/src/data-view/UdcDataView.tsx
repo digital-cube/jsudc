@@ -1,3 +1,4 @@
+import type { ChartViewMode } from "@jsudc/core";
 import { BookOpen, FileCode2, InfinityIcon, Rows3 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useConfirmDialog } from "../actions/useConfirmDialog.js";
@@ -130,6 +131,12 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    */
   columnDividers?: boolean | undefined;
   /**
+   * The red `*` after the header label of a table column whose field is required, laid over
+   * the view's `required_markers` (on by default). `false`: none in the table's header, e.g. a
+   * read-only list; forms and the inline cell editor keep theirs. See README "Table header".
+   */
+  requiredMarkers?: boolean | undefined;
+  /**
    * J4 (0.19.0): hiding the table's columns at run time, laid over the view's
    * `column_visibility`: the host's word wins. `true` / `false` turn the "Table columns" menu on
    * or off; `{ persist: "none" }` sets single keys. See README "Hiding columns".
@@ -159,6 +166,15 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
    * `renderBar`, `renderRowHead`. Read anew on each call. Other renderers ignore it.
    */
   planner?: PlannerHostOptions | undefined;
+  /**
+   * M15 (0.21.0): the chart tab's view, controlled: `"chart"` or `"table"` (the same aggregated
+   * values as a table). Given, the tab shows it whether or not `chart_options.table_toggle` draws
+   * the switch, and a flip of the switch only calls `onChartViewChange`. Left out, the tab keeps
+   * the person's pick while it is open (it opens on the chart).
+   */
+  chartView?: ChartViewMode | undefined;
+  /** M15: the person flipped the chart tab's "Chart · Table" switch (controlled or not). */
+  onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
 }
 
 export {
@@ -206,6 +222,7 @@ function DataViewBody(props: UdcDataViewProps) {
     columnResize,
     sortIndicator,
     columnDividers,
+    requiredMarkers,
   } = props;
   const { Button, Segmented, Skeleton, useToast } = useUiKit();
   const { toast } = useToast();
@@ -547,7 +564,7 @@ function DataViewBody(props: UdcDataViewProps) {
       />
     ) : null;
   const bulkRow =
-    selecting && !onPage && !selection.isEmpty ? (
+    selecting && !onPage && !selection.isEmpty && chrome.bulkBar ? (
       <BulkBar
         collection={collection}
         section={section}
@@ -684,17 +701,26 @@ function DataViewBody(props: UdcDataViewProps) {
                 folder={folderNav}
                 {...activation}
                 {...(selecting ? { selection } : {})}
+                {...(selecting && props.selectVisibility !== undefined
+                  ? { selectVisibility: props.selectVisibility }
+                  : {})}
+                {...(selecting && props.selectionLabels !== undefined
+                  ? { selectionLabels: props.selectionLabels }
+                  : {})}
                 {...(rowActions ? { rowActions } : {})}
                 {...(virtualize === undefined ? {} : { virtualize })}
                 {...(columnResize === undefined ? {} : { columnResize })}
                 {...(sortIndicator === undefined ? {} : { sortIndicator })}
                 {...(columnDividers === undefined ? {} : { columnDividers })}
+                {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
                 {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
                 {...(props.calendar ? { calendar: props.calendar } : {})}
                 {...(props.kanban ? { kanban: props.kanban } : {})}
                 {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
                 {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                 {...(props.planner ? { planner: props.planner } : {})}
+                {...(props.chartView ? { chartView: props.chartView } : {})}
+                {...(props.onChartViewChange ? { onChartViewChange: props.onChartViewChange } : {})}
               />
             </DataViewCountContext.Provider>
           </DataViewEmptyContext.Provider>

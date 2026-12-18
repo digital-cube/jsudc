@@ -18,6 +18,7 @@ options:
     comments: lucide:messages-square
     org: lucide:network
     metrics: lucide:chart-line
+    faults: lucide:chart-line
     files: lucide:folder-open
     menu: lucide:list-tree
     quakes: lucide:activity

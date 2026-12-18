@@ -41,6 +41,12 @@ export const PlannerUnplacedSchema = z.looseObject({
   undated_filter: FilterNodeSchema.optional(),
   /** The side of the layout it is on: `end` (after the grid) or `start` (before it). */
   side: PlannerUnplacedSideSchema.default("end"),
+  /**
+   * `false`: one list, the window's items then the undated ones in that same order, with no
+   * section titles ("Scheduled" / "No date"). Default `true`: two titled sections when `undated`
+   * is on.
+   */
+  sections: z.boolean().default(true),
 });
 export type PlannerUnplaced = z.output<typeof PlannerUnplacedSchema>;
 
@@ -108,6 +114,12 @@ export const PlannerOptionsSchema = z
     /** The row of items with no value in `row_field`; else the i18n default ("Unassigned"). */
     empty_label: z.string().optional(),
     /**
+     * A text in each empty day cell of the Day preset ("Free"), muted; not while loading, not in
+     * the cell a drag's drop preview is in. Visual only (the cell's name says its row and day).
+     * Absent: the cell stays empty. A host's `renderEmptyCell` draws its own.
+     */
+    empty_cell_label: z.string().min(1).optional(),
+    /**
      * Days kept free after a bar for its title when bars are packed on a row's lines: a bar
      * starting within this many days after another's end goes on another line.
      */
@@ -118,7 +130,12 @@ export const PlannerOptionsSchema = z
      */
     load_weeks: z.number().int().min(0).max(52).default(4),
     /** The column of unplaced items (J8c). Default: off. */
-    unplaced: PlannerUnplacedSchema.default({ enabled: false, undated: false, side: "end" }),
+    unplaced: PlannerUnplacedSchema.default({
+      enabled: false,
+      undated: false,
+      side: "end",
+      sections: true,
+    }),
   })
   .superRefine((o, ctx) => {
     if (o.weeks_before >= o.weeks) {

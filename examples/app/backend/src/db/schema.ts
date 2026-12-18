@@ -26,6 +26,7 @@ export const comments = collectionTable("comments");
 export const org = collectionTable("org");
 export const metrics = collectionTable("metrics");
 export const workOrders = collectionTable("work_orders");
+export const faults = collectionTable("faults");
 
 // The mailbox example (0.4.0): ordinary relational tables with typed columns and
 // UUID ids, served by `postgres_table` (src/mail). Every row has an owner, the

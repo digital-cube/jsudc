@@ -5,7 +5,7 @@ import { createDatabases, databaseName, runMigrations } from "../src/db/admin.js
 import * as schema from "../src/db/schema.js";
 
 describe("the demo tables", () => {
-  it("are the nine jsonb collection tables, the three mailbox tables and the library's revisions table", () => {
+  it("are the ten jsonb collection tables, the three mailbox tables and the library's revisions table", () => {
     const tables = Object.values(schema).map((t) => getTableName(t));
     expect(tables.sort()).toEqual([
       "appointments",
@@ -13,6 +13,7 @@ describe("the demo tables", () => {
       "buckets",
       "comments",
       "companies",
+      "faults",
       "mail_audit",
       "mail_folders",
       "mail_messages",

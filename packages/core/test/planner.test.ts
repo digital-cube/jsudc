@@ -46,7 +46,7 @@ describe("PlannerOptions", () => {
       day_width: "3.5rem",
       label_days: 3,
       load_weeks: 4,
-      unplaced: { enabled: false, undated: false, side: "end" },
+      unplaced: { enabled: false, undated: false, side: "end", sections: true },
     });
   });
 
@@ -92,6 +92,7 @@ describe("PlannerOptions", () => {
       undated: true,
       undated_filter: { field: "status", op: "neq", value: "done" },
       side: "end",
+      sections: true,
     });
     // Without `presets`: the default alone (no control is drawn), as J8b.
     expect(plannerPresets(PlannerOptionsSchema.parse(base))).toEqual(["weeks"]);
@@ -103,13 +104,25 @@ describe("PlannerOptions", () => {
       enabled: true,
       undated: false,
       side: "end",
+      sections: true,
     });
+    // M10: `sections: false`, one list with no titles.
+    expect(
+      PlannerOptionsSchema.parse({ ...base, unplaced: { enabled: true, sections: false } }).unplaced
+        .sections,
+    ).toBe(false);
     // `side: start`: the column before the row heads.
     expect(
       PlannerOptionsSchema.parse({ ...base, unplaced: { enabled: true, side: "start" } }).unplaced
         .side,
     ).toBe("start");
     expect(PLANNER_UNPLACED_SIDES).toEqual(["start", "end"]);
+    // M10 (2/2): an empty day cell's text; absent by default, never empty.
+    expect(PlannerOptionsSchema.parse(base).empty_cell_label).toBeUndefined();
+    expect(PlannerOptionsSchema.parse({ ...base, empty_cell_label: "Free" }).empty_cell_label).toBe(
+      "Free",
+    );
+    expect(() => PlannerOptionsSchema.parse({ ...base, empty_cell_label: "" })).toThrow();
     expect(isPlannerPreset("day")).toBe(true);
     expect(isPlannerPreset("week")).toBe(false);
   });

@@ -113,13 +113,21 @@ const hasAll = (el: Element, s: string) =>
 
 describe("resolveTableHeader", () => {
   it("is today's look for a view without the keys", () => {
-    expect(resolveTableHeader({})).toEqual({ sortIndicator: "sorted", columnDividers: false });
+    expect(resolveTableHeader({})).toEqual({
+      sortIndicator: "sorted",
+      columnDividers: false,
+      requiredMarkers: true,
+    });
     expect(resolveTableHeader({})).toEqual(DEFAULT_TABLE_HEADER);
   });
 
   it("reads the view loosely and lays the host's props over it", () => {
     const view = { sort_indicator: "always", column_dividers: true };
-    expect(resolveTableHeader(view)).toEqual({ sortIndicator: "always", columnDividers: true });
+    expect(resolveTableHeader(view)).toEqual({
+      sortIndicator: "always",
+      columnDividers: true,
+      requiredMarkers: true,
+    });
     expect(resolveTableHeader(view, { sortIndicator: "sorted", columnDividers: false })).toEqual(
       DEFAULT_TABLE_HEADER,
     );
@@ -273,5 +281,55 @@ describe("the column dividers", () => {
     fireEvent.keyDown(screen.getByTestId("col-resize-subject"), { key: "ArrowRight" });
     expect(th("subject").style.width).toBe("210px");
     expect(loadColumnWidths("messages")).toEqual({ subject: 210 });
+  });
+});
+
+describe("the required marker (M6)", () => {
+  /** The describe with `subject` a required field. */
+  const required = (extra: Record<string, unknown> = {}) => {
+    const d = describeWith(extra);
+    const fields = d.schema.fields;
+    return {
+      ...d,
+      schema: {
+        ...d.schema,
+        fields: { ...fields, subject: { ...fields.subject, required: true } },
+      },
+    } as DescribeResponse;
+  };
+  const markers = () =>
+    Array.from(document.querySelectorAll('thead [data-testid="required-marker"]')).map((m) =>
+      m.closest("th")?.getAttribute("data-testid"),
+    );
+
+  it("is drawn after a required field's label by default, as in 0.20.0", () => {
+    mount(required());
+    expect(markers()).toEqual(["th-subject"]);
+    // The star is CSS content: the header's text stays the bare label.
+    expect(th("subject").querySelector('[data-testid="required-marker"]')).toHaveTextContent("");
+  });
+
+  it("required_markers: false on the view draws none; true is the default", () => {
+    const { unmount } = mount(required({ required_markers: false }));
+    expect(markers()).toEqual([]);
+    unmount();
+    mount(required({ required_markers: true }));
+    expect(markers()).toEqual(["th-subject"]);
+  });
+
+  it("the host's requiredMarkers wins over the view, both ways", () => {
+    const { unmount } = mount(required(), { requiredMarkers: false });
+    expect(markers()).toEqual([]);
+    unmount();
+    mount(required({ required_markers: false }), { requiredMarkers: true });
+    expect(markers()).toEqual(["th-subject"]);
+  });
+
+  it("resolveTableHeader reads required_markers loosely, under the host's prop", () => {
+    expect(resolveTableHeader({ required_markers: false }).requiredMarkers).toBe(false);
+    expect(resolveTableHeader({ required_markers: "no" }).requiredMarkers).toBe(true);
+    expect(
+      resolveTableHeader({ required_markers: false }, { requiredMarkers: true }).requiredMarkers,
+    ).toBe(true);
   });
 });

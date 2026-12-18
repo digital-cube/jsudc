@@ -28,7 +28,98 @@ describe("ChartOptions", () => {
       legend: true,
       height_px: 360,
       max_rows: 5000,
+      orientation: "vertical",
+      sort: "none",
+      value_labels: false,
+      table_toggle: false,
     });
+  });
+
+  it("M15: horizontal bars sorted with value labels and a table switch", () => {
+    const bars = { type: "bar", x_field: "category", series: [{ field: "faults", agg: "sum" }] };
+    expect(
+      ChartOptionsSchema.parse({
+        ...bars,
+        orientation: "horizontal",
+        sort: "desc",
+        value_labels: true,
+        table_toggle: true,
+      }),
+    ).toMatchObject({
+      orientation: "horizontal",
+      sort: "desc",
+      value_labels: true,
+      table_toggle: true,
+    });
+    // Vertical bars take value labels and the sort as well; every type takes the table switch.
+    expect(ChartOptionsSchema.safeParse({ ...bars, value_labels: true, sort: "asc" }).success).toBe(
+      true,
+    );
+    expect(ChartOptionsSchema.safeParse({ ...line, table_toggle: true }).success).toBe(true);
+    expect(
+      ChartOptionsSchema.safeParse({
+        type: "pie",
+        category_field: "c",
+        value_field: "v",
+        table_toggle: true,
+      }).success,
+    ).toBe(true);
+    expect(ChartOptionsSchema.safeParse({ ...bars, orientation: "sideways" }).success).toBe(false);
+    expect(ChartOptionsSchema.safeParse({ ...bars, sort: "random" }).success).toBe(false);
+  });
+
+  it("M15: refuses the bar options on other types, a right axis sideways, labels on a stack", () => {
+    const issues = (block: Record<string, unknown>) => {
+      const r = ChartOptionsSchema.safeParse(block);
+      return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+    };
+    expect(
+      issues({ ...line, orientation: "horizontal", sort: "desc", value_labels: true }),
+    ).toEqual([
+      "orientation: orientation: horizontal is for bar charts, not line",
+      "sort: sort: desc is for bar charts, not line",
+      "value_labels: value_labels is for bar charts, not line",
+    ]);
+    expect(
+      issues({ type: "pie", category_field: "c", value_field: "v", orientation: "horizontal" }),
+    ).toEqual(["orientation: orientation: horizontal is for bar charts, not pie"]);
+    // The defaults are never refused, on any type.
+    expect(issues({ ...line, type: "area", orientation: "vertical", sort: "none" })).toEqual([]);
+    expect(
+      issues({
+        type: "bar",
+        x_field: "c",
+        orientation: "horizontal",
+        series: [{ field: "a" }, { field: "b", axis: "right" }],
+      }),
+    ).toEqual([
+      "series.1.axis: horizontal bars have one value axis: a series cannot be on the right",
+    ]);
+    expect(
+      issues({
+        type: "bar",
+        x_field: "c",
+        value_labels: true,
+        series: [
+          { field: "a", stack: "s" },
+          { field: "b", stack: "s" },
+        ],
+      }),
+    ).toEqual([
+      "series.0.stack: value_labels are not drawn on stacked bars: a segment has no end of its own",
+      "series.1.stack: value_labels are not drawn on stacked bars: a segment has no end of its own",
+    ]);
+    // Stacked vertical bars stay as they were without labels.
+    expect(
+      issues({
+        type: "bar",
+        x_field: "c",
+        series: [
+          { field: "a", stack: "s" },
+          { field: "b", stack: "s" },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it("fills the window's presets, default and custom range", () => {
@@ -153,6 +244,25 @@ describe("the backend's chart views", () => {
   });
 });
 
+describe("the backend's faults view (M15)", () => {
+  it("opens on horizontal bars of faults per category, largest first, with labels and the table", () => {
+    const view = viewOf("faults");
+    expect(view.default_renderer).toBe("chart");
+    const opts = must(view.chart_options);
+    expect(opts).toMatchObject({
+      type: "bar",
+      x_field: "category",
+      orientation: "horizontal",
+      sort: "desc",
+      value_labels: true,
+      table_toggle: true,
+    });
+    expect(opts.series).toEqual([{ field: "faults", axis: "left", agg: "sum" }]);
+    expect(chartXKind(opts, schemaOf("faults"))).toBe("category");
+    expect(chartOptionsProblems(opts, schemaOf("faults"))).toEqual([]);
+  });
+});
+
 describe("chartOptionsProblems", () => {
   const schema = SchemaDocSchema.parse({
     version: "v1",
@@ -190,6 +300,21 @@ describe("chartOptionsProblems", () => {
     expect(problems({ ...line, window: { field: "day" } })).toEqual([
       "window.field: day is date, a chart needs datetime",
     ]);
+  });
+
+  it("M15: horizontal bars and a sort need a category x axis", () => {
+    const bars = { type: "bar", series: [{ field: "stars" }] };
+    expect(problems({ ...bars, x_field: "name", orientation: "horizontal", sort: "desc" })).toEqual(
+      [],
+    );
+    expect(problems({ ...bars, x_field: "ts", orientation: "horizontal", sort: "asc" })).toEqual([
+      "orientation: horizontal bars need a category x axis, ts is time",
+      "sort: a time axis keeps time order, ts is time",
+    ]);
+    // Value labels and the table switch are fine over time.
+    expect(problems({ ...bars, x_field: "ts", value_labels: true, table_toggle: true })).toEqual(
+      [],
+    );
   });
 
   it("reads a datetime or a date x field as time, anything else as categories", () => {

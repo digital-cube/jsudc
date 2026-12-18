@@ -371,7 +371,10 @@ it (`tableLayout` drops `max_width` before laying out).
 The view's `sort_indicator` and `column_dividers` (the web table's sort icon at rest and its
 header dividers, 0.16.0) and the web's `--udc-table-*` CSS tokens are ignored here: the native
 header keeps its own look, the ↕ of an unsorted sortable column dimmed at rest (a phone has no
-hover) and no dividers, in the theme's colours.
+hover) and no dividers, in the theme's colours. The view's `required_markers` (M6, 0.21.0) is
+honoured as on the web: `false` leaves the `*` (`testID="required-marker"`) out of every header
+cell, the record screen keeps its required markers. There is no `requiredMarkers` prop on native:
+the view decides.
 
 A `lookup` reads as its target's `label_field` (one batched `list` per field for the rows loaded),
 a `lookup_array` as chips toned by `lookup.color_field`; with `links` a value opens its target

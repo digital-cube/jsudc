@@ -72,6 +72,161 @@
  */
 
 /*
+ * Segmented tokens (M5). The ui kit's default `Segmented` (the pages / infinite toggle, the
+ * renderer tabs, the planner's and calendar's presets, the filter builder's switches) reads
+ * these with today's look as the fallback; NOT set here. Hooks: `data-part="segmented"` on the
+ * group, `data-part="segmented-item"` with `data-state="on" | "off"` on each option. Scope them
+ * to one control with its test id, e.g. [data-testid="paging-toggle"].
+ *
+ *   --udc-segmented-bg            the group's ground [var(--muted)]
+ *   --udc-segmented-border-width  the group's border width; the group grows by twice it, the
+ *                                 items keep their height (in the toolbar the items give it
+ *                                 back, so the toggle stays --udc-toolbar-control-height) [0px]
+ *   --udc-segmented-border        the group's border colour [var(--border)]
+ *   --udc-segmented-radius        the group's corners [calc(var(--radius) * 0.75)]
+ *   --udc-segmented-item-height   an option's height; the group is it + 0.25rem (+ border)
+ *                                 [1.75rem; in the toolbar: --udc-toolbar-control-height - 0.25rem]
+ *   --udc-segmented-item-px       an option's left / right padding [0.625rem]
+ *   --udc-segmented-item-radius   an option's corners [calc(var(--radius) * 0.625)]
+ *   --udc-segmented-fg            an option's text [var(--muted-foreground)]
+ *   --udc-segmented-weight        an option's weight [500]
+ *   --udc-segmented-on-bg         the picked option's ground [var(--surface)]
+ *   --udc-segmented-on-fg         the picked option's text [var(--foreground)]
+ *   --udc-segmented-on-weight     the picked option's weight [500]
+ *   --udc-segmented-on-shadow     the picked option's box-shadow, or none
+ *                                 [0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a: shadow-sm]
+ *
+ * e.g. a bordered group, the picked option on --selected, weight 600, only the paging toggle:
+ *   [data-testid="paging-toggle"] { --udc-segmented-bg: var(--surface);
+ *     --udc-segmented-border-width: 1px; --udc-segmented-border: var(--border);
+ *     --udc-segmented-on-bg: var(--selected); --udc-segmented-on-weight: 600;
+ *     --udc-segmented-on-shadow: none; }
+ */
+
+/*
+ * Command tokens (M11). `Command` from `@jsudc/react/ui` reads these with 0.20.0's measures as
+ * the fallback; NOT set here. Set them on an ancestor (or on the `Command` through its
+ * className / style). Hooks: `data-slot="command"` with `data-check-position` on the root,
+ * `command-input`, `command-list`, `command-group`, `command-item` (data-slot);
+ * `data-part="command-check"` on an item's mark, `data-part="command-status"` on the line
+ * under the list.
+ *
+ *   --udc-command-input-px        the search row's left / right padding, also the status
+ *                                 line's [0.625rem]
+ *   --udc-command-list-padding    the list's padding, any `padding` value [0.25rem]
+ *   --udc-command-list-gutter     the list's `scrollbar-gutter`: `stable` keeps the bar's room
+ *                                 whether it scrolls or not [auto]
+ *   --udc-command-scrollbar-width the list's `scrollbar-width` [thin]
+ *   --udc-command-group-padding   a group's padding, any `padding` value; the first group
+ *                                 keeps no top padding [0.25rem 0]
+ *   --udc-command-item-height     an item's height [2rem]
+ *
+ * e.g. the Vivex CRM design: 14 px search row, group inset 6 px, a stable gutter for a thin
+ * bar on a mouse, none on touch (the bar overlays there), a roomier list on touch:
+ *   .crm-command { --udc-command-input-px: 14px; --udc-command-group-padding: 4px 0 4px 6px;
+ *     --udc-command-item-height: 32px; --udc-command-list-padding: 4px; }
+ *   @media (pointer: fine) { .crm-command { --udc-command-list-gutter: stable; } }
+ *   @media (pointer: coarse) { .crm-command { --udc-command-list-padding: 12px;
+ *     --udc-command-scrollbar-width: none; } }
+ */
+
+/*
+ * Chart tokens (M15). The chart renderer reads these with its own measures as the fallback;
+ * NOT set here. Set them on :root, .dark or any wrapper around a view.
+ *
+ *   --udc-chart-category-width    the column of category labels left of horizontal bars, in
+ *                                 px or rem; a longer label is cut with an ellipsis and its
+ *                                 whole text kept as the tick's <title> [7.5rem]
+ *
+ * The inks of value labels set inside a bar are colour tokens, set below beside the palette:
+ * --chart-1-ink … --chart-8-ink.
+ */
+
+/*
+ * Sheet tokens (M12). `SheetContent` from `@jsudc/react/ui` reads these with the dialog's look
+ * as the fallback; NOT set here. Set them on :root / .dark, or on the panel through its
+ * className / style. Hooks: `data-part="sheet"` with `data-side="right" | "left"` and Radix's
+ * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`,
+ * `sheet-close`.
+ *
+ *   --udc-sheet-width     the panel's width; the whole width under 640px regardless
+ *                         [min(44rem, 100vw): 704px]
+ *   --udc-sheet-bg        its ground [var(--surface-raised)]
+ *   --udc-sheet-border    the line on its inner edge, a border value [1px solid var(--border)]
+ *   --udc-sheet-shadow    its box-shadow, or none [the dialog's: 0 25px 50px -12px at 15%
+ *                         black, 50% in .dark]
+ *   --udc-sheet-overlay   the overlay's ground [the dialog's: black at 35%, 55% in .dark]
+ *   --udc-sheet-duration  the slide in (out takes three quarters of it); none at all under
+ *                         prefers-reduced-motion [200ms]
+ *
+ * e.g. a 560 px panel without a shadow over a lighter overlay:
+ *   :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none;
+ *           --udc-sheet-overlay: rgb(0 0 0 / 0.2); }
+ */
+
+/*
+ * Progress tokens (M13). `Progress` from `@jsudc/react/ui` reads these; NOT set here. Set them
+ * on :root / .dark, or on one bar through its className / style. Hooks: `data-part="progress"`
+ * with `data-state="loading" | "complete" | "indeterminate"`, `data-value`, `data-max`, and
+ * `progress-fill` inside it.
+ *
+ *   --udc-progress-height  the bar's thickness [4px]
+ *   --udc-progress-track   the ground the fill runs on [var(--primary) at 15%]
+ *   --udc-progress-fill    the fill, and the indeterminate stripe [var(--primary)]
+ *   --udc-progress-radius  the corners of the track and the fill [calc(var(--radius) * 0.5):
+ *                          round ends at 4px; square under --radius: 0]
+ *   --udc-progress-value   written by the component on the bar: how far it is, a percentage
+ */
+
+/*
+ * Stepper tokens (M13). `Stepper` from `@jsudc/react/ui` reads these; NOT set here. Hooks:
+ * `data-part="stepper"` (an <ol>, `data-orientation`), `stepper-item` (<li>, `data-state=
+ * "done" | "current" | "upcoming"`, `data-error`, `data-disabled`), `stepper-trigger` (the
+ * <button> of a step one can go back to, else a <div>), `stepper-marker`, `stepper-text`,
+ * `stepper-label`, `stepper-description`, `stepper-connector`.
+ *
+ *   --udc-stepper-marker-size       the round marker's diameter [1.5rem]
+ *   --udc-stepper-marker-font-size  its number [0.75rem]
+ *   --udc-stepper-done-bg / -fg / -border      a done step's marker (a check)
+ *                                   [var(--primary) / var(--primary-foreground) / var(--primary)]
+ *   --udc-stepper-current-bg / -fg / -border   the current step's marker (its number)
+ *                                   [var(--surface) / var(--primary) / var(--primary)]
+ *   --udc-stepper-upcoming-bg / -fg / -border  a step still to come (its number)
+ *                                   [var(--surface) / var(--muted-foreground) / var(--border-strong)]
+ *   --udc-stepper-error-bg / -fg / -border     a step with `state: "error"` (a cross)
+ *                                   [var(--sem-danger) / var(--primary-foreground) / var(--sem-danger)]
+ *   --udc-stepper-done-label / -current-label / -upcoming-label / -error-label
+ *                                   the label's colour [var(--foreground) twice,
+ *                                   var(--muted-foreground), var(--sem-danger)]
+ *   --udc-stepper-line              the connector after a step [var(--border-strong)]
+ *   --udc-stepper-line-done         the connector after a done step [var(--primary)]
+ *   --udc-stepper-line-width        its thickness [1px]
+ *
+ * A horizontal stepper is a size container (`udc-stepper`): narrower than 32rem (512px), the
+ * labels of the steps that are not current are hidden but still read (visually hidden), the
+ * markers stay. `[data-part="stepper"] { container-type: normal; }` keeps every label.
+ */
+
+/*
+ * FileDropzone tokens (M14). `FileDropzone` from `@jsudc/react/ui` reads these; NOT set here.
+ * Hooks: `data-part="file-dropzone"` with `data-state="idle" | "drag-over" | "has-file" |
+ * "error"`, `data-drag-over`, `data-disabled`; inside it `file-dropzone-trigger` (the button
+ * the files are dropped on, `aria-invalid` while an error shows), `-prompt`, `-hint`, `-list`,
+ * `-file`, `-name`, `-size`, `-remove`, `-error`.
+ *
+ *   --udc-file-dropzone-border            the dashed frame [var(--border-strong)]
+ *   --udc-file-dropzone-border-style      its style [dashed]
+ *   --udc-file-dropzone-border-drag-over  the frame while files are over it [var(--primary)]
+ *   --udc-file-dropzone-border-error      the frame while an error shows [var(--sem-danger)]
+ *   --udc-file-dropzone-bg                the ground [var(--surface)]
+ *   --udc-file-dropzone-bg-hover          under the pointer [var(--hover)]
+ *   --udc-file-dropzone-bg-drag-over      while files are over it [var(--primary) at 6%]
+ *   --udc-file-dropzone-radius            the frame's corners [var(--radius)]
+ *   --udc-file-dropzone-file-radius       a listed file's corners [calc(var(--radius) * 0.75)]
+ *   --udc-file-dropzone-padding           inside the frame [1.25rem 1rem]
+ */
+
+/*
  * Scroll frame tokens (J8a, `@jsudc/react/planner`). Like the toolbar and table tokens they
  * are NOT set here; the frame's props (`columnWidth`, `rowHeadWidth`, `gap`, `radius`) set the
  * first four on the frame itself. The values in brackets are used while unset.
@@ -147,6 +302,17 @@
   --chart-7: #6250d6;
   --chart-8: #e34948;
 
+  /* M15: the ink of a value label set inside a bar of that slot: white or near-black,
+     whichever contrasts more with it. A host that changes a slot sets its ink too. */
+  --chart-1-ink: #ffffff;
+  --chart-2-ink: #111111;
+  --chart-3-ink: #111111;
+  --chart-4-ink: #111111;
+  --chart-5-ink: #111111;
+  --chart-6-ink: #ffffff;
+  --chart-7-ink: #ffffff;
+  --chart-8-ink: #111111;
+
   color-scheme: light;
 }
 
@@ -189,6 +355,17 @@
   --chart-6: #008300;
   --chart-7: #9085e9;
   --chart-8: #e66767;
+
+  /* M15: the ink of a value label set inside a bar of that slot: white or near-black,
+     whichever contrasts more with it. A host that changes a slot sets its ink too. */
+  --chart-1-ink: #111111;
+  --chart-2-ink: #111111;
+  --chart-3-ink: #111111;
+  --chart-4-ink: #111111;
+  --chart-5-ink: #111111;
+  --chart-6-ink: #ffffff;
+  --chart-7-ink: #111111;
+  --chart-8-ink: #111111;
 
   color-scheme: dark;
 }
@@ -578,6 +755,14 @@
       color-mix(in oklch, var(--primary) 60%, transparent)
     );
   }
+  /* The Week's own shade (its weekends and days off), over `--udc-planner-shade`, so a Week's
+     weekend may differ from the Day's. */
+  .udc-planner-frame[data-preset="weeks"] {
+    --udc-planner-shade-color: var(
+      --udc-planner-week-shade,
+      var(--udc-planner-shade, color-mix(in oklch, var(--muted) 70%, transparent))
+    );
+  }
   .udc-planner-frame[data-dragging] {
     cursor: grabbing;
     user-select: none;
@@ -724,6 +909,14 @@
    *   --udc-planner-bar-fg       the text [the tone's fg]
    *   --udc-planner-bar-padding  a bar's padding (not a card's) [0 0.5rem]
    *   --udc-planner-bar-gap      the gap between the content's parts [0.25rem]
+   *   --udc-planner-bar-border   an outer border, e.g. `1px solid var(--border)` [none]; the
+   *                              left edge stays `--udc-planner-bar-edge`'s 3px over it
+   *   --udc-planner-bar-radius   the corners [calc(var(--radius) * 0.75)]
+   *   --udc-planner-bar-height   a Week bar's height in its line [100%: the line less the
+   *                              cell's 0.1875rem above and below, 30px]. The line is
+   *                              `--udc-planner-line-height` (2.25rem): a 28px bar in a tight
+   *                              line is `--udc-planner-bar-height: 28px` with
+   *                              `--udc-planner-line-height: 34px`; a shorter bar is centred.
    * The resolved values are `--udc-planner-bar-*-color`, for the parts drawn in them.
    */
   .udc-planner-bar {
@@ -738,10 +931,11 @@
     position: relative;
     display: flex;
     align-items: center;
-    height: 100%;
+    height: var(--udc-planner-bar-height, 100%);
     min-width: 0.75rem;
     padding: var(--udc-planner-bar-padding, 0 0.5rem);
-    border-radius: calc(var(--radius) * 0.75);
+    border-radius: var(--udc-planner-bar-radius, calc(var(--radius) * 0.75));
+    border: var(--udc-planner-bar-border, none);
     border-left: 3px solid var(--udc-planner-bar-edge-color);
     background: var(--udc-planner-bar-bg-color);
     color: var(--udc-planner-bar-fg-color);
@@ -750,6 +944,8 @@
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
+    /* A bar or a card held by a finger (M10's touch drag): no callout. */
+    -webkit-touch-callout: none;
   }
   .udc-planner-bar[data-draggable] {
     cursor: grab;
@@ -862,6 +1058,30 @@
     font-weight: 400;
     color: var(--muted-foreground);
   }
+  /* A group head's ground, `--udc-planner-group-head-bg` (unset: the panel's own), in the
+     panel's top corners (all four while folded). */
+  .udc-planner-frame .udc-scroll-frame-panel-label {
+    background: var(--udc-planner-group-head-bg, transparent);
+    border-radius: var(--udc-frame-radius, calc(var(--radius) * 1.5));
+  }
+  .udc-planner-frame
+    :not([data-folded])
+    > .udc-scroll-frame-panel-head
+    > .udc-scroll-frame-panel-label {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  /* `renderGroupHead`: the fold button holds the chevron alone, the host's content beside it. */
+  .udc-planner-group-toggle {
+    flex: none;
+  }
+  .udc-planner-group-head-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
   /* J8c: the presets' toolbar, the Day preset's cards, an item's menu, the cursor cell, the
    * unplaced column. Colours from the tokens only, so light and dark follow them. */
   .udc-planner-toolbar {
@@ -961,6 +1181,14 @@
       var(--udc-planner-shade-color)
     );
   }
+  /* An empty day cell's text (`empty_cell_label`, `renderEmptyCell`): muted, visual only. */
+  .udc-planner-empty-cell {
+    align-self: center;
+    color: var(--udc-planner-empty-cell-fg, var(--muted-foreground));
+    font-size: 0.75rem;
+    pointer-events: none;
+    user-select: none;
+  }
   .udc-planner-card-title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1050,7 +1278,7 @@
   .udc-planner-card-frame > .udc-planner-card {
     width: 100%;
     max-width: none;
-    border-left: 0;
+    border: 0;
     background: transparent;
   }
   .udc-planner-card-frame > .udc-planner-card:focus-visible {
@@ -1086,15 +1314,39 @@
   .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
     opacity: 1;
   }
+  /*
+   * M10: the space around the planner's grid (and its unplaced column), `--udc-planner-padding`
+   * [0.5rem]: `0` with the data view's `chrome.frame: false` and the frame's panel tokens
+   * (`--udc-frame-panel-border: transparent`, `--udc-frame-radius: 0`, `--udc-frame-panel-bg`)
+   * sits the planner flat in a host's panel.
+   */
+  .udc-planner-layout {
+    padding: var(--udc-planner-padding, 0.5rem);
+  }
+  /* The grid beside the unplaced column (its wrapper): it may shrink to nothing beside it. */
+  .udc-planner-grid {
+    min-height: 0;
+  }
+  /*
+   * The unplaced column's box (M10 tokens; each falls back to what 0.20.0 drew):
+   *   --udc-planner-unplaced-bg      its surface [--udc-frame-panel-bg, else --surface]
+   *   --udc-planner-unplaced-border  its border's colour [--border]
+   *   --udc-planner-unplaced-radius  its corners [1.5 × --radius]
+   *   --udc-planner-unplaced-width   its width beside the grid [16rem]
+   *   --udc-planner-unplaced-max-height  its height above the grid in the narrow layout [12rem]
+   */
   .udc-planner-unplaced {
     display: flex;
     flex: none;
     flex-direction: column;
     width: var(--udc-planner-unplaced-width, 16rem);
     min-height: 0;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) * 1.5);
-    background: var(--udc-frame-panel-bg, var(--surface, var(--background)));
+    border: 1px solid var(--udc-planner-unplaced-border, var(--border));
+    border-radius: var(--udc-planner-unplaced-radius, calc(var(--radius) * 1.5));
+    background: var(
+      --udc-planner-unplaced-bg,
+      var(--udc-frame-panel-bg, var(--surface, var(--background)))
+    );
     overflow: hidden;
   }
   .udc-planner-unplaced[data-folded] {
@@ -1205,6 +1457,99 @@
     color: var(--muted-foreground);
     font-size: 0.75rem;
   }
+  /* The host's head (`renderUnplacedHead`): the library's fold button (its arrow), then the
+   * host's content; folded beside the grid, the two stacked down the strip. */
+  .udc-planner-unplaced-head {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .udc-planner-unplaced .udc-planner-unplaced-head > .udc-planner-unplaced-toggle {
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 2.5rem;
+    padding: 0 0.375rem 0 0.625rem;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced-head-content {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding-right: 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    border-bottom: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head > .udc-planner-unplaced-toggle {
+    padding: 0;
+  }
+  .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+    flex-direction: column;
+    padding: 0.25rem 0;
+  }
+  /*
+   * M10: the narrow layout (`data-narrow` on the planner's root, its own width under
+   * `planner.narrowBelow`, 768px by default). The unplaced column stacks above the grid, full
+   * width and at most `--udc-planner-unplaced-max-height` tall (its list scrolls inside); folded,
+   * one line. The row heads are `--udc-planner-row-head-width-narrow` [6rem] wide.
+   */
+  .udc-planner[data-narrow] .udc-planner-frame {
+    --udc-frame-row-head-width: var(--udc-planner-row-head-width-narrow, 6rem);
+  }
+  .udc-planner[data-narrow] .udc-scroll-frame-corner,
+  .udc-planner[data-narrow] .udc-scroll-frame-row-head {
+    padding-inline: 0.5rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-layout {
+    flex-direction: column;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced {
+    order: -1;
+    flex: 0 1 auto;
+    width: auto;
+    min-height: 2.5rem;
+    max-height: var(--udc-planner-unplaced-max-height, 12rem);
+  }
+  /* In a short planner the column gives way (down to its head line) before the grid goes under
+   * `--udc-planner-grid-min-height-narrow` [10rem]. */
+  .udc-planner[data-narrow] .udc-planner-grid {
+    min-height: var(--udc-planner-grid-min-height-narrow, 10rem);
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 0.625rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+    flex: 1 1 auto;
+    writing-mode: horizontal-tb;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+    flex-direction: row;
+    align-items: center;
+  }
+  .udc-planner[data-narrow]
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle {
+    padding: 0 0.375rem 0 0.625rem;
+  }
+  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+    flex-direction: row;
+    padding: 0 0.625rem 0 0;
+  }
+  [dir="rtl"] .udc-planner[data-narrow] .udc-planner-unplaced-chevron {
+    transform: none;
+  }
   /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,
    * shown on their host's hover or focus (and while folded, or while their menu is open);
@@ -1243,12 +1588,447 @@
       opacity: 0;
     }
   }
+  /*
+   * M9 (TCKRQRJJEQ): the table's selection checkboxes under `selectVisibility="hover"`. Where the
+   * device hovers, a checkbox is transparent unless its row (or the header row) is hovered or
+   * holds the focus, or it is checked; while anything is selected every one shows. Opacity only:
+   * the column keeps its width and each checkbox its tab stop (Tab onto one shows it). Always
+   * shown on touch.
+   */
+  @media (hover: hover) {
+    .udc-table[data-select-visibility="hover"] .udc-select-reveal {
+      transition: opacity 100ms;
+    }
+    .udc-table[data-select-visibility="hover"]:not([data-has-selection])
+      tr:not(:hover, :focus-within)
+      .udc-select-reveal:not([data-checked]) {
+      opacity: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .udc-lanes-reveal,
     .udc-lanes-chevron,
-    .udc-add-reveal {
+    .udc-add-reveal,
+    .udc-select-reveal {
       transition: none;
     }
+  }
+
+  /*
+   * M12 (TCKHEQPNRD): the kit's Sheet. Its surface, inner edge, shadow and overlay read the
+   * --udc-sheet-* tokens above with the dialog's look as the fallback; the width is a utility
+   * on the panel. It slides in from its own side, the logical one: `right` is the end, so under
+   * dir="rtl" it stands at the left and comes from there.
+   */
+  .udc-sheet {
+    --udc-sheet-from: 100%;
+    background: var(--udc-sheet-bg, var(--surface-raised));
+    box-shadow: var(--udc-sheet-shadow, 0 25px 50px -12px rgb(0 0 0 / 0.15));
+  }
+  .udc-sheet[data-side="right"] {
+    border-inline-start: var(--udc-sheet-border, 1px solid var(--border));
+  }
+  .udc-sheet[data-side="left"] {
+    --udc-sheet-from: -100%;
+    border-inline-end: var(--udc-sheet-border, 1px solid var(--border));
+  }
+  .udc-sheet[data-side="right"]:where([dir="rtl"], [dir="rtl"] *) {
+    --udc-sheet-from: -100%;
+  }
+  .udc-sheet[data-side="left"]:where([dir="rtl"], [dir="rtl"] *) {
+    --udc-sheet-from: 100%;
+  }
+  .udc-sheet:where(.dark, .dark *) {
+    box-shadow: var(--udc-sheet-shadow, 0 25px 50px -12px rgb(0 0 0 / 0.5));
+  }
+  .udc-sheet[data-state="open"] {
+    animation: udc-sheet-in var(--udc-sheet-duration, 200ms) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .udc-sheet[data-state="closed"] {
+    animation: udc-sheet-out calc(var(--udc-sheet-duration, 200ms) * 0.75) ease-in forwards;
+  }
+  .udc-sheet-overlay {
+    background: var(--udc-sheet-overlay, rgb(0 0 0 / 0.35));
+  }
+  .udc-sheet-overlay:where(.dark, .dark *) {
+    background: var(--udc-sheet-overlay, rgb(0 0 0 / 0.55));
+  }
+  .udc-sheet-overlay[data-state="open"] {
+    animation: overlay-in var(--udc-sheet-duration, 200ms) ease-out;
+  }
+  .udc-sheet-overlay[data-state="closed"] {
+    animation: overlay-in calc(var(--udc-sheet-duration, 200ms) * 0.75) ease-in reverse forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .udc-sheet[data-state],
+    .udc-sheet-overlay[data-state] {
+      animation: none;
+    }
+  }
+
+  /*
+   * M13 (TCK3EKHK2U): the kit's Progress. A track with the fill at its inline start (so at the
+   * right under dir="rtl"), `--udc-progress-value` wide; without a value a stripe runs along it,
+   * logically too, and under prefers-reduced-motion the whole track is tinted instead.
+   */
+  .udc-progress {
+    position: relative;
+    overflow: hidden;
+    inline-size: 100%;
+    block-size: var(--udc-progress-height, 4px);
+    border-radius: var(--udc-progress-radius, calc(var(--radius) * 0.5));
+    background: var(--udc-progress-track, color-mix(in oklch, var(--primary) 15%, transparent));
+  }
+  .udc-progress-fill {
+    block-size: 100%;
+    inline-size: var(--udc-progress-value, 0%);
+    border-radius: var(--udc-progress-radius, calc(var(--radius) * 0.5));
+    background: var(--udc-progress-fill, var(--primary));
+    transition: inline-size 200ms ease-out;
+  }
+  .udc-progress[data-state="indeterminate"] .udc-progress-fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 40%;
+    transition: none;
+    animation: udc-progress-run 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .udc-progress-fill {
+      transition: none;
+    }
+    .udc-progress[data-state="indeterminate"] .udc-progress-fill {
+      inline-size: 100%;
+      opacity: 0.45;
+      animation: none;
+    }
+  }
+
+  /*
+   * M13 (TCK3EKHK2U): the kit's Stepper. Numbered markers in a row (or a column), joined by a
+   * connector; each state's colours are a --udc-stepper-* token. The horizontal row is a size
+   * container: under 32rem only the current step keeps its label on the screen.
+   */
+  .udc-stepper {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    gap: 0.5rem;
+  }
+  .udc-stepper[data-orientation="horizontal"] {
+    container: udc-stepper / inline-size;
+    align-items: flex-start;
+  }
+  .udc-stepper[data-orientation="vertical"] {
+    flex-direction: column;
+    gap: 0;
+  }
+  .udc-stepper-item {
+    --udc-stepper-m: var(--udc-stepper-marker-size, 1.5rem);
+    --udc-stepper-bg: var(--udc-stepper-upcoming-bg, var(--surface));
+    --udc-stepper-fg: var(--udc-stepper-upcoming-fg, var(--muted-foreground));
+    --udc-stepper-bd: var(--udc-stepper-upcoming-border, var(--border-strong));
+    --udc-stepper-lc: var(--udc-stepper-upcoming-label, var(--muted-foreground));
+    position: relative;
+    display: flex;
+    min-inline-size: 0;
+    gap: 0.5rem;
+  }
+  .udc-stepper-item[data-state="done"] {
+    --udc-stepper-bg: var(--udc-stepper-done-bg, var(--primary));
+    --udc-stepper-fg: var(--udc-stepper-done-fg, var(--primary-foreground));
+    --udc-stepper-bd: var(--udc-stepper-done-border, var(--primary));
+    --udc-stepper-lc: var(--udc-stepper-done-label, var(--foreground));
+  }
+  .udc-stepper-item[data-state="current"] {
+    --udc-stepper-bg: var(--udc-stepper-current-bg, var(--surface));
+    --udc-stepper-fg: var(--udc-stepper-current-fg, var(--primary));
+    --udc-stepper-bd: var(--udc-stepper-current-border, var(--primary));
+    --udc-stepper-lc: var(--udc-stepper-current-label, var(--foreground));
+  }
+  .udc-stepper-item[data-error] {
+    --udc-stepper-bg: var(--udc-stepper-error-bg, var(--sem-danger));
+    --udc-stepper-fg: var(--udc-stepper-error-fg, var(--primary-foreground));
+    --udc-stepper-bd: var(--udc-stepper-error-border, var(--sem-danger));
+    --udc-stepper-lc: var(--udc-stepper-error-label, var(--sem-danger));
+  }
+  .udc-stepper[data-orientation="horizontal"] > .udc-stepper-item {
+    align-items: flex-start;
+  }
+  .udc-stepper[data-orientation="horizontal"] > .udc-stepper-item:not(:last-child) {
+    flex: 1 1 0;
+  }
+  .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:not(:last-child) {
+    padding-block-end: 1.25rem;
+  }
+  .udc-stepper-trigger {
+    display: flex;
+    min-inline-size: 0;
+    align-items: flex-start;
+    gap: 0.5rem;
+    border-radius: calc(var(--radius) * 0.75);
+    color: var(--udc-stepper-lc);
+    text-align: start;
+    font: inherit;
+  }
+  button.udc-stepper-trigger {
+    background: none;
+    border: 0;
+    outline: none;
+    cursor: pointer;
+  }
+  button.udc-stepper-trigger:focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-stepper-marker {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--udc-stepper-m);
+    block-size: var(--udc-stepper-m);
+    border: 1.5px solid var(--udc-stepper-bd);
+    /* a circle, as `rounded-full` */
+    border-radius: 2147483647px;
+    background: var(--udc-stepper-bg);
+    color: var(--udc-stepper-fg);
+    font-size: var(--udc-stepper-marker-font-size, 0.75rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .udc-stepper-marker svg {
+    inline-size: 60%;
+    block-size: 60%;
+  }
+  .udc-stepper-text {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.125rem;
+    /* the label's first line beside the marker's middle, so every marker stands on one line */
+    padding-block-start: max(0px, calc((var(--udc-stepper-m) - 1.25em) / 2));
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .udc-stepper-label {
+    font-weight: 500;
+  }
+  .udc-stepper-item[data-state="current"] .udc-stepper-label {
+    font-weight: 600;
+  }
+  button.udc-stepper-trigger:hover .udc-stepper-label {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .udc-stepper-description {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+  .udc-stepper-connector {
+    flex: 1 1 0;
+    min-inline-size: 1rem;
+    block-size: var(--udc-stepper-line-width, 1px);
+    /* at the marker's middle */
+    margin-block-start: calc((var(--udc-stepper-m) - var(--udc-stepper-line-width, 1px)) / 2);
+    background: var(--udc-stepper-line, var(--border-strong));
+  }
+  .udc-stepper[data-orientation="vertical"] .udc-stepper-connector {
+    position: absolute;
+    inset-block: calc(var(--udc-stepper-m) + 0.25rem) 0.25rem;
+    inset-inline-start: calc((var(--udc-stepper-m) - var(--udc-stepper-line-width, 1px)) / 2);
+    inline-size: var(--udc-stepper-line-width, 1px);
+    min-inline-size: 0;
+    block-size: auto;
+    margin: 0;
+  }
+  .udc-stepper-item[data-state="done"]:not([data-error]) > .udc-stepper-connector {
+    background: var(--udc-stepper-line-done, var(--primary));
+  }
+  @container udc-stepper (max-width: 32rem) {
+    /* the current step's label takes the room the hidden ones left */
+    .udc-stepper[data-orientation="horizontal"]
+      > .udc-stepper-item[data-state="current"]:not(:last-child) {
+      flex-grow: 3;
+    }
+    .udc-stepper-item:not([data-state="current"]) .udc-stepper-text {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+
+  /*
+   * M14 (TCKRQFT3T6): the kit's FileDropzone. The button is the dashed frame the files are
+   * dropped on; the chosen files are listed under it, then the error.
+   */
+  .udc-file-dropzone {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
+  .udc-file-dropzone-trigger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    inline-size: 100%;
+    padding: var(--udc-file-dropzone-padding, 1.25rem 1rem);
+    border: 1.5px var(--udc-file-dropzone-border-style, dashed)
+      var(--udc-file-dropzone-border, var(--border-strong));
+    border-radius: var(--udc-file-dropzone-radius, var(--radius));
+    background: var(--udc-file-dropzone-bg, var(--surface));
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+  .udc-file-dropzone-trigger:focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-file-dropzone-trigger:hover:not(:disabled) {
+    background: var(--udc-file-dropzone-bg-hover, var(--hover));
+  }
+  .udc-file-dropzone-trigger[aria-invalid="true"] {
+    border-color: var(--udc-file-dropzone-border-error, var(--sem-danger));
+  }
+  .udc-file-dropzone[data-drag-over] .udc-file-dropzone-trigger {
+    border-color: var(--udc-file-dropzone-border-drag-over, var(--primary));
+    background: var(
+      --udc-file-dropzone-bg-drag-over,
+      color-mix(in oklch, var(--primary) 6%, transparent)
+    );
+  }
+  .udc-file-dropzone[data-disabled] .udc-file-dropzone-trigger {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .udc-file-dropzone-icon {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin-block-end: 0.25rem;
+  }
+  .udc-file-dropzone[data-drag-over] .udc-file-dropzone-icon {
+    color: var(--primary);
+  }
+  .udc-file-dropzone-prompt {
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .udc-file-dropzone-hint {
+    font-size: 12px;
+  }
+  .udc-file-dropzone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .udc-file-dropzone-file {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    padding-block: 0.375rem;
+    padding-inline: 0.625rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--udc-file-dropzone-file-radius, calc(var(--radius) * 0.75));
+    background: var(--surface);
+    font-size: 13px;
+  }
+  .udc-file-dropzone-file-icon {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    color: var(--muted-foreground);
+  }
+  .udc-file-dropzone-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--foreground);
+  }
+  .udc-file-dropzone-size {
+    flex: none;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .udc-file-dropzone-remove {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--radius) * 0.75);
+    background: none;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    outline: none;
+  }
+  .udc-file-dropzone-remove:focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .udc-file-dropzone-remove:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .udc-file-dropzone-remove:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--foreground);
+  }
+  .udc-file-dropzone-remove svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+  .udc-file-dropzone-error {
+    margin: 0;
+    color: var(--sem-danger);
+    font-size: 12px;
+  }
+}
+
+@keyframes udc-progress-run {
+  from {
+    inset-inline-start: -40%;
+  }
+  to {
+    inset-inline-start: 100%;
+  }
+}
+
+@keyframes udc-sheet-in {
+  from {
+    transform: translateX(var(--udc-sheet-from));
+  }
+}
+
+@keyframes udc-sheet-out {
+  to {
+    transform: translateX(var(--udc-sheet-from));
   }
 }
 

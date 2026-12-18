@@ -138,6 +138,63 @@ describe("lanesOf", () => {
     const unset = [...cards, card("c2", "b1", 2, { priority: "nope" })];
     expect(keys(lanesOf({ ...base, cards: unset, hideEmpty: true }))).toEqual(["high", NO_LANE]);
   });
+
+  it('hide_empty "no-value" (M3) leaves out only an empty no-value lane, every lane of a value kept', () => {
+    const base = {
+      field: "priority",
+      kind: "enum" as const,
+      def: priorityDef,
+      emptyLabel: "",
+    };
+    const valued = [card("c1", "b1", 1, { priority: "high" })];
+    const all = keys(lanesOf({ ...base, cards: valued }));
+    // Without a card in the no-value lane: every enum lane (empty ones too), no NO_LANE.
+    expect(keys(lanesOf({ ...base, cards: valued, hideEmpty: "no-value" }))).toEqual(
+      all.filter((k) => k !== NO_LANE),
+    );
+    // A card without a value (or with one the lanes do not know): the no-value lane is drawn.
+    for (const v of [null, "", "nope"]) {
+      const cards = [...valued, card("c2", "b1", 2, { priority: v })];
+      expect(keys(lanesOf({ ...base, cards, hideEmpty: "no-value" }))).toEqual(all);
+    }
+    // No card at all: the lanes of real values stay (drop targets).
+    expect(keys(lanesOf({ ...base, cards: [], hideEmpty: "no-value" }))).toEqual(
+      all.filter((k) => k !== NO_LANE),
+    );
+    // false / true, with and without a card in the no-value lane.
+    const none = [...valued, card("c2", "b1", 2, { priority: null })];
+    expect(keys(lanesOf({ ...base, cards: valued, hideEmpty: false }))).toEqual(all);
+    expect(keys(lanesOf({ ...base, cards: none, hideEmpty: false }))).toEqual(all);
+    expect(keys(lanesOf({ ...base, cards: valued, hideEmpty: true }))).toEqual(["high"]);
+    expect(keys(lanesOf({ ...base, cards: none, hideEmpty: true }))).toEqual(["high", NO_LANE]);
+  });
+
+  it('hide_empty "no-value" with host lanes and a value-derived field', () => {
+    const host = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
+    const cards = [card("c1", "b1", 1, { owner: "a" })];
+    const lanes = lanesOf({
+      field: "owner",
+      kind: "lookup",
+      def: undefined,
+      cards,
+      host,
+      emptyLabel: "",
+      hideEmpty: "no-value",
+    });
+    expect(keys(lanes)).toEqual(["a", "b"]);
+    const derived = lanesOf({
+      field: "owner",
+      kind: "lookup",
+      def: undefined,
+      cards: [...cards, card("c2", "b1", 2, { owner: null })],
+      emptyLabel: "",
+      hideEmpty: "no-value",
+    });
+    expect(keys(derived)).toEqual(["a", NO_LANE]);
+  });
 });
 
 describe("groupCells", () => {

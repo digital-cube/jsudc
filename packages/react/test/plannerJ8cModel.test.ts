@@ -74,7 +74,7 @@ describe("the unplaced column", () => {
     expect(
       plannerUndatedFilter(base, {
         start_field: "from",
-        unplaced: { enabled: true, undated: true, undated_filter, side: "end" },
+        unplaced: { enabled: true, undated: true, undated_filter, side: "end", sections: true },
       }),
     ).toEqual({
       and: [base, { field: "from", op: "is_null" }, undated_filter],
@@ -82,7 +82,7 @@ describe("the unplaced column", () => {
     expect(
       plannerUndatedFilter(undefined, {
         start_field: "from",
-        unplaced: { enabled: true, undated: true, side: "end" },
+        unplaced: { enabled: true, undated: true, side: "end", sections: true },
       }),
     ).toEqual({ field: "from", op: "is_null" });
   });

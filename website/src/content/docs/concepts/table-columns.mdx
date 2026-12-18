@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -256,7 +256,24 @@ columns:
   (`data-part="table"`) for your own CSS. It is read only: the rows follow `row_height`, not the
   variable.
 
-## The header: `sort_indicator`, `column_dividers`
+### A cell with two lines
+
+A row does not grow with its content. The table has ONE row height (40 px by default), and the
+windowed rows of a long list count on it: they place every row at its index times that height.
+A cell taller than the row is clipped, never the row stretched. So a cell that draws a second line
+(a name over an e-mail, a subject over a preview) asks for the height up front, on the view or on
+the column that has the second line:
+
+```yaml
+row_height: 52      # every row 52 px: room for two lines of text and the cell's padding
+# or only while the two-line column is drawn:
+row_height: 40
+columns:
+  - { field: name, row_height: 52 }   # 52 px rows while name is shown, 40 px without it
+  - { field: city }
+```
+
+## The header: `sort_indicator`, `column_dividers`, `required_markers`
 
 Two keys beside `column_resize` (new in 0.16.0) decide what the header draws between its labels.
 Both are off by default, which is the header of 0.15.0:
@@ -275,6 +292,15 @@ full-height primary line. The checkbox and row-actions columns get none. A host 
 `UdcDataView`'s `sortIndicator` and `columnDividers` to decide in code, over the view. The header's
 height, weight, ground, line, cell padding and colours are CSS tokens: see
 [Theming](/concepts/theming/#the-table-header). React Native's table ignores both keys.
+
+A column whose field is `required` shows a red `*` after its header label. In a read-only list it
+says nothing the reader can act on; `required_markers: false` (new in 0.21.0, `true` by default)
+leaves it out of the table's header, and `UdcDataView`'s `requiredMarkers` decides in code. The
+record form and the inline cell editor keep their markers. React Native honours the key too.
+
+```yaml
+required_markers: false  # true (default): the * after a required field's header label
+```
 
 ## What a header click does: `sort_cycle`
 

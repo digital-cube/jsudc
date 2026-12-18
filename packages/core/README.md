@@ -497,14 +497,19 @@ columns:
   - { field: avatar, row_height: 52 } # the rows are 52 px while avatar is shown, 40 px when hidden
 ```
 
-Two more view keys draw the **table header** (J3, 0.16.0), both optional and
-absent from a parsed view that does not set them; `resolveTableHeader(view)`
-fills in `TABLE_HEADER_DEFAULTS`, which is the look of 0.15.0:
+Three more view keys draw the **table header** (J3, 0.16.0; `required_markers`
+M6, 0.21.0), all optional and absent from a parsed view that does not set them;
+`resolveTableHeader(view)` fills in `TABLE_HEADER_DEFAULTS`, which is the look
+of 0.15.0:
 
 ```yaml
 sort_indicator: always  # always | sorted (default): a sortable column's ↕ at rest, or on hover only
 column_dividers: true   # default false: a short line at the right edge of each header but the last
+required_markers: false # default true: the red * after the header label of a required field
 ```
+
+`required_markers: false` leaves the `*` out of the table's header only (a
+read-only list); forms and the inline cell editor keep theirs.
 
 With `sort_indicator: always` the ↕ of every sortable column that is not sorted
 stays visible beside the label, dimmed; `sorted` shows it only on hover of the
@@ -512,7 +517,7 @@ header (the sorted column always shows its ↑ / ↓). With `column_dividers: tr
 the header draws a 1 px × 16 px line between the columns; on a resizable column
 it is the resize handle's line at rest. They sit beside `column_resize`, not in
 a `table_options` block: the view has none, and the table's options stay in one
-place. Native tables ignore both. The sizes and colours of the header are CSS
+place. Native tables ignore the first two and honour `required_markers`. The sizes and colours of the header are CSS
 tokens of `@jsudc/react` ("Table tokens" in its README).
 
 What a **header click** does to the sort is `sort_cycle` (J6, 0.19.0), optional
@@ -699,12 +704,15 @@ registry checks the fields against the schema at startup.
 | `week_starts_on` | 0–6 or a weekday | 1 | The first day of a week (0 Sunday, 1 Monday, … or `monday`, `sunday`…). |
 | `day_width` | CSS length or px | `"3.5rem"` | A day column's width. |
 | `empty_label` | string | absent | The name of the row of items with no value (else "Unassigned", translated). |
+| `empty_cell_label` | string | absent | A muted text in each empty day cell of the Day preset ("Free"); not while loading, not under a drop preview, hidden from screen readers. A host's `renderEmptyCell` draws its own. |
 | `label_days` | 0–30 | 3 | Days kept free after a bar on its line, for its title. |
 | `load_weeks` | 0–52 | 4 | Weeks added when the strip is scrolled to an end; `0` keeps the window fixed. |
 | `unplaced.enabled` | boolean | `false` | A column of unplaced items beside the grid: the window's items with no value in `row_field` (they leave the grid's no-value row). A source and a target of the drag (0.16.0). |
 | `unplaced.label` | string | absent | The column's title (else `empty_label`, else "Unassigned"). |
 | `unplaced.undated` | boolean | `false` | A second list in the column: the items with no value in `start_field`, read with their own query. |
 | `unplaced.undated_filter` | filter | absent | A filter for that list only (open orders, say); its fields must exist (`plannerOptionsProblems`). |
+| `unplaced.side` | `start` \| `end` | `end` | The side of the layout it is on (0.17.0); stacked above the grid in the React planner's narrow layout. |
+| `unplaced.sections` | boolean | `true` | `false`: the two lists drawn as ONE, in the same order, with no "Scheduled" / "No date" titles (0.21.0). |
 
 ```yaml
 # collections/work_orders/view.yaml (the example app)

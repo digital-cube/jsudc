@@ -49,6 +49,7 @@ interface CommandState {
   choose: (value: string) => void;
   multiple: boolean;
   checkmarks: boolean;
+  checkPosition: CommandCheckPosition;
   listId: string;
   label: string | undefined;
   hasInput: boolean;
@@ -64,6 +65,30 @@ function useCommand(part: string): CommandState {
   if (!ctx) throw new Error(`<${part}> must be inside <Command>`);
   return ctx;
 }
+
+/** Where an item's check mark stands: before the label (`"start"`) or at the row's end. */
+export type CommandCheckPosition = "start" | "end";
+
+/** What Home / End move: the active item (`"list"`) or the caret in the search row (`"input"`). */
+export type CommandHomeEnd = "list" | "input";
+
+// M11: the measures read tokens with 0.20.0's values as their fallbacks (tokens.css, "Command
+// tokens"). Every class is written out whole: Tailwind finds them by reading this file.
+
+/** The search row. */
+export const COMMAND_INPUT_ROW =
+  "udc:flex udc:h-9 udc:shrink-0 udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-[var(--udc-command-input-px,0.625rem)]";
+
+/** The list: scrolls past `max-h-72`, a thin bar, no gutter until a host asks for one. */
+export const COMMAND_LIST =
+  "udc-scroll-thin udc:max-h-72 udc:overflow-y-auto udc:overflow-x-hidden udc:outline-none udc:p-[var(--udc-command-list-padding,0.25rem)] udc:[scrollbar-gutter:var(--udc-command-list-gutter,auto)] udc:[scrollbar-width:var(--udc-command-scrollbar-width,thin)]";
+
+/** A group; the first one keeps no top padding. */
+export const COMMAND_GROUP = "udc:p-[var(--udc-command-group-padding,0.25rem_0)] udc:first:pt-0";
+
+/** An item. */
+export const COMMAND_ITEM =
+  "udc:flex udc:h-[var(--udc-command-item-height,2rem)] udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:rounded-md udc:px-2 udc:text-[13px] udc:outline-none";
 
 interface CommandBaseProps extends Omit<ComponentProps<"div">, "defaultValue" | "onSelect"> {
   /** The list's accessible name, also the search row's ("Assignee"). */
@@ -87,6 +112,16 @@ interface CommandBaseProps extends Omit<ComponentProps<"div">, "defaultValue" | 
   loop?: boolean;
   /** A check-mark column before every item, ticked on the chosen ones (default `true`). */
   checkmarks?: boolean;
+  /**
+   * Where the check mark stands: `"start"` (default) before the label, `"end"` at the row's
+   * right, the label taking the row. An unchosen item keeps the mark's box either way.
+   */
+  checkPosition?: CommandCheckPosition;
+  /**
+   * `"list"` (default): Home / End go to the first / last item. `"input"`: they move the caret
+   * in the search row. Ctrl+Home / Ctrl+End (Cmd on a Mac) go to the first / last item in both.
+   */
+  homeEnd?: CommandHomeEnd;
 }
 
 export interface CommandSingleProps extends CommandBaseProps {
@@ -109,10 +144,11 @@ export type CommandProps = CommandSingleProps | CommandMultipleProps;
 
 /**
  * A search row over a filtered list: `CommandInput`, `CommandList` holding `CommandItem`s
- * (optionally in `CommandGroup`s, between `CommandSeparator`s) and `CommandEmpty`. Arrow keys,
- * Home and End move, Enter chooses; the input keeps the focus and points at the active item
- * (`aria-activedescendant`). Single or multiple choice with a check mark on the chosen items.
- * Inside the kit's `Popover` it is a combobox. Web only.
+ * (optionally in `CommandGroup`s, between `CommandSeparator`s), `CommandEmpty` and, under the
+ * list, `CommandStatus`. Arrow keys, Home and End (or Ctrl+Home / Ctrl+End) move, Enter
+ * chooses; the input keeps the focus and points at the active item (`aria-activedescendant`).
+ * Single or multiple choice with a check mark on the chosen items. Inside the kit's `Popover`
+ * it is a combobox. Web only.
  */
 export function Command(props: CommandProps) {
   const {
@@ -126,6 +162,8 @@ export function Command(props: CommandProps) {
     onClose,
     loop = false,
     checkmarks = true,
+    checkPosition = "start",
+    homeEnd = "list",
     multiple = false,
     value: valueProp,
     defaultValue,
@@ -215,13 +253,14 @@ export function Command(props: CommandProps) {
         move(step(-1));
         break;
       case "Home":
+      case "End": {
+        // With homeEnd="input" a bare Home / End is the search row's: the caret moves.
+        const toList = e.ctrlKey || e.metaKey || homeEnd === "list" || !hasInput;
+        if (!toList) return;
         e.preventDefault();
-        move(all[0]);
+        move(e.key === "Home" ? all[0] : all[all.length - 1]);
         break;
-      case "End":
-        e.preventDefault();
-        move(all[all.length - 1]);
-        break;
+      }
       case "Enter": {
         const item = all[at];
         if (!item) return;
@@ -244,6 +283,7 @@ export function Command(props: CommandProps) {
         choose,
         multiple,
         checkmarks,
+        checkPosition,
         listId,
         label,
         hasInput,
@@ -255,6 +295,7 @@ export function Command(props: CommandProps) {
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys come from the input (or the list) inside */}
       <div
         data-slot="command"
+        data-check-position={checkPosition}
         className={cn(
           "udc:flex udc:w-full udc:min-w-0 udc:flex-col udc:overflow-hidden udc:text-foreground",
           className,
@@ -283,10 +324,7 @@ export function CommandInput({ className, placeholder, ...props }: CommandInputP
     return () => setHasInput(false);
   }, [setHasInput]);
   return (
-    <div
-      data-slot="command-input"
-      className="udc:flex udc:h-9 udc:shrink-0 udc:items-center udc:gap-2 udc:border-b udc:border-border udc:px-2.5"
-    >
+    <div data-slot="command-input" className={COMMAND_INPUT_ROW}>
       <Search aria-hidden className="udc:size-4 udc:shrink-0 udc:text-muted-foreground" />
       <input
         type="text"
@@ -312,7 +350,7 @@ export function CommandInput({ className, placeholder, ...props }: CommandInputP
   );
 }
 
-/** The listbox. Scrolls past `max-h-72`. */
+/** The listbox. Scrolls past `max-h-72`; `CommandStatus` goes after it, not inside. */
 export function CommandList({ className, children, ...props }: ComponentProps<"div">) {
   const ctx = useCommand("CommandList");
   return (
@@ -326,10 +364,7 @@ export function CommandList({ className, children, ...props }: ComponentProps<"d
       tabIndex={ctx.hasInput ? -1 : 0}
       aria-activedescendant={ctx.hasInput ? undefined : (ctx.activeId ?? undefined)}
       data-slot="command-list"
-      className={cn(
-        "udc-scroll-thin udc:max-h-72 udc:overflow-y-auto udc:overflow-x-hidden udc:p-1 udc:outline-none",
-        className,
-      )}
+      className={cn(COMMAND_LIST, className)}
       {...props}
     >
       {children}
@@ -380,7 +415,7 @@ export function CommandGroup({ heading, className, children, ...props }: Command
       aria-labelledby={heading ? headingId : undefined}
       hidden={empty || undefined}
       data-slot="command-group"
-      className={cn("udc:py-1 udc:first:pt-0", className)}
+      className={cn(COMMAND_GROUP, className)}
       {...props}
     >
       {heading ? (
@@ -439,6 +474,19 @@ export function CommandItem({
   if (!ctx.matches({ value, text, keywords })) return null;
   const chosen = ctx.isChosen(value);
   const active = ctx.activeId === id;
+  const check = ctx.checkmarks ? ctx.checkPosition : null;
+  const mark = (
+    <Check
+      aria-hidden
+      data-slot="command-check"
+      data-part="command-check"
+      className={cn(
+        "udc:text-primary",
+        check === "end" && "udc:ml-auto",
+        !chosen && "udc:invisible",
+      )}
+    />
+  );
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the input's (aria-activedescendant)
     <div
@@ -452,7 +500,7 @@ export function CommandItem({
       data-chosen={chosen || undefined}
       data-slot="command-item"
       className={cn(
-        "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:rounded-md udc:px-2 udc:text-[13px] udc:outline-none",
+        COMMAND_ITEM,
         "udc:[&_svg]:size-4 udc:[&_svg]:shrink-0",
         active && "udc:bg-hover",
         disabled && "udc:pointer-events-none udc:opacity-50",
@@ -469,14 +517,39 @@ export function CommandItem({
       }}
       {...props}
     >
-      {ctx.checkmarks ? (
-        <Check
-          aria-hidden
-          data-slot="command-check"
-          className={cn("udc:text-primary", !chosen && "udc:invisible")}
-        />
-      ) : null}
+      {check === "start" ? mark : null}
       {children ?? value}
+      {check === "end" ? mark : null}
+    </div>
+  );
+}
+
+export type CommandStatusProps = ComponentProps<"div">;
+
+/**
+ * A line under the list for the host's search state ("Searching…", "The first 20 of 140"):
+ * `role="status"`, announced politely, not an option, never focused, outside the keys and the
+ * filter. Place it after `CommandList`, inside `Command`; keep it rendered (empty) while there
+ * is nothing to say, so the change is announced.
+ */
+export function CommandStatus({ className, children, ...props }: CommandStatusProps) {
+  useCommand("CommandStatus");
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-slot="command-status"
+      data-part="command-status"
+      className={cn(
+        "udc:shrink-0 udc:border-t udc:border-border udc:px-[var(--udc-command-input-px,0.625rem)] udc:py-1.5 udc:text-[12px] udc:text-muted-foreground",
+        "udc:empty:border-t-0 udc:empty:py-0",
+        className,
+      )}
+      // A click here keeps the focus in the search row.
+      onMouseDown={(e) => e.preventDefault()}
+      {...props}
+    >
+      {children}
     </div>
   );
 }

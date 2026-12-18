@@ -352,9 +352,11 @@ describe("renderCardBody", () => {
     });
     expect(screen.getByTestId("mine")).toHaveTextContent("Card!");
     expect(screen.queryByTestId("kanban-card-title")).toBeNull();
+    // `menu` (M1): `null` without a card menu.
     expect(renderCardBody).toHaveBeenCalledWith(expect.objectContaining({ title: "Card" }), {
       opts,
       schema,
+      menu: null,
     });
   });
 

@@ -8,9 +8,9 @@
 // body and skeleton cells. Column widths do not depend on the padding: the table lays out
 // with `table-layout: fixed` and the padding sits inside each column's width.
 //
-// Options: the view's `sort_indicator` and `column_dividers`, read loosely (a server on an
-// older `@jsudc/core` sends neither: absent means today's look), under the host's
-// `sortIndicator` / `columnDividers` props.
+// Options: the view's `sort_indicator`, `column_dividers` and `required_markers` (M6), read
+// loosely (a server on an older `@jsudc/core` sends none: absent means today's look), under
+// the host's `sortIndicator` / `columnDividers` / `requiredMarkers` props.
 // No `cn` here: the headless entry re-exports this module and needs no tailwind-merge.
 const join = (...parts: string[]) => parts.join(" ");
 
@@ -59,38 +59,44 @@ export type SortIndicatorMode = "always" | "sorted";
 export interface TableHeaderOptions {
   sortIndicator: SortIndicatorMode;
   columnDividers: boolean;
+  /** The red `*` after the label of a required field's column (M6); `true` by default. */
+  requiredMarkers: boolean;
 }
 
-/** What a view without `sort_indicator` / `column_dividers` gets. Same as `@jsudc/core`'s. */
+/** What a view without the header's keys gets. Same as `@jsudc/core`'s. */
 export const DEFAULT_TABLE_HEADER: Readonly<TableHeaderOptions> = Object.freeze({
   sortIndicator: "sorted",
   columnDividers: false,
+  requiredMarkers: true,
 });
 
 const mode = (v: unknown): SortIndicatorMode | undefined =>
   v === "always" || v === "sorted" ? v : undefined;
 
+const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
+
 /**
- * The header's options: the defaults, then the view's `sort_indicator` / `column_dividers`
- * (ill-formed values are ignored), then the host's props.
+ * The header's options: the defaults, then the view's `sort_indicator` / `column_dividers` /
+ * `required_markers` (ill-formed values are ignored), then the host's props.
  */
 export function resolveTableHeader(
-  view: { sort_indicator?: unknown; column_dividers?: unknown },
+  view: { sort_indicator?: unknown; column_dividers?: unknown; required_markers?: unknown },
   props: {
     sortIndicator?: SortIndicatorMode | undefined;
     columnDividers?: boolean | undefined;
+    requiredMarkers?: boolean | undefined;
   } = {},
 ): TableHeaderOptions {
-  const fromView = {
-    sortIndicator: mode(view.sort_indicator) ?? DEFAULT_TABLE_HEADER.sortIndicator,
-    columnDividers:
-      typeof view.column_dividers === "boolean"
-        ? view.column_dividers
-        : DEFAULT_TABLE_HEADER.columnDividers,
-  };
   return {
-    sortIndicator: mode(props.sortIndicator) ?? fromView.sortIndicator,
+    sortIndicator:
+      mode(props.sortIndicator) ?? mode(view.sort_indicator) ?? DEFAULT_TABLE_HEADER.sortIndicator,
     columnDividers:
-      typeof props.columnDividers === "boolean" ? props.columnDividers : fromView.columnDividers,
+      bool(props.columnDividers) ??
+      bool(view.column_dividers) ??
+      DEFAULT_TABLE_HEADER.columnDividers,
+    requiredMarkers:
+      bool(props.requiredMarkers) ??
+      bool(view.required_markers) ??
+      DEFAULT_TABLE_HEADER.requiredMarkers,
   };
 }

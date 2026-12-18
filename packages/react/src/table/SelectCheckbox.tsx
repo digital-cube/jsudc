@@ -5,7 +5,9 @@ import { cn } from "../lib/utils.js";
  * The selection checkbox of a row, a card or the page: a native checkbox (it
  * has the indeterminate state and reports a shift-click), labelled for screen
  * readers. `onToggle(range)`: `range` is true for a shift-click. The label
- * around it widens the hit area to the whole cell.
+ * around it widens the hit area to the whole cell. `reveal` (M9): the table's checkbox, which
+ * a table with `data-select-visibility="hover"` hides at rest (`udc-select-reveal`); it then
+ * carries `data-checked` while checked, which keeps it shown.
  */
 export function SelectCheckbox({
   checked,
@@ -14,6 +16,7 @@ export function SelectCheckbox({
   label,
   onToggle,
   className,
+  reveal = false,
   "data-testid": testId,
 }: {
   checked: boolean;
@@ -22,6 +25,7 @@ export function SelectCheckbox({
   label: string;
   onToggle: (range: boolean) => void;
   className?: string;
+  reveal?: boolean;
   "data-testid"?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -30,7 +34,9 @@ export function SelectCheckbox({
   }, [indeterminate]);
   return (
     <label
+      data-checked={reveal && (checked || indeterminate) ? true : undefined}
       className={cn(
+        reveal && "udc-select-reveal",
         "udc-select udc:flex udc:h-full udc:w-full udc:cursor-pointer udc:items-center udc:justify-center",
         className,
       )}

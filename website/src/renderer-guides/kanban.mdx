@@ -1,6 +1,7 @@
 import { Code } from "@astrojs/starlight/components";
 import ExampleShot from "../../../../components/ExampleShot.astro";
 import cornerLabelTsx from "../../../../../snippets/kanban/corner-label.tsx?raw";
+import cardMenuTsx from "../../../../../snippets/kanban/card-menu.tsx?raw";
 
 ## Lanes (swimlanes)
 
@@ -23,6 +24,7 @@ kanban_options:
     # field: priority             # open in lanes; absent: open plain
     # empty_label: "No priority"  # the no-value lane, always last
     # hide_empty: true            # leave out lanes with no card
+    # hide_empty: no-value        # leave out only an empty "No value" lane
 ```
 
 - **Lane fields.** An `enum` (its values, in the enum's order), a `lookup` or
@@ -54,6 +56,13 @@ kanban_options:
     buckets:
       add_ticket_visibility: always # every row on screen, as in 0.14.0
   ```
+- **Empty lanes** are drawn, as drop targets. `hide_empty: true` leaves out
+  every lane no card is in; `hide_empty: "no-value"` (also
+  `kanbanLanes.hideEmpty: "no-value"`) leaves out only the no-value lane while
+  no card is in it, so the empty lanes of real values stay drop targets. A
+  lane left out is not brought back while a card is dragged: with
+  `"no-value"` and no card without a value, a card cannot be dropped to "no
+  value" from the board (by a drag or *Move to…*), only through its form.
 - **Not there:** editing lanes on the board, lanes inside lanes, WIP limits.
   React Native ignores `lanes` and draws the plain board.
 
@@ -258,6 +267,11 @@ not, and change in any refactor without notice.
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads |
 | `[data-part="corner-label"]` | the corner's text |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, and one behind the corner (see [The lane-names column as glass](#the-lane-names-column-as-glass)) |
+| `[data-part="card-menu-trigger"]` | a card's menu trigger, `data-testid="kanban-card-menu"` (see [A card menu from the host](#a-card-menu-from-the-host)) |
+| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`) |
+| `[data-part="kanban-cell"]` | a cell of the lanes board (`kanban-cell`, bucket × lane) |
+| `[data-part="show-more"]` | a column's (cell's) "Show more" / "Show fewer" row, `data-state="more"` or `"fewer"` (see ["Show more" and "Show fewer"](#show-more-and-show-fewer)) |
+| `[data-dragging]` | the board's root while a card (`"card"`) or a column (`"bucket"`) is dragged |
 
 ```yaml
 kanban_options:
@@ -277,6 +291,42 @@ kanban_options:
   board's left padding, where they rest, so they stay put from the first pixel
   of a sideways scroll; what scrolls under them is covered, to their left and
   in the gap to the first column. At scroll 0 the board is drawn as before.
+
+## "Show more" and "Show fewer"
+
+A column (a lanes cell) draws its first `buckets.max_visible_tickets` cards,
+then "Show `{n}` more". `buckets.show_more` decides what a click does:
+`step` (the default) shows that many more, `all` the rest of the column at
+once. Once more than the first step is drawn, **"Show fewer"** returns to it
+(`APP.KANBAN_SHOW_FEWER`, in the four built-in languages), in both modes;
+the row stays under the pointer (the scroller moves by as much as the row
+did) and the keyboard focus stays in it.
+
+```yaml
+kanban_options:
+  buckets:
+    max_visible_tickets: 20
+    show_more: all   # one click shows the rest; "Show fewer" returns to 20
+```
+
+The row is a stable hook: `data-part="show-more"`, `data-state="more"` while a
+card is hidden and `"fewer"` once all are shown, as tall as one button in
+both states. With the column (`data-part="kanban-column"`), the lanes cell
+(`data-part="kanban-cell"`) and the board root's `data-dragging`, a design
+that shows the row only while its cell is hovered or holds the focus, and
+never while a card is dragged, is three rules — no `!important`:
+
+```css
+.my-app [data-part="show-more"] { opacity: 0; }
+.my-app :is([data-part="kanban-column"], [data-part="kanban-cell"]):is(:hover, :focus-within) [data-part="show-more"] { opacity: 1; }
+.my-app [data-dragging] :is([data-part="kanban-column"], [data-part="kanban-cell"]) [data-part="show-more"] { opacity: 0; }
+```
+
+The last two rules weigh the same, so the drag rule, written later, wins.
+`opacity` keeps the row's height and its buttons in the tab order (Tab shows
+them through `:focus-within`); wrap the rules in `@media (hover: hover)` to
+keep the row on touch screens. React Native reads `show_more: all` and has
+no "Show fewer".
 
 ## A fixed column width, and the widths as CSS variables
 
@@ -351,3 +401,45 @@ blurred as one pane. The surface sticks with the heads (they still do not
 slide) and takes the pointer, so a card under the gap cannot be grabbed
 there. The `::before` / `::after` strips of 0.19.0 are gone.
 
+## A card menu from the host
+
+Every card can carry a menu whose items the host supplies (M1, 0.21.0), on
+the plain board and on the lanes board. It is set through the data view's
+`kanban` prop, not in YAML: the items are code.
+
+<Code code={cardMenuTsx} lang="tsx" title="TicketsBoard.tsx" />
+
+- **`cardMenu(row, ctx)`** returns the menu's content: items, submenus, radio
+  groups. `ctx` holds `opts`, `schema`, `board` (`"plain"` or `"lanes"`),
+  `bucketId`, `lane` (the lane's value, `null` for the no-value lane and on the
+  plain board), `readOnly` and `moveTo`. `moveTo` opens the board's own "Move
+  to…" dialog for the card and exists only where the board has that dialog (the
+  lanes board, when it is not read-only). If it returns `null`, `undefined` or
+  `false`, that card gets no host items.
+- **The built-in "Move to…"** of the lanes board stays, after the host's items
+  and a separator. `cardMenuMoveTo: false` leaves it out; a host item can call
+  `ctx.moveTo` instead. The `M` shortcut on a card keeps working either way. A
+  card with neither host items nor the built-in item draws no trigger, so with
+  no `cardMenu` both boards look as in 0.20.0.
+- **The trigger** is the kanban's: `data-testid="kanban-card-menu"`,
+  `data-part="card-menu-trigger"`, horizontal dots by default
+  (`cardMenuIcon` replaces them). It is hidden until the card is hovered or
+  holds the focus, always shown on a device without hover (`(hover: none)`),
+  and it keeps its box, so nothing moves when it appears. By default it stands
+  in the card's top right corner, beside the card's button rather than inside
+  it.
+- **In the host's own card body.** When `renderCardBody` draws the card, its
+  context's `menu` is that same trigger. If the body renders it (say, at the
+  end of the first row), the kanban draws none in the corner. `menu` is `null`
+  when the card has no menu, and on the copy under the pointer during a drag.
+- **Drag, click and focus.** A press on the trigger, or anywhere in its menu,
+  never drags the card and never opens it, wherever the trigger stands. Tab
+  from the card reaches its trigger. Enter, Space or ArrowDown opens the menu,
+  arrows move through it, ArrowRight opens a submenu, and closing gives the
+  focus back to the trigger.
+
+The submenu and radio parts (`DropdownMenuSub`, `DropdownMenuSubTrigger`,
+`DropdownMenuSubContent`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`)
+are exported from `@jsudc/react/ui`. They are optional slots of the UI kit: a
+kit written for 0.20.0 still type-checks and gets the default (Radix) parts.
+React Native ignores `cardMenu`.

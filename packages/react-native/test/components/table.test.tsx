@@ -100,6 +100,29 @@ describe("the table: columns and cells", () => {
     expect(screen.getAllByTestId("bool-true").length).toBeGreaterThan(0);
   });
 
+  /** The companies' describe with `name` a required field. */
+  const requiredName = (view: Record<string, unknown>) => {
+    const d = tableView(view);
+    const fields = d.schema.fields;
+    return {
+      ...d,
+      schema: { ...d.schema, fields: { ...fields, name: { ...fields.name, required: true } } },
+    } as typeof d;
+  };
+  const header = () => within(screen.getByTestId("table-header"));
+
+  it("a required field's header label is followed by the `*` by default (M6)", async () => {
+    await open({}, { describe: requiredName({}) });
+    expect(header().getAllByTestId("required-marker")).toHaveLength(1);
+    expect(within(header().getByTestId("th-name")).getByTestId("required-marker")).toBeTruthy();
+  });
+
+  it("required_markers: false on the view leaves the `*` out of the header (M6)", async () => {
+    await open({}, { describe: requiredName({ required_markers: false }) });
+    expect(header().getByTestId("th-name")).toBeTruthy();
+    expect(header().queryByTestId("required-marker")).toBeNull();
+  });
+
   it("row_height is the row's height in dp; the default is a touch target", async () => {
     await open({ row_height: 34 });
     expect(StyleSheet.flatten(screen.getAllByTestId("row")[0]?.props.style).height).toBe(34);

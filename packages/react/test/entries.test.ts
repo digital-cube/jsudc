@@ -169,3 +169,82 @@ describe("@jsudc/react/ui HoverCard and Command", () => {
     expect(J14.every((m) => g.modules.includes(m))).toBe(true);
   });
 });
+
+// M12: Sheet is a standalone export of ./ui like J14's, outside the UiKit (no renderer draws one):
+// a host that does not import it does not ship it.
+describe("@jsudc/react/ui Sheet", () => {
+  const SHEET = "components/ui/sheet.tsx";
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} does not reach it`, () => {
+      expect(moduleGraph(src).modules).not.toContain(SHEET);
+    });
+  }
+
+  it("./ui reaches it", () => {
+    expect(moduleGraph("ui-kit/ui.ts").modules).toContain(SHEET);
+  });
+});
+
+// M13: Progress and Stepper are standalone exports of ./ui like Sheet: a host that imports
+// neither ships neither. The main entry carries their types only (erased at run time).
+describe("@jsudc/react/ui Progress and Stepper", () => {
+  const M13 = ["components/ui/progress.tsx", "components/ui/stepper.tsx"];
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} reaches neither`, () => {
+      expect(moduleGraph(src).modules.filter((m) => M13.includes(m))).toEqual([]);
+    });
+  }
+
+  it("./ui reaches both", () => {
+    const g = moduleGraph("ui-kit/ui.ts");
+    expect(M13.every((m) => g.modules.includes(m))).toBe(true);
+  });
+
+  it("the main entry's declarations name both (their types)", () => {
+    const g = moduleGraph("index.ts", { types: true });
+    expect(M13.every((m) => g.modules.includes(m))).toBe(true);
+  });
+});
+
+// M14: FileDropzone is a standalone export of ./ui like M13's parts: a host that does not import
+// it does not ship it. The main entry carries its types only.
+describe("@jsudc/react/ui FileDropzone", () => {
+  const DROPZONE = "components/ui/file-dropzone.tsx";
+  const others = [
+    ...Object.values(ENTRIES).map((e) => e.src),
+    "headless.ts",
+    "i18n/index.ts",
+    "ui-kit/default.ts",
+  ];
+  for (const src of others) {
+    it(`${src} does not reach it`, () => {
+      expect(moduleGraph(src).modules).not.toContain(DROPZONE);
+    });
+  }
+
+  it("./ui reaches it", () => {
+    expect(moduleGraph("ui-kit/ui.ts").modules).toContain(DROPZONE);
+  });
+
+  it("the main entry's declarations name it (its types)", () => {
+    expect(moduleGraph("index.ts", { types: true }).modules).toContain(DROPZONE);
+  });
+
+  it("it does not pull the table's formatting in (the byte formatter is its own module)", () => {
+    const g = moduleGraph("components/ui/file-dropzone.tsx");
+    expect(g.modules).toContain("lib/bytes.ts");
+    expect(g.modules).not.toContain("table/format.ts");
+  });
+});

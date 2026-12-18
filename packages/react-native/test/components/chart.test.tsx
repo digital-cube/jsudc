@@ -512,6 +512,57 @@ describe("quakes: bars over the week", () => {
   });
 });
 
+// --- M15: the bar options the web draws ---------------------------------------------------------
+
+describe("faults: M15's bar options", () => {
+  it("accepts orientation, value_labels and table_toggle, draws vertical bars in sort order", async () => {
+    const rows: Row[] = [
+      ["Software", 3],
+      ["Electrical", 15],
+      ["Hydraulics", 7],
+      ["Sensors", 5],
+    ].map(([category, faults], i) => ({ __meta: { id: `f${i}`, version: 1 }, category, faults }));
+    const server = fakeServer({
+      faults: {
+        rows,
+        describe: describeOf(
+          "faults",
+          { category: { type: "string" }, faults: { type: "integer" } },
+          {
+            available_renderers: ["chart", "table"],
+            default_renderer: "chart",
+            chart_options: {
+              type: "bar",
+              x_field: "category",
+              series: [{ field: "faults", agg: "sum" }],
+              orientation: "horizontal",
+              sort: "desc",
+              value_labels: true,
+              table_toggle: true,
+            },
+          },
+        ),
+      },
+    });
+    await renderServer(
+      <UdcDataView
+        collection="faults"
+        initialParams={{ tab: "chart" }}
+        chartView="table"
+        onChartViewChange={() => {}}
+      />,
+      server,
+      { renderers: RENDERERS },
+    );
+    await layout();
+    await waitFor(() => expect(summary()).toMatch(/^bar chart, 4 points/));
+    expect(screen.getAllByTestId("chart-bar-faults")).toHaveLength(4);
+    // The sort is the shared model's; the bars stand up and carry no labels, no switch is drawn.
+    expect(ticks()).toEqual(["Electrical", "Hydraulics", "Sensors", "Software"]);
+    expect(screen.queryByTestId("chart-view")).toBeNull();
+  });
+});
+
 describe("the states", () => {
   it("a view without chart_options says so", async () => {
     // A describe the schema would refuse (chart without chart_options), as a host renderer's

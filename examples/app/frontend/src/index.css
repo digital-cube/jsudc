@@ -110,3 +110,50 @@
   --udc-planner-day-cell-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
   --udc-planner-day-head-bg: color-mix(in oklch, var(--muted) 40%, var(--surface));
 }
+
+/*
+ * `/planner?heads=host` (TCK6Q65QUP, M10 2/2): the design's bars — 28px tall in a 34px line, a
+ * 1px border, 6px corners —, a Week weekend shade of its own (the Day keeps the shared one) and
+ * the team heads on a ground of their own.
+ */
+[data-heads="host"] {
+  --udc-planner-bar-height: 28px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-bar-radius: 6px;
+  --udc-planner-week-shade: oklch(0.94 0.012 250 / 0.7);
+  --udc-planner-group-head-bg: var(--muted);
+}
+
+/*
+ * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
+ * its own around the grid, its teams further apart, the unplaced column on the page's ground.
+ */
+[data-layout="host"] {
+  --udc-planner-padding: 0;
+  --udc-frame-gap: 0.75rem;
+  --udc-planner-unplaced-bg: var(--background);
+}
+
+/*
+ * `/ui-kit`, "Command: the CRM look" (TCKD5T5WNY, M11): the Vivex CRM design for `Command`
+ * through its tokens only — a 14px search row, groups inset 6px, 32px items, a stable gutter
+ * for the thin bar on a mouse and none on touch, a roomier list on touch.
+ */
+.crm-command {
+  --udc-command-input-px: 14px;
+  --udc-command-group-padding: 4px 0 4px 6px;
+  --udc-command-item-height: 32px;
+  --udc-command-list-padding: 4px;
+}
+@media (pointer: fine) {
+  .crm-command {
+    --udc-command-list-gutter: stable;
+  }
+}
+@media (pointer: coarse) {
+  .crm-command {
+    --udc-command-list-padding: 12px;
+    --udc-command-scrollbar-width: none;
+  }
+}

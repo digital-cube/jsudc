@@ -14,6 +14,7 @@ import {
   CommandList,
   type CommandProps,
   CommandSeparator,
+  CommandStatus,
   commandFilter,
 } from "../src/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "../src/components/ui/popover";
@@ -329,5 +330,220 @@ describe("Command in the kit's Popover (a combobox)", () => {
     await user.click(screen.getByRole("button", { name: "Pick" }));
     await act(async () => {});
     expect(input()).toHaveFocus();
+  });
+});
+
+// M11 (TCKD5T5WNY): the check mark's side, Home / End left to the text, a status line under the
+// items, and the measures as tokens. jsdom computes no Tailwind: the computed measures are the
+// Cypress spec's (command-tokens.cy.ts); here the hooks, the order and the classes.
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+const kids = (o: HTMLElement) =>
+  Array.from(o.childNodes).map((n) =>
+    n.nodeType === Node.TEXT_NODE ? "text" : (n as Element).getAttribute("data-part"),
+  );
+
+describe("Command M11: the check mark's side", () => {
+  it("default start: the mark before the label, on the root data-check-position=start", () => {
+    render(<Fruits defaultValue="apple" />);
+    const root = document.querySelector('[data-slot="command"]');
+    expect(root).toHaveAttribute("data-check-position", "start");
+    const apple = screen.getByRole("option", { name: "Apple" });
+    expect(kids(apple)).toEqual(["command-check", "text"]);
+    expect(apple.querySelector('[data-part="command-check"]')).not.toHaveClass("udc:ml-auto");
+  });
+
+  it("end: the mark after the label at the row's end; an unchosen item keeps its box", () => {
+    render(<Fruits checkPosition="end" defaultValue="apple" />);
+    expect(document.querySelector('[data-slot="command"]')).toHaveAttribute(
+      "data-check-position",
+      "end",
+    );
+    const apple = screen.getByRole("option", { name: "Apple" });
+    const lime = screen.getByRole("option", { name: "Lime" });
+    expect(kids(apple)).toEqual(["text", "command-check"]);
+    expect(kids(lime)).toEqual(["text", "command-check"]);
+    const on = apple.querySelector('[data-part="command-check"]');
+    const off = lime.querySelector('[data-part="command-check"]');
+    expect(on).toHaveClass("udc:ml-auto");
+    expect(on).not.toHaveClass("udc:invisible");
+    // invisible, not removed: the box stays and the labels line up.
+    expect(off).toHaveClass("udc:ml-auto", "udc:invisible");
+    expect(off).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("checkmarks={false} draws no mark in either position", () => {
+    render(<Fruits checkmarks={false} checkPosition="end" />);
+    expect(document.querySelector('[data-part="command-check"]')).toBeNull();
+  });
+});
+
+describe("Command M11: Home / End", () => {
+  it('default "list": Ctrl+Home / Ctrl+End and Meta+Home / Meta+End move the active item too', async () => {
+    const user = userEvent.setup();
+    render(<Fruits />);
+    await user.click(input());
+    await user.keyboard("{Control>}{End}{/Control}");
+    expect(active()).toBe("Lime");
+    await user.keyboard("{Control>}{Home}{/Control}");
+    expect(active()).toBe("Apple");
+    await user.keyboard("{Meta>}{End}{/Meta}");
+    expect(active()).toBe("Lime");
+  });
+
+  it('"input": Home / End move the caret and not the active item', async () => {
+    const user = userEvent.setup();
+    render(<Fruits homeEnd="input" shouldFilter={false} />);
+    const field = input() as HTMLInputElement;
+    await user.type(field, "abc");
+    await user.keyboard("{ArrowDown}");
+    expect(active()).toBe("Banana");
+    await user.keyboard("{Home}");
+    expect(field.selectionStart).toBe(0);
+    expect(active()).toBe("Banana");
+    await user.keyboard("{End}");
+    expect(field.selectionStart).toBe(3);
+    expect(active()).toBe("Banana");
+  });
+
+  it('"input": the keys are not prevented, so the browser moves the caret', () => {
+    render(<Fruits homeEnd="input" />);
+    for (const key of ["Home", "End"]) {
+      const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      input().dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    const ctrl = new KeyboardEvent("keydown", {
+      key: "End",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    input().dispatchEvent(ctrl);
+    expect(ctrl.defaultPrevented).toBe(true);
+  });
+
+  it('"input": Ctrl+Home / Ctrl+End (Meta on a Mac) go to the first / last item', async () => {
+    const user = userEvent.setup();
+    render(<Fruits homeEnd="input" />);
+    await user.click(input());
+    await user.keyboard("{Control>}{End}{/Control}");
+    expect(active()).toBe("Lime");
+    expect(input()).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name: "Lime" }).id,
+    );
+    await user.keyboard("{Control>}{Home}{/Control}");
+    expect(active()).toBe("Apple");
+    await user.keyboard("{Meta>}{End}{/Meta}");
+    expect(active()).toBe("Lime");
+  });
+
+  it('"input" without a search row: Home / End still move the list (there is no caret)', async () => {
+    const user = userEvent.setup();
+    render(
+      <Command label="Size" homeEnd="input">
+        <CommandList>
+          <CommandItem value="s">Small</CommandItem>
+          <CommandItem value="m">Medium</CommandItem>
+          <CommandItem value="l">Large</CommandItem>
+        </CommandList>
+      </Command>,
+    );
+    const box = screen.getByRole("listbox", { name: "Size" });
+    await user.tab();
+    await user.keyboard("{End}");
+    expect(
+      document.getElementById(box.getAttribute("aria-activedescendant") ?? ""),
+    ).toHaveTextContent("Large");
+  });
+});
+
+function Searching({ status }: { status: string }) {
+  return (
+    <Command label="Fruit">
+      <CommandInput />
+      <CommandList>
+        <CommandItem value="apple">Apple</CommandItem>
+        <CommandItem value="lime">Lime</CommandItem>
+      </CommandList>
+      <CommandStatus data-testid="status">{status}</CommandStatus>
+    </Command>
+  );
+}
+
+describe("Command M11: CommandStatus", () => {
+  it("a polite status line under the list, not an option, never focusable", () => {
+    const { rerender } = render(<Searching status="Searching…" />);
+    const line = screen.getByRole("status");
+    expect(line).toBe(screen.getByTestId("status"));
+    expect(line).toHaveAttribute("aria-live", "polite");
+    expect(line).toHaveAttribute("data-part", "command-status");
+    expect(line).toHaveTextContent("Searching…");
+    expect(line).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("listbox").contains(line)).toBe(false);
+    // Under the list: it follows the listbox in the document.
+    expect(
+      screen.getByRole("listbox").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(names()).toEqual(["Apple", "Lime"]);
+    rerender(<Searching status="The first 20 of 140" />);
+    expect(screen.getByRole("status")).toHaveTextContent("The first 20 of 140");
+  });
+
+  it("is skipped by the keys and the filter, and keeps the focus in the search row", async () => {
+    const user = userEvent.setup();
+    render(<Searching status="The first 2 of 140" />);
+    await user.click(input());
+    await user.keyboard("{End}{ArrowDown}");
+    expect(active()).toBe("Lime");
+    await user.keyboard("{Home}{ArrowUp}");
+    expect(active()).toBe("Apple");
+    await user.type(input(), "status first");
+    expect(names()).toEqual([]);
+    expect(screen.getByRole("status")).toHaveTextContent("The first 2 of 140");
+    await user.click(screen.getByRole("status"));
+    expect(input()).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("status")).not.toHaveFocus();
+  });
+
+  it("must be inside a Command", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => render(<CommandStatus />)).toThrow("<CommandStatus> must be inside <Command>");
+    vi.restoreAllMocks();
+  });
+});
+
+describe("Command M11: measures as tokens, 0.20.0's values as fallbacks", () => {
+  it("the search row, the list, a group and an item read --udc-command-*", () => {
+    render(<Fruits />);
+    const row = document.querySelector('[data-slot="command-input"]') as Element;
+    const list = screen.getByRole("listbox");
+    const group = screen.getByRole("group", { name: "Sweet" });
+    const item = screen.getByRole("option", { name: "Apple" });
+    // px-2.5
+    expect(classes(row)).toContain("udc:px-[var(--udc-command-input-px,0.625rem)]");
+    // p-1, no gutter, the thin bar (udc-scroll-thin)
+    expect(list).toHaveClass(
+      "udc-scroll-thin",
+      "udc:max-h-72",
+      "udc:p-[var(--udc-command-list-padding,0.25rem)]",
+      "udc:[scrollbar-gutter:var(--udc-command-list-gutter,auto)]",
+      "udc:[scrollbar-width:var(--udc-command-scrollbar-width,thin)]",
+    );
+    expect(classes(list)).not.toContain("udc:p-1");
+    // py-1 first:pt-0
+    expect(group).toHaveClass(
+      "udc:p-[var(--udc-command-group-padding,0.25rem_0)]",
+      "udc:first:pt-0",
+    );
+    // h-8
+    expect(item).toHaveClass("udc:h-[var(--udc-command-item-height,2rem)]");
+    expect(classes(item)).not.toContain("udc:h-8");
+  });
+
+  it("the status line pads like the search row", () => {
+    render(<Searching status="" />);
+    expect(screen.getByRole("status")).toHaveClass("udc:px-[var(--udc-command-input-px,0.625rem)]");
   });
 });

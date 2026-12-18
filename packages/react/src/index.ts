@@ -75,6 +75,23 @@ export {
 // is in `@jsudc/react/headless`.
 export { Calendar } from "./components/ui/calendar.js";
 export { DatePicker, DateRangePicker } from "./components/ui/date-picker.js";
+// The standalone FileDropzone (M14): its types here, the component in `@jsudc/react/ui`.
+export type {
+  FileDropzoneProps,
+  FileDropzoneRenderState,
+  FileDropzoneState,
+  FileRejection,
+  FileRejectReason,
+} from "./components/ui/file-dropzone.js";
+// The standalone Progress and Stepper (M13): their types here, the components themselves in
+// `@jsudc/react/ui` (type-only, so the main entry does not ship them).
+export type { ProgressProps, ProgressState } from "./components/ui/progress.js";
+export type {
+  StepperOrientation,
+  StepperProps,
+  StepperStep,
+  StepperStepState,
+} from "./components/ui/stepper.js";
 // L7: the host's `renderCount` for a renderer's footer (also in headless).
 export {
   DataViewCountContext,
@@ -158,6 +175,8 @@ export { FALLBACK_ICON, resolveIcon } from "./icons/resolve.js";
 // The kanban's host channel, `UdcDataView kanban` (also in `@jsudc/react/headless`).
 export type {
   KanbanBucketActions,
+  KanbanCardBodyContext,
+  KanbanCardMenuContext,
   KanbanColumnsProp,
   KanbanDropAnswer,
   KanbanDropTarget,
@@ -254,7 +273,9 @@ export {
   EMPTY_SELECTION,
   pageSelectionState,
   type RowSelection,
+  type RowSelectionLabels,
   type RowSelectionState,
+  type RowSelectVisibility,
   selectAllMatching,
   selectionCount,
   selectionHas,
@@ -409,6 +430,11 @@ export {
   type UiDropdownMenuContentProps,
   type UiDropdownMenuItemProps,
   type UiDropdownMenuProps,
+  type UiDropdownMenuRadioGroupProps,
+  type UiDropdownMenuRadioItemProps,
+  type UiDropdownMenuSubContentProps,
+  type UiDropdownMenuSubProps,
+  type UiDropdownMenuSubTriggerProps,
   type UiInputProps,
   type UiKbdProps,
   type UiKit,

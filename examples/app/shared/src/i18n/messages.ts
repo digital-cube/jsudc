@@ -53,6 +53,7 @@ export const EXAMPLE_MESSAGES: Messages = {
     FLIGHTS: { en: "Flights", sr: "Letovi" },
     REPOS: { en: "Repositories", sr: "Repozitorijumi" },
     METRICS: { en: "Server metrics", sr: "Metrike servera" },
+    FAULTS: { en: "Faults", sr: "Kvarovi" },
     MENU: { en: "Menu", sr: "Meni" },
     MAIL_MESSAGES: { en: "Mail messages", sr: "Poruke" },
     MAIL_FOLDERS: { en: "Mail folders", sr: "Folderi pošte" },
@@ -211,12 +212,12 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     },
     PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
     UI_KIT_TITLE: {
-      en: "9. HoverCard, Command and Calendar",
-      sr: "9. HoverCard, Command i Calendar",
+      en: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress and FileDropzone",
+      sr: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress i FileDropzone",
     },
     UI_KIT_BODY: {
-      en: "`/ui-kit` shows two primitives of `@jsudc/react/ui` a host page uses outside the view: a `HoverCard` on a `tabindex=\"0\"` name (it opens after a rest of the pointer, at once on keyboard focus, and closes 300 ms after the pointer left the name and the card), and `Command`, a search row over a filtered list, on its own with several ticks and in the kit's `Popover` as a combobox, and `Calendar`, the date pickers' month grid inline, in a filter chip's popover under its list of values: a range over one month, Monday first, with a Clear button in its footer.",
-      sr: '`/ui-kit` prikazuje dva primitiva iz `@jsudc/react/ui` koje stranica domaćina koristi van prikaza: `HoverCard` na imenu sa `tabindex="0"` (otvara se kad pokazivač zastane, odmah na fokus tastaturom, a zatvara 300 ms pošto pokazivač napusti ime i karticu) i `Command`, red za pretragu nad filtriranom listom, samostalno sa više izbora i u `Popover`-u kao combobox, i `Calendar`, mrežu meseca iz izbornika datuma, u popoveru filter čipa ispod liste vrednosti: opseg na jednom mesecu, ponedeljak prvi, sa dugmetom Clear u podnožju.',
+      en: "`/ui-kit` shows two primitives of `@jsudc/react/ui` a host page uses outside the view: a `HoverCard` on a `tabindex=\"0\"` name (it opens after a rest of the pointer, at once on keyboard focus, and closes 300 ms after the pointer left the name and the card), and `Command`, a search row over a filtered list, on its own with several ticks and in the kit's `Popover` as a combobox, and `Calendar`, the date pickers' month grid inline, in a filter chip's popover under its list of values: a range over one month, Monday first, with a Clear button in its footer. And `Sheet`, a spare part's panel sliding in from the right when its name is clicked (704 px wide, the whole width of a phone), and a filter panel from the left. `Stepper`, the parts import's numbered row (done steps a check and a way back, the current one marked, only its label left in a narrow column, a vertical Diagnostic with a failed step), and `Progress`, a thin bar at 0, 40 and 100 % or indeterminate, filling from the right in a right-to-left box. And `FileDropzone`, the Excel file the import starts from: dragged onto it or picked by a click, `.xlsx` and `.xls` up to 5 MB, the file listed with its size and a remove button, a PDF refused with a message, and the server’s own error in its place.",
+      sr: '`/ui-kit` prikazuje dva primitiva iz `@jsudc/react/ui` koje stranica domaćina koristi van prikaza: `HoverCard` na imenu sa `tabindex="0"` (otvara se kad pokazivač zastane, odmah na fokus tastaturom, a zatvara 300 ms pošto pokazivač napusti ime i karticu) i `Command`, red za pretragu nad filtriranom listom, samostalno sa više izbora i u `Popover`-u kao combobox, i `Calendar`, mrežu meseca iz izbornika datuma, u popoveru filter čipa ispod liste vrednosti: opseg na jednom mesecu, ponedeljak prvi, sa dugmetom Clear u podnožju. I `Sheet`, panel rezervnog dela koji uklizava zdesna na klik na njegovo ime (širok 704 px, cele širine na telefonu), i panel filtera sleva. `Stepper`, numerisani red koraka uvoza delova (završeni koraci sa kvačicom i povratkom na njih, tekući označen, u uskoj koloni ostaje samo njegov naziv, vertikalna Dijagnostika sa neuspelim korakom), i `Progress`, tanka traka na 0, 40 i 100 % ili neodređena, koja se puni zdesna u kutiji zdesna nalevo. I `FileDropzone`, Excel datoteka od koje uvoz počinje: prevučena na nju ili izabrana klikom, `.xlsx` i `.xls` do 5 MB, datoteka navedena sa veličinom i dugmetom za uklanjanje, PDF odbijen uz poruku, i greška servera na njenom mestu.',
     },
     UI_KIT_LINK: { en: "Open the UI kit page", sr: "Otvori stranicu UI kompleta" },
   },
@@ -447,6 +448,18 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     SIZE: { en: "Size", sr: "Veličina" },
     MTIME: { en: "Modified", sr: "Izmenjeno" },
     PATH: { en: "Path", sr: "Putanja" },
+  },
+  TBL_FAULTS: {
+    __DESCRIPTION: {
+      en: "Faults by category: a plant's weekly roll-up as horizontal bars, or as a table",
+      sr: "Kvarovi po kategoriji: nedeljni zbir pogona kao vodoravni stubići ili kao tabela",
+    },
+    SEARCH_PLACEHOLDER: { en: "Search a category", sr: "Pretraga po kategoriji" },
+    WEEK: { en: "Week", sr: "Nedelja" },
+    SITE: { en: "Site", sr: "Lokacija" },
+    CATEGORY: { en: "Category", sr: "Kategorija" },
+    FAULTS: { en: "Faults", sr: "Kvarovi" },
+    DOWNTIME_H: { en: "Downtime (h)", sr: "Zastoj (h)" },
   },
   TBL_QUAKES: {
     __DESCRIPTION: {
