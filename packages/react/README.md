@@ -655,7 +655,7 @@ same prop on React Native's `UdcDataView`):
 - `renderCardBody(row, { opts, schema, menu })` (web only): what is drawn inside a
   card, in place of the kanban's own body — see
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
-- `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, web only): a
+- `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, 0.21.0, web only): a
   menu on every card with the host's items — see
   [The kanban card menu](#the-kanban-card-menu-cardmenu).
 - `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
@@ -703,7 +703,7 @@ changelog. The stable selectors:
 | `[data-testid="kanban-lanes-corner"]` | the corner over the lane heads (fold-all and the label) |
 | `[data-part="corner-label"]` | the corner's text (not drawn when `kanbanLanes.cornerLabel` is `""`) |
 | `[data-part="lane-head-surface"]` | what the lane-names column stands on: one element behind every lane head, one behind the corner (L2, see [Kanban widths and the lane-names column](#kanban-widths-and-the-lane-names-column-css-variables)) |
-| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`): the "cell" of "Show more" (M2) |
+| `[data-part="kanban-column"]` | a column of the plain board (`kanban-column`): the "cell" of "Show more" (M2, 0.21.0) |
 | `[data-part="kanban-cell"]` | a cell of the lanes board (`kanban-cell`, bucket × lane) |
 | `[data-part="show-more"]` | a column's (cell's) "Show more" / "Show fewer" row, `data-state="more"` (a card is hidden) or `"fewer"` (every card shown); see [Kanban "Show more" and "Show fewer"](#kanban-show-more-and-show-fewer) |
 | `[data-dragging]` | the board's root (`kanban`, `kanban-lanes`) while a card (`"card"`) or a column (`"bucket"`) is dragged |
@@ -925,7 +925,7 @@ open the card stops the click's propagation. `null` draws an empty card.
 
 ### The kanban card menu (`cardMenu`)
 
-Every card can carry a menu of the host's own items (M1), on the plain board
+Every card can carry a menu of the host's own items (M1, 0.21.0), on the plain board
 and on the lanes board. The host gives its **content**; the kanban keeps the
 trigger, the menu's root, the focus and the drag.
 
@@ -1036,7 +1036,7 @@ label (a lookup's label from the board's lookup batch, its `color_field` as
 the lane's colour; a `relation`'s key). A lane for cards **without a value**
 (`null`, `""`, `[]`, or a value the lanes do not know) is always last
 (`data-lane=""`). Empty lanes are drawn, as drop targets, unless `hide_empty`:
-`true` leaves out every lane no card is in, `"no-value"` (M3) only the
+`true` leaves out every lane no card is in, `"no-value"` (M3, 0.21.0) only the
 no-value lane when no card is in it — the empty lanes of real values stay,
 as drop targets. A lane left out is not brought back while a card is dragged:
 under `"no-value"` with no card in the no-value lane, a card cannot be dropped
@@ -1118,7 +1118,7 @@ kanban_options:
 
 A column of the plain board (a cell of the lanes board) draws its first
 `buckets.max_visible_tickets` cards, then a row "Show {n} more"
-(`kanban-show-more`). `buckets.show_more` (M2) decides what one click does:
+(`kanban-show-more`). `buckets.show_more` (M2, 0.21.0) decides what one click does:
 
 ```yaml
 kanban_options:
@@ -1371,7 +1371,7 @@ blurred head sees nothing behind the head. The surface sticks with the heads
 (they still do not slide, K4) and takes the pointer where the strips did.
 React Native accepts `width_px` and ignores it; it has no lanes.
 
-### The chart: horizontal bars, values at the bars' ends, Chart · Table (M15)
+### The chart: horizontal bars, values at the bars' ends, Chart · Table (M15, 0.21.0)
 
 Four keys of `chart_options` (0.21.0; `@jsudc/core` refuses each where it makes no sense):
 
@@ -2403,7 +2403,7 @@ left out takes the preset's value (`full`: all on, `embedded`: all off):
 | `sourceTab`    | the Source pseudo-tab (the source file)                                                                                                                 |
 | `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
 
-**The bulk bar** (M9) is a switch of its own, on in either preset:
+**The bulk bar** (M9, 0.21.0) is a switch of its own, on in either preset:
 `chrome={{ bulkBar: false }}` draws no bulk bar whatever is selected, and the
 view's `bulk_actions` are then the host's to offer, from the ids it hears
 (see [The host holds the selection](#the-host-holds-the-selection)).

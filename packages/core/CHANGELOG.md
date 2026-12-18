@@ -7,7 +7,39 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-18
+
+The M series for Vivex CRM (M1–M15, design round 3: the ticket page, the Support Kanban card, the
+registry lists, QR labels, the Work orders planner): the view config of M2, M3, M6, M10 and M15.
+M1, M5, M8, M9 and M11–M14 are in `@jsudc/react` only (what React Native does for each is in its
+CHANGELOG; the answer to each request is in `@jsudc/react`'s). There are no M4 and M7. **Additive:
+every new key is optional or has a default that keeps a 0.20.0 view as it was, and a 0.20.0 view
+parses and means what it meant.** The one thing that can need a change is TypeScript code that
+writes a parsed type by hand: `ChartOptions` has four more required keys (`orientation`, `sort`,
+`value_labels`, `table_toggle`), the parsed kanban options carry `buckets.show_more`, the parsed
+planner options `unplaced.sections`, `TableHeaderSettings` carries `required_markers`, and
+`lanes.hide_empty` is `boolean | "no-value"` where it was `boolean`. Build such objects with the
+schema's `parse(…)` and nothing changes.
+
 ### Added
+
+- **M2: `kanban_options.buckets.show_more`** (Vivex CRM, TCKJ2X39EW): `"step"` (default, as
+  before) or `"all"`: one click on a column's "Show more" shows the rest.
+  Usage: `kanban_options: { buckets: { show_more: all } }`.
+- **M3: `kanban_options.lanes.hide_empty: "no-value"`** (Vivex CRM, TCKJ2X39EW), besides `true` /
+  `false`: only the no-value lane is left out, while no card is in it. `true` / `false` mean what
+  they did.
+  Usage: `kanban_options: { lanes: { hide_empty: no-value } }`.
+- **M6: `required_markers`** on the view (Vivex CRM, TCKHXQ3DN5): default `true`; `false` leaves
+  the `*` out of the table header of a required field's column. `TABLE_HEADER_DEFAULTS`,
+  `TableHeaderSettings` and `resolveTableHeader` carry it.
+  Usage: `required_markers: false` at the view's top level.
+- **M10 (1/2): `planner_options.unplaced.sections`** (Vivex CRM, TCKQYP9UPK): default `true`;
+  `false` draws the unplaced column's two lists as one, in the same order, with no section titles.
+  Usage: `planner_options: { unplaced: { enabled: true, sections: false } }`.
+- **M10 (2/2): `planner_options.empty_cell_label`** (Vivex CRM, TCK6Q65QUP): a text drawn in each
+  empty day cell of the Day preset ("Free"); absent by default, never empty.
+  Usage: `planner_options: { empty_cell_label: Free }`.
 - **M15: bar charts lie down, write their values and sort** (Vivex CRM's "Faults by category",
   TCKYTXRCCW). `chart_options` takes four new keys, each with a default that leaves a 0.20.0
   view as it was. `orientation: "vertical" | "horizontal"` (bar only; horizontal refuses a
@@ -18,19 +50,7 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
   keys. A non-default value on another chart type is a load error that names the key. New
   exports: `CHART_ORIENTATIONS` / `ChartOrientationSchema` / `ChartOrientation`, `CHART_SORTS`
   / `ChartSortSchema` / `ChartSort`, `CHART_VIEWS` / `ChartViewMode` (`"chart" | "table"`).
-- **`required_markers`** on the view (M6, TCKHXQ3DN5): default `true`; `false` leaves the `*`
-  out of the table header of a required field's column. `TABLE_HEADER_DEFAULTS`,
-  `TableHeaderSettings` and `resolveTableHeader` carry it.
-- **`kanban_options.buckets.show_more`** (M2, TCKJ2X39EW): `"step"` (default, as before) or
-  `"all"` — one click on a column's "Show more" shows the rest.
-- **`kanban_options.lanes.hide_empty: "no-value"`** (M3, TCKJ2X39EW): besides `true` / `false`;
-  only the no-value lane is left out, while no card is in it. `true` / `false` mean what they did.
-
-
-- **`planner_options.unplaced.sections`** (M10, TCKQYP9UPK): default `true`; `false` draws the
-  unplaced column's two lists as one, in the same order, with no section titles.
-- **`planner_options.empty_cell_label`** (M10 2/2, TCK6Q65QUP): a text drawn in each empty day
-  cell of the Day preset ("Free"); absent by default, never empty.
+  Usage: `chart_options: { type: bar, orientation: horizontal, sort: desc, value_labels: true, table_toggle: true }`.
 
 ## [0.20.0] - 2026-12-16
 
@@ -616,7 +636,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0

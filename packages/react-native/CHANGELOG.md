@@ -7,37 +7,59 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
-### Notes
+## [0.21.0] - 2026-12-18
 
-- **M15 (TCKYTXRCCW)**: the chart's new keys parse here, so one view serves both platforms.
-  `sort` is honoured, because the order comes from the shared series model: the bars stand in
-  `desc` / `asc` order. `orientation: horizontal` is accepted and ignored, so the bars stay
-  vertical. `value_labels` and `table_toggle` are accepted and ignored: there are no labels at
-  the bars' ends and no "Chart · Table" switch, and the read-out and the view's table tab
-  carry the values. `UdcDataView`'s `chartView` / `onChartViewChange` are accepted and ignored.
-  The web's new `--chart-1-ink` … `--chart-8-ink` tokens are not in the native theme
-  (`UdcThemeColors` is unchanged). A category point's read-out now says "N rows in this
-  category" (`APP.CHART_CATEGORY_ROWS`) where it said "at this instant".
+The M series of `@jsudc/core` / `@jsudc/react` 0.21.0 (Vivex CRM, M1–M15; there are no M4 and
+M7), item by item. **Additive: a 0.20.0 app needs no change.** Most of the series is web styling
+and web components with nothing to draw on a phone; the new options and props are accepted, so one
+props object and one view serve both platforms. The one visible difference without a new option is
+under Changed.
 
-- **M6 (TCKHXQ3DN5)**: the view's `required_markers: false` is honoured — the native table's
-  header draws no `required-marker`; the record screen keeps its markers. No prop on native.
-- **M5 (TCKHXQ3DN5)**: the web's `--udc-segmented-*` tokens and `data-part` hooks do not apply
-  here; the native segmented control keeps the theme's look.
+### Added
 
-- **M2 (TCKJ2X39EW)**: `kanban_options.buckets.show_more: "all"` is honoured — one press on
+- **M1** (the web kanban's card menu, TCKMTP6H3W): React Native ignores `kanban.cardMenu`,
+  `cardMenuMoveTo` and `cardMenuIcon`; its cards keep their own "Move to…" and "Details". The
+  new `DropdownMenuSub*` / `DropdownMenuRadio*` parts are `@jsudc/react/ui`'s (web only).
+- **M2** (TCKJ2X39EW): `kanban_options.buckets.show_more: "all"` is honoured — one press on
   "Show {n} more" shows the rest of the column. There is no "Show fewer" and no `data-part` hook
   (web only); `"step"` is as before.
-- **M3 (TCKJ2X39EW)**: `kanban_options.lanes.hide_empty: "no-value"` is accepted and ignored, as
+  Usage: `kanban_options: { buckets: { show_more: all } }`.
+- **M3** (TCKJ2X39EW): `kanban_options.lanes.hide_empty: "no-value"` is accepted and ignored, as
   all of `lanes`: this package draws the plain board.
-- **M1 (the web kanban's card menu, TCKMTP6H3W)**: React Native ignores `kanban.cardMenu`,
-  `cardMenuMoveTo` and `cardMenuIcon`; its cards keep their own "Move to…" and "Details".
-- **M9 (the selection the host reads and sets, TCKRQRJJEQ)**: `selection`, `onSelectionChange`
+- **M5** (TCKHXQ3DN5): the web's `--udc-segmented-*` tokens and `data-part` hooks do not apply
+  here; the native segmented control keeps the theme's look.
+- **M6** (TCKHXQ3DN5): the view's `required_markers: false` is honoured — the native table's
+  header draws no `required-marker`; the record screen keeps its markers. No prop on native.
+  Usage: `required_markers: false` on the view.
+- **M8** (TCKHXQ3DN5, docs): as on the web, the view's or a column's `row_height` (0.19.0, J7)
+  gives the native table's rows one height; nothing new.
+- **M9** (the selection the host reads and sets, TCKRQRJJEQ): `selection`, `onSelectionChange`
   and `onSelectionStateChange` work here as on the web, through the shared model: a host holding
   the ids keeps them across a filter or a search, and the long-press selection mode follows them;
   with `selection` the selection bar's "All" never offers every row that matches (only the loaded
   rows). `selectVisibility` and `selectionLabels` are accepted and do nothing: this package has no
   checkbox column (rows are selected by a long-press). `chrome.bulkBar` is accepted and ignored:
   the selection bar is the only way out of selection mode, so it stays.
+  Usage: `<UdcDataView collection="devices" selection={ids} onSelectionChange={setIds} />`.
+- **M10** (TCKQYP9UPK, TCK6Q65QUP): web only; this package has no planner (a view that lists
+  `planner` draws its table here, as before). `planner_options.unplaced.sections` and
+  `empty_cell_label` parse.
+- **M11, M12, M13, M14** (TCKD5T5WNY, TCKHEQPNRD, TCK3EKHK2U, TCKRQFT3T6): web only — `Command`'s
+  new props, `Sheet`, `Stepper`, `Progress` and `FileDropzone` are `@jsudc/react/ui` parts.
+- **M15** (TCKYTXRCCW): the chart's new keys parse here, so one view serves both platforms.
+  `sort` is honoured, because the order comes from the shared series model: the bars stand in
+  `desc` / `asc` order. `orientation: horizontal` is accepted and ignored, so the bars stay
+  vertical. `value_labels` and `table_toggle` are accepted and ignored: there are no labels at
+  the bars' ends and no "Chart · Table" switch, and the read-out and the view's table tab
+  carry the values. `UdcDataView`'s `chartView` / `onChartViewChange` are accepted and ignored.
+  The web's new `--chart-1-ink` … `--chart-8-ink` tokens are not in the native theme
+  (`UdcThemeColors` is unchanged).
+  Usage: `chart_options: { type: bar, sort: desc }`.
+
+### Changed
+
+- **M15** (TCKYTXRCCW): a category point's read-out now says "N rows in this category"
+  (`APP.CHART_CATEGORY_ROWS`) where it said "at this instant", which only a time point means.
 
 ## [0.20.0] - 2026-12-16
 
@@ -780,7 +802,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/digital-cube/jsudc/compare/v0.17.0...v0.18.0
