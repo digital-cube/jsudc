@@ -2,12 +2,13 @@
 // no First / Last, Previous / Next with their word, no "per page" / "Page N of M", `window.all`.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveChrome, type UdcPagerOptions } from "../src/data-view/chrome";
 import { DataViewCountContext } from "../src/data-view/countContext";
 import { DataViewPagerContext } from "../src/data-view/pagerContext";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import { Pager } from "../src/table/Pager";
+import { pagerCompactPx } from "../src/table/pagerCompact";
 import { TooltipProvider } from "../src/ui-kit/ui";
 
 const wrap = ({ children }: { children: ReactNode }) => (
@@ -237,6 +238,7 @@ describe("Pager options (chrome.pager)", () => {
       perPage: true,
       status: true,
       window: { all: 0, radius: 1 },
+      compactBelow: "40rem",
     };
     expect(resolveChrome(undefined).pager).toEqual(pager);
     expect(resolveChrome("embedded").pager).toEqual(pager);
@@ -245,5 +247,131 @@ describe("Pager options (chrome.pager)", () => {
       ends: false,
       window: { all: 7, radius: 1 },
     });
+  });
+});
+
+// N1 (0.22.0): the pager's compact layout below `compactBelow` of its OWN width.
+describe("Pager on a narrow box (compactBelow)", () => {
+  /** The pager's own box `width` px wide (jsdom lays nothing out). */
+  function pagerWidth(width: number) {
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset.testid !== "pager") return real.call(this);
+      return {
+        width,
+        height: 44,
+        top: 0,
+        left: 0,
+        right: width,
+        bottom: 44,
+        x: 0,
+        y: 0,
+      } as DOMRect;
+    });
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("390px, the app's set: the range, then ‹ 1 2 3 4 5 … 8 ›, chevrons alone with the word as their name", () => {
+    pagerWidth(390);
+    const { onPage } = mount(APP);
+    const nav = screen.getByTestId("pager");
+    expect(nav).toHaveAttribute("data-compact", "true");
+    expect(reading()).toEqual([
+      "31–40 of 78",
+      "[Previous page]",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "…",
+      "8",
+      "[Next page]",
+    ]);
+    expect(screen.queryByText("Previous")).toBeNull();
+    expect(screen.getByTestId("pager-next")).toHaveAccessibleName("Next page");
+    // The wrap: the range takes the whole first line, the height follows the content.
+    expect(nav.className).toContain("udc:flex-wrap");
+    expect(nav.className).toContain("udc:min-h-11");
+    expect(nav.className).toContain("udc:py-2");
+    expect(nav.className).not.toContain("udc:h-11 ");
+    const range = nav.querySelector('[data-part="pager-range"]') as HTMLElement;
+    expect(range.className).toContain("udc:basis-full");
+    fireEvent.click(screen.getByTestId("pager-page-8"));
+    expect(onPage).toHaveBeenCalledWith(8);
+  });
+
+  it("window.all gives way: 12 pages, page 6 — 1 … 5 6 7 … 12 whatever all says", () => {
+    pagerWidth(390);
+    mount({ ...APP, window: { all: 20, radius: 3 } }, { page: 6, total: 120 });
+    expect(reading().slice(1)).toEqual([
+      "[Previous page]",
+      "1",
+      "…",
+      "5",
+      "6",
+      "7",
+      "…",
+      "12",
+      "[Next page]",
+    ]);
+  });
+
+  it("no options (0.21's defaults): no First / Last, no status, the narrow window", () => {
+    pagerWidth(390);
+    mount();
+    expect(reading()).toEqual([
+      "31–40 of 78·10 per page",
+      "[Previous page]",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "…",
+      "8",
+      "[Next page]",
+    ]);
+    expect(screen.queryByTestId("pager-first")).toBeNull();
+    expect(screen.queryByTestId("pager-last")).toBeNull();
+    expect(screen.queryByTestId("pager-status")).toBeNull();
+  });
+
+  it("at or above the compact width nothing changes", () => {
+    pagerWidth(640);
+    mount(APP);
+    expect(screen.getByTestId("pager")).not.toHaveAttribute("data-compact");
+    expect(reading()[1]).toBe("Previous");
+  });
+
+  it("compactBelow: px, rem, a number; false and 0 never compact", () => {
+    pagerWidth(500);
+    const { unmount } = mount({ ...APP, compactBelow: 480 });
+    expect(screen.getByTestId("pager")).not.toHaveAttribute("data-compact");
+    unmount();
+    const second = mount({ ...APP, compactBelow: "520px" });
+    expect(screen.getByTestId("pager")).toHaveAttribute("data-compact", "true");
+    second.unmount();
+    const third = mount({ ...APP, compactBelow: false });
+    expect(screen.getByTestId("pager")).not.toHaveAttribute("data-compact");
+    third.unmount();
+    mount({ ...APP, compactBelow: "32rem" });
+    expect(screen.getByTestId("pager")).toHaveAttribute("data-compact", "true");
+
+    expect(pagerCompactPx("40rem")).toBe(640);
+    expect(pagerCompactPx(" 30.5rem ")).toBe(488);
+    expect(pagerCompactPx("600px")).toBe(600);
+    expect(pagerCompactPx("600")).toBe(600);
+    expect(pagerCompactPx(0)).toBe(0);
+    expect(pagerCompactPx(false)).toBe(0);
+    expect(pagerCompactPx("wide")).toBe(0);
+    expect(pagerCompactPx(-5)).toBe(0);
+  });
+
+  it("unlaid out (width 0, as in jsdom): the full pager", () => {
+    mount(APP);
+    expect(screen.getByTestId("pager")).not.toHaveAttribute("data-compact");
   });
 });

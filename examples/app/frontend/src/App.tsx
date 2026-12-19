@@ -15,7 +15,7 @@ import { Spinner, Toaster, TooltipProvider } from "@jsudc/react/ui";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
 import { HostSelectionRoute } from "./hostSelection";
@@ -114,16 +114,30 @@ const PAGER_CHROME = {
   },
 } as const;
 
+/*
+ * N1 (0.22.0): `?pane=420` draws the view in a pane that many px wide (a list beside a detail
+ * at a wide window: the pager measures its own box, so it is compact there too), and
+ * `?pager=default` leaves `chrome.pager` out (0.21's pager: First / Last, "per page", status).
+ */
 function PagerRoute() {
   const { collection = "" } = useParams();
-  return (
+  const [search] = useSearchParams();
+  const pane = Number(search.get("pane")) || 0;
+  const view = (
     <UdcDataView
       key={collection}
       collection={collection}
-      chrome={PAGER_CHROME}
+      chrome={search.get("pager") === "default" ? {} : PAGER_CHROME}
       pagingMode="pages"
       pageSize={20}
     />
+  );
+  return pane > 0 ? (
+    <div data-testid="pager-pane" className="flex min-h-0 flex-1 flex-col" style={{ width: pane }}>
+      {view}
+    </div>
+  ) : (
+    view
   );
 }
 

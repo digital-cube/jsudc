@@ -25,6 +25,13 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   should pass them to its button. Every test id is unchanged.
 - `pageWindow(page, pages, radius | { all, radius })`: the old `(page, pages, radius)` call is
   unchanged.
+- **N1: the pager on a narrow box** (TCKXT9DRJU). The pager measures its own width (a
+  `ResizeObserver` on the `nav`, as `hide_below` measures the pane) and below
+  `chrome.pager.compactBelow` (default `"40rem"`; px, `"<n>px"`, `"<n>rem"`, `false` / `0` for
+  never) it is compact, `data-compact` on the `nav`: the footer wraps, the range on the first line
+  and the pages on the second; Previous / Next are the chevron alone with their tooltip back;
+  First / Last and "Page N of M" are left out; the window is first, last and the current page's
+  neighbours whatever `window.all` says. `PAGER_COMPACT_BELOW` (headless) is the default.
 
 ### Changed
 
@@ -35,6 +42,14 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - **The current page no longer fires `onPage`.** It keeps `aria-current="page"` and its place in
   the reading order, but is `aria-disabled` and takes no click (0.21 called `onPage` with the
   page already shown).
+
+### Fixed
+
+- **The pager ran off the right edge on a phone** (0.21.0; vivex-crm-app at 390 px: the range
+  squeezed into four lines, the last page, Next, Last and "Page 4 of 8" out of reach). Besides
+  the compact layout, the footer is no longer a fixed `h-11` row: it is at least 2.75rem high and
+  wraps (`flex-wrap`, the page numbers too) rather than overflow at any width, so one row as
+  before wherever it fits.
 
 ## [0.21.0] - 2026-12-18
 

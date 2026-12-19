@@ -2474,6 +2474,7 @@ either preset:
 | `perPage`   | `boolean` (default `true`)                   | `false`: neither the "·" nor "N per page" after the range, also after a host's `renderCount`.                                                                                                                                                                                  |
 | `status`    | `boolean` (default `true`)                   | `false`: no "Page N of M" (`pager-status`); the page numbers then stand at the right, the range at the left.                                                                                                                                                                   |
 | `window`    | `{ all?: number; radius?: number }`          | The page numbers shown. `all` (default 0): every page while there are at most that many. Otherwise the first and last page, `radius` (default 1) pages either side of the current one, and a gap of exactly one page shows that page rather than an ellipsis.                    |
+| `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px, a string `"<n>px"` or `"<n>rem"`; `false` or `0`: never compact. |
 
 ```tsx
 // "31–40 of 78    ‹ Previous 1 2 3 4 5 … 8 Next ›"
@@ -2498,6 +2499,22 @@ those of 0.21: `pager`, `pager-first`, `pager-prev`, `pager-next`,
 takes the same object as its `options` prop. `pageWindow(page, pages,
 radius | { all, radius })` is the window's arithmetic (also in
 `@jsudc/react/headless`); the old `(page, pages, radius)` call is unchanged.
+
+**On a narrow box** (0.22.0). The pager measures its own width (a
+`ResizeObserver` on the `nav`, so a list in a narrow pane behaves like one on a
+phone) and below `compactBelow` (default `40rem`, 640 px) it is compact, marked
+`data-compact` on the `nav`: the footer wraps, the range (and "· N per page")
+on the first line and the pages on the second (`gap: 0.5rem 1rem`,
+`padding-block: 0.5rem`, at least the 2.75rem of one row); Previous / Next are
+the chevron alone, the word in their tooltip and accessible name, whatever
+`navLabels` says; First / Last and "Page N of M" are left out (the first and
+the last page are numbers in the window anyway); and the window is the first
+page, the last and the current page's neighbours, whatever `window.all` says
+("31–40 of 78" over "‹ 1 2 3 4 5 … 8 ›"; a gap of one page still shows that
+page, a number being as wide as the ellipsis). At or above `compactBelow`
+nothing changes, except that the row now wraps rather than run off the edge
+when a long range, the pages and the status do not fit (one row of 2.75rem
+otherwise, as before).
 `@jsudc/react-native` honours `window`, `ends` and `status`, has no "per page"
 to hide, and accepts and ignores `current` and `navLabels`.
 

@@ -50,7 +50,20 @@ export interface UdcPagerOptions {
    * and last page always show, and a gap of one page shows that page.
    */
   window?: PageWindowOptions;
+  /**
+   * N1 (0.22.0): below this width of the pager's OWN box (not the window, so a list in a narrow
+   * pane is narrow as on a phone) the pager is compact: the range on one line and the pages on
+   * the next, Previous / Next as their chevron alone (the word in the tooltip and the accessible
+   * name), no First / Last, no "Page N of M", and the window is the first, the last and the
+   * current page's neighbours whatever `window.all` says. A number is pixels; a string is
+   * `"<n>px"` or `"<n>rem"`. Default `"40rem"`; `false` or `0`: never compact. The web pager
+   * only.
+   */
+  compactBelow?: string | number | false;
 }
+
+/** The default `chrome.pager.compactBelow`: under 40rem (640px) of its own width the pager is compact. */
+export const PAGER_COMPACT_BELOW = "40rem";
 
 /** `chrome.pager` with every option filled in. */
 export interface ResolvedPagerOptions {
@@ -60,6 +73,7 @@ export interface ResolvedPagerOptions {
   perPage: boolean;
   status: boolean;
   window: Required<PageWindowOptions>;
+  compactBelow: string | number | false;
 }
 
 /** Every option of `chrome.pager` resolved; nothing given is the 0.21 pager. */
@@ -72,6 +86,7 @@ export function resolvePagerOptions(pager: UdcPagerOptions | undefined): Resolve
     perPage: p.perPage ?? true,
     status: p.status ?? true,
     window: { all: p.window?.all ?? 0, radius: p.window?.radius ?? 1 },
+    compactBelow: p.compactBelow ?? PAGER_COMPACT_BELOW,
   };
 }
 

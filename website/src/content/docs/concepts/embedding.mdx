@@ -112,12 +112,22 @@ the 0.21 pager:
 | `perPage` | `boolean` (default `true`) | `false`: no "· N per page" after the range, also after a host's `renderCount`. |
 | `status` | `boolean` (default `true`) | `false`: no "Page N of M"; the page numbers stand at the right. |
 | `window` | `{ all?: number; radius?: number }` | `all` (default 0): every page while there are at most that many; else the first and last page and `radius` (default 1) pages either side of the current one. A gap of one page shows that page. |
+| `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px; `false` or `0`: never. |
 
 Every control is the kit's `Button` at 28 px, a gap is an ellipsis icon, and the test ids are
 unchanged (`pager`, `pager-first`, `pager-prev`, `pager-next`, `pager-last`, `pager-page-N`,
 `pager-status`). `chrome={{ pager: { current: "outline", ends: false, navLabels: true, perPage:
 false, status: false, window: { all: 7 } } }}` draws "31–40 of 78 · ‹ Previous 1 2 3 4 5 … 8 Next ›".
 React Native honours `window`, `ends` and `status` and ignores `current` and `navLabels`.
+
+On a narrow box the pager is compact. It measures its own width, not the window's, so a list in a
+narrow pane behaves like one on a phone, and below `compactBelow` (default `40rem`) the footer
+wraps: the range on the first line, the pages on the second. Previous / Next show their chevron
+alone (the word stays their tooltip and accessible name), First / Last and "Page N of M" are left
+out, and the window is the first page, the last and the current page's neighbours whatever
+`window.all` says, so the app's set above reads "31–40 of 78" over "‹ 1 2 3 4 5 … 8 ›". Nothing
+runs past the edge; the `nav` carries `data-compact` while it is compact. Above `compactBelow`
+the pager is one row as before, and wraps rather than overflow when it does not fit.
 
 **The rows alone** (0.6.0). A host whose screen has a toolbar of its own (a mail client's search
 field, its own filters) turns the data view's off: `chrome={{ preset: "embedded", toolbar: false

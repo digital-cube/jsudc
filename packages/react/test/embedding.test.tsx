@@ -176,6 +176,7 @@ describe("chrome", () => {
       perPage: true,
       status: true,
       window: { all: 0, radius: 1 },
+      compactBelow: "40rem",
     };
     expect(resolveChrome(undefined)).toEqual({
       header: true,
