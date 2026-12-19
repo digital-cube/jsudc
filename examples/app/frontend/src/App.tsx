@@ -15,7 +15,8 @@ import { Spinner, Toaster, TooltipProvider } from "@jsudc/react/ui";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
+import { BareRecordPageRoute } from "./bareRecordPage";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
 import { HostSelectionRoute } from "./hostSelection";
@@ -27,6 +28,7 @@ import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
 import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
+import { RecordPageRoute } from "./recordPage";
 import { EXAMPLE_RENDERERS } from "./renderers";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
@@ -95,6 +97,60 @@ function LayoutRoute() {
   ) : (
     <UdcDataView key={collection} collection={collection} chrome={SPLIT_CHROME} />
   );
+}
+
+/**
+ * `/pager/:collection` (N2–N5, 0.22.0): the plain view in pages mode with vivex-crm-app's
+ * `chrome.pager`: the current page outlined, no First / Last, "‹ Previous" / "Next ›" with their
+ * word, no "per page" and no "Page N of M", every page up to 7. 20 rows a page, so a list of a
+ * few hundred rows shows the window's gaps.
+ */
+const PAGER_CHROME = {
+  pager: {
+    current: "outline",
+    ends: false,
+    navLabels: true,
+    perPage: false,
+    status: false,
+    window: { all: 7 },
+  },
+} as const;
+
+/*
+ * N1 (0.22.0): `?pane=420` draws the view in a pane that many px wide (a list beside a detail
+ * at a wide window: the pager measures its own box, so it is compact there too), and
+ * `?pager=default` leaves `chrome.pager` out (0.21's pager: First / Last, "per page", status).
+ */
+function PagerRoute() {
+  const { collection = "" } = useParams();
+  const [search] = useSearchParams();
+  const pane = Number(search.get("pane")) || 0;
+  const view = (
+    <UdcDataView
+      key={collection}
+      collection={collection}
+      chrome={search.get("pager") === "default" ? {} : PAGER_CHROME}
+      pagingMode="pages"
+      pageSize={20}
+    />
+  );
+  return pane > 0 ? (
+    <div data-testid="pager-pane" className="flex min-h-0 flex-1 flex-col" style={{ width: pane }}>
+      {view}
+    </div>
+  ) : (
+    view
+  );
+}
+
+/**
+ * `/page-size/:collection` (N6, 0.22.0): vivex-crm-app's two sizes. Pages shows 10 rows a page
+ * (`pagesPageSize`), Infinite (the companies view's default) loads the view's
+ * `page_size_default`, 50, at a time; the toggle switches between them.
+ */
+function PageSizeRoute() {
+  const { collection = "" } = useParams();
+  return <UdcDataView key={collection} collection={collection} pagesPageSize={10} />;
 }
 
 /**
@@ -231,6 +287,8 @@ export function App() {
                             <Route path="udc/:collection" element={<CollectionRoute />} />
                             <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="density/:collection" element={<DensityRoute />} />
+                            <Route path="pager/:collection" element={<PagerRoute />} />
+                            <Route path="page-size/:collection" element={<PageSizeRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />
@@ -241,6 +299,8 @@ export function App() {
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}
                             />
+                            <Route path="record/companies" element={<RecordPageRoute />} />
+                            <Route path="record/bare" element={<BareRecordPageRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

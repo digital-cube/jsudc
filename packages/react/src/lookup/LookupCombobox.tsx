@@ -1,6 +1,7 @@
 import type { FieldDef, LookupDef } from "@jsudc/core";
 import { X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { FLOAT_CLASS, FLOAT_EDGE, LIST_SHADOW } from "../components/ui/float.js";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { lookupLabel } from "./label.js";
@@ -156,7 +157,12 @@ export function LookupCombobox({
         role="listbox"
         aria-multiselectable={multi || undefined}
         data-testid="lookup-options"
-        className="udc-scroll-thin udc:absolute udc:top-full udc:-left-1.5 udc:z-30 udc:mt-1 udc:max-h-64 udc:w-64 udc:overflow-y-auto udc:rounded-md udc:border udc:border-border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:shadow-md"
+        className={cn(
+          "udc-scroll-thin udc:absolute udc:top-full udc:-left-1.5 udc:z-30 udc:mt-1 udc:max-h-64 udc:w-64 udc:overflow-y-auto udc:rounded-md udc:border udc:bg-surface-raised udc:p-1 udc:text-foreground",
+          FLOAT_CLASS,
+          FLOAT_EDGE,
+          LIST_SHADOW,
+        )}
       >
         {rows.map((o, i) => {
           const selected = o

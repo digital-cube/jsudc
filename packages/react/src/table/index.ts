@@ -83,4 +83,5 @@ export const tableRenderer: RendererDefinition = {
   labelKey: "TAB_TABLE",
   paging: true,
   editMode: true,
+  contentHeight: true,
 };

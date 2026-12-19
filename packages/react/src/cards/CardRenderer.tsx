@@ -10,6 +10,7 @@ import type { RowActions } from "../actions/row.js";
 import { useCellRegistry } from "../cells/registry.js";
 import { useDataViewCountNode } from "../data-view/countContext.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
+import type { DataViewHeight } from "../data-view/height.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import type { FolderNav } from "../renderers/types.js";
@@ -83,6 +84,17 @@ export interface CardRendererProps extends RowActivationProps {
   selectionLabels?: RowSelectionLabels | undefined;
   /** Row actions (0.5.0): a "more" menu on each card, also on right-click and from the keyboard. */
   rowActions?: RowActions | undefined;
+  /**
+   * N11 (0.22.0): `"content"`: the grid takes no height from its parent and flows at its
+   * natural height (no inner scroll); Infinite loads as the page scrolls. Left out: it fills.
+   */
+  height?: DataViewHeight | undefined;
+  /**
+   * N12 (0.22.0): `false` draws no footer: no pager in `pages` mode, no last line in Infinite
+   * ("All N rows loaded", "Loading more…"); Infinite still loads as the list scrolls. Left out:
+   * `true`. `UdcDataView` passes `chrome.footer`.
+   */
+  footer?: boolean | undefined;
 }
 
 /**
@@ -101,7 +113,9 @@ export function CardRenderer(props: CardRendererProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  useInfiniteSentinel(mode === "infinite", scrollRef, sentinelRef, data);
+  // N11: under `height="content"` the cards flow in the page: the viewport is the sentinel's root.
+  const contentMode = props.height === "content";
+  useInfiniteSentinel(mode === "infinite", contentMode ? null : scrollRef, sentinelRef, data);
   // Row activation: the cards in reading order, one tab stop, the same keys as the table.
   const activation = useRowActivation({
     rows: data.rows,
@@ -133,11 +147,20 @@ export function CardRenderer(props: CardRendererProps) {
   };
 
   return (
-    <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col">
+    <div
+      data-height={contentMode ? "content" : undefined}
+      className={cn(
+        "udc:flex udc:flex-col",
+        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+      )}
+    >
       <div
         ref={scrollRef}
         data-testid="cards-scroll"
-        className="udc-scroll-thin udc:relative udc:min-h-0 udc:flex-1 udc:overflow-auto udc:bg-background/60"
+        className={cn(
+          "udc-scroll-thin udc:relative udc:overflow-auto udc:bg-background/60",
+          !contentMode && "udc:min-h-0 udc:flex-1",
+        )}
       >
         {data.isFetching && !data.isLoading && !data.isFetchingNextPage ? (
           <div className="udc:pointer-events-none udc:sticky udc:top-0 udc:z-30 udc:h-0">
@@ -191,7 +214,7 @@ export function CardRenderer(props: CardRendererProps) {
           />
         ) : null}
 
-        {mode === "infinite" && data.rows.length > 0 ? (
+        {props.footer !== false && mode === "infinite" && data.rows.length > 0 ? (
           <div
             data-testid="infinite-footer"
             className="udc:flex udc:h-12 udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground"
@@ -211,7 +234,8 @@ export function CardRenderer(props: CardRendererProps) {
         <div ref={sentinelRef} data-testid="infinite-sentinel" className="udc:h-px" />
       </div>
 
-      {mode === "pages" &&
+      {props.footer !== false &&
+      mode === "pages" &&
       !showError &&
       (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
         <Pager

@@ -267,7 +267,7 @@ const renderers = createRendererRegistry(cardsRenderer);
 ```
 
 `UdcDataView` takes the web's props (`collection`, `renderers`, `filter`, `chrome`, `pagingMode`,
-`pageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
+`pageSize`, `pagesPageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
 `onRowActivate`, `activeRowId`, `onActiveRowChange`, `selectable`, `actions`, `liveIndicator`,
 `filterMatchCount`, `onCount`, `searchDebounceMs`) over the same model (`useDataViewModel` of
 `@jsudc/react/headless`), plus:
@@ -287,7 +287,16 @@ new count is on its way). The search field waits `searchDebounceMs`, else the vi
 object serves both platforms, and ignored. `countUnfiltered` (L7, 0.20.0) works as on the web: `onCount`
 also hears `filtered` and `unfiltered_total`, and while filtered the count reads
 `APP.SHOWING_MATCH` ("12 of 120 rows match"); the web's `toolbarBeforePaging` and `renderCount`
-(L6, L7) are accepted and ignored.
+(L6, L7) are accepted and ignored. `onCount` also hears `mode` (`"pages"` or `"infinite"`, N6,
+0.22.0), again when the user switches in the ⋯ menu.
+
+**A page size for pages mode (N6, 0.22.0).** `pagesPageSize={10}` (or the view's
+`page_size_pages: 10`) is the rows on a page in pages mode only; infinite mode keeps `pageSize`,
+else the view's `page_size_default`. Pages: `pagesPageSize` → `page_size_pages` → `pageSize` →
+`page_size_default` → 50. A switch of mode lands on page 1 at the new mode's size, as on the web.
+
+**Height (N11, 0.22.0).** The web's `height="content"` and `maxRows` (a list as tall as its rows
+inside a page that scrolls as a whole) are accepted and ignored: a native list scrolls itself.
 
 **The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
 nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
@@ -334,7 +343,8 @@ The screen keeps clear of the status and gesture bars through `react-native-safe
 `CellValue` draws one value wherever the package shows one (the table, the cards, the record
 sheet, the kanban card's detail, the map's card, the calendar's detail): every render kind, the
 transforms, a column's
-`color` / `bg` / `align` and the row's `row_color` (`rowTone`). A column whose `render` names a
+`color` / `bg` / `align` and the row's `row_color` (`rowTone`). The table draws a column's
+`cell_color` (N10) too: the matching row's cell is filled with its `bg`, its text in its `color`. A column whose `render` names a
 cell of `createCellRegistry` (with native components; `UdcProvider cells`, `UdcDataView cells`) is
 drawn by it.
 
@@ -873,12 +883,12 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Data view | Filter chips (`select`, `range`, `bool`, lookup options) | differs: one filter sheet for all chips (a checklist with a search field above eight options, two sliders and two number fields, Any / Yes / No), applied chips in a sideways row with ×, the apply button counts the draft. A lookup `select` lists the target's rows by label with their `extra_fields` as a second line; above 50 rows it searches by label on the server (300 ms debounce); the applied chip names the rows |
 | Data view | Filter builder: groups, negation, text mode, pills, match count | differs: a pushed screen ("Advanced" in the filter sheet) instead of a popover; conditions stacked field / operator / value (the web's narrowest layout); row and group actions in a "⋯" menu; a tap on a group lights its part of "Reads as" (the web's hover); the text mode's next tokens are chips above the keyboard (the web's Tab), no Ctrl+Enter; a pill's whole text on a long-press (the web's tooltip). Same model, words, rules and `f` |
 | Data view | Sort, multi-sort, default sort | differs: the table's header tap cycles asc → desc → none on that field alone (asc → desc → asc with `sort_cycle: toggle`, as on the web); the sort chip opens a sheet (a tap sorts by the field alone and cycles, + adds the next key: the web's shift-click) |
-| Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer |
+| Data view | Paging modes, page size, cursor-only | differs: the mode is chosen in the "⋯" menu; infinite loads near the end of the list and refreshes on a pull; the pager sits in the footer. `chrome.pager` (0.22.0): `window` (`all`, `radius`), `ends` and `status` are honoured over the shared `pageWindow`; `perPage` has nothing to hide (the native pager draws no "per page"); `current`, `navLabels` and `compactBelow` are web-only, accepted and ignored |
 | Data view | Count | done (the footer, the web's units) |
 | Data view | Empty, loading and error states | done (the empty state's words are read from `TBL_<COLLECTION>` before `APP`, in every renderer, as on the web) |
 | Data view | Freshness, stale, polling | differs: "updated … ago" and the stale pill sit in the chips row; a tap opens a sheet with what the web's tooltip says (fetched when, in the chosen zone; the upstream credential; the server's cache; why a copy is stale). `refresh_interval_ms` polls as on the web |
 | Data view | Live updates | differs: the dot sits in the header and also says "offline" when the server refuses the stream (the web shows nothing then); its meaning is a toast on a tap. The stream closes in the background and reopens on return; `identity` reopens it; with a `fetch` that cannot stream the lists poll every 15 s (`fallbackPollMs`) and the dot says "reconnecting"; `liveIndicator={false}` hides it; with `chrome.header` off the dot moves to the tabs row |
-| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it), and so are `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (accepted and resolved by the shared `resolveChrome`, not drawn: the native toolbar and toggle stay where they are); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
+| Data view | Embedding (`chrome`, `filter`, `urlPrefix`, toolbar slots) | differs: `toolbarStart` sits before the search field and `toolbarEnd` ends the chips row; `chrome.frame` is ignored (a phone's view has no frame around it), and so are `chrome.footer`, `chrome.toolbarPlacement` and `chrome.pagingTogglePlacement` (accepted and resolved by the shared `resolveChrome`, not drawn: the native toolbar and toggle stay where they are); `chrome="bare"` (N12, 0.22.0) is `embedded` with no toolbar (the web's page flow, single load and selection default do not apply: a native list scrolls itself); the URL state is a memory store per view (`initialParams`), or the adapter of a `UdcUrlStateProvider` above it (`UdcExpoRouterUrlState`: the route's parameters) |
 | Data view | Sessions (signed-out state) | done (the signed-out state; `onUnauthenticated` through headless' `createUdcQueryClient`, passed as `UdcProvider queryClient`) |
 | Data view | i18n (en, sr, de, it) | done (`UdcProvider i18n` takes `UdcI18nProvider`'s props: `messages`, `locale` / `onLocaleChange`, `locales`, `intlLocales`, `dateFormat` / `dateTimeFormat`; the kit's words are the `NATIVE` section; `htmlLang` does not apply, there is no `<html>`) |
 | Data view | Time zones | done (`UdcProvider` mounts `TimezoneProvider`, kept under `udc-tz` through the storage seam; every date and time in the chosen zone. The picker is the host's: the example's Settings lists the device's zone, the common zones, then all, with offsets; on Hermes without `Intl.supportedValuesOf` the shipped IANA list) |
@@ -908,7 +918,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
-| Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
+| Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color`, a column's `cell_color` (N10) | done (`CellValue`; a `bg` fills the cell as on the web; `cell_color` over the column's `color` / `bg` over `row_color`, through `resolveCellTone`) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |

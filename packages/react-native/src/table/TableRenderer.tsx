@@ -22,6 +22,7 @@ import {
   columnSortable,
   LookupBatchContext,
   type RowTone,
+  resolveCellTone,
   resolveRowColor,
   sourceSortable,
   useLookupBatch,
@@ -43,7 +44,7 @@ import {
 } from "react-native";
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { CellValue } from "../cells/CellValue.js";
-import { cellTone, toneFill } from "../cells/tone.js";
+import { toneFill } from "../cells/tone.js";
 import { FolderLabel } from "../data-view/FolderBar.js";
 import { EmptyState, ErrorState } from "../data-view/states.js";
 import { useNativeUiKit } from "../kit/context.js";
@@ -593,15 +594,16 @@ function BodyCell({
   ctx: RowContext;
 }) {
   // The web paints a cell's `bg` over the whole cell, so the cell does, and CellValue only the
-  // text colour.
-  const { bg } = cellTone(col.config, tone);
+  // text colour. Most specific wins: the column's `cell_color` for this row (N10), its `color` /
+  // `bg`, the row's `row_color`; worked out from the row's data on every render.
+  const { color, bg } = resolveCellTone(row, col.config, tone);
   const fill = bg && bg !== "default" ? toneFill(ctx.theme, bg).bg : undefined;
   const { tap, longPress, editsOnTap } = ctx.gestures;
   const edits = tap !== null && editsOnTap(col.field);
   const cellValue = (
     <CellValue
       value={row[col.field]}
-      column={{ ...col.config, bg: undefined }}
+      column={{ ...col.config, color, bg: undefined }}
       def={col.def}
       row={row}
       collection={ctx.collection}

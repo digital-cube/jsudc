@@ -38,6 +38,18 @@ describe("liveView", () => {
     expect(live.row_color).toBeUndefined();
   });
 
+  it("drops a column's cell_color on a deleted field and keeps one on a live field (N10)", () => {
+    const view = ViewConfigSchema.parse({
+      columns: [
+        { field: "name", cell_color: { field: "city", rules: [{ value: "x", bg: "info" }] } },
+        { field: "website", cell_color: { field: "name", rules: [{ value: "x", bg: "info" }] } },
+      ],
+    });
+    const live = liveView(view, schema);
+    expect(live.columns[0]).not.toHaveProperty("cell_color");
+    expect(live.columns[1]?.cell_color?.field).toBe("name");
+  });
+
   it("drops a column marked hidden, and keeps the field in card slots and search", () => {
     const view = ViewConfigSchema.parse({
       columns: [{ field: "name" }, { field: "note", hidden: true }, { field: "website" }],

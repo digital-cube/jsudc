@@ -13,6 +13,7 @@ import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
+import type { DataViewHeight } from "../data-view/height.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type {
@@ -205,6 +206,23 @@ export interface RendererProps extends RendererPropsBase {
    */
   requiredMarkers?: boolean | undefined;
   /**
+   * N11 (0.22.0): `UdcDataView`'s `height`, passed as `"content"` only to a renderer whose entry
+   * says `contentHeight: true`: it then draws at its own height, takes none from its parent and
+   * leaves no blank space under its last row. Left out: `"fill"`.
+   */
+  height?: DataViewHeight | undefined;
+  /**
+   * N11 (0.22.0): `UdcDataView`'s `maxRows`, passed with `height: "content"` only. The table
+   * shows at most this many rows and scrolls inside past them; the cards ignore it.
+   */
+  maxRows?: number | undefined;
+  /**
+   * N12 (0.22.0): `false` draws no footer: no pager in `pages` mode, no last line in Infinite
+   * ("All N rows loaded", "Loading more…"); Infinite still loads as the list scrolls. Left out:
+   * `true`. `UdcDataView` passes `chrome.footer`.
+   */
+  footer?: boolean | undefined;
+  /**
    * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
    * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,
    * `renderRowHead`. Passed only when the host set it; the planner renderer reads it.
@@ -225,6 +243,12 @@ export interface RendererEntryBase<P = RendererPropsBase, I = unknown> {
   paging: boolean;
   /** Offers the schema editor (column menus, add column). */
   editMode: boolean;
+  /**
+   * N11 (0.22.0): draws at its own height under `UdcDataView height="content"` (the table, the
+   * cards). Left out, the view gives this tab a box `--udc-data-view-fill-height` tall there
+   * (30rem by default) and the renderer fills it as under `"fill"`.
+   */
+  contentHeight?: boolean | undefined;
   /** Extra controls in the toolbar while this tab is open. */
   toolbar?: ComponentType<{ collection: string; describe: DescribeResponse }>;
 }

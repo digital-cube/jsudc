@@ -13,4 +13,5 @@ export const cardsRenderer: RendererDefinition = {
   labelKey: "TAB_CARDS",
   paging: true,
   editMode: false,
+  contentHeight: true,
 };

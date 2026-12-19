@@ -45,11 +45,12 @@ export interface RowTone {
 }
 
 /**
- * The first `row_color` rule the row matches: `value` (equality), `min`/`max`
- * (inclusive numeric range), or the `else` rule when none of the others did.
- * `null` when there is no config, `apply: false`, or nothing matched.
+ * The first rule of a `{ apply?, field, rules }` config the row matches — the view's `row_color`
+ * or a column's `cell_color` (N10): `value` (equality), `min`/`max` (inclusive numeric range),
+ * or the `else` rule when none of the others did. `null` when there is no config,
+ * `apply: false`, or nothing matched.
  */
-export function resolveRowColor(
+export function resolveTone(
   row: Record<string, unknown>,
   cfg: RowColorConfig | undefined,
 ): RowTone | null {
@@ -77,4 +78,35 @@ export function resolveRowColor(
   }
   const fallback = cfg.rules.find((r) => r.else);
   return fallback ? tone(fallback) : null;
+}
+
+/** The row's tone by the view's `row_color`: `resolveTone`. */
+export function resolveRowColor(
+  row: Record<string, unknown>,
+  cfg: RowColorConfig | undefined,
+): RowTone | null {
+  return resolveTone(row, cfg);
+}
+
+/**
+ * The tones one table cell is drawn in, most specific first, each of `color` and `bg` on its
+ * own: the column's `cell_color` (N10) for this row, else the column's `color` / `bg`, else the
+ * row's tone (`row_color`). `cell` is the `cell_color` tone when one matched, so a caller can
+ * mark the cell (`data-cell-tone`).
+ */
+export function resolveCellTone(
+  row: Record<string, unknown>,
+  column: {
+    color?: ColumnColor | undefined;
+    bg?: ColumnColor | undefined;
+    cell_color?: RowColorConfig | undefined;
+  },
+  rowTone: RowTone | null | undefined,
+): { color: ColumnColor | undefined; bg: ColumnColor | undefined; cell: RowTone | null } {
+  const cell = resolveTone(row, column.cell_color);
+  return {
+    color: cell?.color ?? column.color ?? rowTone?.color,
+    bg: cell?.bg ?? column.bg ?? rowTone?.bg,
+    cell,
+  };
 }

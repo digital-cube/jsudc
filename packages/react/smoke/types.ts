@@ -22,6 +22,7 @@ import {
   createRendererRegistry,
   type DataViewEmptyStateContext,
   type DataViewEmptyStateRender,
+  type DataViewHeight,
   type DataViewHostCount,
   type FolderNav,
   type KanbanColumnsProp,
@@ -236,6 +237,9 @@ export const rendererContract: Equal<
     planner?: PlannerHostOptions | undefined;
     chartView?: ChartViewMode | undefined;
     onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
+    height?: DataViewHeight | undefined;
+    maxRows?: number | undefined;
+    footer?: boolean | undefined;
   }
 > = true;
 
@@ -360,13 +364,39 @@ export const embedded: UdcDataViewProps = {
   urlState: prefixUrlStateAdapter(windowLocationAdapter, "list."),
 };
 export const inMemory: UdcDataViewProps = { collection: "messages", urlState: "memory" };
+// N11 (0.22.0): a list as tall as its rows inside a page that scrolls as a whole.
+export const contentHeight: UdcDataViewProps = {
+  collection: "locations",
+  height: "content",
+  maxRows: 10,
+};
+// N12 (0.22.0): a collection's table flowing in the page, and the footer flag on its own.
+export const bareTable: UdcDataViewProps = {
+  collection: "devices",
+  chrome: "bare",
+  pageSize: 10,
+  onRowActivate: (r) => void r.__meta.id,
+};
+export const bareWithFooter: UdcDataViewProps = {
+  collection: "devices",
+  chrome: { preset: "bare", footer: true, bulkBar: true },
+};
+export const noFooter: UdcDataViewProps = { collection: "devices", chrome: { footer: false } };
+// @ts-expect-error the height is "fill" or "content", not a number of px
+export const badHeight: UdcDataViewProps = { collection: "x", height: 480 };
 
 // The toolbar for a host (0.19.0, J1-J3): the count it hears, a slot after the search, the
 // search's debounce. Each prop listed here, so renaming or retyping one fails.
 export const hostCount: Equal<
   DataViewHostCount,
-  // L7: `filtered` and `unfiltered_total` beside the two counts.
-  { total: number | null; loaded: number; filtered: boolean; unfiltered_total: number | null }
+  // L7: `filtered` and `unfiltered_total` beside the two counts; N6: the paging mode in force.
+  {
+    total: number | null;
+    loaded: number;
+    filtered: boolean;
+    unfiltered_total: number | null;
+    mode: PagingMode;
+  }
 > = true;
 export const hostToolbar: UdcDataViewProps = {
   collection: "tickets",
@@ -472,7 +502,7 @@ export const badVisibility: UdcDataViewProps = {
   // @ts-expect-error persist is "local" or "none"
   columnVisibility: { persist: "server" },
 };
-// @ts-expect-error a chrome preset is "full" or "embedded"
+// @ts-expect-error a chrome preset is "full", "embedded" or "bare"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
 
 // RendererProps exactly as 0.4.0 published it: a host renderer written against it still is a
@@ -721,7 +751,8 @@ setUdcStorage({ get: () => null });
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
 // columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
-// channel and the chart tab's view (M15).
+// channel, the chart tab's view (M15), the height under `height="content"` (N11) and the
+// footer flag (N12).
 export const webProps: Equal<
   Omit<
     RendererProps,
@@ -736,6 +767,9 @@ export const webProps: Equal<
     | "planner"
     | "chartView"
     | "onChartViewChange"
+    | "height"
+    | "maxRows"
+    | "footer"
   >,
   RendererPropsBase
 > = true;

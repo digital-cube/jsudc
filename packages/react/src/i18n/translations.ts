@@ -1053,6 +1053,9 @@ export const TRANSLATIONS: Translations = {
       de: "Nächste Seite",
       it: "Pagina successiva",
     },
+    // 0.22.0 (N3): the word beside the chevron with `chrome.pager.navLabels`.
+    PAGE_PREV_SHORT: { en: "Previous", sr: "Prethodna", de: "Zurück", it: "Precedente" },
+    PAGE_NEXT_SHORT: { en: "Next", sr: "Sledeća", de: "Weiter", it: "Successiva" },
     PAGE_LAST: { en: "Last page", sr: "Poslednja strana", de: "Letzte Seite", it: "Ultima pagina" },
     PER_PAGE: {
       en: "{n} per page",

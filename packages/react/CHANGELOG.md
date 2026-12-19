@@ -7,6 +7,186 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-19
+
+The N series for vivex-crm-app (N1–N13, the design of 18 Dec 2026: the list pages' pager, the
+client and location pages, the floating panels), ordered by N number. N1–N12 are in; N13 (a
+`matrix` renderer) is not in this release: its design is chosen first (the answer at the end of
+this entry says how the same table is drawn with 0.22.0 alone). **Additive: every new option,
+prop, token and export is optional, and a 0.21.0 view draws as before**, with the differences
+under Changed (the pager's numbers are the kit's `Button` and the current page takes no click, the
+footer wraps rather than run off the edge, a floating panel's shadow is one `box-shadow`) and one
+type-level case (`DataViewHostCount.mode`). What React Native does for each item is in its
+CHANGELOG.
+
+### Added
+
+- **N1: the pager on a narrow box** (TCKXT9DRJU). The pager measures its own width (a
+  `ResizeObserver` on the `nav`, as `hide_below` measures the pane) and below
+  `chrome.pager.compactBelow` (default `"40rem"`; px, `"<n>px"`, `"<n>rem"`, `false` / `0` for
+  never) it is compact, `data-compact` on the `nav`: the footer wraps, the range on the first line
+  and the pages on the second; Previous / Next are the chevron alone with their tooltip back;
+  First / Last and "Page N of M" are left out; the window is first, last and the current page's
+  neighbours whatever `window.all` says. `PAGER_COMPACT_BELOW` (headless) is the default.
+  Usage: `chrome={{ pager: { compactBelow: "40rem" } }}` (the default: nothing to write; `false` never compacts).
+- **N2–N5: `chrome.pager`, the pager's options** (vivex-crm-app's design of 18 Dec 2026,
+  TCKTU3722T). One object on `UdcDataViewChrome` (`UdcPagerOptions`), resolved by
+  `resolveChrome` (`.pager`, `resolvePagerOptions`) and handed to the pager of the table and the
+  cards through `DataViewPagerContext` (`useDataViewPagerOptions`, also in headless); `Pager`
+  takes the same object as its `options` prop. Every option left out keeps the 0.21 pager.
+  `current: "outline"` draws the current page as the kit's outline `Button`, the others ghost
+  (N2); `ends: false` leaves First / Last out and `navLabels: true` draws "‹ Previous" /
+  "Next ›" with no tooltip, the word in `data-part="pager-nav-label"` (N3); `perPage: false`
+  drops the "·" and "N per page", also after a host's `renderCount`, and `status: false` drops
+  "Page N of M", the page numbers then standing at the right (N4); `window: { all, radius }`
+  shows every page while there are at most `all` (N5). New strings `APP.PAGE_PREV_SHORT` /
+  `APP.PAGE_NEXT_SHORT` ("Previous" / "Next"; the accessible names stay "Previous page" / "Next
+  page"). The kit contract's `UiButtonProps` gains `aria-current` and `aria-disabled`: a host kit
+  should pass them to its button. Every test id is unchanged.
+  Usage: `chrome={{ pager: { current: "outline", ends: false, navLabels: true, perPage: false, status: false, window: { all: 7 } } }}`. There is no `size` option: the kit's `sm` button is 28 px, which is the design's `xs` and 0.21's pager, so `sm` and `xs` would draw the same.
+- `pageWindow(page, pages, radius | { all, radius })`: the old `(page, pages, radius)` call is
+  unchanged.
+- **N6: a page size for pages mode** (TCKJ37NKWT). `pagesPageSize` on `UdcDataView` and on the
+  headless model (`DataViewModelProps`): the rows on a page in pages mode only. Pages:
+  `pagesPageSize` → the view's `page_size_pages` → `pageSize` → `page_size_default` → 50;
+  infinite: `pageSize` → `page_size_default` → 50, unchanged, so `pageSize` alone keeps its 0.21
+  meaning for both modes. A switch of mode lands on page 1 and loads at the new mode's size (the
+  list's query key carries `limit`); a new `pagesPageSize` goes back to page 1 as a new
+  `pageSize` does. A cursor-only source (always infinite) never reads it.
+  Usage: `<UdcDataView pagesPageSize={10} pageSize={50} />`, or `page_size_pages: 10` in the view.
+- `DataViewHostCount.mode` (`"pages" | "infinite"`): what `onCount` and `renderCount` hear now
+  carries the paging mode in force, and `onCount` is called again on a switch. A host that kept
+  its own copy of the mode (reading the stored `udc:paging:<collection>` choice) can drop it.
+- **N7: the tooltip's tokens** (vivex-crm-app's design of 18 Dec 2026, TCKMCX5R5X). The default
+  kit's `Tip` reads `--udc-tooltip-bg` / `-fg` / `-border` / `-shadow` / `-padding` /
+  `-font-size` / `-line-height` / `-font-weight` / `-radius`, each with 0.21's inverted chip as
+  the fallback, and carries `data-part="tooltip"`. The line is a 1 px outline drawn inside the
+  box, so the box keeps its size. No sheet of the library declares them (`styles.scoped.css`
+  included), so a host's `:root` / `.dark` reach the portalled tooltip. `Tip` takes
+  `sideOffset` (px from the trigger) and `TooltipProvider` takes `sideOffset` for every `Tip`
+  under it, the library's own included; unset, 6 as before.
+  Usage: `:root { --udc-tooltip-bg: var(--surface-raised); --udc-tooltip-fg: var(--foreground); --udc-tooltip-border: var(--border); --udc-tooltip-padding: 0.375rem 0.75rem; }` and `<TooltipProvider sideOffset={4}>`.
+- **N8: the floating panels' tokens** (vivex-crm-app's design of 18 Dec 2026, TCKXMH52JD).
+  `--udc-float-border` (the panel's edge, every separator and inner line in it),
+  `--udc-float-hover` (a highlighted item, an open sub trigger), `--udc-float-selected` (a picked
+  fill), `--udc-menu-shadow` (the dropdown menu and its sub menus) and `--udc-popover-shadow`
+  (popover, hover card, select, the lookup combobox's list), each falling back to the page's
+  token or the component's 0.21 shadow. Every floating content element carries the class
+  `udc-float` beside `udc-scope`; tokens.css re-points `--border` / `--hover` / `--selected`
+  for its subtree, so a `Command` in a `Popover`, the kit's buttons and inputs in the filter
+  builder and a host's own content follow the panel, while a table row, the toolbar, the cards
+  and a `Command` on the page keep the page's. No sheet declares the tokens (`styles.scoped.css`
+  included): a host's `:root` / `.dark` reach the portalled panel. The workaround on Radix's
+  `[data-radix-popper-content-wrapper]` is no longer needed.
+  Usage: `.dark { --udc-float-border: #374151; --udc-float-hover: #374151; --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%); }`.
+- **N9: the search box's icon tokens** (TCKMCX5R5X). `--udc-search-icon-size` (the magnifier's
+  width and height, unset `1rem`) and `--udc-search-icon-inset` (its left offset, unset
+  `0.625rem`), with `--udc-search-inset` for the text after it; the icon carries
+  `data-part="toolbar-search-icon"`. The clear button does not move.
+  Usage: `:root { --udc-search-icon-size: 0.75rem; --udc-search-icon-inset: 0.5rem; --udc-search-inset: 1.625rem; }`.
+- **N10: a column's `cell_color` in the table** (vivex-crm-app's design, TCKWEWCDNM). The first
+  matching rule's tone goes on the `<td>` itself, edge to edge (its padding included), drawn with
+  the classes of a column's `bg` / `color` (`color: info` / `accent` bring the medium weight, as
+  on a column). Most specific wins, `color` and `bg` each on its own: `cell_color` over the
+  column's `color` / `bg`, over `row_color`. A selected or active row draws the selection over
+  it, as over a column's `bg`; on hover it keeps its tint, as a column's `bg` does. The tinted
+  `<td>` carries `data-cell-tone` (the `bg` tone, else the `color` tone). Resolved from the row's
+  data on every render (pinned columns, the editing cell, windowed rows). New in headless:
+  `resolveTone` (the matching `resolveRowColor` now calls) and `resolveCellTone`. `liveView`
+  drops a `cell_color` on a deleted field. The cards and the other renderers do not draw it.
+  Usage: `columns: [{ field: normal, cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] } }]` in the view.
+- **N11: a list as tall as its rows** (TCKKMQ3RXY). `height?: "fill" | "content"` and
+  `maxRows?: number` on `UdcDataView` and the headless model (`DataViewModelProps`). `"fill"`
+  (default) is the 0.21 layout. `"content"`: the view takes no height from its parent — its
+  header, toolbar (wrapping makes it taller), pills and bulk bar, then the table's header row,
+  rows and footer, no blank space under the last row — for a list inside a page that scrolls as
+  a whole. `maxRows` caps the table's scroller at its header row plus that many rows as drawn
+  (`max-height`, a horizontal scrollbar that takes room included); past it the rows scroll
+  inside, and the row window and Infinite's sentinel work in that box. Without `maxRows` every
+  loaded row is in the page's flow: the row window is off and Infinite loads as the page scrolls
+  (the sentinel's root is the viewport). The skeleton is `min(maxRows, page size, 12)` rows. The
+  cards flow at their natural height; the kanban, calendar, planner, map, chart, tree and the
+  Doc / Source pages get a box of `--udc-data-view-fill-height` (default `30rem`). New on the
+  renderer contract: `RendererEntry.contentHeight` (the table's and the cards' entries say
+  `true`) and `RendererProps.height` / `maxRows`, passed only to such a renderer.
+  `TableRenderer` and `CardRenderer` take `height` (the table also `maxRows`) directly; the
+  root carries `data-height`, the table's scroller `data-max-rows`. Headless:
+  `DataViewHeight`, `resolveMaxRows`, `contentMaxHeight`, `contentSkeletonRows`.
+  `useInfiniteSentinel` takes `null` for its root (the viewport).
+  Usage: `<UdcDataView height="content" maxRows={10} />`.
+- **N12: `chrome="bare"`, a collection's table flowing in the page** (TCKH7PWMQ5). A third
+  preset, `chrome="bare"` / `chrome={{ preset: "bare", … }}`: everything `embedded` switches off,
+  plus the toolbar (`toolbar: false`), the bulk bar (`bulkBar: false`) and the new
+  **`footer`** flag (`false`). `footer?: boolean` is a flag of its own (`true` in `full` and
+  `embedded`): `false` draws no pager in `pages` mode and no Infinite last line ("All N rows
+  loaded", "Loading more…") in the table and the cards, in any preset; Infinite still loads as the
+  list scrolls. Under `bare` the web view is as tall as its rows whatever `height` / `maxRows` say
+  (`"content"`, no cap), loads one page in Infinite mode (`pageSize`, else `page_size_default`;
+  `pagingMode` and `pagesPageSize` are not read) and never asks for another: its renderer sees
+  `hasNextPage: false`. `onCount` still hears the list's `total` and `loaded`. Selection is off
+  unless the host passes `selectable` or `bulkBar: true` (the view's selection and bulk bar then
+  come back). Columns, host cells, `onRowActivate`, `row_link`, row actions, live updates and the
+  empty / loading / error states are unchanged. `resolveChrome` returns `preset` (`"full"` for
+  none or an unknown one) and `footer`; `RendererProps.footer`, `TableRendererProps.footer` and
+  `CardRendererProps.footer` are new (passed only as `false`). React Native treats `bare` as
+  `embedded` with no toolbar.
+  Usage: `<UdcDataView chrome="bare" pageSize={10} onRowActivate={open} />`.
+
+### Changed
+
+- The pager's page numbers are the kit's `Button` (`size="sm"`, 28 px as before; the current
+  page `primary`, the others `ghost` with the foreground colour), and a gap is lucide's
+  `Ellipsis` icon (`aria-hidden`, `data-part="pager-gap"`) in a 28 px box rather than the text
+  "…". A host kit's `Button` now draws them.
+- **The current page no longer fires `onPage`.** It keeps `aria-current="page"` and its place in
+  the reading order, but is `aria-disabled` and takes no click (0.21 called `onPage` with the
+  page already shown).
+- **N6: `DataViewHostCount` has a required `mode`.** Code that reads the object's fields is not
+  affected; a test that compares a whole `onCount` object with `toEqual`, or TypeScript that
+  builds one by hand, adds `mode: "pages" | "infinite"`.
+- **N7: `TooltipProvider` is a jsudc component** (Radix's provider inside a context that carries
+  `sideOffset`), no longer Radix's `Provider` re-exported. It takes every prop it took; the kit
+  contract's type is unchanged.
+- **N8: a floating panel's shadow is a plain `box-shadow`** reading `--udc-menu-shadow` /
+  `--udc-popover-shadow`, where 0.21 composed Tailwind's `shadow-lg` + `shadow-black/5`. Unset, it
+  paints what 0.21 painted, in light and dark; a `ring-*` class a host passes in a panel's
+  `className` no longer combines with the shadow.
+- **N12: a table in the page's flow** (`height="content"` with no `maxRows`, and `chrome="bare"`)
+  has no vertical scroller: its scroller is `overflow-x: auto; overflow-y: hidden` (a wide table
+  still scrolls sideways in its own box) and carries `data-flow="page"`, and its header row is no
+  longer `position: sticky` (there was nothing to stick to: the scroller never scrolled
+  vertically). With `maxRows` or under `"fill"` nothing changes.
+
+### Fixed
+
+- **The pager ran off the right edge on a phone** (0.21.0; vivex-crm-app at 390 px: the range
+  squeezed into four lines, the last page, Next, Last and "Page 4 of 8" out of reach). Besides
+  the compact layout, the footer is no longer a fixed `h-11` row: it is at least 2.75rem high and
+  wraps (`flex-wrap`, the page numbers too) rather than overflow at any width, so one row as
+  before wherever it fits.
+
+### The answer to vivex-crm-app (N1–N13)
+
+Each request of 19 Dec 2026, what it became and where. "RN" is `@jsudc/react-native` 0.22.0.
+
+| N | Answer | Version | Name as shipped |
+|---|---|---|---|
+| N1 | accepted; measured on the pager's own box, not the window; below it First / Last and "Page N of M" are left out | 0.22.0 | `chrome.pager.compactBelow` (default `"40rem"`; px, `"<n>px"`, `"<n>rem"`; `false` / `0` never), `data-compact` on the `nav`, `PAGER_COMPACT_BELOW`. RN: ignored |
+| N2 | accepted; different shape for the size: there is no `size` option (the kit's `sm` is already the design's 28 px) | 0.22.0 | `chrome.pager.current: "filled" \| "outline"` (default `"filled"`); the numbers are the kit's `Button`; the gap `data-part="pager-gap"`; the current page takes no click. RN: ignored |
+| N3 | accepted; the word is "Previous" / "Next" (`APP.PAGE_PREV_SHORT` / `APP.PAGE_NEXT_SHORT`), the accessible names stay "Previous page" / "Next page" | 0.22.0 | `chrome.pager.ends` (default `true`), `navLabels` (default `false`), `data-part="pager-nav-label"`. RN: `ends` honoured |
+| N4 | accepted | 0.22.0 | `chrome.pager.perPage`, `status` (default `true` both). RN: `status` honoured, `perPage` nothing to hide |
+| N5 | accepted; a gap of exactly one page still shows that page (page 4 of 8 reads `1 2 3 4 5 … 8`) | 0.22.0 | `chrome.pager.window: { all, radius }` (defaults `0`, `1`); `pageWindow(page, pages, radius \| { all, radius })`. RN: honoured |
+| N6 | accepted | 0.22.0 | `pagesPageSize` (prop), `page_size_pages` (view, core); `DataViewHostCount.mode`. RN: honoured |
+| N7 | accepted; the offset is a prop of `TooltipProvider` and `Tip`, not a CSS variable | 0.22.0 | `--udc-tooltip-bg`, `-fg`, `-border`, `-shadow`, `-padding`, `-font-size`, `-line-height`, `-font-weight`, `-radius`; `Tip` / `TooltipProvider` `sideOffset` (default 6); `data-part="tooltip"`. Web only |
+| N8 | accepted | 0.22.0 | `--udc-float-border`, `--udc-float-hover`, `--udc-float-selected`, `--udc-menu-shadow`, `--udc-popover-shadow`; the class `udc-float`. Web only |
+| N9 | accepted | 0.22.0 | `--udc-search-icon-size` (`1rem`), `--udc-search-icon-inset` (`0.625rem`); `data-part="toolbar-search-icon"`. Web only |
+| N10 | accepted as `cell_color` on a column (the shape of `row_color`), not a `cellAttrs` callback | 0.22.0 | column `cell_color: { apply?, field, rules }` (core, `CellColorConfig`); `data-cell-tone`; `resolveTone`, `resolveCellTone`. RN: drawn in the table |
+| N11 | accepted; without `maxRows` the row window is off (past about 200 rows, give a `maxRows`) | 0.22.0 | `height: "fill" \| "content"` (default `"fill"`), `maxRows`; `--udc-data-view-fill-height` (`30rem`) for the renderers that need a height. RN: ignored |
+| N12 | accepted; plus a `footer` flag of its own in every preset | 0.22.0 | `chrome="bare"`, `chrome.footer`. One load of `pageSize`, no pager, no selection unless asked. RN: `embedded` with no toolbar |
+| N13 | not in 0.22.0: the design is chosen first (TCKWQM2YQU). Already possible from 0.22.0 if the server pivots: one row per device type with `critical`, `high`, `normal` and `critical_own`, … fields, drawn with `chrome="bare"` (N12) and `cell_color` (N10) | — | — |
+
+Not planned: none.
+
 ## [0.21.0] - 2026-12-18
 
 The M series for Vivex CRM (M1–M15, design round 3: the ticket page, the Support Kanban card, the
@@ -2603,7 +2783,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0

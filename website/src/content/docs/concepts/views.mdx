@@ -83,7 +83,9 @@ every card a menu of its own items (`cardMenu`). Every key:
 - `search`: the fields the search box looks in;
 - `filters`: the chips above the view (`select`, `range`, `bool`);
 - `filterable`: the fields and operators of the filter builder;
-- `page_size_default`, `pagination` (`infinite` or `pages`);
+- `page_size_default`, `pagination` (`infinite` or `pages`); `page_size_pages`, the rows on a
+  page in `pages` mode when it differs from infinite mode's loads (N6, 0.22.0; the host's
+  `pagesPageSize` beats it);
 - `default_sort`: the order the rows come in until the user picks one, see
   [Table columns and order](/concepts/table-columns/);
 - `refresh_interval_ms`: poll the rows, for live data (it keeps polling while the

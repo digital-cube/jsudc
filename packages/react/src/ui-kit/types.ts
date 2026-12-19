@@ -47,6 +47,13 @@ export interface UiButtonProps extends Base {
   onClick?: MouseEventHandler<HTMLButtonElement>;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
   "aria-label"?: string;
+  /** 0.22.0: the pager's current page number (`"page"`). */
+  "aria-current"?: "page";
+  /**
+   * 0.22.0: a button that takes no click but stays in the reading order (the pager's current
+   * page); `disabled` would take it out.
+   */
+  "aria-disabled"?: boolean;
   children?: ReactNode;
 }
 

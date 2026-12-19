@@ -78,6 +78,14 @@ describe("the toolbar's tokens, default kit", () => {
     expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:pr-8", "udc:px-2.5");
     expect(classes(wrapper)).not.toContain("udc:w-72");
 
+    // N9: the magnifier, 16 px at 10 px from the left edge; the clear button keeps its place.
+    const icon = wrapper.querySelector('[data-part="toolbar-search-icon"]') as Element;
+    expect(tokensOf(icon)).toEqual({
+      "size --udc-search-icon-size": "1rem",
+      "left --udc-search-icon-inset": "0.625rem",
+    });
+    for (const gone of ["udc:size-4", "udc:left-2.5"]) expect(classes(icon)).not.toContain(gone);
+
     // The chip and the Filter button: 28 px, 12 px / 16 px, as `h-7 text-xs` drew them.
     for (const el of [chipShell(), byId("fb-open")]) {
       expect(tokensOf(el)).toEqual({

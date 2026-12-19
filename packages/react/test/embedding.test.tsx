@@ -168,7 +168,18 @@ describe("chrome", () => {
   });
 
   it("resolveChrome fills every flag from the preset", () => {
+    // 0.22.0: the pager's options, the 0.21 pager in either preset.
+    const PAGER_DEFAULTS = {
+      current: "filled",
+      ends: true,
+      navLabels: false,
+      perPage: true,
+      status: true,
+      window: { all: 0, radius: 1 },
+      compactBelow: "40rem",
+    };
     expect(resolveChrome(undefined)).toEqual({
+      preset: "full",
       header: true,
       tabs: true,
       pagingToggle: true,
@@ -183,11 +194,14 @@ describe("chrome", () => {
       count: true,
       columnsMenu: true,
       bulkBar: true,
+      footer: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
+      pager: PAGER_DEFAULTS,
     });
     // The toolbar is not part of the frame: "embedded" keeps it unless told otherwise.
     expect(resolveChrome("embedded")).toEqual({
+      preset: "embedded",
       header: false,
       tabs: false,
       pagingToggle: false,
@@ -202,8 +216,10 @@ describe("chrome", () => {
       count: true,
       columnsMenu: true,
       bulkBar: true,
+      footer: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
+      pager: PAGER_DEFAULTS,
     });
     expect(resolveChrome({ frame: false }).header).toBe(true);
     // Without the toolbar none of its controls is drawn, whatever their own flags say.

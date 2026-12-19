@@ -391,6 +391,21 @@ and `SourceConfigSchema` parse the `schema.json`, `view.yaml` and `source.yaml`
 files a collection is described by. `isValidFieldName` / `FIELD_NAME_RE` hold
 the field-name rule (`^[a-z][a-z0-9_]{0,62}$`).
 
+**Page size per paging mode** (N6, 0.22.0). `page_size_default` (1–1000,
+default 50) is the rows of each load in `infinite` mode and of each page in
+`pages` mode. `page_size_pages` (1–1000, optional, no default) gives pages mode
+a size of its own; infinite mode keeps `page_size_default`:
+
+```yaml
+# collections/clients/view.yaml
+pagination: infinite
+page_size_default: 50 # each load in infinite mode
+page_size_pages: 10   # each page in pages mode
+```
+
+`@jsudc/react`'s `pagesPageSize` prop beats it; a source that pages by cursor
+only has no pages mode and never reads it.
+
 A view's table columns are `columns` plus a default column for every live
 schema field it does not list. To keep a field out of the table while the rows,
 the filter builder and every cell's `row` still carry it, mark its column
@@ -495,6 +510,20 @@ row_height: 40
 columns:
   - { field: name }
   - { field: avatar, row_height: 52 } # the rows are 52 px while avatar is shown, 40 px when hidden
+```
+
+A column may **tint one of its cells** by a rule on the row's data (N10, 0.22.0) with
+`cell_color`: the shape of the view's `row_color` (`RowColorConfigSchema`, `{ apply?, field,
+rules }`), its `field` any field of the row, the column's own included. The first matching rule's
+`color` / `bg` go on that column's cell of that row; most specific wins, `cell_color` over the
+column's `color` / `bg`, over `row_color`. A config with no `field` or no `rules` is refused at
+load; a parsed column without it carries no new key. `CellColorConfig` is `RowColorConfig` by
+another name.
+
+```yaml
+columns:
+  - field: normal
+    cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] }
 ```
 
 Three more view keys draw the **table header** (J3, 0.16.0; `required_markers`

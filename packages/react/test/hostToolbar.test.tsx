@@ -130,14 +130,15 @@ describe("J1: onCount", () => {
       loaded: 2,
       filtered: false,
       unfiltered_total: null,
+      mode: "pages",
     });
 
     fireEvent.click(screen.getByText("sales"));
     await waitFor(() => expect(screen.getByTestId("host-title")).toHaveTextContent("Sales (4)"));
     // Never the stale count under the new filter: one call per settled count.
     expect(onCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 3, loaded: 2, filtered: false, unfiltered_total: null },
-      { total: 4, loaded: 2, filtered: false, unfiltered_total: null },
+      { total: 3, loaded: 2, filtered: false, unfiltered_total: null, mode: "pages" },
+      { total: 4, loaded: 2, filtered: false, unfiltered_total: null, mode: "pages" },
     ]);
   });
 
@@ -157,6 +158,7 @@ describe("J1: onCount", () => {
         loaded: 2,
         filtered: false,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     expect(screen.queryByTestId("row-count")).toBeNull();
@@ -168,6 +170,7 @@ describe("J1: onCount", () => {
         loaded: 2,
         filtered: true,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     fireEvent.change(screen.getByTestId("search-input"), { target: { value: "Lunch" } });
@@ -177,12 +180,13 @@ describe("J1: onCount", () => {
         loaded: 1,
         filtered: true,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     expect(onCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 8, loaded: 2, filtered: false, unfiltered_total: null },
-      { total: 3, loaded: 2, filtered: true, unfiltered_total: null },
-      { total: 1, loaded: 1, filtered: true, unfiltered_total: null },
+      { total: 8, loaded: 2, filtered: false, unfiltered_total: null, mode: "pages" },
+      { total: 3, loaded: 2, filtered: true, unfiltered_total: null, mode: "pages" },
+      { total: 1, loaded: 1, filtered: true, unfiltered_total: null, mode: "pages" },
     ]);
   });
 
@@ -198,6 +202,7 @@ describe("J1: onCount", () => {
       loaded: 2,
       filtered: false,
       unfiltered_total: null,
+      mode: "pages",
     });
   });
 
@@ -216,6 +221,7 @@ describe("J1: onCount", () => {
         loaded: 2,
         filtered: false,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     expect(onCount).toHaveBeenCalledTimes(1);

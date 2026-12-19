@@ -50,6 +50,7 @@ import { composeFilter } from "./compose.js";
 import type { DataViewEmptyStateRender, DataViewEmptyValue } from "./emptyState.js";
 import type { CountMatches, FilterMatchCount } from "./filterWords.js";
 import { joinFolder, splitFolder } from "./folder.js";
+import type { DataViewHeight } from "./height.js";
 import { liveDescribe, liveSort, pruneTree, sourceSortable } from "./liveView.js";
 import { cycleSort } from "./urlState.js";
 import { DOC_TAB, SOURCE_TAB, useDataViewState } from "./useDataViewState.js";
@@ -73,15 +74,43 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
   filter?: FilterNode | undefined;
   /** Which parts of the view's frame are drawn: everything by default. See `UdcDataViewChrome`. */
   chrome?: UdcDataViewChromePreset | UdcDataViewChrome | undefined;
+  /**
+   * N11 (0.22.0): where the view's height comes from. `"fill"` (default, as before): the view
+   * fills its parent (a flex column or a box of a set height) and its rows scroll inside.
+   * `"content"`: the view takes no height from its parent and is as tall as what it shows, for a
+   * list inside a page that scrolls as a whole: the header, the toolbar (wrapping makes it
+   * taller), the table's header row, its rows and its footer; no blank space under the last
+   * row. The table's rows scroll inside only past `maxRows`; the cards flow at their natural
+   * height. Renderers that need a height (kanban, calendar, planner, map, chart, tree, the
+   * Docs / Source tabs) keep their fill layout in a box `--udc-data-view-fill-height` tall
+   * (30rem by default). Web only: React Native accepts it and ignores it. See README "Height".
+   */
+  height?: DataViewHeight | undefined;
+  /**
+   * N11 (0.22.0): with `height="content"`, the table's rows show at most this many rows (a whole
+   * number, at least 1); past it they scroll inside a box `maxRows` rows tall, and the row window
+   * and Infinite loading keep working in it. Left out, every loaded row is in the page's flow
+   * (the row window is then off). Ignored with `height="fill"`.
+   */
+  maxRows?: number | undefined;
   /** The paging mode to open in, instead of the view's `pagination`. */
   pagingMode?: PagingMode | undefined;
   /**
-   * The rows on a page in `pages` mode and the rows of each load in `infinite` mode, instead of
-   * the view's `page_size_default` (else 50). The count, the pager and "select all on page"
-   * follow it. A new value on a mounted view goes back to page 1, as a new filter does; the
-   * active row stays. Not written into the URL. See README "Long lists".
+   * The rows of each load in `infinite` mode, instead of the view's `page_size_default` (else
+   * 50), and the rows on a page in `pages` mode too unless `pagesPageSize` or the view's
+   * `page_size_pages` says otherwise. The count, the pager and "select all on page" follow it.
+   * A new value on a mounted view goes back to page 1, as a new filter does; the active row
+   * stays. Not written into the URL. See README "Long lists".
    */
   pageSize?: number | undefined;
+  /**
+   * N6 (0.22.0): the rows on a page in `pages` mode only, instead of the view's
+   * `page_size_pages`, `pageSize` and `page_size_default` (in that order). Infinite mode keeps
+   * `pageSize`, else `page_size_default`. A switch of mode goes to page 1 and loads at the size
+   * of the new mode. Ignored by a source that pages by cursor only (it has no `pages` mode).
+   * See README "Long lists".
+   */
+  pagesPageSize?: number | undefined;
   /**
    * The order the rows come in until the user picks one, instead of the view's `default_sort`
    * (`[]`: none, even if the view has one). Sent as the list's `sort` while the URL state has no
@@ -261,6 +290,11 @@ export interface DataViewHostCount {
    * not count.
    */
   unfiltered_total: number | null;
+  /**
+   * N6 (0.22.0): the paging mode the list is in: the user's choice (the toggle, `?mode=`, the
+   * stored choice), else `pagingMode`, else the view's `pagination`. A switch is heard here too.
+   */
+  mode: PagingMode;
 }
 
 /**
@@ -318,7 +352,7 @@ function andAll(...parts: (FilterNode | undefined)[]): FilterNode | undefined {
   return { and: set };
 }
 
-/** A host's `pageSize` when it is a whole number of rows, at least 1; `undefined` otherwise. */
+/** A host's page size when it is a whole number of rows, at least 1; `undefined` otherwise. */
 function validPageSize(n: number | undefined): number | undefined {
   return n !== undefined && Number.isInteger(n) && n >= 1 ? n : undefined;
 }
@@ -336,6 +370,7 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
     chrome: chromeProp,
     pagingMode,
     pageSize,
+    pagesPageSize,
     defaultSort,
     onRowActivate,
     activeRowId: activeRowIdProp,
@@ -569,17 +604,26 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   // A renderer without paging loads its own rows; the count it reports replaces the list's.
   const [ownCount, setOwnCount] = useState<RendererCount | null>(null);
 
-  const limit = validPageSize(pageSize) ?? view?.page_size_default ?? 50;
-  // A new `pageSize` goes back to page 1: `?p=` is dropped, and until it is gone page 1 is the
-  // page, so the old page number is never asked for at the new size.
-  const [pagedAt, setPagedAt] = useState(pageSize);
-  const resizing = pagedAt !== pageSize;
+  // N6: the size in force follows the mode. Pages: the host's `pagesPageSize`, the view's
+  // `page_size_pages`, then the size both modes share. Infinite: the shared size only. A cursor
+  // source is always in infinite mode, so it never reads the pages size.
+  const sharedLimit = validPageSize(pageSize) ?? view?.page_size_default ?? 50;
+  const limit =
+    state.mode === "pages"
+      ? (validPageSize(pagesPageSize) ?? view?.page_size_pages ?? sharedLimit)
+      : sharedLimit;
+  // A new `pageSize` or `pagesPageSize` goes back to page 1: `?p=` is dropped, and until it is
+  // gone page 1 is the page, so the old page number is never asked for at the new size. (A
+  // switch of mode lands on page 1 by itself: `?p=` is gone in infinite mode.)
+  const sizeKey = `${pageSize}|${pagesPageSize}`;
+  const [pagedAt, setPagedAt] = useState(sizeKey);
+  const resizing = pagedAt !== sizeKey;
   const { setPage } = state;
   useEffect(() => {
     if (!resizing) return;
     if (state.page !== 1) setPage(1);
-    else setPagedAt(pageSize);
-  }, [resizing, state.page, setPage, pageSize]);
+    else setPagedAt(sizeKey);
+  }, [resizing, state.page, setPage, sizeKey]);
   const page = resizing ? 1 : state.page;
   const data = useUdcCollection({
     collection,
@@ -752,8 +796,8 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   };
   // One object while the numbers stand: the web view hands it to the footer through a context.
   const hostCount = useMemo<DataViewHostCount>(
-    () => ({ total, loaded: shown, filtered, unfiltered_total: unfilteredTotal }),
-    [total, shown, filtered, unfilteredTotal],
+    () => ({ total, loaded: shown, filtered, unfiltered_total: unfilteredTotal, mode: state.mode }),
+    [total, shown, filtered, unfilteredTotal, state.mode],
   );
   // J1: the host's count, once it settled. Not while the first answer is on its way, nor while
   // the previous filter's rows stand in for the new one's (`isPlaceholderData`), nor after a
@@ -772,11 +816,11 @@ export function useDataViewModel<E extends ModelEntry = RendererEntryBase>(
   const reportedCount = useRef<string | null>(null);
   useEffect(() => {
     if (!hostCountReady) return;
-    const key = JSON.stringify([collection, total, shown, filtered, unfilteredTotal]);
+    const key = JSON.stringify([collection, total, shown, filtered, unfilteredTotal, state.mode]);
     if (key === reportedCount.current) return;
     reportedCount.current = key;
     onHostCountRef.current?.(hostCount);
-  }, [hostCountReady, collection, total, shown, filtered, unfilteredTotal, hostCount]);
+  }, [hostCountReady, collection, total, shown, filtered, unfilteredTotal, state.mode, hostCount]);
 
   const searchDebounceMs = resolveSearchDebounceMs(searchDebounceProp, view?.search);
   // The search input's accessible name: the collection's own words, else the app's "Search".

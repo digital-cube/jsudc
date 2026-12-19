@@ -172,6 +172,9 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "selectionLabels"
       | "chartView"
       | "onChartViewChange"
+      | "height"
+      | "maxRows"
+      | "footer"
     >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });

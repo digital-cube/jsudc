@@ -51,6 +51,16 @@ describe("UdcDataView: frame and tabs", () => {
     expect(screen.queryByTestId("row-count")).toBeNull();
   });
 
+  it("chrome: bare (N12) is embedded with no toolbar: no header, no tabs, no search, the rows", async () => {
+    await renderWith(<UdcDataView collection="companies" chrome="bare" />);
+    await screen.findByTestId("cards-scroll");
+    expect(screen.queryByTestId("data-view-title")).toBeNull();
+    expect(screen.queryByTestId("tab")).toBeNull();
+    expect(screen.queryByTestId("search-input")).toBeNull();
+    expect(screen.queryByTestId("row-count")).toBeNull();
+    expect(cardsShown()).toBeGreaterThan(0);
+  });
+
   it("defaultRenderer opens a view whose default is another tab on it; initialParams seed the state", async () => {
     const reg = createRendererRegistry(cardsRenderer, {
       ...cardsRenderer,
@@ -158,6 +168,7 @@ describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () =>
         loaded: 50,
         filtered: false,
         unfiltered_total: null,
+        mode: "infinite",
       }),
     );
     expect(onCount).toHaveBeenCalledTimes(1);
@@ -175,11 +186,12 @@ describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () =>
         loaded: 40,
         filtered: true,
         unfiltered_total: null,
+        mode: "infinite",
       }),
     );
     expect(onSearchCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 120, loaded: 50, filtered: false, unfiltered_total: null },
-      { total: 40, loaded: 40, filtered: true, unfiltered_total: null },
+      { total: 120, loaded: 50, filtered: false, unfiltered_total: null, mode: "infinite" },
+      { total: 40, loaded: 40, filtered: true, unfiltered_total: null, mode: "infinite" },
     ]);
   });
 
@@ -203,6 +215,7 @@ describe("UdcDataView: J1 onCount, J3 search debounce and label (0.19.0)", () =>
       loaded: 40,
       filtered: true,
       unfiltered_total: 120,
+      mode: "infinite",
     });
   });
 });
@@ -328,6 +341,44 @@ describe("UdcDataView: sort", () => {
 });
 
 describe("UdcDataView: paging", () => {
+  it("pagesPageSize (N6): 10 rows a page in pages mode, page_size_default in infinite, each kept across a switch", async () => {
+    const onCount = jest.fn();
+    const r = await renderWith(
+      <UdcDataView
+        collection="companies"
+        pagingMode="pages"
+        pagesPageSize={10}
+        onCount={onCount}
+      />,
+    );
+    await screen.findByTestId("pager");
+    await waitFor(() => expect(cardsShown()).toBe(10));
+    expect(lastList(r.backend.calls).page).toEqual({ limit: 10, offset: 0 });
+    expect(screen.getByTestId("pager-status").props.children).toBe("Page 1 of 12");
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith(
+        expect.objectContaining({ total: 120, loaded: 10, mode: "pages" }),
+      ),
+    );
+
+    await fireEvent.press(screen.getByTestId("view-menu-button"));
+    await fireEvent.press(screen.getByTestId("view-menu-infinite"));
+    await waitFor(() => expect(cardsShown()).toBe(50));
+    expect(screen.queryByTestId("pager")).toBeNull();
+    expect(lastList(r.backend.calls).page).toEqual({ limit: 50 });
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith(
+        expect.objectContaining({ total: 120, loaded: 50, mode: "infinite" }),
+      ),
+    );
+
+    await fireEvent.press(screen.getByTestId("view-menu-button"));
+    await fireEvent.press(screen.getByTestId("view-menu-pages"));
+    await screen.findByTestId("pager");
+    await waitFor(() => expect(cardsShown()).toBe(10));
+    expect(screen.getByTestId("pager-status").props.children).toBe("Page 1 of 12");
+  });
+
   it("pages mode from the ⋯ menu: the pager, page 3, the choice remembered per collection", async () => {
     const storage = memoryStorage();
     const r = await renderWith(<UdcDataView collection="companies" />, { storage });
@@ -349,6 +400,23 @@ describe("UdcDataView: paging", () => {
     // A new view of the collection opens in pages mode.
     await renderWith(<UdcDataView collection="companies" />, { storage });
     await screen.findByTestId("pager");
+  });
+
+  it("chrome.pager: window, ends and status are honoured", async () => {
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        pagingMode="pages"
+        chrome={{ pager: { ends: false, status: false, window: { all: 3 } } }}
+      />,
+    );
+    await screen.findByTestId("pager");
+    // 120 rows, 50 a page: 3 pages, every one shown with `all: 3`.
+    for (const p of [1, 2, 3]) expect(screen.getByTestId(`pager-page-${p}`)).toBeTruthy();
+    expect(screen.queryByTestId("pager-first")).toBeNull();
+    expect(screen.queryByTestId("pager-last")).toBeNull();
+    expect(screen.queryByTestId("pager-status")).toBeNull();
+    expect(screen.getByTestId("pager-prev")).toBeTruthy();
   });
 
   it("infinite mode loads the next page at the end of the list and says when all are in", async () => {

@@ -427,6 +427,34 @@ columns:
   - { field: city }
 ```
 
+### One cell tinted by its row's data: a column's `cell_color`
+
+A column's `cell_color` (N10, 0.22.0; the shape of `row_color`, see `@jsudc/core`'s README)
+tints that column's cell of a row whose data matches a rule, and only it:
+
+```yaml
+columns:
+  - field: normal
+    cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] }
+```
+
+- The first matching rule's tone goes on the `<td>` itself, so it fills the cell edge to edge,
+  padding included, drawn with the classes of a column's `bg` / `color` (`BG_COLOR`,
+  `TEXT_COLOR`): `color: info` or `accent` brings the medium weight, as on a column.
+- Most specific wins, for `color` and `bg` each on its own: `cell_color` over the column's
+  `color` / `bg`, over the row's `row_color`. A selected or active row draws `bg-selected` over
+  the tinted cell as over a column's `bg`; a hovered row hovers its plain cells and the tinted one
+  keeps its tint (a column's `bg` does the same).
+- The tinted `<td>` carries `data-cell-tone="<tone>"`: the rule's `bg` tone, or its `color` tone
+  when it gives no `bg`.
+- It is resolved from the row's data on every render: in a pinned column, the cell being edited,
+  after a save and in the windowed rows of a long list it is always the row's own.
+- Headless: `resolveTone(row, cfg)` is the matching of `row_color` and `cell_color` (the old
+  `resolveRowColor` calls it), and `resolveCellTone(row, column, rowTone)` gives a cell's
+  `{ color, bg, cell }` with that precedence, for a host renderer.
+- Only the table draws it; the cards and the other renderers do not. `liveView` drops a
+  `cell_color` whose field the schema no longer has, as it drops `row_color`.
+
 ### Table header: the sort icon at rest, column dividers, required markers
 
 Three view keys (see `@jsudc/core`'s README) and three props laid over them, the
@@ -2339,14 +2367,16 @@ Every prop below is optional; without them the view is what it always was.
 | Prop                         | What it does                                                                                                                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `filter`                     | a `FilterNode` of the host's (the open folder), ANDed into every list the view and its renderers load and counted in "of M"; not a chip or pill, not in the URL, not removed by "clear filters" |
-| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                                  |
+| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, `"bare"` (a table in the page's flow, N12, 0.22.0; see [A table in the page's flow](#a-table-in-the-pages-flow-chromebare)), or flags |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
+| `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite mode keeps `pageSize` / `page_size_default` (N6, 0.22.0); see [Page size](#embedding-a-view) |
+| `height`, `maxRows`          | `"content"`: the view as tall as what it shows, for a list inside a page that scrolls as a whole; `maxRows` caps the table at that many rows, scrolling inside past them (N11, 0.22.0); see [Height](#height-a-list-as-tall-as-its-rows-heightcontent-maxrows) |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total, mode }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7; `mode` N6); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `countUnfiltered`            | `true`: while the list is filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (`unfiltered_total`, `APP.SHOWING_MATCH`; L7); off by default |
 | `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
@@ -2391,19 +2421,51 @@ per page" setting) keeps that choice and passes it in.
 <UdcDataView collection="messages" pagingMode="pages" pageSize={settings.pageSize} />
 ```
 
+**A page size for pages mode** (N6, 0.22.0). A design that shows 10 rows a
+page in pages mode but loads 50 at a time in infinite mode passes
+`pagesPageSize`, or says `page_size_pages` in the view. The size in force:
+
+| Mode       | Rows                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `pages`    | `pagesPageSize`, else the view's `page_size_pages`, else `pageSize`, else `page_size_default`, else 50 |
+| `infinite` | `pageSize`, else `page_size_default`, else 50 (as before)                                    |
+
+So `pageSize` alone keeps its meaning for both modes. A switch of mode lands
+on page 1 and loads at the new mode's size; each size has its own cache entry,
+so a page of 50 is never drawn as a page of 10, and the count ("Showing 1–10 of
+1,234"), the pager and "select the page" follow the size in force. A new
+`pagesPageSize` on a mounted view goes back to page 1, as a new `pageSize`
+does. A source that pages by cursor only has no pages mode and never reads
+either. The host that needs to know the mode (to word its own title, say)
+reads it from what `onCount` and `renderCount` hear: `mode: "pages" |
+"infinite"`, the mode the user is in, reported again when they switch.
+
+```tsx
+<UdcDataView collection="clients" pagesPageSize={10} />
+```
+
 **Chrome.** `chrome` is a preset or flags, `true` drawing the part; a flag
-left out takes the preset's value (`full`: all on, `embedded`: all off):
+left out takes the preset's value:
 
-| Flag           | The part                                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`       | the title and the description                                                                                                                           |
-| `tabs`         | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                                              |
-| `pagingToggle` | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a choice stored by an earlier session or `?mode=` |
-| `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                                            |
-| `sourceTab`    | the Source pseudo-tab (the source file)                                                                                                                 |
-| `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+| Flag           | `full` | `embedded` | `bare` | The part                                                                                                                                                |
+| -------------- | :----: | :--------: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`       | on     | off        | off    | the title and the description                                                                                                                           |
+| `tabs`         | on     | off        | off    | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                                              |
+| `pagingToggle` | on     | off        | off    | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a choice stored by an earlier session or `?mode=` |
+| `docTab`       | on     | off        | off    | the Doc pseudo-tab (the collection's README)                                                                                                            |
+| `sourceTab`    | on     | off        | off    | the Source pseudo-tab (the source file)                                                                                                                 |
+| `frame`        | on     | off        | off    | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+| `toolbar` and its controls | on | on | off | the toolbar row (see the next table)                                                                                                                  |
+| `bulkBar`      | on     | on         | off    | the bulk bar while rows are selected (M9, 0.21.0)                                                                                                       |
+| `footer`       | on     | on         | off    | the renderer's footer (N12, 0.22.0): the pager of `pages` mode, Infinite's "All N rows loaded" / "Loading more…"                                        |
 
-**The bulk bar** (M9, 0.21.0) is a switch of its own, on in either preset:
+**The footer** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}`
+drops the pager and Infinite's last line in the table and the cards, in any
+preset, for a host that draws its own. Infinite still loads as the list
+scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a
+pager of its own). `onCount` still hears `total` and `loaded`.
+
+**The bulk bar** (M9, 0.21.0) is a switch of its own, on in `full` and `embedded`:
 `chrome={{ bulkBar: false }}` draws no bulk bar whatever is selected, and the
 view's `bulk_actions` are then the host's to offer, from the ids it hears
 (see [The host holds the selection](#the-host-holds-the-selection)).
@@ -2413,8 +2475,8 @@ view's `bulk_actions` are then the host's to offer, from the ids it hears
 keep their [stable classes](#stable-classes); `data-testid="data-view-frame"`
 carries `data-framed`.
 
-The toolbar is not part of the frame: its flags are on in either preset, so
-`"embedded"` keeps it. A host whose screen has a toolbar of its own turns it
+The toolbar is not part of the frame: its flags are on in `full` and
+`embedded`, so `"embedded"` keeps it (`"bare"` does not). A host whose screen has a toolbar of its own turns it
 off:
 
 | Flag            | The part                                                                                                                                                                                             |
@@ -2458,6 +2520,174 @@ under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
 view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
+
+### A table in the page's flow (`chrome="bare"`)
+
+A record page shows a collection's rows as a plain table between its own
+blocks: a location's "Devices at the location" (8 columns, a handful of rows, a
+row opens the device), its "Latest tickets" (the newest 10). `chrome="bare"`
+(N12, 0.22.0; also `chrome={{ preset: "bare", … }}`) draws that, with the
+view's columns, cells and colours, so the host does not rebuild the table over
+`useUdcCollection`:
+
+```tsx
+<div className="overflow-y-auto">
+  <LocationDetails location={location} />
+  <h2>Devices at the location</h2>
+  <UdcDataView
+    collection="devices"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    onRowActivate={(row) => navigate(`/devices/${row.__meta.id}`)}
+  />
+  <h2>Latest tickets</h2>
+  <UdcDataView
+    collection="tickets"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    defaultSort={[{ field: "created_at", dir: "desc" }]}
+    pageSize={10}
+  />
+</div>
+```
+
+| | `chrome="bare"` |
+| --- | --- |
+| around the rows | nothing: everything `embedded` switches off, plus the toolbar, the bulk bar and the footer (no pager, no "All N rows loaded" / "Showing…" line). A flag the host sets comes back: `{ preset: "bare", footer: true }` |
+| height | as tall as its rows whatever `height` / `maxRows` say (`height="content"` with no `maxRows`): no inner vertical scroller, the page scrolls as a whole. The header row is a plain first row (not sticky). A table wider than its box scrolls sideways inside it (`overflow-x: auto`): a wide table on a phone never widens the page |
+| rows | one request of `pageSize`, else the view's `page_size_default`, in the view's default sort (or `defaultSort`) and the host's `filter`; never a second (Infinite mode with no sentinel; `pagingMode` and `pagesPageSize` are not read). More rows in the source than loaded draws nothing; `onCount` hears `total` and `loaded`, for the host's own "Show all 23" |
+| unchanged | the view's `columns` (`hide_below`, formats, `color` / `bg`, `cell_color`), the host's cell registry, `onRowActivate` and `row_link`, row actions, column resize as the view says, live updates, the empty / loading / error states at their natural height |
+| selection | off by default, and no bulk bar: `{ preset: "bare", bulkBar: true }` brings the view's selection and its bar back; `selectable` draws the checkboxes without the bar |
+| the columns menu | no toolbar to stand in; a `<UdcColumnsMenu columns={…} />` the host places with `onTableColumns` still works |
+
+The table is the target. With the cards tab the cards flow in the page without
+the frame parts or a footer; the kanban, calendar, planner, map, chart and tree
+get the `--udc-data-view-fill-height` box of `height="content"`, without the
+frame parts. The table's scroller carries `data-flow="page"`.
+`@jsudc/react-native` accepts the preset and treats it as `embedded` with no
+toolbar.
+
+### Height: a list as tall as its rows (`height="content"`, `maxRows`)
+
+By default (`height="fill"`) the view fills its parent — a flex column or a box
+of a set height — and its rows scroll inside. A record page that scrolls as a
+whole (a client's page with its Locations as a full list: search, Filter,
+Pages · Infinite) wants the opposite: the list as tall as the rows it shows, at
+most N, and the page's next block right under it. `height="content"` (N11,
+0.22.0) does that; `maxRows` caps it.
+
+```tsx
+<div className="overflow-y-auto">
+  <ClientDetails client={client} />
+  <UdcDataView
+    collection="locations"
+    filter={{ field: "client_id", op: "eq", value: client.id }}
+    chrome={{ header: false, pagingTogglePlacement: "toolbar" }}
+    height="content"
+    maxRows={10}
+  />
+  <ClientNotes client={client} />
+</div>
+```
+
+With `"content"` the view takes no height from its parent. Top to bottom: the
+header, tabs, toolbar, filter pills and bulk bar at their natural height (a
+toolbar that wraps on a phone simply makes the view taller), then the table's
+header row, its rows and its footer (the pager, or Infinite's "All N rows
+loaded"). Nothing is clipped and there is no blank space under the last row.
+
+| | `maxRows={10}` | no `maxRows` |
+| --- | --- | --- |
+| up to 10 rows | the scroller is as tall as its rows, no inner scroll | every row in the page's flow |
+| more rows | the scroller is 10 rows tall (`max-height`: the header row plus 10 rows as drawn, so density, `row_height` and a host's row-height tokens count) and scrolls inside; sideways scroll stays in it | every loaded row in the page's flow; the header row is a plain first row (not sticky) and the scroller scrolls sideways only (`overflow-y: hidden`, `data-flow="page"`, N12) |
+| the row window (`virtualize`) | works as under `"fill"`, against the 10-row box | **off**: there is no inner viewport to window against |
+| Infinite | loads more on the sentinel at the end of the box | loads more as the page scrolls (the viewport is the sentinel's root) |
+
+Without `maxRows` every loaded row is mounted, so keep such a list short: past
+the row window's threshold (200 rows, see [Long lists](#long-lists)) give it a
+`maxRows`. `maxRows` is a whole number of at least 1 (`0` and negatives clamp
+to 1, `7.5` to 7); it is read only with `height="content"`.
+
+The empty, loading and error states stand at their own height. While the first
+page loads, the skeleton is `min(maxRows, page size, 12)` rows, so the view does
+not jump when the rows arrive.
+
+**Other renderers.** The cards flow at their natural height too (no inner
+scroll, Infinite loads as the page scrolls; `maxRows` does not apply). The
+kanban, calendar, planner, map, chart and tree, and the Doc / Source pages,
+need a height: under `"content"` the frame gives them a box of
+`--udc-data-view-fill-height` (default `30rem`, 480 px) and they fill it as
+under `"fill"`, so they never collapse to 0 px. A renderer of your own says it
+draws at its own height with `contentHeight: true` on its entry; it then
+receives `height: "content"` and `maxRows` in its props (see [the
+contract](#writing-a-renderer-the-rendererprops-contract)).
+
+`height` left out draws exactly the 0.21 layout. The root carries
+`data-height="fill" | "content"`; the table's scroller `data-max-rows`.
+`@jsudc/react-native` accepts both props and ignores them (a native list
+scrolls itself). The arithmetic is in headless: `resolveMaxRows`,
+`contentMaxHeight`, `contentSkeletonRows`.
+
+### The pager: `chrome.pager`
+
+Since 0.22.0 the pager of `pages` mode (`data-testid="pager"`, `nav.udc-pager`)
+takes one object of options, `chrome.pager` (`UdcPagerOptions`), so an app keeps
+one `chrome` for every list. Every option left out keeps the 0.21 pager, in
+either preset:
+
+| Option      | Values                                       | What it changes                                                                                                                                                                                                                                                                 |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current`   | `"filled"` (default) \| `"outline"`          | The current page number. `filled`: the primary colour, as in 0.21. `outline`: the kit's outline `Button`, the other numbers ghost buttons. Either way the current page keeps `aria-current="page"` and takes no click (`aria-disabled`, no hover change; not `disabled`, so it stays in the reading order). |
+| `ends`      | `boolean` (default `true`)                   | `false`: no First / Last buttons (`pager-first`, `pager-last`).                                                                                                                                                                                                                 |
+| `navLabels` | `boolean` (default `false`)                  | `true`: "‹ Previous" and "Next ›" — the chevron and its word (`APP.PAGE_PREV_SHORT` / `APP.PAGE_NEXT_SHORT`, in `data-part="pager-nav-label"`), no tooltip; the accessible name stays `APP.PAGE_PREV` / `APP.PAGE_NEXT`. Disabled on the first / last page as before.                                       |
+| `perPage`   | `boolean` (default `true`)                   | `false`: neither the "·" nor "N per page" after the range, also after a host's `renderCount`.                                                                                                                                                                                  |
+| `status`    | `boolean` (default `true`)                   | `false`: no "Page N of M" (`pager-status`); the page numbers then stand at the right, the range at the left.                                                                                                                                                                   |
+| `window`    | `{ all?: number; radius?: number }`          | The page numbers shown. `all` (default 0): every page while there are at most that many. Otherwise the first and last page, `radius` (default 1) pages either side of the current one, and a gap of exactly one page shows that page rather than an ellipsis.                    |
+| `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px, a string `"<n>px"` or `"<n>rem"`; `false` or `0`: never compact. |
+
+```tsx
+// "31–40 of 78    ‹ Previous 1 2 3 4 5 … 8 Next ›"
+const LIST_CHROME: UdcDataViewChrome = {
+  pager: {
+    current: "outline",
+    ends: false,
+    navLabels: true,
+    perPage: false,
+    status: false,
+    window: { all: 7 },
+  },
+};
+<UdcDataView collection="tickets" pagingMode="pages" chrome={LIST_CHROME} />;
+```
+
+Every number, Previous / Next and First / Last is the kit's `Button` at 28 px
+(`size="sm"` / `"icon-sm"`, the size 0.21 drew); a gap is lucide's `Ellipsis`
+(`aria-hidden`) in a 28 px box (`data-part="pager-gap"`). The test ids are
+those of 0.21: `pager`, `pager-first`, `pager-prev`, `pager-next`,
+`pager-last`, `pager-page-N`, `pager-status`. Outside a data view `Pager`
+takes the same object as its `options` prop. `pageWindow(page, pages,
+radius | { all, radius })` is the window's arithmetic (also in
+`@jsudc/react/headless`); the old `(page, pages, radius)` call is unchanged.
+
+**On a narrow box** (0.22.0). The pager measures its own width (a
+`ResizeObserver` on the `nav`, so a list in a narrow pane behaves like one on a
+phone) and below `compactBelow` (default `40rem`, 640 px) it is compact, marked
+`data-compact` on the `nav`: the footer wraps, the range (and "· N per page")
+on the first line and the pages on the second (`gap: 0.5rem 1rem`,
+`padding-block: 0.5rem`, at least the 2.75rem of one row); Previous / Next are
+the chevron alone, the word in their tooltip and accessible name, whatever
+`navLabels` says; First / Last and "Page N of M" are left out (the first and
+the last page are numbers in the window anyway); and the window is the first
+page, the last and the current page's neighbours, whatever `window.all` says
+("31–40 of 78" over "‹ 1 2 3 4 5 … 8 ›"; a gap of one page still shows that
+page, a number being as wide as the ellipsis). At or above `compactBelow`
+nothing changes, except that the row now wraps rather than run off the edge
+when a long range, the pages and the status do not fit (one row of 2.75rem
+otherwise, as before).
+`@jsudc/react-native` honours `window`, `ends` and `status`, has no "per page"
+to hide, and accepts and ignores `current` and `navLabels`.
 
 ### The toolbar for a host: onCount, a slot after the search, stable parts
 
@@ -2506,7 +2736,8 @@ stands after the count. Not drawn when the prop is left out, nor with
 `chrome.toolbar: false`.
 
 **The count with the unfiltered total** (L7, 0.20.0). `onCount` hears two more fields,
-and `renderCount` draws them:
+and `renderCount` draws them (and, since 0.22.0, `mode`: `"pages"` or
+`"infinite"`, the paging mode in force, heard again on a switch; N6):
 
 - `filtered`: the list is narrowed, by the user's search, chips or filter tree,
   or because the host said so (`filtered`, J9).
@@ -3621,7 +3852,8 @@ that height changes the window is placed again and the scroll position
 scaled, so the top row stays on top.
 Each page loaded asks for the view's `page_size_default` rows (else 50), or
 `UdcDataView`'s `pageSize` when the host passes one (see
-[Embedding a view](#embedding-a-view)).
+[Embedding a view](#embedding-a-view)); `pagesPageSize` and `page_size_pages`
+are pages mode's only.
 
 **When it applies.** Only in infinite mode (pages mode is never windowed;
 a source that pages by cursor only is always infinite, see
@@ -4544,6 +4776,8 @@ the views inside it.
 | `--udc-search-shadow`          | its shadow: any `box-shadow`, or `none`                                                                        | `0 1px 2px 0 #0000000d` (`shadow-xs`)                                        |
 | `--udc-search-radius`          | its corners                                                                                                    | `calc(var(--radius) * 0.75)` (`rounded-md`)                                  |
 | `--udc-search-inset`           | where its text starts, after the magnifier icon                                                                | `2rem`                                                                       |
+| `--udc-search-icon-size`       | the magnifier icon's width and height                                                                          | `1rem`                                                                       |
+| `--udc-search-icon-inset`      | the icon's distance from the box's left edge                                                                   | `0.625rem`                                                                   |
 | `--udc-search-width`           | its width                                                                                                      | `18rem`                                                                      |
 | `--udc-count-color`            | the row count's colour                                                                                         | `var(--muted-foreground)`                                                    |
 | `--udc-count-font-size`        | the row count's size                                                                                           | `0.75rem`                                                                    |
@@ -4564,7 +4798,10 @@ the views inside it.
 
 The focus ring is unchanged (`--ring`): the search box's shadow is drawn by
 its `udc-search` wrapper, not by the input, so `--udc-search-shadow: none`
-does not take the ring with it. `--udc-toolbar-gap` is the space between the
+does not take the ring with it. A smaller magnifier moves the text with it:
+`--udc-search-icon-size: 0.75rem; --udc-search-icon-inset: 0.5rem;
+--udc-search-inset: 1.625rem` is a 12 px icon 8 px from the edge and the text
+at 26 px; the clear button at the right does not move. `--udc-toolbar-gap` is the space between the
 toolbar's controls; the space under a toolbar that stands outside the frame is
 `--udc-data-view-toolbar-gap` (`chrome.toolbarPlacement`). The radius token's
 default is spelled out as `calc(var(--radius) * 0.75)` because the compiled
@@ -4628,6 +4865,101 @@ A host that wants its own component instead replaces `Segmented` in its ui kit
 `UiSegmentedProps`: `value`, `onChange`, `options`, `aria-label`, `className`,
 `data-testid`). That changes every segmented control of every view; the tokens
 can stay as narrow as one test id.
+
+### Tooltip tokens
+
+The default kit's `Tip` — the label of an icon button: the pager's, a row's
+action icons, the live and stale marks, and any `Tip` of the host's — is an
+inverted chip by default (`--foreground` on `--background`). It carries
+`data-part="tooltip"` and reads these tokens (N7, 0.22.0), each with that look
+as its fallback, so nothing changes until a host sets one:
+
+| Variable                    | What it sizes or paints                                                    | Unset                                                         |
+| --------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `--udc-tooltip-bg`          | its ground                                                                 | `var(--foreground)`                                           |
+| `--udc-tooltip-fg`          | its text                                                                   | `var(--background)`                                           |
+| `--udc-tooltip-border`      | a 1 px line's colour, drawn inside the box (the box does not grow)        | `transparent`                                                 |
+| `--udc-tooltip-shadow`      | its `box-shadow`, or `none`                                                | `0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a` (`shadow-md`) |
+| `--udc-tooltip-padding`     | any `padding` value                                                        | `0.25rem 0.5rem`                                              |
+| `--udc-tooltip-font-size`   | its text size                                                              | `0.75rem`                                                     |
+| `--udc-tooltip-line-height` | its line height                                                            | `calc(1 / 0.75)` (16 px at 12 px)                             |
+| `--udc-tooltip-font-weight` | its weight                                                                 | `500`                                                         |
+| `--udc-tooltip-radius`      | its corners                                                                | `calc(var(--radius) * 0.75)` (`rounded-md`)                   |
+
+A floating panel like the popover's, 6 px × 12 px, in both themes:
+
+```css
+:root {
+  --udc-tooltip-bg: var(--surface-raised);
+  --udc-tooltip-fg: var(--foreground);
+  --udc-tooltip-border: var(--border);
+  --udc-tooltip-padding: 0.375rem 0.75rem;
+}
+```
+
+The tooltip is portalled to `<body>` with the `udc-scope` class; no sheet of
+the library declares these variables, `styles.scoped.css` included, so the
+values a host puts on `:root` / `.dark` reach it. The line is an outline 1 px
+inside the box, over the padding's outer pixel: the box measures the same with
+and without it.
+
+Its distance from the trigger is a prop, not a token: `TooltipProvider`'s
+`sideOffset` sets it for every `Tip` under it, the library's own included, and
+a `Tip`'s own `sideOffset` wins over it. Unset, 6 px.
+
+```tsx
+<TooltipProvider delayDuration={400} sideOffset={4}>…</TooltipProvider>
+<Tip label="Export" sideOffset={8}>…</Tip>
+```
+
+### Floating panel tokens
+
+A floating panel — the dropdown menu and its sub menus (a card's, a row's, a
+column header's menu), the popover (the columns menu, the filter builder, the
+filter chips', the date picker's and the calendar's panels, a `Command` in a
+`Popover`), the hover card, the select's list and the lookup combobox's list —
+draws with the page's `--border` and `--hover` by default. These tokens (N8,
+0.22.0) give a panel its own, each with today's look as its fallback, so
+nothing changes until a host sets one:
+
+| Variable                 | What it paints                                                                                        | Unset                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `--udc-float-border`     | the panel's edge, and every separator and inner line inside it                                        | `var(--border)`                                                                                 |
+| `--udc-float-hover`      | an item under the pointer or the keyboard: a highlighted menu, select or `Command` item, an open sub trigger | `var(--hover)`                                                                           |
+| `--udc-float-selected`   | a picked item's fill, wherever a panel draws one (a range in the date picker's calendar)              | `var(--selected)`                                                                               |
+| `--udc-menu-shadow`      | the dropdown menu's `box-shadow` and its sub menus', or `none`                                        | `shadow-lg` in black at 5 %, 40 % in `.dark`                                                    |
+| `--udc-popover-shadow`   | the popover's, the hover card's, the select's (a `Command` in a popover has the popover's), the lookup combobox's list | as the menu's; the lookup list `shadow-md`                                       |
+
+vivex-crm-app's design: the panel a step above the page (gray-800 in dark),
+its lines and hover a step up with it (gray-700), and its own shadow:
+
+```css
+:root {
+  --udc-float-border: #e5e7eb;
+  --udc-float-hover: #f3f4f6;
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+}
+.dark {
+  --surface-raised: #1f2937;
+  --udc-float-border: #374151;
+  --udc-float-hover: #374151;
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+}
+```
+
+Every floating content element carries the class `udc-float` beside
+`udc-scope`. Inside it, `--border`, `--hover` and `--selected` are re-pointed
+to the three colour tokens, so whatever reads them there follows the panel: a
+`Command` in a `Popover`, the kit's buttons and inputs in the filter builder,
+and content of the host's own. A host's own floating element can carry
+`udc-float` to get the same. Outside a panel nothing reads the tokens: a table
+row's hover and selection, the toolbar, the cards and a `Command` on the page
+keep the page's. No sheet of the library declares these variables,
+`styles.scoped.css` included, so the values a host puts on `:root` / `.dark`
+reach the portalled panel; there is no need for a rule on Radix's
+`[data-radix-popper-content-wrapper]`.
 
 ### Table tokens
 

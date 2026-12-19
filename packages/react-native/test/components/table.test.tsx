@@ -100,6 +100,34 @@ describe("the table: columns and cells", () => {
     expect(screen.getAllByTestId("bool-true").length).toBeGreaterThan(0);
   });
 
+  it("cell_color tints one cell by its row's data, over the column's bg (N10)", async () => {
+    await open({
+      columns: [
+        { field: "pib", pin: "left" },
+        {
+          field: "name",
+          bg: "info",
+          cell_color: {
+            field: "active",
+            rules: [{ value: false, bg: "warning", color: "warning" }],
+          },
+        },
+        { field: "city" },
+      ],
+    });
+    const rows = screen.getAllByTestId("row");
+    // Row 1 is inactive (every fourth), row 2 active.
+    const first = within(rows[0] as never);
+    const second = within(rows[1] as never);
+    const bg = (cell: ReturnType<typeof within>, id: string) =>
+      StyleSheet.flatten(cell.getByTestId(id).props.style).backgroundColor;
+    expect(bg(first, "cell-name")).toBe(lightTheme.colors.semWarningBg);
+    expect(bg(second, "cell-name")).toBe(lightTheme.colors.semInfoBg);
+    expect(bg(first, "cell-city")).toBeUndefined();
+    const text = within(first.getByTestId("cell-name")).getByText(/company 001/i);
+    expect(StyleSheet.flatten(text.props.style).color).toBe(lightTheme.colors.semWarning);
+  });
+
   /** The companies' describe with `name` a required field. */
   const requiredName = (view: Record<string, unknown>) => {
     const d = tableView(view);
