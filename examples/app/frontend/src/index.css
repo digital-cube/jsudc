@@ -76,6 +76,16 @@
 }
 
 /*
+ * `/toolbar-wrap/companies` (O1): Vivex CRM's list on a phone. The search takes a line of its
+ * own; the groups after it share the next one.
+ */
+@media (max-width: 640px) {
+  .toolbar-wrap [data-part="toolbar-search"] {
+    flex-basis: 100%;
+  }
+}
+
+/*
  * `/planner?look=priority` (TCKY7KQ6DX, L3 + L4): Vivex's Work orders design. A bar's edge and
  * fill are its order's priority (`data-priority`, the page's `barProps` / `cardProps`), not its
  * status tone, with no `!important` over any `data-tone`; a done order stays on the plain

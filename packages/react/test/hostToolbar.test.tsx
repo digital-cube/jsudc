@@ -313,6 +313,68 @@ describe("J2: toolbarAfterSearch and the toolbar's data-parts", () => {
   });
 });
 
+// O1 (TCK35NTT3Q): the groups after the search share one wrapping row. A host's slot is as wide
+// as its content and never wider than the row; a filter group with nothing in it is not drawn,
+// so it costs the row no gap; the info group keeps its place at the row's end.
+describe("O1: the toolbar's groups at narrow widths", () => {
+  const part = (name: string) => document.querySelector(`[data-part="${name}"]`);
+  const parts = () =>
+    Array.from(screen.getByTestId("toolbar").children, (c) => c.getAttribute("data-part"));
+
+  it("draws no toolbar-filters without the chips and the filter builder", async () => {
+    mount(
+      <UdcDataView
+        collection="messages"
+        chrome={{ chips: false, filterBuilder: false }}
+        toolbarAfterSearch={<button type="button">Filter</button>}
+      />,
+    );
+    await screen.findByTestId("row-count");
+    expect(part("toolbar-filters")).toBeNull();
+    expect(parts()).toEqual(["toolbar-search", "toolbar-after-search", "toolbar-info"]);
+  });
+
+  it("draws the group with the Filter button alone when the chips are off", async () => {
+    mount(<UdcDataView collection="messages" chrome={{ chips: false }} />);
+    await screen.findByTestId("fb-open");
+    expect(screen.queryByTestId("chip-read")).toBeNull();
+    expect(part("toolbar-filters")).toContainElement(screen.getByTestId("fb-open"));
+  });
+
+  it("draws the group with the chips alone when the filter builder is off", async () => {
+    mount(<UdcDataView collection="messages" chrome={{ filterBuilder: false }} />);
+    await screen.findByTestId("chip-read");
+    expect(screen.queryByTestId("fb-open")).toBeNull();
+    expect(part("toolbar-filters")).toContainElement(screen.getByTestId("chip-read"));
+  });
+
+  it("gives every host slot flex: 0 1 auto, no min-width and at most the row's width", async () => {
+    mount(
+      <UdcDataView
+        collection="messages"
+        toolbarStart={<span>start</span>}
+        toolbarAfterSearch={<span>after</span>}
+        toolbarBeforePaging={<span>before</span>}
+        toolbarEnd={<span>end</span>}
+      />,
+    );
+    await screen.findByTestId("search-input");
+    for (const name of [
+      "toolbar-start",
+      "toolbar-after-search",
+      "toolbar-before-paging",
+      "toolbar-end",
+    ]) {
+      const slot = part(name);
+      expect(slot, name).not.toBeNull();
+      expect(slot, name).toHaveClass("udc:flex-initial", "udc:min-w-0", "udc:max-w-full");
+      expect(slot, name).not.toHaveClass("udc:flex-1", "udc:grow", "udc:w-full");
+    }
+    // The info group stays at the end of whichever row it stands on.
+    expect(part("toolbar-info")).toHaveClass("udc:ml-auto");
+  });
+});
+
 describe("J3: the search box's debounce and accessible name", () => {
   const type = (value: string) =>
     fireEvent.change(screen.getByTestId("search-input"), { target: { value } });

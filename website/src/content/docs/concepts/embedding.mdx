@@ -287,7 +287,7 @@ note in the changelog. Select by these, never by the utility classes.
 | `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper |
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper |
-| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button (not drawn with neither; 0.23.0) |
 | `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle in the toolbar |
 | `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (L6, 0.20.0) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper |
@@ -301,9 +301,25 @@ The library's utilities sit in `@layer utilities`, so a plain rule of the host's
 ```css
 @media (max-width: 640px) {
   .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
-  .my-app [data-part="toolbar-info"] { margin-left: 0; }
 }
 ```
+
+**How the toolbar wraps** (O1, 0.23.0). The toolbar is one wrapping flex row, and its groups are
+its items, each kept whole. A group goes to the next row only when it does not fit beside the one
+before it. `toolbar-info` (`margin-left: auto`) stands at the end of whichever row it is on. With
+the rule above, a 70 px Filter button in `toolbarAfterSearch` and the paging toggle in the toolbar
+take two rows on a 390 px phone: the search, then Filter with Pages · Infinite at the end
+(64 px with 28 px controls). In a 720 px pane, the same toolbar with a button in
+`toolbarBeforePaging` is one row.
+
+- A host's slot (`toolbar-start`, `toolbar-after-search`, `toolbar-before-paging`, `toolbar-end`)
+  is `flex: 0 1 auto` and at most the row's width. It is as wide as its content's max-content
+  width. `w-full`, `flex-1` or a `flex-wrap` row inside it do not widen it.
+- Some content is wider than it looks: an `<input>` with no width, a label that truncates, a box
+  laid out but hidden. It makes the slot that wide, up to the rest of the row, and the next group
+  goes down a row. Give such content a width.
+- `toolbar-filters` is drawn only with the chips or the Filter button in it, so with both off it
+  costs the row no gap.
 
 **The table's scrollbar.** The view has no option for it: a host that wants the rows to scroll
 without a visible vertical bar hides it by a rule on the scroller. On a device with a mouse

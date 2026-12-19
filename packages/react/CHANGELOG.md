@@ -7,6 +7,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **O1: the toolbar at narrow widths** (TCK35NTT3Q). The groups after the search share one
+  wrapping row, a group going to the next row only when it does not fit beside the previous one.
+  Two changes from 0.22.0. First, `[data-part="toolbar-filters"]` is not drawn when it would hold
+  nothing (chips and filter builder off, or a view with neither); the empty group cost the row
+  one gap, 8 px. A host stylesheet or test that queries it then finds no element. Second, the
+  host slots (`toolbar-start`, `toolbar-after-search`, `toolbar-before-paging`, `toolbar-end`) are
+  `flex: 0 1 auto`, `min-width: 0` and `max-width: 100%`: as wide as their content and never wider
+  than the row, so a long label no longer pushes the toolbar past the page's edge. At 1440 px,
+  and for a toolbar inside the frame, every group stands where it did in 0.22.0. The README's
+  "How the toolbar wraps" says which slot contents make a slot wide: content whose max-content
+  width is more than it draws, such as an `<input>` with no width or a truncating label. With a
+  plain button, 0.22.0 already gave two rows at 390 px and one in a 720 px pane. Example app
+  `/toolbar-wrap/companies`, Cypress `toolbar-wrap.cy.ts`. Web only; React Native's toolbar is
+  its own.
+
 ## [0.22.0] - 2026-12-19
 
 The N series for vivex-crm-app (N1–N13, the design of 18 Dec 2026: the list pages' pager, the

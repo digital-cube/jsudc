@@ -2793,7 +2793,7 @@ as stable: renamed only with a note in the changelog.
 | `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper (not drawn without it) |
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`; not drawn without the view's `search` or with `chrome.search: false`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper (not drawn without it) |
-| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button (not drawn with neither; O1, 0.23.0) |
 | `[data-part="toolbar-info"]` | the renderer's own controls, the chart window, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle when it stands in the toolbar |
 | `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (not drawn without it; L6) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper (not drawn without it) |
@@ -2810,9 +2810,40 @@ take a line of its own on a phone:
 ```css
 @media (max-width: 640px) {
   .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
-  .my-app [data-part="toolbar-info"] { margin-left: 0; }
 }
 ```
+
+**How the toolbar wraps** (O1, 0.23.0). The toolbar is one wrapping flex row
+(gap `--udc-toolbar-gap`, 8 px), and its groups are its items, each kept whole:
+`toolbar-start`, the search, `toolbar-after-search`, `toolbar-filters`,
+`toolbar-info`, `toolbar-end`. A group goes to the next row only when it does
+not fit beside the one before it. `toolbar-info` has `margin-left: auto`, so it
+stands at the end of whichever row it is on (set `margin-left: 0` to start it
+at the row's left instead). Its own controls wrap only when the group is wider
+than a whole row. With the rule above, a 70 px Filter button in
+`toolbarAfterSearch` and the paging toggle in the toolbar
+(`chrome.pagingTogglePlacement: "toolbar"`) take two rows at 390 px: the search,
+then Filter with Pages · Infinite at the row's end (64 px with 28 px controls).
+In a 720 px pane, the same toolbar with a 28 px button in `toolbarBeforePaging`
+is one row.
+
+- **A host's slot is as wide as its content.** `toolbar-start`,
+  `toolbar-after-search`, `toolbar-before-paging` and `toolbar-end` are
+  `flex: 0 1 auto`, `min-width: 0` and `max-width: 100%`: as wide as their
+  content's max-content width, and never wider than the row. A label too long
+  for a phone is cut by its own `truncate`; the page does not scroll sideways.
+  Content that grows to fill does not widen the slot: `w-full`, `flex-1`,
+  `flex-basis: 100%`, a `flex-wrap` row, a `1fr` grid.
+- **Some content is wider than it looks.** Its max-content width is more than
+  it draws, and the slot takes that width, up to the rest of the row. The next
+  group then goes down a row. Examples: an `<input>` with no width (the
+  browser's default, about 180 px), a label that truncates (its max-content is
+  the whole text), a box that is laid out but hidden (`visibility: hidden`,
+  `opacity: 0`). Give such content a width (`w-40`, `max-w-48`).
+- **No empty filter group.** `toolbar-filters` is drawn only with the chips or
+  the Filter button in it. With `chrome.chips: false` and
+  `chrome.filterBuilder: false` there is no element and no gap; 0.22.0 drew an
+  empty group, which cost the row 8 px.
 
 **The search's debounce and its name.** The search box reports the text 300 ms
 after the last keystroke, as before. The view's `search.debounce_ms` (a whole

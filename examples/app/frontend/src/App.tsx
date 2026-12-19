@@ -34,6 +34,7 @@ import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
 import { useTicketsKanban } from "./ticketsKanban";
+import { ToolbarWrapRoute } from "./toolbarWrap";
 import { UiKitPage } from "./uiKit";
 
 /** `/`: the first collection the server lists. */
@@ -293,6 +294,7 @@ export function App() {
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />
                             <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
+                            <Route path="toolbar-wrap/companies" element={<ToolbarWrapRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
                             <Route path="host-columns/companies" element={<HostColumnsRoute />} />
                             <Route
