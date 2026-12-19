@@ -13,6 +13,8 @@ import mailTsx from "../../../../snippets/embedding/mail.tsx?raw";
 import messageListTsx from "../../../../snippets/embedding/message-list.tsx?raw";
 import rowsOnlyTsx from "../../../../snippets/embedding/rows-only.tsx?raw";
 import toolbarOutsideTsx from "../../../../snippets/embedding/toolbar-outside.tsx?raw";
+import recordListTsx from "../../../../snippets/embedding/record-list.tsx?raw";
+import bareTablesTsx from "../../../../snippets/embedding/bare-tables.tsx?raw";
 
 Until 0.3 a `UdcDataView` was a page: a title, tabs, a toolbar, the rows in a card, and the query
 string to itself. From `@jsudc/react` 0.4.0 it can be one pane of a host's screen: the message
@@ -70,19 +72,7 @@ locations as a full list (search, Filter, Pages · Infinite) between the client'
 notes, wants the opposite: the list as tall as the rows it shows, at most ten, and the next block
 right under it. From 0.22.0 that is `height="content"`, and `maxRows` caps it:
 
-```tsx
-<div className="overflow-y-auto">
-  <ClientDetails client={client} />
-  <UdcDataView
-    collection="locations"
-    filter={{ field: "client_id", op: "eq", value: client.id }}
-    chrome={{ header: false, pagingTogglePlacement: "toolbar" }}
-    height="content"
-    maxRows={10}
-  />
-  <ClientNotes client={client} />
-</div>
-```
+<Code code={recordListTsx} lang="tsx" title="ClientPage.tsx" />
 
 The view then takes no height from its parent. Top to bottom: the header, the tabs, the toolbar,
 the filter pills and the bulk bar at their natural height (a toolbar that wraps on a phone simply
@@ -209,28 +199,7 @@ device), its "Latest tickets" (the newest 10). `chrome="bare"` (also `chrome={{ 
 draws exactly that, and keeps the view's columns, cells and colours, so the host does not rebuild
 the table over `useUdcCollection`.
 
-```tsx
-<div className="overflow-y-auto">
-  <LocationDetails location={location} />
-  <h2>Devices at the location</h2>
-  <UdcDataView
-    collection="devices"
-    filter={{ field: "location_id", op: "eq", value: location.id }}
-    chrome="bare"
-    urlState="memory"
-    onRowActivate={(row) => navigate(`/devices/${row.__meta.id}`)}
-  />
-  <h2>Latest tickets</h2>
-  <UdcDataView
-    collection="tickets"
-    filter={{ field: "location_id", op: "eq", value: location.id }}
-    chrome="bare"
-    urlState="memory"
-    defaultSort={[{ field: "created_at", dir: "desc" }]}
-    pageSize={10}
-  />
-</div>
-```
+<Code code={bareTablesTsx} lang="tsx" title="LocationPage.tsx" />
 
 - **Nothing around the rows.** Everything `embedded` switches off, plus the toolbar
   (`toolbar: false`) and the footer (`footer: false`): no pager, no "All N rows loaded" or
