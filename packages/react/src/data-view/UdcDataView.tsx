@@ -34,6 +34,7 @@ import { FilterBuilder, FilterPills } from "./FilterBuilder.js";
 import { FilterChips } from "./FilterChips.js";
 import { FolderBar } from "./FolderBar.js";
 import { Freshness } from "./Freshness.js";
+import { contentSkeletonRows, resolveMaxRows } from "./height.js";
 import { LiveIndicator } from "./LiveIndicator.js";
 import { DataViewPagerContext } from "./pagerContext.js";
 import { SearchBox } from "./SearchBox.js";
@@ -323,6 +324,12 @@ function DataViewBody(props: UdcDataViewProps) {
     onTableColumns: props.onTableColumns,
   });
   const columnsMenu = tableColumns.menu;
+  // N11: `height="content"`: the view as tall as what it shows. A tab whose renderer draws at its
+  // own height (the table, the cards) gets it; any other tab a box of a set height to fill.
+  const contentMode = props.height === "content";
+  const maxRows = contentMode ? resolveMaxRows(props.maxRows) : undefined;
+  const naturalTab = !onDoc && !onSource && (entry === undefined || entry.contentHeight === true);
+  const fillBox = contentMode && live !== undefined && !naturalTab;
 
   if (describe.error) {
     return (
@@ -595,8 +602,12 @@ function DataViewBody(props: UdcDataViewProps) {
   // J4: the menu's state reaches a `<UdcColumnsMenu />` in any of the view's slots.
   const drawn = (
     <div
-      className="udc-data-view udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+      className={cn(
+        "udc-data-view udc:flex udc:flex-col",
+        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+      )}
       data-testid="data-view"
+      data-height={contentMode ? "content" : "fill"}
       data-collection={collection}
     >
       {chrome.header || toggleAbove || showTabs ? (
@@ -665,11 +676,18 @@ function DataViewBody(props: UdcDataViewProps) {
       <div
         data-testid="data-view-frame"
         data-framed={chrome.frame}
-        className={
-          chrome.frame
-            ? "udc:mx-6 udc:mb-6 udc:flex udc:min-h-0 udc:flex-1 udc:flex-col udc:overflow-hidden udc:rounded-xl udc:border udc:border-border udc:bg-surface udc:shadow-sm udc:shadow-black/[0.03]"
-            : "udc:flex udc:min-h-0 udc:flex-1 udc:flex-col udc:overflow-hidden"
-        }
+        data-fill-box={fillBox ? true : undefined}
+        className={cn(
+          "udc:flex udc:flex-col udc:overflow-hidden",
+          chrome.frame &&
+            "udc:mx-6 udc:mb-6 udc:rounded-xl udc:border udc:border-border udc:bg-surface udc:shadow-sm udc:shadow-black/[0.03]",
+          // `"content"`: no height from the parent; a tab that needs one gets a box of its own.
+          !contentMode
+            ? "udc:min-h-0 udc:flex-1"
+            : fillBox
+              ? "udc:h-[var(--udc-data-view-fill-height,30rem)] udc:flex-none"
+              : "udc:flex-none",
+        )}
       >
         {outside ? null : rows}
 
@@ -725,6 +743,9 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
+                  {...(contentMode && entry.contentHeight
+                    ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
+                    : {})}
                   {...(props.chartView ? { chartView: props.chartView } : {})}
                   {...(props.onChartViewChange
                     ? { onChartViewChange: props.onChartViewChange }
@@ -737,10 +758,13 @@ function DataViewBody(props: UdcDataViewProps) {
           <NoRendererState name={state.tab} />
         ) : (
           <div className="udc:flex udc:flex-col udc:gap-3 udc:p-4">
-            {Array.from({ length: 10 }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-              <Skeleton key={i} className="udc:h-6" />
-            ))}
+            {Array.from(
+              { length: contentSkeletonRows(props.height, maxRows, limit, 10) },
+              (_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
+                <Skeleton key={i} className="udc:h-6" />
+              ),
+            )}
           </div>
         )}
       </div>

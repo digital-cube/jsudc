@@ -1,6 +1,6 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) in 0.22.0.
 sidebar:
   order: 12
 ---
@@ -26,6 +26,7 @@ optional; without them the view is what it always was.
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                       |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default` |
 | `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite keeps `pageSize` / `page_size_default` (N6, 0.22.0) |
+| `height`, `maxRows`          | `"content"`: the view as tall as what it shows, for a list inside a page that scrolls as a whole; `maxRows` caps the table at that many rows (N11, 0.22.0); see [A list as tall as its rows](#a-list-as-tall-as-its-rows-heightcontent-and-maxrows) |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                           |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `toolbarBeforePaging`        | the host's own controls after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0) |
@@ -60,6 +61,53 @@ again; an equal object passed anew on each render asks nothing.
 
 The host's filter is a convenience of the screen, not a security boundary: whatever a user may
 not see, the server holds them to with a [row scope](/concepts/request-context/).
+
+## A list as tall as its rows: `height="content"` and `maxRows`
+
+By default (`height="fill"`) the view fills its parent, a flex column or a box of a set height,
+and its rows scroll inside. A record page that scrolls as a whole, a client's page with its
+locations as a full list (search, Filter, Pages · Infinite) between the client's details and its
+notes, wants the opposite: the list as tall as the rows it shows, at most ten, and the next block
+right under it. From 0.22.0 that is `height="content"`, and `maxRows` caps it:
+
+```tsx
+<div className="overflow-y-auto">
+  <ClientDetails client={client} />
+  <UdcDataView
+    collection="locations"
+    filter={{ field: "client_id", op: "eq", value: client.id }}
+    chrome={{ header: false, pagingTogglePlacement: "toolbar" }}
+    height="content"
+    maxRows={10}
+  />
+  <ClientNotes client={client} />
+</div>
+```
+
+The view then takes no height from its parent. Top to bottom: the header, the tabs, the toolbar,
+the filter pills and the bulk bar at their natural height (a toolbar that wraps on a phone simply
+makes the view taller), then the table's header row, its rows and its footer (the pager, or
+Infinite's "All N rows loaded"). Nothing is clipped and nothing blank stands under the last row.
+
+| | `maxRows={10}` | no `maxRows` |
+| --- | --- | --- |
+| up to 10 rows | the scroller is as tall as its rows, no inner scroll | every row in the page's flow |
+| more rows | the scroller is ten rows tall (the header row plus ten rows as drawn, so density, `row_height` and a host's row-height tokens count) and scrolls inside; sideways scroll stays in it | every loaded row in the page's flow; the header row does not stick |
+| the row window (`virtualize`) | works as with `"fill"`, against the ten-row box | off: there is no inner viewport to window against |
+| Infinite | loads more at the end of the box | loads more as the page scrolls |
+
+Without `maxRows` every loaded row is mounted, so keep such a list short: past the row window's
+threshold (200 rows, see [Long lists](/concepts/long-lists/)) give it a `maxRows`. `maxRows` is a
+whole number of at least 1 (`0` clamps to 1, `7.5` to 7) and is read only with `"content"`. The
+empty, loading and error states stand at their own height; the skeleton is at most `maxRows` and
+the page size rows, so the view does not jump when the rows arrive.
+
+The cards flow at their natural height too. The kanban, calendar, planner, map, chart and tree,
+and the Doc and Source pages, need a height: with `"content"` the frame gives them a box of
+`--udc-data-view-fill-height` (default `30rem`) and they fill it as with `"fill"`. A renderer of
+your own that draws at its own height says `contentHeight: true` on its entry and then receives
+`height` and `maxRows` in its props. `height` left out draws exactly the 0.21 layout;
+`@jsudc/react-native` accepts both props and ignores them.
 
 ## Chrome switches and toolbar slots
 

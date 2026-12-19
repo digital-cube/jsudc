@@ -40,6 +40,12 @@ import { effectiveRowActionsDisplay, useCanHover } from "../actions/useCanHover.
 import { useCellRegistry } from "../cells/registry.js";
 import { useDataViewCountNode } from "../data-view/countContext.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
+import {
+  contentMaxHeight,
+  contentSkeletonRows,
+  type DataViewHeight,
+  resolveMaxRows,
+} from "../data-view/height.js";
 import { columnSortable, sourceSortable } from "../data-view/liveView.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
 import { useIconRegistry } from "../icons/registry.js";
@@ -175,6 +181,19 @@ export interface TableRendererProps extends RowActivationProps {
   selectionLabels?: RowSelectionLabels | undefined;
   /** Row actions (0.5.0): a trailing column pinned at the end, inline buttons or a "more" menu. */
   rowActions?: RowActions | undefined;
+  /**
+   * N11 (0.22.0): `"content"`: the table takes no height from its parent and is as tall as its
+   * header row, its rows and its footer; past `maxRows` rows they scroll inside. Left out, or
+   * `"fill"`: it fills its parent and scrolls inside, as before.
+   */
+  height?: DataViewHeight | undefined;
+  /**
+   * N11 (0.22.0): with `height="content"`, the rows shown at most (a whole number, at least 1):
+   * the scroller is that many rows tall (the row height in force, as drawn) and scrolls inside
+   * past them; the row window and Infinite loading work in it. Left out, every loaded row is in
+   * the page's flow: the row window is off and Infinite loads as the page scrolls.
+   */
+  maxRows?: number | undefined;
   /**
    * Long lists (0.5.0): infinite mode mounts only the rows near the viewport. Left out, or
    * `{ enabled: "auto" }`: once more than `threshold` (200) rows are loaded. `true` / `false`
@@ -330,7 +349,13 @@ export function TableRenderer(props: TableRendererProps) {
 
   // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
   const showSkeleton = data.isLoading && data.rows.length === 0;
-  const virtual = !showSkeleton && virtualizationApplies(props.virtualize, mode, data.rows.length);
+  // N11: `height="content"`. Without `maxRows` the rows are in the page's flow: the scroller
+  // never scrolls, so there is no viewport to window against, and the row window is off.
+  const contentMode = props.height === "content";
+  const maxRows = contentMode ? resolveMaxRows(props.maxRows) : undefined;
+  const pageFlow = contentMode && maxRows === undefined;
+  const virtual =
+    !showSkeleton && !pageFlow && virtualizationApplies(props.virtualize, mode, data.rows.length);
 
   // J5 (0.19.0): `column_resize.layout: auto` lays the columns out by their content
   // (`contentLayout`) while no width is kept for any of them (`inAuto`); the first drag of a
@@ -497,6 +522,28 @@ export function TableRenderer(props: TableRendererProps) {
     if (h > 0 && Math.abs(h - (measuredHeight ?? rowHeight)) > 0.5)
       setMeasured({ at: rowHeight, h });
   });
+  // N11: `maxRows`: the scroller's `max-height`, its header row and `maxRows` rows as drawn (the
+  // row height in force before one is), plus a horizontal scrollbar that takes room.
+  const [capPx, setCapPx] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const next =
+      maxRows === undefined || !el
+        ? undefined
+        : contentMaxHeight(maxRows, {
+            header: headerRef.current?.offsetHeight ?? 0,
+            row:
+              bodyRef.current
+                ?.querySelector<HTMLElement>("tr[data-row-id], tr[data-testid='skeleton-row']")
+                ?.getBoundingClientRect().height || rowHeight,
+            scrollbar: el.offsetHeight - el.clientHeight,
+          });
+    setCapPx((prev) =>
+      prev === next || (prev !== undefined && next !== undefined && Math.abs(prev - next) < 1)
+        ? prev
+        : next,
+    );
+  });
   // The row holding the focus is kept mounted when it scrolls out of the window.
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
 
@@ -530,7 +577,8 @@ export function TableRenderer(props: TableRendererProps) {
 
   // Infinite mode: the sentinel under the last row asks for the next page.
   const { hasNextPage, isFetchingNextPage } = data;
-  useInfiniteSentinel(mode === "infinite", scrollRef, sentinelRef, data);
+  // N11: in the page's flow the scroller does not scroll: the viewport is the sentinel's root.
+  useInfiniteSentinel(mode === "infinite", pageFlow ? null : scrollRef, sentinelRef, data);
 
   // Row activation and the keys (off unless the host passed one of its props).
   const activation = useRowActivation({
@@ -703,6 +751,8 @@ export function TableRenderer(props: TableRendererProps) {
 
   const showError = data.error !== null && data.rows.length === 0;
   const showEmpty = !showSkeleton && !showError && data.rows.length === 0;
+  // N11: under `"content"` no more skeleton rows than the page or `maxRows` will show.
+  const skeletonRows = contentSkeletonRows(props.height, maxRows, props.limit, SKELETON_ROWS);
   const total = data.total ?? data.rows.length;
 
   const header = (c: Column<Row, unknown>) => {
@@ -1193,7 +1243,11 @@ export function TableRenderer(props: TableRendererProps) {
       // J7 (0.19.0): the table's root; `--udc-table-row-height` is the resolved row height, for
       // the host's own styling. Read only: the rows' height is the number above, not this.
       data-part="table"
-      className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+      data-height={contentMode ? "content" : undefined}
+      className={cn(
+        "udc:flex udc:flex-col",
+        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+      )}
       style={{ "--udc-table-row-height": `${rowHeight}px` } as CSSProperties}
     >
       <div
@@ -1205,7 +1259,12 @@ export function TableRenderer(props: TableRendererProps) {
         data-testid="table-scroll"
         // J8 (0.19.0): a stable hook for the host's CSS (hiding the scrollbar, say).
         data-part="table-scroll"
-        className="udc-scroll-thin udc:relative udc:min-h-0 udc:flex-1 udc:overflow-auto"
+        data-max-rows={maxRows}
+        className={cn(
+          "udc-scroll-thin udc:relative udc:overflow-auto",
+          !contentMode && "udc:min-h-0 udc:flex-1",
+        )}
+        {...(capPx === undefined ? {} : { style: { maxHeight: capPx } })}
       >
         {data.isFetching && !data.isLoading && !isFetchingNextPage ? (
           <div className="udc:pointer-events-none udc:sticky udc:top-0 udc:left-0 udc:z-30 udc:h-0">
@@ -1272,7 +1331,7 @@ export function TableRenderer(props: TableRendererProps) {
                 : {})}
             >
               {showSkeleton
-                ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
+                ? Array.from({ length: skeletonRows }, (_, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
                     <tr key={i} data-testid="skeleton-row" style={{ height: rowHeight }}>
                       {selection ? (
@@ -1369,7 +1428,12 @@ export function TableRenderer(props: TableRendererProps) {
             )}
           </div>
         ) : null}
-        <div ref={sentinelRef} data-testid="infinite-sentinel" className="udc:h-px" />
+        {/* Under `"content"` it takes no room: a page of `maxRows` rows scrolls by nothing. */}
+        <div
+          ref={sentinelRef}
+          data-testid="infinite-sentinel"
+          className={cn("udc:h-px", contentMode && "udc:-mt-px")}
+        />
       </div>
 
       {mode === "pages" &&

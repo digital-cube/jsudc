@@ -26,10 +26,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../src/components/ui/po
 import { Select } from "../src/components/ui/select";
 import { UDC_SCOPE_CLASS } from "../src/lib/scope";
 
-const LIGHT_5 =
-  "0_10px_15px_-3px_oklab(0_0_0/0.05),0_4px_6px_-4px_oklab(0_0_0/0.05)";
-const DARK_40 =
-  "0_10px_15px_-3px_oklab(0_0_0/0.4),0_4px_6px_-4px_oklab(0_0_0/0.4)";
+const LIGHT_5 = "0_10px_15px_-3px_oklab(0_0_0/0.05),0_4px_6px_-4px_oklab(0_0_0/0.05)";
+const DARK_40 = "0_10px_15px_-3px_oklab(0_0_0/0.4),0_4px_6px_-4px_oklab(0_0_0/0.4)";
 
 /** `udc:dark:[box-shadow:var(--udc-x,y)]` → `{ "dark box-shadow --udc-x": "y" }`, every token class. */
 function tokensOf(el: Element): Record<string, string> {

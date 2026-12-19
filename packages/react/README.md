@@ -2343,6 +2343,7 @@ Every prop below is optional; without them the view is what it always was.
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite mode keeps `pageSize` / `page_size_default` (N6, 0.22.0); see [Page size](#embedding-a-view) |
+| `height`, `maxRows`          | `"content"`: the view as tall as what it shows, for a list inside a page that scrolls as a whole; `maxRows` caps the table at that many rows, scrolling inside past them (N11, 0.22.0); see [Height](#height-a-list-as-tall-as-its-rows-heightcontent-maxrows) |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
@@ -2482,6 +2483,67 @@ under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
 view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
+
+### Height: a list as tall as its rows (`height="content"`, `maxRows`)
+
+By default (`height="fill"`) the view fills its parent — a flex column or a box
+of a set height — and its rows scroll inside. A record page that scrolls as a
+whole (a client's page with its Locations as a full list: search, Filter,
+Pages · Infinite) wants the opposite: the list as tall as the rows it shows, at
+most N, and the page's next block right under it. `height="content"` (N11,
+0.22.0) does that; `maxRows` caps it.
+
+```tsx
+<div className="overflow-y-auto">
+  <ClientDetails client={client} />
+  <UdcDataView
+    collection="locations"
+    filter={{ field: "client_id", op: "eq", value: client.id }}
+    chrome={{ header: false, pagingTogglePlacement: "toolbar" }}
+    height="content"
+    maxRows={10}
+  />
+  <ClientNotes client={client} />
+</div>
+```
+
+With `"content"` the view takes no height from its parent. Top to bottom: the
+header, tabs, toolbar, filter pills and bulk bar at their natural height (a
+toolbar that wraps on a phone simply makes the view taller), then the table's
+header row, its rows and its footer (the pager, or Infinite's "All N rows
+loaded"). Nothing is clipped and there is no blank space under the last row.
+
+| | `maxRows={10}` | no `maxRows` |
+| --- | --- | --- |
+| up to 10 rows | the scroller is as tall as its rows, no inner scroll | every row in the page's flow |
+| more rows | the scroller is 10 rows tall (`max-height`: the header row plus 10 rows as drawn, so density, `row_height` and a host's row-height tokens count) and scrolls inside; sideways scroll stays in it | every loaded row in the page's flow; the header row does not stick |
+| the row window (`virtualize`) | works as under `"fill"`, against the 10-row box | **off**: there is no inner viewport to window against |
+| Infinite | loads more on the sentinel at the end of the box | loads more as the page scrolls (the viewport is the sentinel's root) |
+
+Without `maxRows` every loaded row is mounted, so keep such a list short: past
+the row window's threshold (200 rows, see [Long lists](#long-lists)) give it a
+`maxRows`. `maxRows` is a whole number of at least 1 (`0` and negatives clamp
+to 1, `7.5` to 7); it is read only with `height="content"`.
+
+The empty, loading and error states stand at their own height. While the first
+page loads, the skeleton is `min(maxRows, page size, 12)` rows, so the view does
+not jump when the rows arrive.
+
+**Other renderers.** The cards flow at their natural height too (no inner
+scroll, Infinite loads as the page scrolls; `maxRows` does not apply). The
+kanban, calendar, planner, map, chart and tree, and the Doc / Source pages,
+need a height: under `"content"` the frame gives them a box of
+`--udc-data-view-fill-height` (default `30rem`, 480 px) and they fill it as
+under `"fill"`, so they never collapse to 0 px. A renderer of your own says it
+draws at its own height with `contentHeight: true` on its entry; it then
+receives `height: "content"` and `maxRows` in its props (see [the
+contract](#writing-a-renderer-the-rendererprops-contract)).
+
+`height` left out draws exactly the 0.21 layout. The root carries
+`data-height="fill" | "content"`; the table's scroller `data-max-rows`.
+`@jsudc/react-native` accepts both props and ignores them (a native list
+scrolls itself). The arithmetic is in headless: `resolveMaxRows`,
+`contentMaxHeight`, `contentSkeletonRows`.
 
 ### The pager: `chrome.pager`
 

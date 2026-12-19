@@ -295,6 +295,9 @@ also hears `filtered` and `unfiltered_total`, and while filtered the count reads
 else the view's `page_size_default`. Pages: `pagesPageSize` → `page_size_pages` → `pageSize` →
 `page_size_default` → 50. A switch of mode lands on page 1 at the new mode's size, as on the web.
 
+**Height (N11, 0.22.0).** The web's `height="content"` and `maxRows` (a list as tall as its rows
+inside a page that scrolls as a whole) are accepted and ignored: a native list scrolls itself.
+
 **The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
 nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`
 view); `filtered` says the host's own `filter` narrows the list, so `ctx.filtered` and the

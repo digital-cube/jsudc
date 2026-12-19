@@ -9,6 +9,10 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **N11** (TCKKMQ3RXY): `height` and `maxRows` reach the shared model (`DataViewModelProps`)
+  and are accepted and ignored: a native list scrolls itself. One props object serves both
+  platforms.
+
 - **N6** (TCKJ37NKWT): `pagesPageSize` (the rows on a page in pages mode, over the view's
   `page_size_pages`) and `mode` in what `onCount` hears, from the shared model; a switch in the ⋯
   menu lands on page 1 at the new mode's size.

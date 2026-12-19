@@ -50,6 +50,7 @@ import { composeFilter } from "./compose.js";
 import type { DataViewEmptyStateRender, DataViewEmptyValue } from "./emptyState.js";
 import type { CountMatches, FilterMatchCount } from "./filterWords.js";
 import { joinFolder, splitFolder } from "./folder.js";
+import type { DataViewHeight } from "./height.js";
 import { liveDescribe, liveSort, pruneTree, sourceSortable } from "./liveView.js";
 import { cycleSort } from "./urlState.js";
 import { DOC_TAB, SOURCE_TAB, useDataViewState } from "./useDataViewState.js";
@@ -73,6 +74,25 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
   filter?: FilterNode | undefined;
   /** Which parts of the view's frame are drawn: everything by default. See `UdcDataViewChrome`. */
   chrome?: UdcDataViewChromePreset | UdcDataViewChrome | undefined;
+  /**
+   * N11 (0.22.0): where the view's height comes from. `"fill"` (default, as before): the view
+   * fills its parent (a flex column or a box of a set height) and its rows scroll inside.
+   * `"content"`: the view takes no height from its parent and is as tall as what it shows, for a
+   * list inside a page that scrolls as a whole: the header, the toolbar (wrapping makes it
+   * taller), the table's header row, its rows and its footer; no blank space under the last
+   * row. The table's rows scroll inside only past `maxRows`; the cards flow at their natural
+   * height. Renderers that need a height (kanban, calendar, planner, map, chart, tree, the
+   * Docs / Source tabs) keep their fill layout in a box `--udc-data-view-fill-height` tall
+   * (30rem by default). Web only: React Native accepts it and ignores it. See README "Height".
+   */
+  height?: DataViewHeight | undefined;
+  /**
+   * N11 (0.22.0): with `height="content"`, the table's rows show at most this many rows (a whole
+   * number, at least 1); past it they scroll inside a box `maxRows` rows tall, and the row window
+   * and Infinite loading keep working in it. Left out, every loaded row is in the page's flow
+   * (the row window is then off). Ignored with `height="fill"`.
+   */
+  maxRows?: number | undefined;
   /** The paging mode to open in, instead of the view's `pagination`. */
   pagingMode?: PagingMode | undefined;
   /**

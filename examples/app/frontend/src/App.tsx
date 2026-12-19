@@ -27,6 +27,7 @@ import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
 import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
+import { RecordPageRoute } from "./recordPage";
 import { EXAMPLE_RENDERERS } from "./renderers";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
@@ -297,6 +298,7 @@ export function App() {
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}
                             />
+                            <Route path="record/companies" element={<RecordPageRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

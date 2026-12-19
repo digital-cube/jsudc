@@ -66,6 +66,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   width and height, unset `1rem`) and `--udc-search-icon-inset` (its left offset, unset
   `0.625rem`), with `--udc-search-inset` for the text after it; the icon carries
   `data-part="toolbar-search-icon"`. The clear button does not move.
+- **N11: a list as tall as its rows** (TCKKMQ3RXY). `height?: "fill" | "content"` and
+  `maxRows?: number` on `UdcDataView` and the headless model (`DataViewModelProps`). `"fill"`
+  (default) is the 0.21 layout. `"content"`: the view takes no height from its parent — its
+  header, toolbar (wrapping makes it taller), pills and bulk bar, then the table's header row,
+  rows and footer, no blank space under the last row — for a list inside a page that scrolls as
+  a whole. `maxRows` caps the table's scroller at its header row plus that many rows as drawn
+  (`max-height`, a horizontal scrollbar that takes room included); past it the rows scroll
+  inside, and the row window and Infinite's sentinel work in that box. Without `maxRows` every
+  loaded row is in the page's flow: the row window is off and Infinite loads as the page scrolls
+  (the sentinel's root is the viewport). The skeleton is `min(maxRows, page size, 12)` rows. The
+  cards flow at their natural height; the kanban, calendar, planner, map, chart, tree and the
+  Doc / Source pages get a box of `--udc-data-view-fill-height` (default `30rem`). New on the
+  renderer contract: `RendererEntry.contentHeight` (the table's and the cards' entries say
+  `true`) and `RendererProps.height` / `maxRows`, passed only to such a renderer.
+  `TableRenderer` and `CardRenderer` take `height` (the table also `maxRows`) directly; the
+  root carries `data-height`, the table's scroller `data-max-rows`. Headless:
+  `DataViewHeight`, `resolveMaxRows`, `contentMaxHeight`, `contentSkeletonRows`.
+  `useInfiniteSentinel` takes `null` for its root (the viewport).
 
 ### Changed
 

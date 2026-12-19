@@ -10,6 +10,7 @@ import type { RowActions } from "../actions/row.js";
 import { useCellRegistry } from "../cells/registry.js";
 import { useDataViewCountNode } from "../data-view/countContext.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
+import type { DataViewHeight } from "../data-view/height.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import type { FolderNav } from "../renderers/types.js";
@@ -83,6 +84,11 @@ export interface CardRendererProps extends RowActivationProps {
   selectionLabels?: RowSelectionLabels | undefined;
   /** Row actions (0.5.0): a "more" menu on each card, also on right-click and from the keyboard. */
   rowActions?: RowActions | undefined;
+  /**
+   * N11 (0.22.0): `"content"`: the grid takes no height from its parent and flows at its
+   * natural height (no inner scroll); Infinite loads as the page scrolls. Left out: it fills.
+   */
+  height?: DataViewHeight | undefined;
 }
 
 /**
@@ -101,7 +107,9 @@ export function CardRenderer(props: CardRendererProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  useInfiniteSentinel(mode === "infinite", scrollRef, sentinelRef, data);
+  // N11: under `height="content"` the cards flow in the page: the viewport is the sentinel's root.
+  const contentMode = props.height === "content";
+  useInfiniteSentinel(mode === "infinite", contentMode ? null : scrollRef, sentinelRef, data);
   // Row activation: the cards in reading order, one tab stop, the same keys as the table.
   const activation = useRowActivation({
     rows: data.rows,
@@ -133,11 +141,20 @@ export function CardRenderer(props: CardRendererProps) {
   };
 
   return (
-    <div className="udc:flex udc:min-h-0 udc:flex-1 udc:flex-col">
+    <div
+      data-height={contentMode ? "content" : undefined}
+      className={cn(
+        "udc:flex udc:flex-col",
+        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+      )}
+    >
       <div
         ref={scrollRef}
         data-testid="cards-scroll"
-        className="udc-scroll-thin udc:relative udc:min-h-0 udc:flex-1 udc:overflow-auto udc:bg-background/60"
+        className={cn(
+          "udc-scroll-thin udc:relative udc:overflow-auto udc:bg-background/60",
+          !contentMode && "udc:min-h-0 udc:flex-1",
+        )}
       >
         {data.isFetching && !data.isLoading && !data.isFetchingNextPage ? (
           <div className="udc:pointer-events-none udc:sticky udc:top-0 udc:z-30 udc:h-0">

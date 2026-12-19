@@ -107,6 +107,14 @@ export {
   resolveEmptyState,
   useDataViewEmpty,
 } from "./data-view/emptyState.js";
+// N11 (0.22.0): `height="content"` / `maxRows` (also in headless).
+export {
+  type ContentMetrics,
+  contentMaxHeight,
+  contentSkeletonRows,
+  type DataViewHeight,
+  resolveMaxRows,
+} from "./data-view/height.js";
 export { LiveIndicator } from "./data-view/LiveIndicator.js";
 // Which headers offer a sort (0.6.0): `describe.sortable` and a column's `sortable: false`.
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";

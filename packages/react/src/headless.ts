@@ -27,6 +27,8 @@ export * from "./data-view/countContext.js";
 // J9: the host's empty state (`emptyState`, `filtered`), as the data view hands it to `EmptyState`.
 export * from "./data-view/emptyState.js";
 export * from "./data-view/folder.js";
+// N11: `UdcDataView height="content"` / `maxRows`, the arithmetic of the table's capped scroller.
+export * from "./data-view/height.js";
 export * from "./data-view/liveView.js";
 // 0.22.0: the view's `chrome.pager`, as the web data view hands it to the pager.
 export * from "./data-view/pagerContext.js";
