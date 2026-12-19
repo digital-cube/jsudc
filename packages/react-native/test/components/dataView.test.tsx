@@ -351,6 +351,23 @@ describe("UdcDataView: paging", () => {
     await screen.findByTestId("pager");
   });
 
+  it("chrome.pager: window, ends and status are honoured", async () => {
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        pagingMode="pages"
+        chrome={{ pager: { ends: false, status: false, window: { all: 3 } } }}
+      />,
+    );
+    await screen.findByTestId("pager");
+    // 120 rows, 50 a page: 3 pages, every one shown with `all: 3`.
+    for (const p of [1, 2, 3]) expect(screen.getByTestId(`pager-page-${p}`)).toBeTruthy();
+    expect(screen.queryByTestId("pager-first")).toBeNull();
+    expect(screen.queryByTestId("pager-last")).toBeNull();
+    expect(screen.queryByTestId("pager-status")).toBeNull();
+    expect(screen.getByTestId("pager-prev")).toBeTruthy();
+  });
+
   it("infinite mode loads the next page at the end of the list and says when all are in", async () => {
     await renderWith(<UdcDataView collection="companies" />);
     await ready();

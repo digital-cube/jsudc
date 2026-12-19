@@ -101,6 +101,24 @@ same, and they work for every renderer, in a split view (`chrome={{ preset: "emb
 true, toolbarPlacement: "outside" }}`) and on the Doc / Source page. The example app shows both at
 `/layout/companies` and `/layout/tickets`. React Native accepts and ignores them.
 
+**The pager** (0.22.0). `chrome.pager` shapes the pager of `pages` mode; every option left out keeps
+the 0.21 pager:
+
+| Option | Values | What it changes |
+|---|---|---|
+| `current` | `"filled"` (default) \| `"outline"` | The current page number: the primary colour, or the kit's outline button with the other numbers ghost. Either way it keeps `aria-current="page"` and takes no click (`aria-disabled`, still in the reading order). |
+| `ends` | `boolean` (default `true`) | `false`: no First / Last. |
+| `navLabels` | `boolean` (default `false`) | `true`: "‹ Previous" / "Next ›", the word in `data-part="pager-nav-label"`, no tooltip. |
+| `perPage` | `boolean` (default `true`) | `false`: no "· N per page" after the range, also after a host's `renderCount`. |
+| `status` | `boolean` (default `true`) | `false`: no "Page N of M"; the page numbers stand at the right. |
+| `window` | `{ all?: number; radius?: number }` | `all` (default 0): every page while there are at most that many; else the first and last page and `radius` (default 1) pages either side of the current one. A gap of one page shows that page. |
+
+Every control is the kit's `Button` at 28 px, a gap is an ellipsis icon, and the test ids are
+unchanged (`pager`, `pager-first`, `pager-prev`, `pager-next`, `pager-last`, `pager-page-N`,
+`pager-status`). `chrome={{ pager: { current: "outline", ends: false, navLabels: true, perPage:
+false, status: false, window: { all: 7 } } }}` draws "31–40 of 78 · ‹ Previous 1 2 3 4 5 … 8 Next ›".
+React Native honours `window`, `ends` and `status` and ignores `current` and `navLabels`.
+
 **The rows alone** (0.6.0). A host whose screen has a toolbar of its own (a mail client's search
 field, its own filters) turns the data view's off: `chrome={{ preset: "embedded", toolbar: false
 }}` renders no toolbar element at all. The filter pills and the bulk bar still show when they are in

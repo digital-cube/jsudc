@@ -28,6 +28,8 @@ export * from "./data-view/countContext.js";
 export * from "./data-view/emptyState.js";
 export * from "./data-view/folder.js";
 export * from "./data-view/liveView.js";
+// 0.22.0: the view's `chrome.pager`, as the web data view hands it to the pager.
+export * from "./data-view/pagerContext.js";
 export * from "./data-view/urlState.js";
 export * from "./data-view/useDataViewState.js";
 // The date picker's month model (J7): weeks, week start, min / max, keyboard moves, a range.

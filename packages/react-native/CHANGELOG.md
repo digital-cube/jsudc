@@ -7,6 +7,13 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **N2–N5** (`chrome.pager`, TCKTU3722T): the native pager honours `window` (`all`, `radius`,
+  over the shared `pageWindow`), `ends: false` (no First / Last) and `status: false` (no "Page N
+  of M"). `perPage` has nothing to hide (the native pager draws no "per page"); `current` and
+  `navLabels` are web-only, accepted and ignored. Left out, the pager is the 0.21 one.
+
 ## [0.21.0] - 2026-12-18
 
 The M series of `@jsudc/core` / `@jsudc/react` 0.21.0 (Vivex CRM, M1–M15; there are no M4 and

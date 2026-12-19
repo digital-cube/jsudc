@@ -2459,6 +2459,48 @@ view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
 
+### The pager: `chrome.pager`
+
+Since 0.22.0 the pager of `pages` mode (`data-testid="pager"`, `nav.udc-pager`)
+takes one object of options, `chrome.pager` (`UdcPagerOptions`), so an app keeps
+one `chrome` for every list. Every option left out keeps the 0.21 pager, in
+either preset:
+
+| Option      | Values                                       | What it changes                                                                                                                                                                                                                                                                 |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current`   | `"filled"` (default) \| `"outline"`          | The current page number. `filled`: the primary colour, as in 0.21. `outline`: the kit's outline `Button`, the other numbers ghost buttons. Either way the current page keeps `aria-current="page"` and takes no click (`aria-disabled`, no hover change; not `disabled`, so it stays in the reading order). |
+| `ends`      | `boolean` (default `true`)                   | `false`: no First / Last buttons (`pager-first`, `pager-last`).                                                                                                                                                                                                                 |
+| `navLabels` | `boolean` (default `false`)                  | `true`: "‹ Previous" and "Next ›" — the chevron and its word (`APP.PAGE_PREV_SHORT` / `APP.PAGE_NEXT_SHORT`, in `data-part="pager-nav-label"`), no tooltip; the accessible name stays `APP.PAGE_PREV` / `APP.PAGE_NEXT`. Disabled on the first / last page as before.                                       |
+| `perPage`   | `boolean` (default `true`)                   | `false`: neither the "·" nor "N per page" after the range, also after a host's `renderCount`.                                                                                                                                                                                  |
+| `status`    | `boolean` (default `true`)                   | `false`: no "Page N of M" (`pager-status`); the page numbers then stand at the right, the range at the left.                                                                                                                                                                   |
+| `window`    | `{ all?: number; radius?: number }`          | The page numbers shown. `all` (default 0): every page while there are at most that many. Otherwise the first and last page, `radius` (default 1) pages either side of the current one, and a gap of exactly one page shows that page rather than an ellipsis.                    |
+
+```tsx
+// "31–40 of 78    ‹ Previous 1 2 3 4 5 … 8 Next ›"
+const LIST_CHROME: UdcDataViewChrome = {
+  pager: {
+    current: "outline",
+    ends: false,
+    navLabels: true,
+    perPage: false,
+    status: false,
+    window: { all: 7 },
+  },
+};
+<UdcDataView collection="tickets" pagingMode="pages" chrome={LIST_CHROME} />;
+```
+
+Every number, Previous / Next and First / Last is the kit's `Button` at 28 px
+(`size="sm"` / `"icon-sm"`, the size 0.21 drew); a gap is lucide's `Ellipsis`
+(`aria-hidden`) in a 28 px box (`data-part="pager-gap"`). The test ids are
+those of 0.21: `pager`, `pager-first`, `pager-prev`, `pager-next`,
+`pager-last`, `pager-page-N`, `pager-status`. Outside a data view `Pager`
+takes the same object as its `options` prop. `pageWindow(page, pages,
+radius | { all, radius })` is the window's arithmetic (also in
+`@jsudc/react/headless`); the old `(page, pages, radius)` call is unchanged.
+`@jsudc/react-native` honours `window`, `ends` and `status`, has no "per page"
+to hide, and accepts and ignores `current` and `navLabels`.
+
 ### The toolbar for a host: onCount, a slot after the search, stable parts
 
 Since 0.19.0 a host that builds its screen around the view gets four more

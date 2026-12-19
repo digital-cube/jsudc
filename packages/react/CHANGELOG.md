@@ -7,6 +7,35 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **N2–N5: `chrome.pager`, the pager's options** (vivex-crm-app's design of 18 Dec 2026,
+  TCKTU3722T). One object on `UdcDataViewChrome` (`UdcPagerOptions`), resolved by
+  `resolveChrome` (`.pager`, `resolvePagerOptions`) and handed to the pager of the table and the
+  cards through `DataViewPagerContext` (`useDataViewPagerOptions`, also in headless); `Pager`
+  takes the same object as its `options` prop. Every option left out keeps the 0.21 pager.
+  `current: "outline"` draws the current page as the kit's outline `Button`, the others ghost
+  (N2); `ends: false` leaves First / Last out and `navLabels: true` draws "‹ Previous" /
+  "Next ›" with no tooltip, the word in `data-part="pager-nav-label"` (N3); `perPage: false`
+  drops the "·" and "N per page", also after a host's `renderCount`, and `status: false` drops
+  "Page N of M", the page numbers then standing at the right (N4); `window: { all, radius }`
+  shows every page while there are at most `all` (N5). New strings `APP.PAGE_PREV_SHORT` /
+  `APP.PAGE_NEXT_SHORT` ("Previous" / "Next"; the accessible names stay "Previous page" / "Next
+  page"). The kit contract's `UiButtonProps` gains `aria-current` and `aria-disabled`: a host kit
+  should pass them to its button. Every test id is unchanged.
+- `pageWindow(page, pages, radius | { all, radius })`: the old `(page, pages, radius)` call is
+  unchanged.
+
+### Changed
+
+- The pager's page numbers are the kit's `Button` (`size="sm"`, 28 px as before; the current
+  page `primary`, the others `ghost` with the foreground colour), and a gap is lucide's
+  `Ellipsis` icon (`aria-hidden`, `data-part="pager-gap"`) in a 28 px box rather than the text
+  "…". A host kit's `Button` now draws them.
+- **The current page no longer fires `onPage`.** It keeps `aria-current="page"` and its place in
+  the reading order, but is `aria-disabled` and takes no click (0.21 called `onPage` with the
+  page already shown).
+
 ## [0.21.0] - 2026-12-18
 
 The M series for Vivex CRM (M1–M15, design round 3: the ticket page, the Support Kanban card, the

@@ -98,6 +98,36 @@ function LayoutRoute() {
 }
 
 /**
+ * `/pager/:collection` (N2–N5, 0.22.0): the plain view in pages mode with vivex-crm-app's
+ * `chrome.pager`: the current page outlined, no First / Last, "‹ Previous" / "Next ›" with their
+ * word, no "per page" and no "Page N of M", every page up to 7. 20 rows a page, so a list of a
+ * few hundred rows shows the window's gaps.
+ */
+const PAGER_CHROME = {
+  pager: {
+    current: "outline",
+    ends: false,
+    navLabels: true,
+    perPage: false,
+    status: false,
+    window: { all: 7 },
+  },
+} as const;
+
+function PagerRoute() {
+  const { collection = "" } = useParams();
+  return (
+    <UdcDataView
+      key={collection}
+      collection={collection}
+      chrome={PAGER_CHROME}
+      pagingMode="pages"
+      pageSize={20}
+    />
+  );
+}
+
+/**
  * `/density/:collection` (J2): the `/layout` view inside a wrapper that sets the toolbar's
  * density tokens (`.toolbar-density` in index.css): 28 px controls, 12 px text, a quiet
  * search box and a muted count. `display: contents`, so the wrapper adds no box of its own.
@@ -231,6 +261,7 @@ export function App() {
                             <Route path="udc/:collection" element={<CollectionRoute />} />
                             <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="density/:collection" element={<DensityRoute />} />
+                            <Route path="pager/:collection" element={<PagerRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />

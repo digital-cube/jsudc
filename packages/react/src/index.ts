@@ -110,16 +110,22 @@ export {
 export { LiveIndicator } from "./data-view/LiveIndicator.js";
 // Which headers offer a sort (0.6.0): `describe.sortable` and a column's `sortable: false`.
 export { columnSortable, sourceSortable } from "./data-view/liveView.js";
+// 0.22.0 (N2–N5): `chrome.pager`, resolved, for the pager a renderer draws (also in headless).
+export { DataViewPagerContext, useDataViewPagerOptions } from "./data-view/pagerContext.js";
 // One collection: the tabs its view declares, each drawn by a registered renderer.
 export {
   type DataViewHostCount,
+  type ResolvedDataViewChrome,
+  type ResolvedPagerOptions,
   resolveChrome,
+  resolvePagerOptions,
   UdcDataView,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewProps,
   type UdcDataViewToolbarPlacement,
+  type UdcPagerOptions,
 } from "./data-view/UdcDataView.js";
 export type { DateRange, Weekday } from "./datepicker/model.js";
 // Strings: the provider, the library dictionary and the helpers over it.

@@ -1,5 +1,6 @@
 // The data view's frame, part by part, resolved against its preset (React Native 2/19: out of
 // UdcDataView.tsx, so the headless model and a native view resolve it alike).
+import type { PageWindowOptions } from "../table/pageWindow.js";
 
 /**
  * `full`: today's view, every part drawn. `embedded`: one pane of a host's screen, no part of
@@ -21,6 +22,58 @@ export type UdcDataViewToolbarPlacement = "inside" | "outside";
  * `toolbarEnd`; with no toolbar (`toolbar: false`) it is then not drawn at all.
  */
 export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
+
+/**
+ * The pager of `pages` mode (0.22.0, N2–N5). Every option left out keeps the 0.21 pager.
+ */
+export interface UdcPagerOptions {
+  /**
+   * N2: how the current page number is drawn. `filled` (default): the primary colour, as in
+   * 0.21. `outline`: an outline button, the other numbers ghost buttons.
+   */
+  current?: "filled" | "outline";
+  /** N3: the First and Last buttons. Default `true`. */
+  ends?: boolean;
+  /**
+   * N3: Previous / Next with their word beside the chevron ("‹ Previous", "Next ›") and no
+   * tooltip. Default `false` (the chevron alone, the word in a tooltip). The word is marked
+   * `data-part="pager-nav-label"`.
+   */
+  navLabels?: boolean;
+  /** N4: "· N per page" after the range. Default `true`. */
+  perPage?: boolean;
+  /** N4: "Page N of M" at the right. Default `true`; `false` leaves the page numbers at the right. */
+  status?: boolean;
+  /**
+   * N5: the page numbers shown. `all`: every page while there are at most this many (default
+   * 0); `radius`: the pages on either side of the current one otherwise (default 1). The first
+   * and last page always show, and a gap of one page shows that page.
+   */
+  window?: PageWindowOptions;
+}
+
+/** `chrome.pager` with every option filled in. */
+export interface ResolvedPagerOptions {
+  current: "filled" | "outline";
+  ends: boolean;
+  navLabels: boolean;
+  perPage: boolean;
+  status: boolean;
+  window: Required<PageWindowOptions>;
+}
+
+/** Every option of `chrome.pager` resolved; nothing given is the 0.21 pager. */
+export function resolvePagerOptions(pager: UdcPagerOptions | undefined): ResolvedPagerOptions {
+  const p = pager ?? {};
+  return {
+    current: p.current === "outline" ? "outline" : "filled",
+    ends: p.ends ?? true,
+    navLabels: p.navLabels ?? false,
+    perPage: p.perPage ?? true,
+    status: p.status ?? true,
+    window: { all: p.window?.all ?? 0, radius: p.window?.radius ?? 1 },
+  };
+}
 
 /**
  * The view's frame, part by part: `true` draws the part. A frame flag left out takes
@@ -90,12 +143,23 @@ export interface UdcDataViewChrome {
    * The web view only; a native view accepts and ignores it.
    */
   pagingTogglePlacement?: UdcDataViewPagingTogglePlacement;
+  /**
+   * The pager of `pages` mode (0.22.0): see `UdcPagerOptions`. Either preset keeps the 0.21
+   * pager. A native view honours `window`, `ends` and `status` (it draws no "per page"); it
+   * accepts and ignores `current` and `navLabels`.
+   */
+  pager?: UdcPagerOptions;
 }
+
+/** `resolveChrome`'s result: every flag of `chrome`, `pager` with its options filled in. */
+export type ResolvedDataViewChrome = Required<Omit<UdcDataViewChrome, "preset" | "pager">> & {
+  pager: ResolvedPagerOptions;
+};
 
 /** Every flag of `chrome` resolved against its preset. */
 export function resolveChrome(
   chrome: UdcDataViewChromePreset | UdcDataViewChrome | undefined,
-): Required<Omit<UdcDataViewChrome, "preset">> {
+): ResolvedDataViewChrome {
   const flags: UdcDataViewChrome = typeof chrome === "string" ? { preset: chrome } : (chrome ?? {});
   const on = flags.preset !== "embedded";
   const toolbar = flags.toolbar ?? true;
@@ -116,5 +180,6 @@ export function resolveChrome(
     bulkBar: flags.bulkBar ?? true,
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
+    pager: resolvePagerOptions(flags.pager),
   };
 }

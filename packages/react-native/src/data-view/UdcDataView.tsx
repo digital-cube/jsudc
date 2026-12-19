@@ -608,6 +608,7 @@ function DataViewBody(props: UdcDataViewProps & { folderField: FolderFieldRef })
               total={data.total}
               shown={data.rows.length}
               onPage={state.setPage}
+              options={m.chrome.pager}
             />
           ) : null}
           {m.chrome.count && !m.onPage ? (

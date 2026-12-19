@@ -163,4 +163,18 @@ describe("pager", () => {
     expect(pageWindow(1, 10)).toEqual([1, 2, null, 10]);
     expect(pageWindow(4, 10)).toEqual([1, 2, 3, 4, 5, null, 10]);
   });
+
+  it("N5: { all } shows every page up to that count, else today's window", () => {
+    const all7 = { all: 7 };
+    expect(pageWindow(1, 5, all7)).toEqual([1, 2, 3, 4, 5]);
+    expect(pageWindow(4, 7, all7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(pageWindow(1, 7, all7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(pageWindow(6, 12, all7)).toEqual([1, null, 5, 6, 7, null, 12]);
+    // Without `all` (0): the old window, the old radius call alike.
+    expect(pageWindow(1, 5)).toEqual([1, 2, null, 5]);
+    expect(pageWindow(1, 5, {})).toEqual([1, 2, null, 5]);
+    expect(pageWindow(5, 10, { radius: 1 })).toEqual(pageWindow(5, 10, 1));
+    expect(pageWindow(5, 10, { radius: 2 })).toEqual([1, 2, 3, 4, 5, 6, 7, null, 10]);
+    expect(pageWindow(6, 20, 2)).toEqual([1, null, 4, 5, 6, 7, 8, null, 20]);
+  });
 });

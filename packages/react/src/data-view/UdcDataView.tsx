@@ -35,6 +35,7 @@ import { FilterChips } from "./FilterChips.js";
 import { FolderBar } from "./FolderBar.js";
 import { Freshness } from "./Freshness.js";
 import { LiveIndicator } from "./LiveIndicator.js";
+import { DataViewPagerContext } from "./pagerContext.js";
 import { SearchBox } from "./SearchBox.js";
 import { SourceTab } from "./SourceTab.js";
 import { useDataViewTableColumns } from "./tableColumns.js";
@@ -178,11 +179,15 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
 }
 
 export {
+  type ResolvedDataViewChrome,
+  type ResolvedPagerOptions,
   resolveChrome,
+  resolvePagerOptions,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
+  type UdcPagerOptions,
 } from "./chrome.js";
 export type { DataViewHostCount } from "./useDataViewModel.js";
 
@@ -676,52 +681,56 @@ function DataViewBody(props: UdcDataViewProps) {
           // J9: the host's `emptyState` and `filtered`, for every `EmptyState` the renderer draws.
           <DataViewEmptyContext.Provider value={m.emptyContext}>
             <DataViewCountContext.Provider value={countValue}>
-              <entry.component
-                key={state.tab}
-                collection={collection}
-                describe={live}
-                data={data}
-                filter={filter}
-                baseFilter={baseFilter}
-                chartWindow={chartWindow}
-                unwindowedFilter={unwindowedFilter}
-                search={state.search}
-                {...(listSearch === undefined ? {} : { listSearch })}
-                sort={sort}
-                onSort={m.onSort}
-                mode={state.mode}
-                page={page}
-                limit={limit}
-                onPage={state.setPage}
-                filtered={userFiltered}
-                onClearFilters={state.clearFilters}
-                resetKey={resetKey}
-                onSchemaAction={m.schemaEditable ? editor.open : undefined}
-                onCount={m.onRendererCount}
-                folder={folderNav}
-                {...activation}
-                {...(selecting ? { selection } : {})}
-                {...(selecting && props.selectVisibility !== undefined
-                  ? { selectVisibility: props.selectVisibility }
-                  : {})}
-                {...(selecting && props.selectionLabels !== undefined
-                  ? { selectionLabels: props.selectionLabels }
-                  : {})}
-                {...(rowActions ? { rowActions } : {})}
-                {...(virtualize === undefined ? {} : { virtualize })}
-                {...(columnResize === undefined ? {} : { columnResize })}
-                {...(sortIndicator === undefined ? {} : { sortIndicator })}
-                {...(columnDividers === undefined ? {} : { columnDividers })}
-                {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
-                {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
-                {...(props.calendar ? { calendar: props.calendar } : {})}
-                {...(props.kanban ? { kanban: props.kanban } : {})}
-                {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
-                {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
-                {...(props.planner ? { planner: props.planner } : {})}
-                {...(props.chartView ? { chartView: props.chartView } : {})}
-                {...(props.onChartViewChange ? { onChartViewChange: props.onChartViewChange } : {})}
-              />
+              <DataViewPagerContext.Provider value={chrome.pager}>
+                <entry.component
+                  key={state.tab}
+                  collection={collection}
+                  describe={live}
+                  data={data}
+                  filter={filter}
+                  baseFilter={baseFilter}
+                  chartWindow={chartWindow}
+                  unwindowedFilter={unwindowedFilter}
+                  search={state.search}
+                  {...(listSearch === undefined ? {} : { listSearch })}
+                  sort={sort}
+                  onSort={m.onSort}
+                  mode={state.mode}
+                  page={page}
+                  limit={limit}
+                  onPage={state.setPage}
+                  filtered={userFiltered}
+                  onClearFilters={state.clearFilters}
+                  resetKey={resetKey}
+                  onSchemaAction={m.schemaEditable ? editor.open : undefined}
+                  onCount={m.onRendererCount}
+                  folder={folderNav}
+                  {...activation}
+                  {...(selecting ? { selection } : {})}
+                  {...(selecting && props.selectVisibility !== undefined
+                    ? { selectVisibility: props.selectVisibility }
+                    : {})}
+                  {...(selecting && props.selectionLabels !== undefined
+                    ? { selectionLabels: props.selectionLabels }
+                    : {})}
+                  {...(rowActions ? { rowActions } : {})}
+                  {...(virtualize === undefined ? {} : { virtualize })}
+                  {...(columnResize === undefined ? {} : { columnResize })}
+                  {...(sortIndicator === undefined ? {} : { sortIndicator })}
+                  {...(columnDividers === undefined ? {} : { columnDividers })}
+                  {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
+                  {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
+                  {...(props.calendar ? { calendar: props.calendar } : {})}
+                  {...(props.kanban ? { kanban: props.kanban } : {})}
+                  {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
+                  {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
+                  {...(props.planner ? { planner: props.planner } : {})}
+                  {...(props.chartView ? { chartView: props.chartView } : {})}
+                  {...(props.onChartViewChange
+                    ? { onChartViewChange: props.onChartViewChange }
+                    : {})}
+                />
+              </DataViewPagerContext.Provider>
             </DataViewCountContext.Provider>
           </DataViewEmptyContext.Provider>
         ) : live ? (
