@@ -2342,11 +2342,12 @@ Every prop below is optional; without them the view is what it always was.
 | `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                                  |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
+| `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite mode keeps `pageSize` / `page_size_default` (N6, 0.22.0); see [Page size](#embedding-a-view) |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `toolbarBeforePaging`        | the host's own controls in the toolbar after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
-| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total, mode }) => void`: the count of rows matching the search, chips, filters and the host's `filter`, also with `chrome.toolbar: false` (0.19.0; `filtered`, `unfiltered_total` L7; `mode` N6); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `countUnfiltered`            | `true`: while the list is filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (`unfiltered_total`, `APP.SHOWING_MATCH`; L7); off by default |
 | `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and in the table's and the cards' footer (L7, 0.20.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `searchDebounceMs`           | how long the search box waits after the last keystroke, over the view's `search.debounce_ms` (else 300); `0` searches on every keystroke (0.19.0) |
@@ -2389,6 +2390,29 @@ per page" setting) keeps that choice and passes it in.
 
 ```tsx
 <UdcDataView collection="messages" pagingMode="pages" pageSize={settings.pageSize} />
+```
+
+**A page size for pages mode** (N6, 0.22.0). A design that shows 10 rows a
+page in pages mode but loads 50 at a time in infinite mode passes
+`pagesPageSize`, or says `page_size_pages` in the view. The size in force:
+
+| Mode       | Rows                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `pages`    | `pagesPageSize`, else the view's `page_size_pages`, else `pageSize`, else `page_size_default`, else 50 |
+| `infinite` | `pageSize`, else `page_size_default`, else 50 (as before)                                    |
+
+So `pageSize` alone keeps its meaning for both modes. A switch of mode lands
+on page 1 and loads at the new mode's size; each size has its own cache entry,
+so a page of 50 is never drawn as a page of 10, and the count ("Showing 1–10 of
+1,234"), the pager and "select the page" follow the size in force. A new
+`pagesPageSize` on a mounted view goes back to page 1, as a new `pageSize`
+does. A source that pages by cursor only has no pages mode and never reads
+either. The host that needs to know the mode (to word its own title, say)
+reads it from what `onCount` and `renderCount` hear: `mode: "pages" |
+"infinite"`, the mode the user is in, reported again when they switch.
+
+```tsx
+<UdcDataView collection="clients" pagesPageSize={10} />
 ```
 
 **Chrome.** `chrome` is a preset or flags, `true` drawing the part; a flag
@@ -2565,7 +2589,8 @@ stands after the count. Not drawn when the prop is left out, nor with
 `chrome.toolbar: false`.
 
 **The count with the unfiltered total** (L7, 0.20.0). `onCount` hears two more fields,
-and `renderCount` draws them:
+and `renderCount` draws them (and, since 0.22.0, `mode`: `"pages"` or
+`"infinite"`, the paging mode in force, heard again on a switch; N6):
 
 - `filtered`: the list is narrowed, by the user's search, chips or filter tree,
   or because the host said so (`filtered`, J9).
@@ -3680,7 +3705,8 @@ that height changes the window is placed again and the scroll position
 scaled, so the top row stays on top.
 Each page loaded asks for the view's `page_size_default` rows (else 50), or
 `UdcDataView`'s `pageSize` when the host passes one (see
-[Embedding a view](#embedding-a-view)).
+[Embedding a view](#embedding-a-view)); `pagesPageSize` and `page_size_pages`
+are pages mode's only.
 
 **When it applies.** Only in infinite mode (pages mode is never windowed;
 a source that pages by cursor only is always infinite, see

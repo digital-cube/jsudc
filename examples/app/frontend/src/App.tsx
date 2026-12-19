@@ -142,6 +142,16 @@ function PagerRoute() {
 }
 
 /**
+ * `/page-size/:collection` (N6, 0.22.0): vivex-crm-app's two sizes. Pages shows 10 rows a page
+ * (`pagesPageSize`), Infinite (the companies view's default) loads the view's
+ * `page_size_default`, 50, at a time; the toggle switches between them.
+ */
+function PageSizeRoute() {
+  const { collection = "" } = useParams();
+  return <UdcDataView key={collection} collection={collection} pagesPageSize={10} />;
+}
+
+/**
  * `/density/:collection` (J2): the `/layout` view inside a wrapper that sets the toolbar's
  * density tokens (`.toolbar-density` in index.css): 28 px controls, 12 px text, a quiet
  * search box and a muted count. `display: contents`, so the wrapper adds no box of its own.
@@ -276,6 +286,7 @@ export function App() {
                             <Route path="layout/:collection" element={<LayoutRoute />} />
                             <Route path="density/:collection" element={<DensityRoute />} />
                             <Route path="pager/:collection" element={<PagerRoute />} />
+                            <Route path="page-size/:collection" element={<PageSizeRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />

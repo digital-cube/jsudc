@@ -1,4 +1,4 @@
-import type { ListResponse, Row } from "@jsudc/core";
+import { type DescribeResponse, type ListResponse, type Row, ViewConfigSchema } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -18,9 +18,9 @@ const ALL: Row[] = Array.from({ length: N }, (_, i) =>
   row(`r${i + 1}`, 1, { subject: `S${i + 1}`, from: "x" }),
 );
 
-function mount(ui: ReactNode) {
+function mount(ui: ReactNode, describe: DescribeResponse = describeMessages) {
   const mock = mockUdcFetch({
-    describe: () => ({ ok: describeMessages }),
+    describe: () => ({ ok: describe }),
     list: (body) => {
       const page = body.page as { limit: number; offset?: number; cursor?: string };
       const start = page.offset ?? (page.cursor ? Number(page.cursor) : 0);
@@ -164,5 +164,150 @@ describe("UdcDataView pageSize", () => {
     rerender(ui(50));
     await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("1–50 of 450"));
     expect(screen.getAllByTestId("row")).toHaveLength(50);
+  });
+});
+
+/** The fixture's view (`page_size_default: 2`) with `page_size_pages: 5`. */
+const withPagesSize: DescribeResponse = {
+  ...describeMessages,
+  view: ViewConfigSchema.parse({ ...describeMessages.view, page_size_pages: 5 }),
+};
+
+describe("UdcDataView pagesPageSize (N6)", () => {
+  it("pages mode: pagesPageSize rows a page, counted and paged by it", async () => {
+    const { calls } = mount(
+      <UdcDataView collection="messages" pagingMode="pages" pagesPageSize={10} />,
+    );
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 10, offset: 0 }));
+    expect(listPages(calls).every((p) => p.limit === 10)).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("1–10 of 450"));
+    expect(screen.getAllByTestId("row")).toHaveLength(10);
+    expect(screen.getByTestId("pager-status")).toHaveTextContent("Page 1 of 45");
+    fireEvent.click(screen.getByTestId("pager-next"));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 10, offset: 10 }));
+    await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("11–20 of 450"));
+  });
+
+  it("infinite mode: pagesPageSize is not read, every load asks for page_size_default", async () => {
+    const { calls } = mount(
+      <UdcDataView collection="messages" pagingMode="infinite" pagesPageSize={10} />,
+    );
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 2 }));
+    await waitFor(() => expect(screen.getByTestId("row-count")).toHaveTextContent("2 of 450"));
+    expect(listPages(calls).every((p) => p.limit === 2)).toBe(true);
+  });
+
+  it("infinite mode: with pageSize too, every load asks for pageSize", async () => {
+    const { calls } = mount(
+      <UdcDataView collection="messages" pagingMode="infinite" pageSize={50} pagesPageSize={10} />,
+    );
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 50 }));
+    expect(listPages(calls).every((p) => p.limit === 50)).toBe(true);
+  });
+
+  it("the view's page_size_pages does the same without the prop", async () => {
+    const pages = mount(<UdcDataView collection="messages" pagingMode="pages" />, withPagesSize);
+    await waitFor(() => expect(lastPage(pages.calls)).toEqual({ limit: 5, offset: 0 }));
+    await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("1–5 of 450"));
+    pages.unmount();
+
+    const infinite = mount(
+      <UdcDataView collection="messages" pagingMode="infinite" />,
+      withPagesSize,
+    );
+    await waitFor(() => expect(lastPage(infinite.calls)).toEqual({ limit: 2 }));
+    expect(listPages(infinite.calls).every((p) => p.limit === 2)).toBe(true);
+  });
+
+  it("the prop beats the view's page_size_pages, and page_size_pages beats pageSize", async () => {
+    const prop = mount(
+      <UdcDataView collection="messages" pagingMode="pages" pagesPageSize={10} pageSize={20} />,
+      withPagesSize,
+    );
+    await waitFor(() => expect(lastPage(prop.calls)).toEqual({ limit: 10, offset: 0 }));
+    expect(listPages(prop.calls).every((p) => p.limit === 10)).toBe(true);
+    prop.unmount();
+
+    const view = mount(
+      <UdcDataView collection="messages" pagingMode="pages" pageSize={20} />,
+      withPagesSize,
+    );
+    await waitFor(() => expect(lastPage(view.calls)).toEqual({ limit: 5, offset: 0 }));
+    expect(listPages(view.calls).every((p) => p.limit === 5)).toBe(true);
+  });
+
+  it("an invalid pagesPageSize falls through to the next rule", async () => {
+    const { calls } = mount(
+      <UdcDataView collection="messages" pagingMode="pages" pagesPageSize={0} pageSize={20} />,
+    );
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 20, offset: 0 }));
+  });
+
+  it("a switch of mode lands on page 1 and loads at the new mode's size, each way", async () => {
+    at("/?p=3");
+    const onCount = vi.fn();
+    const { calls } = mount(
+      <UdcDataView
+        collection="messages"
+        pagingMode="pages"
+        pagesPageSize={10}
+        pageSize={50}
+        onCount={onCount}
+      />,
+    );
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 10, offset: 20 }));
+    await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("21–30 of 450"));
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith(
+        expect.objectContaining({ total: 450, loaded: 10, mode: "pages" }),
+      ),
+    );
+
+    fireEvent.click(screen.getByTestId("paging-infinite"));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 50 }));
+    await waitFor(() => expect(screen.getByTestId("row-count")).toHaveTextContent("50 of 450"));
+    expect(screen.getAllByTestId("row")).toHaveLength(50);
+    expect(window.location.search).not.toContain("p=");
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith(
+        expect.objectContaining({ total: 450, loaded: 50, mode: "infinite" }),
+      ),
+    );
+
+    fireEvent.click(screen.getByTestId("paging-pages"));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 10, offset: 0 }));
+    await waitFor(() => expect(screen.getByTestId("pager")).toHaveTextContent("1–10 of 450"));
+    expect(screen.getAllByTestId("row")).toHaveLength(10);
+    await waitFor(() =>
+      expect(onCount).toHaveBeenLastCalledWith(
+        expect.objectContaining({ total: 450, loaded: 10, mode: "pages" }),
+      ),
+    );
+    // No page of one mode's size was ever asked for in the other mode.
+    for (const p of listPages(calls)) {
+      expect(p.limit).toBe(p.offset === undefined ? 50 : 10);
+    }
+  });
+
+  it("pageSize alone keeps its 0.21 meaning in both modes", async () => {
+    const { calls } = mount(<UdcDataView collection="messages" pagingMode="pages" pageSize={20} />);
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 20, offset: 0 }));
+    fireEvent.click(screen.getByTestId("paging-infinite"));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 20 }));
+    expect(listPages(calls).every((p) => p.limit === 20)).toBe(true);
+  });
+
+  it("a new pagesPageSize on a mounted view goes back to page 1", async () => {
+    at("/?p=2");
+    const ui = (size: number) => (
+      <UdcDataView collection="messages" pagingMode="pages" pagesPageSize={size} />
+    );
+    const { calls, rerender } = mount(ui(10));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 10, offset: 10 }));
+    const before = listPages(calls).length;
+    rerender(ui(25));
+    await waitFor(() => expect(lastPage(calls)).toEqual({ limit: 25, offset: 0 }));
+    expect(listPages(calls).slice(before)).toEqual([{ limit: 25, offset: 0 }]);
+    expect(window.location.search).not.toContain("p=");
   });
 });

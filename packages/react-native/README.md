@@ -267,7 +267,7 @@ const renderers = createRendererRegistry(cardsRenderer);
 ```
 
 `UdcDataView` takes the web's props (`collection`, `renderers`, `filter`, `chrome`, `pagingMode`,
-`pageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
+`pageSize`, `pagesPageSize`, `defaultSort`, `toolbarStart`, `toolbarEnd`, `urlState`, `urlPrefix`, `cells`,
 `onRowActivate`, `activeRowId`, `onActiveRowChange`, `selectable`, `actions`, `liveIndicator`,
 `filterMatchCount`, `onCount`, `searchDebounceMs`) over the same model (`useDataViewModel` of
 `@jsudc/react/headless`), plus:
@@ -287,7 +287,13 @@ new count is on its way). The search field waits `searchDebounceMs`, else the vi
 object serves both platforms, and ignored. `countUnfiltered` (L7, 0.20.0) works as on the web: `onCount`
 also hears `filtered` and `unfiltered_total`, and while filtered the count reads
 `APP.SHOWING_MATCH` ("12 of 120 rows match"); the web's `toolbarBeforePaging` and `renderCount`
-(L6, L7) are accepted and ignored.
+(L6, L7) are accepted and ignored. `onCount` also hears `mode` (`"pages"` or `"infinite"`, N6,
+0.22.0), again when the user switches in the ⋯ menu.
+
+**A page size for pages mode (N6, 0.22.0).** `pagesPageSize={10}` (or the view's
+`page_size_pages: 10`) is the rows on a page in pages mode only; infinite mode keeps `pageSize`,
+else the view's `page_size_default`. Pages: `pagesPageSize` → `page_size_pages` → `pageSize` →
+`page_size_default` → 50. A switch of mode lands on page 1 at the new mode's size, as on the web.
 
 **The empty state for a host (0.19.0).** `emptyState={({ filtered, clear }) => …}` returns native
 nodes drawn in place of the built-in empty state by every renderer (in a `testID="empty-host"`

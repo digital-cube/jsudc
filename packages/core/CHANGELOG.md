@@ -7,6 +7,12 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **N6: `page_size_pages`** (TCKJ37NKWT): the rows on a page in `pages` mode (int, 1–1000,
+  optional, no default). Absent, `page_size_default` sizes both modes as before; infinite mode
+  always loads `page_size_default` rows at a time. `@jsudc/react`'s `pagesPageSize` beats it.
+
 ## [0.21.0] - 2026-12-18
 
 The M series for Vivex CRM (M1–M15, design round 3: the ticket page, the Support Kanban card, the

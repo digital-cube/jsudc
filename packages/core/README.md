@@ -391,6 +391,21 @@ and `SourceConfigSchema` parse the `schema.json`, `view.yaml` and `source.yaml`
 files a collection is described by. `isValidFieldName` / `FIELD_NAME_RE` hold
 the field-name rule (`^[a-z][a-z0-9_]{0,62}$`).
 
+**Page size per paging mode** (N6, 0.22.0). `page_size_default` (1–1000,
+default 50) is the rows of each load in `infinite` mode and of each page in
+`pages` mode. `page_size_pages` (1–1000, optional, no default) gives pages mode
+a size of its own; infinite mode keeps `page_size_default`:
+
+```yaml
+# collections/clients/view.yaml
+pagination: infinite
+page_size_default: 50 # each load in infinite mode
+page_size_pages: 10   # each page in pages mode
+```
+
+`@jsudc/react`'s `pagesPageSize` prop beats it; a source that pages by cursor
+only has no pages mode and never reads it.
+
 A view's table columns are `columns` plus a default column for every live
 schema field it does not list. To keep a field out of the table while the rows,
 the filter builder and every cell's `row` still carry it, mark its column

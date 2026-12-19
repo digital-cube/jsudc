@@ -24,10 +24,12 @@ optional; without them the view is what it always was.
 | `filter`                     | a `FilterNode` of the host's (the open folder), ANDed into every list the view and its renderers load and counted in "of M"; not a chip or pill, not in the URL, not removed by "clear filters" |
 | `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                     |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                       |
+| `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default` |
+| `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite keeps `pageSize` / `page_size_default` (N6, 0.22.0) |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                           |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
 | `toolbarBeforePaging`        | the host's own controls after the count, before the "Table columns" menu and the paging toggle (L6, 0.20.0) |
-| `onCount`                    | `({ total, loaded, filtered, unfiltered_total }) => void`: how many rows match, also with no toolbar (0.19.0; `filtered`, `unfiltered_total` L7) |
+| `onCount`                    | `({ total, loaded, filtered, unfiltered_total, mode }) => void`: how many rows match, also with no toolbar (0.19.0; `filtered`, `unfiltered_total` L7; `mode`, `"pages"` or `"infinite"`, N6) |
 | `countUnfiltered`            | `true`: while filtered, one more count-only list without the user's filters, for "7 of 23 rows match" (L7, 0.20.0) |
 | `renderCount`                | `(count) => ReactNode`: the host draws the row count, in the toolbar and the footer (L7, 0.20.0) |
 | `searchDebounceMs`           | the search box's wait after the last keystroke, over the view's `search.debounce_ms` (else 300); `0`: every keystroke (0.19.0)                                                        |

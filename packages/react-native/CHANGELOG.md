@@ -9,6 +9,10 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **N6** (TCKJ37NKWT): `pagesPageSize` (the rows on a page in pages mode, over the view's
+  `page_size_pages`) and `mode` in what `onCount` hears, from the shared model; a switch in the ⋯
+  menu lands on page 1 at the new mode's size.
+
 - **N2–N5** (`chrome.pager`, TCKTU3722T): the native pager honours `window` (`all`, `radius`,
   over the shared `pageWindow`), `ends: false` (no First / Last) and `status: false` (no "Page N
   of M"). `perPage` has nothing to hide (the native pager draws no "per page"); `current` and

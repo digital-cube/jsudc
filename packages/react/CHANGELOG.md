@@ -32,6 +32,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   and the pages on the second; Previous / Next are the chevron alone with their tooltip back;
   First / Last and "Page N of M" are left out; the window is first, last and the current page's
   neighbours whatever `window.all` says. `PAGER_COMPACT_BELOW` (headless) is the default.
+- **N6: a page size for pages mode** (TCKJ37NKWT). `pagesPageSize` on `UdcDataView` and on the
+  headless model (`DataViewModelProps`): the rows on a page in pages mode only. Pages:
+  `pagesPageSize` → the view's `page_size_pages` → `pageSize` → `page_size_default` → 50;
+  infinite: `pageSize` → `page_size_default` → 50, unchanged, so `pageSize` alone keeps its 0.21
+  meaning for both modes. A switch of mode lands on page 1 and loads at the new mode's size (the
+  list's query key carries `limit`); a new `pagesPageSize` goes back to page 1 as a new
+  `pageSize` does. A cursor-only source (always infinite) never reads it.
+- `DataViewHostCount.mode` (`"pages" | "infinite"`): what `onCount` and `renderCount` hear now
+  carries the paging mode in force, and `onCount` is called again on a switch. A host that kept
+  its own copy of the mode (reading the stored `udc:paging:<collection>` choice) can drop it.
 
 ### Changed
 

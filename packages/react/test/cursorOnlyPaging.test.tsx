@@ -65,6 +65,14 @@ afterEach(() => {
 });
 
 describe("a cursor-only source (capabilities.paging without offset)", () => {
+  it("ignores pagesPageSize (N6): it has no pages mode", async () => {
+    const { calls } = mount(
+      <UdcDataView collection="messages" pagingMode="pages" pagesPageSize={1} />,
+    );
+    await waitFor(() => expect(listPages(calls).length).toBeGreaterThan(0));
+    expect(listPages(calls).every((p) => p.limit === 2 && p.offset === undefined)).toBe(true);
+  });
+
   it("stays infinite and gets no Pages toggle, whatever the view's pagination", async () => {
     const { calls } = mount(<UdcDataView collection="messages" />);
     await waitFor(() => expect(listPages(calls).length).toBeGreaterThan(0));

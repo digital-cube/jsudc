@@ -195,6 +195,7 @@ describe("L7: the count with the unfiltered total", () => {
         loaded: 2,
         filtered: false,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     search("Invoice");
@@ -204,6 +205,7 @@ describe("L7: the count with the unfiltered total", () => {
         loaded: 2,
         filtered: true,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     expect(screen.getByTestId("row-count")).toHaveTextContent("Showing 2 of 3");
@@ -231,6 +233,7 @@ describe("L7: the count with the unfiltered total", () => {
       loaded: 2,
       filtered: false,
       unfiltered_total: null,
+      mode: "pages",
     });
 
     search("Invoice");
@@ -243,8 +246,8 @@ describe("L7: the count with the unfiltered total", () => {
     expect(JSON.stringify(sent[0]?.body)).not.toContain("Invoice");
     // One call with both numbers, not one before the unfiltered total and one after.
     expect(onCount.mock.calls.map(([c]) => c)).toEqual([
-      { total: 4, loaded: 2, filtered: false, unfiltered_total: null },
-      { total: 1, loaded: 1, filtered: true, unfiltered_total: 4 },
+      { total: 4, loaded: 2, filtered: false, unfiltered_total: null, mode: "pages" },
+      { total: 1, loaded: 1, filtered: true, unfiltered_total: 4, mode: "pages" },
     ]);
 
     // Another search: the unfiltered total comes from the cache.
@@ -287,6 +290,7 @@ describe("L7: the count with the unfiltered total", () => {
         loaded: 2,
         filtered: true,
         unfiltered_total: 4,
+        mode: "pages",
       }),
     );
     expect(countCalls(calls)).toEqual([]);
@@ -306,6 +310,7 @@ describe("L7: the count with the unfiltered total", () => {
         loaded: 2,
         filtered: true,
         unfiltered_total: null,
+        mode: "pages",
       }),
     );
     expect(countCalls(calls)).toEqual([]);
@@ -356,7 +361,13 @@ describe("L7: the count with the unfiltered total", () => {
     search("Invoice");
     await waitFor(() => expect(screen.getByTestId("row-count")).toHaveTextContent(/^3\/8$/));
     expect(screen.getByTestId("pager")).toHaveTextContent("3/8");
-    expect(seen.at(-1)).toEqual({ total: 3, loaded: 2, filtered: true, unfiltered_total: 8 });
+    expect(seen.at(-1)).toEqual({
+      total: 3,
+      loaded: 2,
+      filtered: true,
+      unfiltered_total: 8,
+      mode: "pages",
+    });
   });
 
   it("without renderCount the pager says what it said", async () => {

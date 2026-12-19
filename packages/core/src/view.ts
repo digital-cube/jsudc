@@ -684,6 +684,13 @@ export const ViewConfigSchema = z
      */
     columns_mode: ColumnsModeSchema.optional(),
     page_size_default: z.number().int().min(1).max(1000).default(50),
+    /**
+     * N6 (0.22.0): the rows on a page in `pages` mode, instead of `page_size_default`. Absent:
+     * `page_size_default` in both modes, as before. Infinite mode always loads
+     * `page_size_default` rows at a time. A host's `pagesPageSize` beats it; a source that pages
+     * by cursor only has no `pages` mode and never reads it.
+     */
+    page_size_pages: z.number().int().min(1).max(1000).optional(),
     pagination: z.enum(["infinite", "pages"]).default("infinite"),
     /**
      * The table's row height in pixels. Absent: the renderer's default. A column's
