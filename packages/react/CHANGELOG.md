@@ -42,6 +42,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 - `DataViewHostCount.mode` (`"pages" | "infinite"`): what `onCount` and `renderCount` hear now
   carries the paging mode in force, and `onCount` is called again on a switch. A host that kept
   its own copy of the mode (reading the stored `udc:paging:<collection>` choice) can drop it.
+- **N7: the tooltip's tokens** (vivex-crm-app's design of 18 Dec 2026, TCKMCX5R5X). The default
+  kit's `Tip` reads `--udc-tooltip-bg` / `-fg` / `-border` / `-shadow` / `-padding` /
+  `-font-size` / `-line-height` / `-font-weight` / `-radius`, each with 0.21's inverted chip as
+  the fallback, and carries `data-part="tooltip"`. The line is a 1 px outline drawn inside the
+  box, so the box keeps its size. No sheet of the library declares them (`styles.scoped.css`
+  included), so a host's `:root` / `.dark` reach the portalled tooltip. `Tip` takes
+  `sideOffset` (px from the trigger) and `TooltipProvider` takes `sideOffset` for every `Tip`
+  under it, the library's own included; unset, 6 as before.
+- **N9: the search box's icon tokens** (TCKMCX5R5X). `--udc-search-icon-size` (the magnifier's
+  width and height, unset `1rem`) and `--udc-search-icon-inset` (its left offset, unset
+  `0.625rem`), with `--udc-search-inset` for the text after it; the icon carries
+  `data-part="toolbar-search-icon"`. The clear button does not move.
 
 ### Changed
 

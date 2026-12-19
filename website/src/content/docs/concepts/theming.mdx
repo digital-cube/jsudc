@@ -80,6 +80,8 @@ pages / infinite toggle when it stands in the toolbar, and the row count:
   --udc-search-shadow: none;             /* unset: shadow-xs; the focus ring stays */
   --udc-search-radius: 0.5rem;           /* unset: calc(var(--radius) * 0.75) */
   --udc-search-inset: 1.875rem;          /* text start after the icon; unset: 2rem */
+  --udc-search-icon-size: 0.75rem;       /* the magnifier; unset: 1rem */
+  --udc-search-icon-inset: 0.5rem;       /* its left offset; unset: 0.625rem */
   --udc-search-width: 18rem;
   --udc-count-color: var(--muted-foreground);
   --udc-count-font-size: 0.75rem;
@@ -141,6 +143,29 @@ toolbar the toggle stays `--udc-toolbar-control-height` high. The full table is 
 `@jsudc/react` README, "Segmented tokens". A host that wants its own component replaces
 `Segmented` in [its kit](#2-the-ui-kit-your-own-components), which changes every segmented
 control at once.
+
+### The tooltip
+
+The default kit's `Tip` (the pager's and the row actions' icon buttons, the live and stale
+marks, a host's own `Tip`s) is an inverted chip by default. It carries `data-part="tooltip"` and
+reads `--udc-tooltip-*` tokens (new in 0.22.0), unset by default. A floating panel like the
+popover's, with a line and 6 px × 12 px padding, in both themes:
+
+```css
+:root {
+  --udc-tooltip-bg: var(--surface-raised);     /* unset: var(--foreground) */
+  --udc-tooltip-fg: var(--foreground);         /* unset: var(--background) */
+  --udc-tooltip-border: var(--border);         /* a 1px line inside the box; unset: transparent */
+  --udc-tooltip-padding: 0.375rem 0.75rem;     /* unset: 0.25rem 0.5rem */
+}
+```
+
+The others are `--udc-tooltip-shadow` (unset: `shadow-md`), `-font-size` (`0.75rem`),
+`-line-height` (16 px), `-font-weight` (`500`) and `-radius` (`rounded-md`). The tooltip is
+portalled with the `udc-scope` class, which does not redeclare them, so `:root` / `.dark` reach
+it with either stylesheet. Its distance from the trigger is `TooltipProvider`'s `sideOffset`
+for every `Tip`, the library's included (`<TooltipProvider sideOffset={4}>`), or a `Tip`'s own
+`sideOffset`; unset, 6 px. The full table is in the `@jsudc/react` README, "Tooltip tokens".
 
 ### The chart: category labels and the inks inside a bar
 

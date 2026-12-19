@@ -4629,6 +4629,8 @@ the views inside it.
 | `--udc-search-shadow`          | its shadow: any `box-shadow`, or `none`                                                                        | `0 1px 2px 0 #0000000d` (`shadow-xs`)                                        |
 | `--udc-search-radius`          | its corners                                                                                                    | `calc(var(--radius) * 0.75)` (`rounded-md`)                                  |
 | `--udc-search-inset`           | where its text starts, after the magnifier icon                                                                | `2rem`                                                                       |
+| `--udc-search-icon-size`       | the magnifier icon's width and height                                                                          | `1rem`                                                                       |
+| `--udc-search-icon-inset`      | the icon's distance from the box's left edge                                                                   | `0.625rem`                                                                   |
 | `--udc-search-width`           | its width                                                                                                      | `18rem`                                                                      |
 | `--udc-count-color`            | the row count's colour                                                                                         | `var(--muted-foreground)`                                                    |
 | `--udc-count-font-size`        | the row count's size                                                                                           | `0.75rem`                                                                    |
@@ -4649,7 +4651,10 @@ the views inside it.
 
 The focus ring is unchanged (`--ring`): the search box's shadow is drawn by
 its `udc-search` wrapper, not by the input, so `--udc-search-shadow: none`
-does not take the ring with it. `--udc-toolbar-gap` is the space between the
+does not take the ring with it. A smaller magnifier moves the text with it:
+`--udc-search-icon-size: 0.75rem; --udc-search-icon-inset: 0.5rem;
+--udc-search-inset: 1.625rem` is a 12 px icon 8 px from the edge and the text
+at 26 px; the clear button at the right does not move. `--udc-toolbar-gap` is the space between the
 toolbar's controls; the space under a toolbar that stands outside the frame is
 `--udc-data-view-toolbar-gap` (`chrome.toolbarPlacement`). The radius token's
 default is spelled out as `calc(var(--radius) * 0.75)` because the compiled
@@ -4713,6 +4718,52 @@ A host that wants its own component instead replaces `Segmented` in its ui kit
 `UiSegmentedProps`: `value`, `onChange`, `options`, `aria-label`, `className`,
 `data-testid`). That changes every segmented control of every view; the tokens
 can stay as narrow as one test id.
+
+### Tooltip tokens
+
+The default kit's `Tip` — the label of an icon button: the pager's, a row's
+action icons, the live and stale marks, and any `Tip` of the host's — is an
+inverted chip by default (`--foreground` on `--background`). It carries
+`data-part="tooltip"` and reads these tokens (N7, 0.22.0), each with that look
+as its fallback, so nothing changes until a host sets one:
+
+| Variable                    | What it sizes or paints                                                    | Unset                                                         |
+| --------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `--udc-tooltip-bg`          | its ground                                                                 | `var(--foreground)`                                           |
+| `--udc-tooltip-fg`          | its text                                                                   | `var(--background)`                                           |
+| `--udc-tooltip-border`      | a 1 px line's colour, drawn inside the box (the box does not grow)        | `transparent`                                                 |
+| `--udc-tooltip-shadow`      | its `box-shadow`, or `none`                                                | `0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a` (`shadow-md`) |
+| `--udc-tooltip-padding`     | any `padding` value                                                        | `0.25rem 0.5rem`                                              |
+| `--udc-tooltip-font-size`   | its text size                                                              | `0.75rem`                                                     |
+| `--udc-tooltip-line-height` | its line height                                                            | `calc(1 / 0.75)` (16 px at 12 px)                             |
+| `--udc-tooltip-font-weight` | its weight                                                                 | `500`                                                         |
+| `--udc-tooltip-radius`      | its corners                                                                | `calc(var(--radius) * 0.75)` (`rounded-md`)                   |
+
+A floating panel like the popover's, 6 px × 12 px, in both themes:
+
+```css
+:root {
+  --udc-tooltip-bg: var(--surface-raised);
+  --udc-tooltip-fg: var(--foreground);
+  --udc-tooltip-border: var(--border);
+  --udc-tooltip-padding: 0.375rem 0.75rem;
+}
+```
+
+The tooltip is portalled to `<body>` with the `udc-scope` class; no sheet of
+the library declares these variables, `styles.scoped.css` included, so the
+values a host puts on `:root` / `.dark` reach it. The line is an outline 1 px
+inside the box, over the padding's outer pixel: the box measures the same with
+and without it.
+
+Its distance from the trigger is a prop, not a token: `TooltipProvider`'s
+`sideOffset` sets it for every `Tip` under it, the library's own included, and
+a `Tip`'s own `sideOffset` wins over it. Unset, 6 px.
+
+```tsx
+<TooltipProvider delayDuration={400} sideOffset={4}>…</TooltipProvider>
+<Tip label="Export" sideOffset={8}>…</Tip>
+```
 
 ### Table tokens
 

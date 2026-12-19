@@ -129,6 +129,25 @@ describe("tokens (jsdom)", () => {
     expect(token(document.body, "--background")).toBe("");
   });
 
+  it("a host's --udc-tooltip-* on :root and .dark reach the portalled tooltip (N7)", () => {
+    // The tooltip's tokens are declared by no sheet of the library: the scope inherits them.
+    expect(`${scoped}\n${unscoped}`).not.toMatch(/--udc-tooltip-[\w-]+\s*:/);
+    addStyle(scoped);
+    addStyle(
+      ":root { --udc-tooltip-bg: rgb(1, 2, 3); --udc-tooltip-padding: 0.375rem 0.75rem; }" +
+        " .dark { --udc-tooltip-bg: rgb(7, 8, 9); }",
+    );
+    document.body.innerHTML = '<div class="udc-scope" data-part="tooltip" id="tip"></div>';
+    const tip = document.getElementById("tip") as Element;
+    expect(token(tip, "--udc-tooltip-bg")).toBe("rgb(1,2,3)");
+    expect(token(tip, "--udc-tooltip-padding")).toBe("0.375rem0.75rem");
+    document.documentElement.className = "dark";
+    expect(token(tip, "--udc-tooltip-bg")).toBe("rgb(7,8,9)");
+    // And the scoped sheet's rules read them.
+    expect(scoped).toMatch(/background-color:\s*var\(--udc-tooltip-bg,\s*var\(--foreground\)\)/);
+    expect(scoped).toMatch(/outline:\s*1px solid var\(--udc-tooltip-border,\s*transparent\)/);
+  });
+
   it(".dark keeps working: on an ancestor, or on the root itself", () => {
     addStyle(scoped);
     document.body.innerHTML =

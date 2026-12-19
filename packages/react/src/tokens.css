@@ -30,6 +30,9 @@
  *                                 [0 1px 2px 0 #0000000d]
  *   --udc-search-radius           its corners [calc(var(--radius) * 0.75), rounded-md]
  *   --udc-search-inset            where its text starts, after the icon [2rem]
+ *   --udc-search-icon-size        the magnifier's width and height [1rem]
+ *   --udc-search-icon-inset       its distance from the box's left edge [0.625rem]; move
+ *                                 --udc-search-inset with it and the icon's size
  *   --udc-search-width            its width [18rem]
  *   --udc-count-color             the row count's colour [var(--muted-foreground)]
  *   --udc-count-font-size         the row count's size [0.75rem]
@@ -39,6 +42,9 @@
  *           --udc-toolbar-line-height: 1rem; --udc-search-bg: transparent;
  *           --udc-search-border: var(--border); --udc-search-shadow: none;
  *           --udc-search-radius: 0.5rem; --udc-search-inset: 1.875rem; }
+ * a 12 px magnifier 8 px from the edge, the text at 26 px:
+ *   :root { --udc-search-icon-size: 0.75rem; --udc-search-icon-inset: 0.5rem;
+ *           --udc-search-inset: 1.625rem; }
  */
 
 /*
@@ -101,6 +107,31 @@
  *     --udc-segmented-border-width: 1px; --udc-segmented-border: var(--border);
  *     --udc-segmented-on-bg: var(--selected); --udc-segmented-on-weight: 600;
  *     --udc-segmented-on-shadow: none; }
+ */
+
+/*
+ * Tooltip tokens (N7). The ui kit's default `Tip` (every icon button's label, the pager's,
+ * the live and stale marks) reads these with 0.21.0's inverted chip as the fallback; NOT set
+ * here, and not by styles.scoped.css either, so a value on :root / .dark reaches the portalled
+ * tooltip. Hook: `data-part="tooltip"`. Its distance from the trigger is not a token: it is
+ * `<TooltipProvider sideOffset={4}>` for every tip, the kit's own included, or a `Tip`'s
+ * `sideOffset` [6].
+ *
+ *   --udc-tooltip-bg              its ground [var(--foreground)]
+ *   --udc-tooltip-fg              its text [var(--background)]
+ *   --udc-tooltip-border          a 1px line's colour, drawn inside the box over the
+ *                                 padding's outer pixel, so the box does not grow [transparent]
+ *   --udc-tooltip-shadow          its box-shadow, or none
+ *                                 [0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a: shadow-md]
+ *   --udc-tooltip-padding         any `padding` value [0.25rem 0.5rem]
+ *   --udc-tooltip-font-size       [0.75rem]
+ *   --udc-tooltip-line-height     [calc(1 / 0.75): 1rem at 0.75rem]
+ *   --udc-tooltip-font-weight     [500]
+ *   --udc-tooltip-radius          its corners [calc(var(--radius) * 0.75), rounded-md]
+ *
+ * e.g. a floating panel like the popover's, 6 px × 12 px, in both themes:
+ *   :root { --udc-tooltip-bg: var(--surface-raised); --udc-tooltip-fg: var(--foreground);
+ *           --udc-tooltip-border: var(--border); --udc-tooltip-padding: 0.375rem 0.75rem; }
  */
 
 /*

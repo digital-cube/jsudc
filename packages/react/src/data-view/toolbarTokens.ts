@@ -56,6 +56,16 @@ export const SEARCH_WRAPPER = cn(
 );
 
 /**
+ * The search box's magnifier (N9): its size (`--udc-search-icon-size`, width and height) and
+ * its distance from the box's left edge (`--udc-search-icon-inset`). Unset: 16 px at 10 px.
+ * The text after it starts at `--udc-search-inset`, which a host moves with them.
+ */
+export const SEARCH_ICON = cn(
+  "udc:size-[var(--udc-search-icon-size,1rem)]",
+  "udc:left-[var(--udc-search-icon-inset,0.625rem)]",
+);
+
+/**
  * The search input: the toolbar's control height and type, the search's ground, line,
  * radius and text inset. Unset, each is the default kit's value (32 px, 13 px, `--surface`,
  * `--input`, `rounded-md`, 32 px); the line height is inherited, as it is today.

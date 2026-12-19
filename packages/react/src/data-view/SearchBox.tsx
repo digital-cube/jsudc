@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { SEARCH_INPUT, SEARCH_WRAPPER } from "./toolbarTokens.js";
+import { SEARCH_ICON, SEARCH_INPUT, SEARCH_WRAPPER } from "./toolbarTokens.js";
 
 /** The search box's default wait after the last keystroke (`SEARCH_DEBOUNCE_DEFAULT_MS` of core). */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -75,7 +75,13 @@ export function SearchBox({
       data-part="toolbar-search"
       className={cn("udc-search udc:relative udc:flex udc:shrink-0", SEARCH_WRAPPER)}
     >
-      <Search className="udc:pointer-events-none udc:absolute udc:top-1/2 udc:left-2.5 udc:size-4 udc:-translate-y-1/2 udc:text-muted-foreground" />
+      <Search
+        data-part="toolbar-search-icon"
+        className={cn(
+          "udc:pointer-events-none udc:absolute udc:top-1/2 udc:-translate-y-1/2 udc:text-muted-foreground",
+          SEARCH_ICON,
+        )}
+      />
       <Input
         ref={inputRef}
         type="search"
