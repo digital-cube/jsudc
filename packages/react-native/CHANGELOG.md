@@ -7,30 +7,40 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-19
+
+The N series of `@jsudc/core` / `@jsudc/react` 0.22.0 (vivex-crm-app, N1–N13; N13 is not in this
+release), item by item. **Additive: a 0.21.0 app needs no change.** Most of the series is the web's
+pager, page layout and tokens; the new options and props are accepted, so one props object and one
+view serve both platforms. What `onCount` hears gains `mode` (N6), as on the web: a test that compares the whole object
+adds it.
+
 ### Added
 
-- **N10** (TCKWEWCDNM): the table draws a column's `cell_color`, as a column's `bg` is drawn: the
-  matching row's cell filled with the rule's `bg`, its text in its `color`; `cell_color` over the
-  column's `color` / `bg`, over `row_color` (`resolveCellTone` of headless). The cards and the
-  other renderers do not draw it, as on the web.
-
-- **N12** (TCKH7PWMQ5): `chrome="bare"` (and `chrome={{ preset: "bare", … }}`) is accepted and
-  resolved by the shared `resolveChrome`: a native view draws it as `embedded` with no toolbar
-  (no header, tabs or toolbar; the list scrolls itself, with its pager or Infinite loading as
-  before). The new `chrome.footer` flag is accepted and ignored.
-
-- **N11** (TCKKMQ3RXY): `height` and `maxRows` reach the shared model (`DataViewModelProps`)
-  and are accepted and ignored: a native list scrolls itself. One props object serves both
-  platforms.
-
-- **N6** (TCKJ37NKWT): `pagesPageSize` (the rows on a page in pages mode, over the view's
-  `page_size_pages`) and `mode` in what `onCount` hears, from the shared model; a switch in the ⋯
-  menu lands on page 1 at the new mode's size.
-
+- **N1** (the web pager on a narrow box, TCKXT9DRJU): `chrome.pager.compactBelow` is accepted
+  and ignored; the native pager is laid out for a phone already.
 - **N2–N5** (`chrome.pager`, TCKTU3722T): the native pager honours `window` (`all`, `radius`,
   over the shared `pageWindow`), `ends: false` (no First / Last) and `status: false` (no "Page N
   of M"). `perPage` has nothing to hide (the native pager draws no "per page"); `current` and
   `navLabels` are web-only, accepted and ignored. Left out, the pager is the 0.21 one.
+- **N6** (TCKJ37NKWT): `pagesPageSize` (the rows on a page in pages mode, over the view's
+  `page_size_pages`) and `mode` in what `onCount` hears, from the shared model; a switch in the ⋯
+  menu lands on page 1 at the new mode's size.
+- **N7, N8, N9** (TCKMCX5R5X, TCKXMH52JD): the web's tooltip, floating panel and search icon
+  tokens (`--udc-tooltip-*`, `--udc-float-*`, `--udc-menu-shadow`, `--udc-popover-shadow`,
+  `--udc-search-icon-*`) and `Tip` / `TooltipProvider`'s `sideOffset` are `@jsudc/react`'s (web
+  only); the native components keep the theme's look.
+- **N10** (TCKWEWCDNM): the table draws a column's `cell_color`, as a column's `bg` is drawn: the
+  matching row's cell filled with the rule's `bg`, its text in its `color`; `cell_color` over the
+  column's `color` / `bg`, over `row_color` (`resolveCellTone` of headless). The cards and the
+  other renderers do not draw it, as on the web.
+- **N11** (TCKKMQ3RXY): `height` and `maxRows` reach the shared model (`DataViewModelProps`)
+  and are accepted and ignored: a native list scrolls itself. One props object serves both
+  platforms.
+- **N12** (TCKH7PWMQ5): `chrome="bare"` (and `chrome={{ preset: "bare", … }}`) is accepted and
+  resolved by the shared `resolveChrome`: a native view draws it as `embedded` with no toolbar
+  (no header, tabs or toolbar; the list scrolls itself, with its pager or Infinite loading as
+  before). The new `chrome.footer` flag is accepted and ignored.
 
 ## [0.21.0] - 2026-12-18
 
@@ -827,7 +837,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/digital-cube/jsudc/compare/v0.18.0...v0.19.0
