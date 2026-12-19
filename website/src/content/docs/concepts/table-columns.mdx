@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), colours by column, row and one cell (color, bg, row_color, cell_color; cell_color new in 0.22.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -272,6 +272,48 @@ columns:
   - { field: name, row_height: 52 }   # 52 px rows while name is shown, 40 px without it
   - { field: city }
 ```
+
+## Colours: a column's `color` / `bg`, `row_color`, one cell's `cell_color`
+
+Three keys tint the table, each with a tone of the palette (`default`, `accent`, `success`,
+`warning`, `danger`, `info`, `muted`): `color` for the text, `bg` for the cell's background.
+
+- A column's **`color`** / **`bg`** tint the whole column. `color: info` or `color: accent` also
+  sets the text in medium weight.
+- The view's **`row_color`** tints a whole row by a rule on one of its fields.
+- A column's **`cell_color`** (new in 0.22.0) tints ONE cell: that column's cell of a row whose
+  data matches the rule. It has the shape of `row_color`, `{ apply?, field, rules }`, and its
+  `field` is any field of the row, this column's own included.
+
+```yaml
+columns:
+  - field: normal                     # an SLA contract's deadline for a device type
+    cell_color:                       # the contract's own deadline, not the default one
+      field: normal_own
+      rules: [{ value: true, bg: info, color: info }]
+  - field: employees
+    cell_color:                       # a head count of 1,000 and up
+      field: employees
+      rules: [{ min: 1000, bg: info, color: info }]
+```
+
+A rule matches by `value` (equality), by `min` / `max` (an inclusive range on a number), or is
+the `else` rule, taken when no other rule matched; the first rule that matches wins, and none
+matching leaves the cell as it was. `apply: false` turns the config off without deleting it.
+
+- **Most specific wins**, for `color` and `bg` each on its own: `cell_color` over the column's
+  `color` / `bg`, over `row_color`. A rule giving only `color` keeps the column's (or the row's)
+  `bg`.
+- The tint is the `<td>`'s own background, so it fills the cell edge to edge, padding included,
+  with the same classes as a column's `bg` / `color` (medium weight with `info` / `accent`).
+- A selected or active row draws the selection over the tinted cell too, as over a column's `bg`;
+  a hovered row hovers its plain cells and the tinted cell keeps its tint.
+- The tinted `<td>` carries `data-cell-tone="<tone>"` (the `bg` tone, or the `color` tone when
+  the rule gives only that) for your own CSS and for tests.
+- The tint is worked out from the row's data on every render: after an inline edit, in a pinned
+  column and in a long list's windowed rows it is always the row's own.
+- The table draws it, on the web and in React Native; the cards and the other renderers do not.
+  Saying what a mark means (a legend, a tooltip) is the host's.
 
 ## The header: `sort_indicator`, `column_dividers`, `required_markers`
 

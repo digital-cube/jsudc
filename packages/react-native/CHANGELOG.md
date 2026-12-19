@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **N10** (TCKWEWCDNM): the table draws a column's `cell_color`, as a column's `bg` is drawn: the
+  matching row's cell filled with the rule's `bg`, its text in its `color`; `cell_color` over the
+  column's `color` / `bg`, over `row_color` (`resolveCellTone` of headless). The cards and the
+  other renderers do not draw it, as on the web.
+
 - **N12** (TCKH7PWMQ5): `chrome="bare"` (and `chrome={{ preset: "bare", … }}`) is accepted and
   resolved by the shared `resolveChrome`: a native view draws it as `embedded` with no toolbar
   (no header, tabs or toolbar; the list scrolls itself, with its pager or Infinite loading as

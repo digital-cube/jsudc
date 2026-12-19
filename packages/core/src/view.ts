@@ -53,6 +53,34 @@ export const DATETIME_OFFSET_MODES = ["ambiguous", "always", "never"] as const;
 export const DatetimeOffsetSchema = z.enum(DATETIME_OFFSET_MODES);
 export type DatetimeOffset = z.infer<typeof DatetimeOffsetSchema>;
 
+/**
+ * One rule of a `row_color` (or a column's `cell_color`): it matches the field's value by `value`
+ * (equality), by `min` / `max` (an inclusive numeric range), or is the `else` rule taken when
+ * none of the others matched; it gives `color` / `bg` (tone names).
+ */
+export const RowColorRuleSchema = z.looseObject({
+  value: z.unknown().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  else: z.boolean().optional(),
+  color: ColumnColorSchema.optional(),
+  bg: ColumnColorSchema.optional(),
+});
+
+/**
+ * Tones by a rule on one field of the row: the view's `row_color` (the whole row) and a
+ * column's `cell_color` (N10, one cell) share this shape. The first matching rule wins.
+ */
+export const RowColorConfigSchema = z.looseObject({
+  apply: z.boolean().optional(),
+  field: z.string().min(1),
+  rules: z.array(RowColorRuleSchema),
+});
+
+export type RowColorConfig = z.infer<typeof RowColorConfigSchema>;
+/** A column's `cell_color` (N10): the shape of `row_color`, `RowColorConfig` by another name. */
+export type CellColorConfig = RowColorConfig;
+
 export const ColumnConfigSchema = z
   .looseObject({
     field: z.string().min(1),
@@ -101,6 +129,14 @@ export const ColumnConfigSchema = z
     transform: z.union([z.string(), z.array(z.string())]).optional(),
     color: ColumnColorSchema.optional(),
     bg: ColumnColorSchema.optional(),
+    /**
+     * One cell tinted by a rule on its row's data (N10): the shape of the view's `row_color`
+     * (`{ apply?, field, rules }`), whose first matching rule's `color` / `bg` go on this
+     * column's cell of that row, edge to edge. `field` is any field of the row, this column's
+     * own included. Most specific wins: `cell_color` over the column's `color` / `bg`, over
+     * `row_color`. Drawn by the table renderer only.
+     */
+    cell_color: RowColorConfigSchema.optional(),
     /**
      * `true`: the field is not a column (0.6.0). It stays in the schema, the
      * rows (so a cell reads it from `CellProps.row`), the filter builder and
@@ -574,23 +610,6 @@ export const CardOptionsSchema = z.looseObject({
 });
 
 export type CardOptions = z.infer<typeof CardOptionsSchema>;
-
-export const RowColorRuleSchema = z.looseObject({
-  value: z.unknown().optional(),
-  min: z.number().optional(),
-  max: z.number().optional(),
-  else: z.boolean().optional(),
-  color: ColumnColorSchema.optional(),
-  bg: ColumnColorSchema.optional(),
-});
-
-export const RowColorConfigSchema = z.looseObject({
-  apply: z.boolean().optional(),
-  field: z.string().min(1),
-  rules: z.array(RowColorRuleSchema),
-});
-
-export type RowColorConfig = z.infer<typeof RowColorConfigSchema>;
 
 /**
  * Folder navigation over a directory-shaped collection (the filesystem

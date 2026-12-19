@@ -103,7 +103,7 @@ import { fieldProblem } from "./editing.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
 import { EmptyState, ErrorState } from "./states.js";
-import { BG_COLOR, resolveRowColor, TEXT_COLOR } from "./style.js";
+import { BG_COLOR, resolveCellTone, resolveRowColor, TEXT_COLOR } from "./style.js";
 import {
   CELL_PX,
   HEADER_BG,
@@ -1050,13 +1050,16 @@ export function TableRenderer(props: TableRendererProps) {
       const editable = canEdit(c);
       const id = `${row.__meta.id}:${c.id}`;
       const editing = edit?.rowId === row.__meta.id && edit.colId === c.id;
-      const color = config.color ?? tone?.color;
-      const bg = config.bg ?? tone?.bg;
+      // Most specific wins: the column's `cell_color` for this row (N10), its `color` / `bg`,
+      // the row's `row_color`. Worked out on every render from the row's data, so a recycled
+      // row of the window or a saved edit never keeps a stale tint.
+      const { color, bg, cell: cellTone } = resolveCellTone(row, config, tone);
       return (
         <td
           key={c.id}
           data-cell={id}
           data-testid={`cell-${config.field}`}
+          data-cell-tone={cellTone ? (cellTone.bg ?? cellTone.color) : undefined}
           data-editable={editable || undefined}
           tabIndex={editable ? 0 : undefined}
           title={editable && !editing ? t("APP", "EDIT_HINT") : undefined}

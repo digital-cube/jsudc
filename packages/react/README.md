@@ -427,6 +427,34 @@ columns:
   - { field: city }
 ```
 
+### One cell tinted by its row's data: a column's `cell_color`
+
+A column's `cell_color` (N10, 0.22.0; the shape of `row_color`, see `@jsudc/core`'s README)
+tints that column's cell of a row whose data matches a rule, and only it:
+
+```yaml
+columns:
+  - field: normal
+    cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] }
+```
+
+- The first matching rule's tone goes on the `<td>` itself, so it fills the cell edge to edge,
+  padding included, drawn with the classes of a column's `bg` / `color` (`BG_COLOR`,
+  `TEXT_COLOR`): `color: info` or `accent` brings the medium weight, as on a column.
+- Most specific wins, for `color` and `bg` each on its own: `cell_color` over the column's
+  `color` / `bg`, over the row's `row_color`. A selected or active row draws `bg-selected` over
+  the tinted cell as over a column's `bg`; a hovered row hovers its plain cells and the tinted one
+  keeps its tint (a column's `bg` does the same).
+- The tinted `<td>` carries `data-cell-tone="<tone>"`: the rule's `bg` tone, or its `color` tone
+  when it gives no `bg`.
+- It is resolved from the row's data on every render: in a pinned column, the cell being edited,
+  after a save and in the windowed rows of a long list it is always the row's own.
+- Headless: `resolveTone(row, cfg)` is the matching of `row_color` and `cell_color` (the old
+  `resolveRowColor` calls it), and `resolveCellTone(row, column, rowTone)` gives a cell's
+  `{ color, bg, cell }` with that precedence, for a host renderer.
+- Only the table draws it; the cards and the other renderers do not. `liveView` drops a
+  `cell_color` whose field the schema no longer has, as it drops `row_color`.
+
 ### Table header: the sort icon at rest, column dividers, required markers
 
 Three view keys (see `@jsudc/core`'s README) and three props laid over them, the

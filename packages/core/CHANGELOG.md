@@ -9,6 +9,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ### Added
 
+- **N10: a column's `cell_color`** (TCKWEWCDNM): one cell tinted by a rule on its row's data, the
+  shape of the view's `row_color` (`RowColorConfigSchema` reused: `{ apply?, field, rules }`), its
+  `field` any field of the row, the column's own included. Most specific wins: `cell_color` over
+  the column's `color` / `bg`, over `row_color`. Optional; a config with no `field` is refused.
+  `CellColorConfig` is `RowColorConfig` by another name.
+  Usage: `columns: [{ field: normal, cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] } }]`.
+
 - **N6: `page_size_pages`** (TCKJ37NKWT): the rows on a page in `pages` mode (int, 1–1000,
   optional, no default). Absent, `page_size_default` sizes both modes as before; infinite mode
   always loads `page_size_default` rows at a time. `@jsudc/react`'s `pagesPageSize` beats it.

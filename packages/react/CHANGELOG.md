@@ -9,6 +9,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **N10: a column's `cell_color` in the table** (vivex-crm-app's design, TCKWEWCDNM). The first
+  matching rule's tone goes on the `<td>` itself, edge to edge (its padding included), drawn with
+  the classes of a column's `bg` / `color` (`color: info` / `accent` bring the medium weight, as
+  on a column). Most specific wins, `color` and `bg` each on its own: `cell_color` over the
+  column's `color` / `bg`, over `row_color`. A selected or active row draws the selection over
+  it, as over a column's `bg`; on hover it keeps its tint, as a column's `bg` does. The tinted
+  `<td>` carries `data-cell-tone` (the `bg` tone, else the `color` tone). Resolved from the row's
+  data on every render (pinned columns, the editing cell, windowed rows). New in headless:
+  `resolveTone` (the matching `resolveRowColor` now calls) and `resolveCellTone`. `liveView`
+  drops a `cell_color` on a deleted field. The cards and the other renderers do not draw it.
+
 - **N2–N5: `chrome.pager`, the pager's options** (vivex-crm-app's design of 18 Dec 2026,
   TCKTU3722T). One object on `UdcDataViewChrome` (`UdcPagerOptions`), resolved by
   `resolveChrome` (`.pager`, `resolvePagerOptions`) and handed to the pager of the table and the

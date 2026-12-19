@@ -28,7 +28,17 @@ columns:
   - {field: city, editable: true, width: 140}
   - {field: industry, editable: true, width: 200}
   # employees + revenue_eur are the numeric sort demos (jsonb numeric cast).
-  - {field: employees, render: number_format, editable: true, width: 110, align: right}
+  # N10: a large employer's head count is tinted on its own cell (`cell_color`, the shape of
+  # `row_color`); it wins over the row's muted tone of an inactive company.
+  - field: employees
+    render: number_format
+    editable: true
+    width: 110
+    align: right
+    cell_color:
+      field: employees
+      rules:
+        - {min: 1000, bg: info, color: info}
   - {field: revenue_eur, render: number_format, editable: true, width: 130, align: right}
   - field: founded
     editable: true

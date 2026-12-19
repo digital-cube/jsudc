@@ -512,6 +512,20 @@ columns:
   - { field: avatar, row_height: 52 } # the rows are 52 px while avatar is shown, 40 px when hidden
 ```
 
+A column may **tint one of its cells** by a rule on the row's data (N10, 0.22.0) with
+`cell_color`: the shape of the view's `row_color` (`RowColorConfigSchema`, `{ apply?, field,
+rules }`), its `field` any field of the row, the column's own included. The first matching rule's
+`color` / `bg` go on that column's cell of that row; most specific wins, `cell_color` over the
+column's `color` / `bg`, over `row_color`. A config with no `field` or no `rules` is refused at
+load; a parsed column without it carries no new key. `CellColorConfig` is `RowColorConfig` by
+another name.
+
+```yaml
+columns:
+  - field: normal
+    cell_color: { field: normal_own, rules: [{ value: true, bg: info, color: info }] }
+```
+
 Three more view keys draw the **table header** (J3, 0.16.0; `required_markers`
 M6, 0.21.0), all optional and absent from a parsed view that does not set them;
 `resolveTableHeader(view)` fills in `TABLE_HEADER_DEFAULTS`, which is the look

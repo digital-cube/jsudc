@@ -17,7 +17,7 @@ export function isLiveField(schema: SchemaDoc, field: string): boolean {
 
 /**
  * The view with every reference to a field the schema no longer has (or has
- * soft-deleted) taken out: chips, search fields, card slots, `row_color`; and
+ * soft-deleted) taken out: chips, search fields, card slots, `row_color`, a column's `cell_color`; and
  * the columns marked `hidden: true`.
  * `describe` already drops such columns and filter-builder fields; the rest
  * of `view.yaml` is served as written, and a request naming a deleted field
@@ -28,9 +28,14 @@ export function liveView(view: ViewConfig, schema: SchemaDoc): ViewConfig {
   const out: ViewConfig = {
     ...view,
     // `hidden: true` (core 0.6.0, read loosely): `describe` of a 0.6.0 server already left it out.
-    columns: view.columns.filter(
-      (c) => live(c.field) && (c as { hidden?: unknown }).hidden !== true,
-    ),
+    columns: view.columns
+      .filter((c) => live(c.field) && (c as { hidden?: unknown }).hidden !== true)
+      // A `cell_color` on a field the schema no longer has: dropped, as `row_color` below.
+      .map((c) => {
+        if (!c.cell_color || live(c.cell_color.field)) return c;
+        const { cell_color: _gone, ...rest } = c;
+        return rest;
+      }),
   };
   if (view.filters) out.filters = view.filters.filter((c) => live(c.field));
   if (view.search) out.search = { ...view.search, fields: view.search.fields.filter(live) };

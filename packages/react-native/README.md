@@ -343,7 +343,8 @@ The screen keeps clear of the status and gesture bars through `react-native-safe
 `CellValue` draws one value wherever the package shows one (the table, the cards, the record
 sheet, the kanban card's detail, the map's card, the calendar's detail): every render kind, the
 transforms, a column's
-`color` / `bg` / `align` and the row's `row_color` (`rowTone`). A column whose `render` names a
+`color` / `bg` / `align` and the row's `row_color` (`rowTone`). The table draws a column's
+`cell_color` (N10) too: the matching row's cell is filled with its `bg`, its text in its `color`. A column whose `render` names a
 cell of `createCellRegistry` (with native components; `UdcProvider cells`, `UdcDataView cells`) is
 drawn by it.
 
@@ -917,7 +918,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
-| Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color` | done (`CellValue`; a `bg` fills the cell as on the web) |
+| Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color`, a column's `cell_color` (N10) | done (`CellValue`; a `bg` fills the cell as on the web; `cell_color` over the column's `color` / `bg` over `row_color`, through `resolveCellTone`) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |
 | Renderers | Table: long lists | differs: always virtualized, by `@shopify/flash-list` (rows recycled; `FlatList` blanked the 5,000-row folder in fast flings); the web windows only past 200 rows, and there is no `virtualize` prop here |
