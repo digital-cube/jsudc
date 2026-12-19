@@ -135,6 +135,45 @@
  */
 
 /*
+ * Floating panel tokens (N8). Every floating panel of the default kit reads these: the dropdown
+ * menu and its sub menus (a card's, a row's and a column header's menu among them), the
+ * popover (the columns menu, the filter builder, the filter chips', the date picker's and the
+ * calendar's panels, a `Command` in a `Popover`), the hover card, the select's list and the
+ * lookup combobox's list. Each falls back to the page's token or to 0.21.0's shadow; NOT set
+ * here, and not by styles.scoped.css either, so a value on :root / .dark reaches the portalled
+ * panel. Hook: the class `udc-float` on the panel's content element (a host's own floating
+ * element may carry it too), beside `udc-scope`.
+ *
+ *   --udc-float-border     the panel's edge, and every separator and inner line inside it
+ *                          (a menu's separators, the search row of a `Command`, the filter
+ *                          builder's head and foot, the columns menu's foot) [var(--border)]
+ *   --udc-float-hover      an item under the pointer or the keyboard: a highlighted menu,
+ *                          select or `Command` item, an open sub trigger [var(--hover)]
+ *   --udc-float-selected   a picked item's fill, wherever a panel draws one (a range in the
+ *                          date picker's calendar) [var(--selected)]
+ *   --udc-menu-shadow      the dropdown menu's box-shadow and its sub menus', or none
+ *                          [shadow-lg in black at 5%, 40% in .dark: 0 10px 15px -3px,
+ *                          0 4px 6px -4px]
+ *   --udc-popover-shadow   the popover's, the hover card's and the select's (a `Command` in a
+ *                          popover has the popover's) [as the menu's]; the lookup combobox's
+ *                          list [shadow-md: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a]
+ *
+ * Inside a panel `--border`, `--hover` and `--selected` are these, so whatever reads them there
+ * follows: the kit's buttons, inputs and segmented controls in the filter builder, and a host's
+ * own content. Outside a panel nothing reads them: a table row's hover and selection, the
+ * toolbar, the cards and a `Command` on the page keep the page's.
+ *
+ * e.g. vivex-crm-app's design, the panel a step above the page (gray-800 in dark), its lines
+ * and hover a step up with it (gray-700):
+ *   :root { --udc-float-border: #e5e7eb; --udc-float-hover: #f3f4f6;
+ *     --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+ *     --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%); }
+ *   .dark { --surface-raised: #1f2937; --udc-float-border: #374151; --udc-float-hover: #374151;
+ *     --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+ *     --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%); }
+ */
+
+/*
  * Command tokens (M11). `Command` from `@jsudc/react/ui` reads these with 0.20.0's measures as
  * the fallback; NOT set here. Set them on an ancestor (or on the `Command` through its
  * className / style). Hooks: `data-slot="command"` with `data-check-position` on the root,
@@ -517,6 +556,20 @@
 }
 
 @layer components {
+  /* N8: a floating panel (`udc-float`, "Floating panel tokens" above) re-points the page's
+     line, hover and selected tokens to its own for everything inside it. Two steps, since a
+     property cannot read itself: the panel resolves each token with the page's value as the
+     fallback, its children take that. The panel's own edge reads the token in its class. */
+  .udc-float {
+    --udc-float-border-used: var(--udc-float-border, var(--border));
+    --udc-float-hover-used: var(--udc-float-hover, var(--hover));
+    --udc-float-selected-used: var(--udc-float-selected, var(--selected));
+  }
+  .udc-float > * {
+    --border: var(--udc-float-border-used);
+    --hover: var(--udc-float-hover-used);
+    --selected: var(--udc-float-selected-used);
+  }
   /* A thin scrollbar that follows the theme. */
   .udc-scroll-thin {
     scrollbar-width: thin;

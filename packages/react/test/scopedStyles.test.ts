@@ -148,6 +148,30 @@ describe("tokens (jsdom)", () => {
     expect(scoped).toMatch(/outline:\s*1px solid var\(--udc-tooltip-border,\s*transparent\)/);
   });
 
+  it("a host's floating panel tokens on :root and .dark reach the portalled panel (N8)", () => {
+    // Declared by no sheet of the library: the panel's scope inherits them.
+    expect(`${scoped}\n${unscoped}`).not.toMatch(
+      /--udc-(float-(border|hover|selected)|menu-shadow|popover-shadow)\s*:/,
+    );
+    addStyle(scoped);
+    addStyle(
+      ":root { --udc-float-border: rgb(1, 2, 3); --udc-menu-shadow: 0 0 0 3px red; }" +
+        " .dark { --udc-float-border: rgb(7, 8, 9); }",
+    );
+    document.body.innerHTML =
+      '<div class="udc-scope udc-float" id="panel"><div id="item"></div></div>';
+    const panel = document.getElementById("panel") as Element;
+    expect(token(panel, "--udc-float-border")).toBe("rgb(1,2,3)");
+    expect(token(panel, "--udc-menu-shadow")).toBe("0003pxred");
+    document.documentElement.className = "dark";
+    expect(token(panel, "--udc-float-border")).toBe("rgb(7,8,9)");
+    // The scoped sheet keeps the panel's rules, anchored on its class.
+    expect(scoped).toMatch(
+      /\.udc-float\{--udc-float-border-used:var\(--udc-float-border,\s*var\(--border\)\)/,
+    );
+    expect(scoped).toMatch(/\.udc-float>\*\{--border:var\(--udc-float-border-used\)/);
+  });
+
   it(".dark keeps working: on an ancestor, or on the root itself", () => {
     addStyle(scoped);
     document.body.innerHTML =
@@ -199,9 +223,10 @@ const PAGE_BODY = `
 `;
 
 /** Every computed property of each element, custom properties included. */
-const MEASURE = `
+const PAGE_IDS = ["html", "body", "h1", "button", "ul", "view", "primary", "view-ul", "view-h2"];
+const MEASURE = (ids: readonly string[]) => `
   const out = {};
-  for (const id of ["html", "body", "h1", "button", "ul", "view", "primary", "view-ul", "view-h2"]) {
+  for (const id of ${JSON.stringify(ids)}) {
     const el = id === "html" ? document.documentElement : id === "body" ? document.body : document.getElementById(id);
     const cs = getComputedStyle(el);
     const props = {};
@@ -216,12 +241,16 @@ const MEASURE = `
 
 type Measured = Record<string, Record<string, string>>;
 
-function measure(sheet: string, hostCss = HOST_CSS): Measured {
+function measure(
+  sheet: string,
+  hostCss = HOST_CSS,
+  { body = PAGE_BODY, ids = PAGE_IDS, htmlClass = "" } = {},
+): Measured {
   const page = join(dir, `page-${Math.random().toString(36).slice(2)}.html`);
   writeFileSync(
     page,
-    `<!doctype html><html><head><style>${hostCss}</style><style>${sheet}</style></head>` +
-      `<body>${PAGE_BODY}<script>${MEASURE}</script></body></html>`,
+    `<!doctype html><html class="${htmlClass}"><head><style>${hostCss}</style><style>${sheet}</style></head>` +
+      `<body>${body}<script>${MEASURE(ids)}</script></body></html>`,
   );
   const res = spawnSync(
     chrome as string,
@@ -300,3 +329,77 @@ describe.skipIf(chrome === null)("a host's page with the scoped sheet (headless 
     expect(view["background-color"]).toBe("rgba(0, 0, 0, 0)");
   });
 });
+
+// N8: a portalled panel (`.udc-scope.udc-float`) beside a data view, with the host's float tokens
+// on :root and .dark. Inside the panel: its edge, a separator, a highlighted item and a picked
+// fill follow the tokens; the view's row keeps the page's. Both sheets, light and dark.
+const PANEL_BODY = `
+  <div class="udc-data-view" id="view">
+    <div id="row" class="udc:border-b udc:border-border udc:bg-hover">a row</div>
+  </div>
+  <div class="udc-scope udc-float udc:border udc:border-[color:var(--udc-float-border,var(--border))] udc:[box-shadow:var(--udc-menu-shadow,0_10px_15px_-3px_oklab(0_0_0/0.05),0_4px_6px_-4px_oklab(0_0_0/0.05))]" id="panel">
+    <div id="sep" class="udc:h-px udc:bg-border"></div>
+    <div id="item" class="udc:bg-hover">highlighted</div>
+    <div><span id="picked" class="udc:bg-selected">picked, deeper inside</span></div>
+  </div>
+`;
+const PANEL_IDS = ["view", "row", "panel", "sep", "item", "picked"];
+const FLOAT_HOST = `
+  :root { --udc-float-border: rgb(255, 0, 0); --udc-float-hover: rgb(0, 0, 255);
+    --udc-float-selected: rgb(0, 128, 0); --udc-menu-shadow: rgb(255, 0, 255) 0px 0px 0px 3px; }
+  .dark { --udc-float-border: rgb(128, 0, 0); --udc-float-hover: rgb(0, 0, 128);
+    --udc-float-selected: rgb(0, 64, 0); --udc-menu-shadow: rgb(128, 0, 128) 0px 0px 0px 4px; }
+`;
+
+describe.skipIf(chrome === null)(
+  "a floating panel's tokens through the scope class (headless Chrome, N8)",
+  () => {
+    const sheets = () => ({ scoped, "styles.css": unscoped });
+
+    it.each(["scoped", "styles.css"] as const)(
+      "%s: the panel follows the host's tokens, the row does not",
+      (name) => {
+        const sheet = sheets()[name];
+        const bare = measure(sheet, "", { body: PANEL_BODY, ids: PANEL_IDS });
+        for (const [htmlClass, want] of [
+          [
+            "",
+            {
+              border: "rgb(255, 0, 0)",
+              hover: "rgb(0, 0, 255)",
+              selected: "rgb(0, 128, 0)",
+              shadow: "rgb(255, 0, 255) 0px 0px 0px 3px",
+            },
+          ],
+          [
+            "dark",
+            {
+              border: "rgb(128, 0, 0)",
+              hover: "rgb(0, 0, 128)",
+              selected: "rgb(0, 64, 0)",
+              shadow: "rgb(128, 0, 128) 0px 0px 0px 4px",
+            },
+          ],
+        ] as const) {
+          const m = measure(sheet, FLOAT_HOST, { body: PANEL_BODY, ids: PANEL_IDS, htmlClass });
+          const page = measure(sheet, "", { body: PANEL_BODY, ids: PANEL_IDS, htmlClass });
+          expect([htmlClass, m.panel?.["border-top-color"]]).toEqual([htmlClass, want.border]);
+          expect(m.panel?.["box-shadow"]).toBe(want.shadow);
+          expect(m.sep?.["background-color"]).toBe(want.border);
+          expect(m.item?.["background-color"]).toBe(want.hover);
+          expect(m.picked?.["background-color"]).toBe(want.selected);
+          // The data view's row: the page's line and hover, as without the tokens.
+          expect(m.row?.["border-bottom-color"]).toBe(page.row?.["border-bottom-color"]);
+          expect(m.row?.["background-color"]).toBe(page.row?.["background-color"]);
+          // Without the tokens the panel draws the page's: its edge and separator are the row's line.
+          expect(page.panel?.["border-top-color"]).toBe(page.row?.["border-bottom-color"]);
+          expect(page.sep?.["background-color"]).toBe(page.row?.["border-bottom-color"]);
+          expect(page.item?.["background-color"]).toBe(page.row?.["background-color"]);
+        }
+        // Light without tokens: 0.21's shadow-lg in black at 5%.
+        expect(bare.panel?.["box-shadow"]).toMatch(/0px 10px 15px -3px, .*0px 4px 6px -4px$/);
+      },
+      90_000,
+    );
+  },
+);

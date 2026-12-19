@@ -50,6 +50,18 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   included), so a host's `:root` / `.dark` reach the portalled tooltip. `Tip` takes
   `sideOffset` (px from the trigger) and `TooltipProvider` takes `sideOffset` for every `Tip`
   under it, the library's own included; unset, 6 as before.
+- **N8: the floating panels' tokens** (vivex-crm-app's design of 18 Dec 2026, TCKXMH52JD).
+  `--udc-float-border` (the panel's edge, every separator and inner line in it),
+  `--udc-float-hover` (a highlighted item, an open sub trigger), `--udc-float-selected` (a picked
+  fill), `--udc-menu-shadow` (the dropdown menu and its sub menus) and `--udc-popover-shadow`
+  (popover, hover card, select, the lookup combobox's list), each falling back to the page's
+  token or the component's 0.21 shadow. Every floating content element carries the class
+  `udc-float` beside `udc-scope`; tokens.css re-points `--border` / `--hover` / `--selected`
+  for its subtree, so a `Command` in a `Popover`, the kit's buttons and inputs in the filter
+  builder and a host's own content follow the panel, while a table row, the toolbar, the cards
+  and a `Command` on the page keep the page's. No sheet declares the tokens (`styles.scoped.css`
+  included): a host's `:root` / `.dark` reach the portalled panel. The workaround on Radix's
+  `[data-radix-popper-content-wrapper]` is no longer needed.
 - **N9: the search box's icon tokens** (TCKMCX5R5X). `--udc-search-icon-size` (the magnifier's
   width and height, unset `1rem`) and `--udc-search-icon-inset` (its left offset, unset
   `0.625rem`), with `--udc-search-inset` for the text after it; the icon carries

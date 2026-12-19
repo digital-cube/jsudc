@@ -167,6 +167,40 @@ it with either stylesheet. Its distance from the trigger is `TooltipProvider`'s 
 for every `Tip`, the library's included (`<TooltipProvider sideOffset={4}>`), or a `Tip`'s own
 `sideOffset`; unset, 6 px. The full table is in the `@jsudc/react` README, "Tooltip tokens".
 
+### Floating panels: menus, popovers, the select
+
+A floating panel (the dropdown menu and its sub menus, the popover, the hover card, the select's
+list, the lookup combobox's list) draws with the page's `--border` and `--hover` by default. Five
+tokens, new in 0.22.0 and unset by default, give it its own; each falls back to the page's token
+or the panel's current shadow. vivex-crm-app's design, its panel a step above the page (gray-800
+in dark) and its lines and hover a step up with it (gray-700):
+
+```css
+:root {
+  --udc-float-border: #e5e7eb;    /* the edge, separators, inner lines; unset: var(--border) */
+  --udc-float-hover: #f3f4f6;     /* a highlighted item, an open sub trigger; unset: var(--hover) */
+  /* --udc-float-selected: a picked item's fill; unset: var(--selected) */
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+}
+.dark {
+  --surface-raised: #1f2937;
+  --udc-float-border: #374151;
+  --udc-float-hover: #374151;
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+}
+```
+
+`--udc-menu-shadow` is the dropdown menu's and its sub menus'; `--udc-popover-shadow` the
+popover's, the hover card's, the select's and the lookup list's (a `Command` in a popover has the
+popover's). Every panel carries the class `udc-float`, inside which `--border`, `--hover` and
+`--selected` become the panel's, so a `Command` in a `Popover`, the filter builder's controls and
+the host's own content follow it; a table row, the toolbar, the cards and a `Command` on the page
+keep the page's. The panels are portalled with `udc-scope`, which does not redeclare these
+tokens, so `:root` / `.dark` reach them with either stylesheet. The full table is in the
+`@jsudc/react` README, "Floating panel tokens".
+
 ### The chart: category labels and the inks inside a bar
 
 Horizontal bars (`chart_options.orientation: horizontal`, new in 0.21.0) put the category names in

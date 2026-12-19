@@ -4765,6 +4765,55 @@ a `Tip`'s own `sideOffset` wins over it. Unset, 6 px.
 <Tip label="Export" sideOffset={8}>…</Tip>
 ```
 
+### Floating panel tokens
+
+A floating panel — the dropdown menu and its sub menus (a card's, a row's, a
+column header's menu), the popover (the columns menu, the filter builder, the
+filter chips', the date picker's and the calendar's panels, a `Command` in a
+`Popover`), the hover card, the select's list and the lookup combobox's list —
+draws with the page's `--border` and `--hover` by default. These tokens (N8,
+0.22.0) give a panel its own, each with today's look as its fallback, so
+nothing changes until a host sets one:
+
+| Variable                 | What it paints                                                                                        | Unset                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `--udc-float-border`     | the panel's edge, and every separator and inner line inside it                                        | `var(--border)`                                                                                 |
+| `--udc-float-hover`      | an item under the pointer or the keyboard: a highlighted menu, select or `Command` item, an open sub trigger | `var(--hover)`                                                                           |
+| `--udc-float-selected`   | a picked item's fill, wherever a panel draws one (a range in the date picker's calendar)              | `var(--selected)`                                                                               |
+| `--udc-menu-shadow`      | the dropdown menu's `box-shadow` and its sub menus', or `none`                                        | `shadow-lg` in black at 5 %, 40 % in `.dark`                                                    |
+| `--udc-popover-shadow`   | the popover's, the hover card's, the select's (a `Command` in a popover has the popover's), the lookup combobox's list | as the menu's; the lookup list `shadow-md`                                       |
+
+vivex-crm-app's design: the panel a step above the page (gray-800 in dark),
+its lines and hover a step up with it (gray-700), and its own shadow:
+
+```css
+:root {
+  --udc-float-border: #e5e7eb;
+  --udc-float-hover: #f3f4f6;
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 18%), 0 0 16px -4px rgb(0 0 0 / 12%);
+}
+.dark {
+  --surface-raised: #1f2937;
+  --udc-float-border: #374151;
+  --udc-float-hover: #374151;
+  --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+  --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
+}
+```
+
+Every floating content element carries the class `udc-float` beside
+`udc-scope`. Inside it, `--border`, `--hover` and `--selected` are re-pointed
+to the three colour tokens, so whatever reads them there follows the panel: a
+`Command` in a `Popover`, the kit's buttons and inputs in the filter builder,
+and content of the host's own. A host's own floating element can carry
+`udc-float` to get the same. Outside a panel nothing reads the tokens: a table
+row's hover and selection, the toolbar, the cards and a `Command` on the page
+keep the page's. No sheet of the library declares these variables,
+`styles.scoped.css` included, so the values a host puts on `:root` / `.dark`
+reach the portalled panel; there is no need for a rule on Radix's
+`[data-radix-popper-content-wrapper]`.
+
 ### Table tokens
 
 The table's header and its cell padding are CSS variables as well, read with

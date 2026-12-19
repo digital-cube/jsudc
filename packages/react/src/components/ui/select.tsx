@@ -3,6 +3,7 @@ import { Select as S } from "radix-ui";
 import { UDC_SCOPE_CLASS } from "../../lib/scope.js";
 import { cn } from "../../lib/utils.js";
 import type { SelectOption } from "../../ui-kit/types.js";
+import { FLOAT_CLASS, FLOAT_EDGE, POPOVER_SHADOW } from "./float.js";
 
 export type { SelectOption };
 
@@ -47,7 +48,13 @@ export function Select({
         <S.Content
           position="popper"
           sideOffset={4}
-          className={`${UDC_SCOPE_CLASS} udc:z-[60] udc:max-h-72 udc:min-w-[var(--radix-select-trigger-width)] udc:overflow-hidden udc:rounded-lg udc:border udc:border-border udc:bg-surface-raised udc:shadow-lg udc:shadow-black/5 udc:data-[state=open]:animate-in udc:dark:shadow-black/40`}
+          className={cn(
+            UDC_SCOPE_CLASS,
+            FLOAT_CLASS,
+            "udc:z-[60] udc:max-h-72 udc:min-w-[var(--radix-select-trigger-width)] udc:overflow-hidden udc:rounded-lg udc:border udc:bg-surface-raised udc:data-[state=open]:animate-in",
+            FLOAT_EDGE,
+            POPOVER_SHADOW,
+          )}
         >
           <S.Viewport className="udc-scroll-thin udc:p-1">
             {options.map((o) => (
