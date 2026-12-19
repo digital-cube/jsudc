@@ -1,6 +1,6 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) in 0.22.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) and a table in the page's flow (chrome="bare") in 0.22.0.
 sidebar:
   order: 12
 ---
@@ -22,7 +22,7 @@ optional; without them the view is what it always was.
 | Prop                         | What it does                                                                                                                                                                         |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `filter`                     | a `FilterNode` of the host's (the open folder), ANDed into every list the view and its renderers load and counted in "of M"; not a chip or pill, not in the URL, not removed by "clear filters" |
-| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                     |
+| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, `"bare"` (N12, 0.22.0), or flags; see [Chrome switches](#chrome-switches-and-toolbar-slots) |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                       |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default` |
 | `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite keeps `pageSize` / `page_size_default` (N6, 0.22.0) |
@@ -111,21 +111,22 @@ your own that draws at its own height says `contentHeight: true` on its entry an
 
 ## Chrome switches and toolbar slots
 
-`chrome` is a preset or flags, `true` drawing the part; a flag left out takes the preset's value
-(`full`: all on, `embedded`: all off).
+`chrome` is a preset or flags, `true` drawing the part; a flag left out takes the preset's value:
 
-| Flag           | The part                                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `header`       | the title and the description                                                                                                    |
-| `tabs`         | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                       |
-| `pagingToggle` | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a stored choice or `?mode=` |
-| `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                     |
-| `sourceTab`    | the Source pseudo-tab (the source file)                                                                                          |
-| `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                |
-| `toolbar`      | the whole toolbar (0.6.0); `false` takes every control below with it, and the renderer's toolbar controls, the live indicator, the chart window control and `toolbarStart` / `toolbarEnd` |
-| `search`, `chips`, `filterBuilder`, `freshness`, `count` | one control of the toolbar each (0.6.0): the search box, the filter chips, the filter builder, the freshness pill, the row count |
+| Flag           | `full` | `embedded` | `bare` | The part                                                                                                                         |
+| -------------- | :----: | :--------: | :----: | -------------------------------------------------------------------------------------------------------------------------------- |
+| `header`       | on     | off        | off    | the title and the description                                                                                                    |
+| `tabs`         | on     | off        | off    | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                       |
+| `pagingToggle` | on     | off        | off    | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a stored choice or `?mode=` |
+| `docTab`       | on     | off        | off    | the Doc pseudo-tab (the collection's README)                                                                                     |
+| `sourceTab`    | on     | off        | off    | the Source pseudo-tab (the source file)                                                                                          |
+| `frame`        | on     | off        | off    | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                |
+| `toolbar`      | on     | on         | off    | the whole toolbar (0.6.0); `false` takes every control below with it, and the renderer's toolbar controls, the live indicator, the chart window control and `toolbarStart` / `toolbarEnd` |
+| `search`, `chips`, `filterBuilder`, `freshness`, `count`, `columnsMenu` | on | on | off | one control of the toolbar each (0.6.0; the columns menu 0.19.0): the search box, the filter chips, the filter builder, the freshness pill, the row count, "Table columns" |
+| `bulkBar`      | on     | on         | off    | the bulk bar while rows are selected (M9, 0.21.0)                                                                                |
+| `footer`       | on     | on         | off    | the renderer's footer (N12, 0.22.0): the pager of `pages` mode, Infinite's "All N rows loaded" / "Loading more…"                 |
 
-`bulkBar` (M9, 0.21.0) is on in either preset: `chrome={{ bulkBar: false }}` draws no bulk bar whatever is
+`bulkBar` (M9, 0.21.0) is on in `full` and `embedded`: `chrome={{ bulkBar: false }}` draws no bulk bar whatever is
 selected, for a host that offers the actions itself from the ids it holds (see
 [The host holds the selection](/concepts/selection/#the-host-holds-the-selection)).
 
@@ -135,6 +136,11 @@ true }}` adds the tabs back, as in the example. The parts keep their stable clas
 
 `toolbarStart` and `toolbarEnd` take any React node: a Compose button before the search, a Sync
 button after the count.
+
+**`footer`** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}` drops the pager and
+Infinite's last line in any preset, for a host that draws its own. Infinite still loads as the list
+scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a pager of its own).
+`onCount` still hears `total` and `loaded`.
 
 **The toolbar outside the frame.** Two flags move a part rather than draw it, and keep the earlier
 markup when left out:
@@ -194,6 +200,64 @@ chart), as `SEARCH_PLACEHOLDER` already was. So an empty folder above says "No m
 while every other view keeps "This collection has no rows yet."; a term the section leaves out
 comes from `APP`. `EmptyState` takes an optional `collection` for the same lookup in a renderer of
 the host's.
+
+## A table in the page's flow: `chrome="bare"`
+
+New in 0.22.0 (N12). A record page shows a collection's rows as a plain table between its own
+blocks: a location's "Devices at the location" (8 columns, a handful of rows, a row opens the
+device), its "Latest tickets" (the newest 10). `chrome="bare"` (also `chrome={{ preset: "bare", … }}`)
+draws exactly that, and keeps the view's columns, cells and colours, so the host does not rebuild
+the table over `useUdcCollection`.
+
+```tsx
+<div className="overflow-y-auto">
+  <LocationDetails location={location} />
+  <h2>Devices at the location</h2>
+  <UdcDataView
+    collection="devices"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    onRowActivate={(row) => navigate(`/devices/${row.__meta.id}`)}
+  />
+  <h2>Latest tickets</h2>
+  <UdcDataView
+    collection="tickets"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    defaultSort={[{ field: "created_at", dir: "desc" }]}
+    pageSize={10}
+  />
+</div>
+```
+
+- **Nothing around the rows.** Everything `embedded` switches off, plus the toolbar
+  (`toolbar: false`) and the footer (`footer: false`): no pager, no "All N rows loaded" or
+  "Showing…" line. Any flag comes back when the host sets it: `chrome={{ preset: "bare", footer:
+  true }}`.
+- **In the page's flow.** The view is as tall as its rows whatever `height` says (`height="content"`
+  with no `maxRows`): no inner vertical scroller, the page scrolls as a whole. The header row is a
+  plain first row, not sticky (there is no scroller to stick to). A table wider than its box
+  scrolls sideways inside it (`overflow-x: auto`), so a wide table on a phone never widens the
+  page.
+- **One load.** One request of `pageSize`, else the view's `page_size_default`, in the view's
+  default sort (or `defaultSort`) and the host's `filter`; never a second (no sentinel, no pager;
+  `pagesPageSize` and `pagingMode` are not read). More rows in the source than loaded draws nothing:
+  `onCount` hears `total` and `loaded`, for the host's own "Show all 23" link. Live updates refresh
+  the rows as in any view.
+- **Unchanged.** The view's `columns` (`hide_below`, formats, `color` / `bg`, `cell_color`), the
+  host's cell registry, `onRowActivate` and `row_link`, row actions, column resize as the view says,
+  and the empty, loading and error states at their natural height.
+- **No selection** by default, and no bulk bar: `chrome={{ preset: "bare", bulkBar: true }}` brings
+  the view's selection and its bar back; `selectable` draws the checkboxes without the bar. The
+  columns menu has no toolbar to stand in; a `<UdcColumnsMenu columns={…} />` the host places with
+  `onTableColumns` still works.
+- **Other renderers.** The table is the target. A view whose tab is the cards draws the cards in
+  the page's flow without the frame parts or a footer; the kanban, calendar, planner, map, chart and
+  tree get the box of `--udc-data-view-fill-height` as under `height="content"`, without the frame
+  parts.
+- **React Native** accepts the preset and treats it as `embedded` with no toolbar.
 
 ## The toolbar for a host: onCount, a slot after the search, stable parts
 

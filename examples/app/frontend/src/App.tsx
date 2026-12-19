@@ -16,6 +16,7 @@ import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
+import { BareRecordPageRoute } from "./bareRecordPage";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
 import { HostSelectionRoute } from "./hostSelection";
@@ -299,6 +300,7 @@ export function App() {
                               element={<HostSelectionRoute />}
                             />
                             <Route path="record/companies" element={<RecordPageRoute />} />
+                            <Route path="record/bare" element={<BareRecordPageRoute />} />
                             <Route path="mail" element={<MailPage />} />
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />

@@ -217,6 +217,12 @@ export interface RendererProps extends RendererPropsBase {
    */
   maxRows?: number | undefined;
   /**
+   * N12 (0.22.0): `false` draws no footer: no pager in `pages` mode, no last line in Infinite
+   * ("All N rows loaded", "Loading more…"); Infinite still loads as the list scrolls. Left out:
+   * `true`. `UdcDataView` passes `chrome.footer`.
+   */
+  footer?: boolean | undefined;
+  /**
    * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
    * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,
    * `renderRowHead`. Passed only when the host set it; the planner renderer reads it.

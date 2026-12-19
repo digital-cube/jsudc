@@ -174,6 +174,7 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "onChartViewChange"
       | "height"
       | "maxRows"
+      | "footer"
     >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });

@@ -26,6 +26,7 @@ import type { UrlStateAdapter } from "../url-state/adapter.js";
 import { createMemoryUrlStateAdapter, prefixUrlStateAdapter } from "../url-state/adapters.js";
 import { UdcUrlStateProvider, useUrlStateAdapter } from "../url-state/UrlState.js";
 import { BulkBar } from "./BulkBar.js";
+import { resolveChrome } from "./chrome.js";
 import { DataViewCountContext } from "./countContext.js";
 import { DocTab } from "./DocTab.js";
 import { DataViewEmptyContext } from "./emptyState.js";
@@ -215,6 +216,9 @@ export function UdcDataView(props: UdcDataViewProps) {
   return <UdcUrlStateProvider adapter={adapter}>{body}</UdcUrlStateProvider>;
 }
 
+/** N12: a `bare` view's renderer asks for no next page. */
+const noNextPage = () => {};
+
 function DataViewBody(props: UdcDataViewProps) {
   const {
     collection,
@@ -236,8 +240,19 @@ function DataViewBody(props: UdcDataViewProps) {
   const hasIcon = useWebHasIcon();
   // The row actions ask through the kit's dialog and report through its toast.
   const { confirm, dialog: rowDialog } = useConfirmDialog();
+  // N12: `chrome="bare"`, a table in the page's flow. Infinite with one load (the rows below never
+  // ask for more) works for an offset and a cursor source alike; no selection unless the host
+  // asks for it (`selectable`) or for the bulk bar. Web only: a native view is `embedded` there.
+  const asked = resolveChrome(props.chrome);
+  const bare = asked.preset === "bare";
   const m = useDataViewModel<RendererEntry>({
     ...props,
+    ...(bare
+      ? {
+          pagingMode: "infinite" as const,
+          selectable: props.selectable ?? (asked.bulkBar ? undefined : false),
+        }
+      : {}),
     renderers: props.renderers,
     t,
     tMaybe,
@@ -326,8 +341,15 @@ function DataViewBody(props: UdcDataViewProps) {
   const columnsMenu = tableColumns.menu;
   // N11: `height="content"`: the view as tall as what it shows. A tab whose renderer draws at its
   // own height (the table, the cards) gets it; any other tab a box of a set height to fill.
-  const contentMode = props.height === "content";
-  const maxRows = contentMode ? resolveMaxRows(props.maxRows) : undefined;
+  // N12: `bare` is always as tall as its rows, all of them in the page's flow (no `maxRows`).
+  const contentMode = bare || props.height === "content";
+  const maxRows = contentMode && !bare ? resolveMaxRows(props.maxRows) : undefined;
+  // N12: the renderer of a `bare` view is told everything is loaded: no sentinel, no key, asks
+  // for a next page. The count (`onCount`'s `total` and `loaded`) is the list's, untouched.
+  const rendererData = useMemo(
+    () => (bare ? { ...data, hasNextPage: false, fetchNextPage: noNextPage } : data),
+    [bare, data],
+  );
   const naturalTab = !onDoc && !onSource && (entry === undefined || entry.contentHeight === true);
   const fillBox = contentMode && live !== undefined && !naturalTab;
 
@@ -704,7 +726,7 @@ function DataViewBody(props: UdcDataViewProps) {
                   key={state.tab}
                   collection={collection}
                   describe={live}
-                  data={data}
+                  data={rendererData}
                   filter={filter}
                   baseFilter={baseFilter}
                   chartWindow={chartWindow}
@@ -743,6 +765,7 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
+                  {...(chrome.footer ? {} : { footer: false })}
                   {...(contentMode && entry.contentHeight
                     ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
                     : {})}
@@ -759,7 +782,7 @@ function DataViewBody(props: UdcDataViewProps) {
         ) : (
           <div className="udc:flex udc:flex-col udc:gap-3 udc:p-4">
             {Array.from(
-              { length: contentSkeletonRows(props.height, maxRows, limit, 10) },
+              { length: contentSkeletonRows(contentMode ? "content" : "fill", maxRows, limit, 10) },
               (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
                 <Skeleton key={i} className="udc:h-6" />

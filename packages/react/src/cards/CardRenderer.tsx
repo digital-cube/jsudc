@@ -89,6 +89,12 @@ export interface CardRendererProps extends RowActivationProps {
    * natural height (no inner scroll); Infinite loads as the page scrolls. Left out: it fills.
    */
   height?: DataViewHeight | undefined;
+  /**
+   * N12 (0.22.0): `false` draws no footer: no pager in `pages` mode, no last line in Infinite
+   * ("All N rows loaded", "Loading more…"); Infinite still loads as the list scrolls. Left out:
+   * `true`. `UdcDataView` passes `chrome.footer`.
+   */
+  footer?: boolean | undefined;
 }
 
 /**
@@ -208,7 +214,7 @@ export function CardRenderer(props: CardRendererProps) {
           />
         ) : null}
 
-        {mode === "infinite" && data.rows.length > 0 ? (
+        {props.footer !== false && mode === "infinite" && data.rows.length > 0 ? (
           <div
             data-testid="infinite-footer"
             className="udc:flex udc:h-12 udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground"
@@ -228,7 +234,8 @@ export function CardRenderer(props: CardRendererProps) {
         <div ref={sentinelRef} data-testid="infinite-sentinel" className="udc:h-px" />
       </div>
 
-      {mode === "pages" &&
+      {props.footer !== false &&
+      mode === "pages" &&
       !showError &&
       (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
         <Pager

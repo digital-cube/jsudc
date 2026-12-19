@@ -2339,7 +2339,7 @@ Every prop below is optional; without them the view is what it always was.
 | Prop                         | What it does                                                                                                                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `filter`                     | a `FilterNode` of the host's (the open folder), ANDed into every list the view and its renderers load and counted in "of M"; not a chip or pill, not in the URL, not removed by "clear filters" |
-| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, or flags                                                                                                                  |
+| `chrome`                     | which parts of the frame are drawn: `"full"` (default), `"embedded"`, `"bare"` (a table in the page's flow, N12, 0.22.0; see [A table in the page's flow](#a-table-in-the-pages-flow-chromebare)), or flags |
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite mode keeps `pageSize` / `page_size_default` (N6, 0.22.0); see [Page size](#embedding-a-view) |
@@ -2417,18 +2417,27 @@ reads it from what `onCount` and `renderCount` hear: `mode: "pages" |
 ```
 
 **Chrome.** `chrome` is a preset or flags, `true` drawing the part; a flag
-left out takes the preset's value (`full`: all on, `embedded`: all off):
+left out takes the preset's value:
 
-| Flag           | The part                                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`       | the title and the description                                                                                                                           |
-| `tabs`         | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                                              |
-| `pagingToggle` | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a choice stored by an earlier session or `?mode=` |
-| `docTab`       | the Doc pseudo-tab (the collection's README)                                                                                                            |
-| `sourceTab`    | the Source pseudo-tab (the source file)                                                                                                                 |
-| `frame`        | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+| Flag           | `full` | `embedded` | `bare` | The part                                                                                                                                                |
+| -------------- | :----: | :--------: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header`       | on     | off        | off    | the title and the description                                                                                                                           |
+| `tabs`         | on     | off        | off    | the renderer tabs (with Doc or Source still on, the renderer in use stays as the way back)                                                              |
+| `pagingToggle` | on     | off        | off    | the pages / infinite switch; without it the mode is `pagingMode`, else the view's `pagination`, never a choice stored by an earlier session or `?mode=` |
+| `docTab`       | on     | off        | off    | the Doc pseudo-tab (the collection's README)                                                                                                            |
+| `sourceTab`    | on     | off        | off    | the Source pseudo-tab (the source file)                                                                                                                 |
+| `frame`        | on     | off        | off    | the card around toolbar and rows: border, rounding, shadow and the outer margins                                                                        |
+| `toolbar` and its controls | on | on | off | the toolbar row (see the next table)                                                                                                                  |
+| `bulkBar`      | on     | on         | off    | the bulk bar while rows are selected (M9, 0.21.0)                                                                                                       |
+| `footer`       | on     | on         | off    | the renderer's footer (N12, 0.22.0): the pager of `pages` mode, Infinite's "All N rows loaded" / "Loading more…"                                        |
 
-**The bulk bar** (M9, 0.21.0) is a switch of its own, on in either preset:
+**The footer** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}`
+drops the pager and Infinite's last line in the table and the cards, in any
+preset, for a host that draws its own. Infinite still loads as the list
+scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a
+pager of its own). `onCount` still hears `total` and `loaded`.
+
+**The bulk bar** (M9, 0.21.0) is a switch of its own, on in `full` and `embedded`:
 `chrome={{ bulkBar: false }}` draws no bulk bar whatever is selected, and the
 view's `bulk_actions` are then the host's to offer, from the ids it hears
 (see [The host holds the selection](#the-host-holds-the-selection)).
@@ -2438,8 +2447,8 @@ view's `bulk_actions` are then the host's to offer, from the ids it hears
 keep their [stable classes](#stable-classes); `data-testid="data-view-frame"`
 carries `data-framed`.
 
-The toolbar is not part of the frame: its flags are on in either preset, so
-`"embedded"` keeps it. A host whose screen has a toolbar of its own turns it
+The toolbar is not part of the frame: its flags are on in `full` and
+`embedded`, so `"embedded"` keeps it (`"bare"` does not). A host whose screen has a toolbar of its own turns it
 off:
 
 | Flag            | The part                                                                                                                                                                                             |
@@ -2484,6 +2493,54 @@ view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
 
+### A table in the page's flow (`chrome="bare"`)
+
+A record page shows a collection's rows as a plain table between its own
+blocks: a location's "Devices at the location" (8 columns, a handful of rows, a
+row opens the device), its "Latest tickets" (the newest 10). `chrome="bare"`
+(N12, 0.22.0; also `chrome={{ preset: "bare", … }}`) draws that, with the
+view's columns, cells and colours, so the host does not rebuild the table over
+`useUdcCollection`:
+
+```tsx
+<div className="overflow-y-auto">
+  <LocationDetails location={location} />
+  <h2>Devices at the location</h2>
+  <UdcDataView
+    collection="devices"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    onRowActivate={(row) => navigate(`/devices/${row.__meta.id}`)}
+  />
+  <h2>Latest tickets</h2>
+  <UdcDataView
+    collection="tickets"
+    filter={{ field: "location_id", op: "eq", value: location.id }}
+    chrome="bare"
+    urlState="memory"
+    defaultSort={[{ field: "created_at", dir: "desc" }]}
+    pageSize={10}
+  />
+</div>
+```
+
+| | `chrome="bare"` |
+| --- | --- |
+| around the rows | nothing: everything `embedded` switches off, plus the toolbar, the bulk bar and the footer (no pager, no "All N rows loaded" / "Showing…" line). A flag the host sets comes back: `{ preset: "bare", footer: true }` |
+| height | as tall as its rows whatever `height` / `maxRows` say (`height="content"` with no `maxRows`): no inner vertical scroller, the page scrolls as a whole. The header row is a plain first row (not sticky). A table wider than its box scrolls sideways inside it (`overflow-x: auto`): a wide table on a phone never widens the page |
+| rows | one request of `pageSize`, else the view's `page_size_default`, in the view's default sort (or `defaultSort`) and the host's `filter`; never a second (Infinite mode with no sentinel; `pagingMode` and `pagesPageSize` are not read). More rows in the source than loaded draws nothing; `onCount` hears `total` and `loaded`, for the host's own "Show all 23" |
+| unchanged | the view's `columns` (`hide_below`, formats, `color` / `bg`, `cell_color`), the host's cell registry, `onRowActivate` and `row_link`, row actions, column resize as the view says, live updates, the empty / loading / error states at their natural height |
+| selection | off by default, and no bulk bar: `{ preset: "bare", bulkBar: true }` brings the view's selection and its bar back; `selectable` draws the checkboxes without the bar |
+| the columns menu | no toolbar to stand in; a `<UdcColumnsMenu columns={…} />` the host places with `onTableColumns` still works |
+
+The table is the target. With the cards tab the cards flow in the page without
+the frame parts or a footer; the kanban, calendar, planner, map, chart and tree
+get the `--udc-data-view-fill-height` box of `height="content"`, without the
+frame parts. The table's scroller carries `data-flow="page"`.
+`@jsudc/react-native` accepts the preset and treats it as `embedded` with no
+toolbar.
+
 ### Height: a list as tall as its rows (`height="content"`, `maxRows`)
 
 By default (`height="fill"`) the view fills its parent — a flex column or a box
@@ -2516,7 +2573,7 @@ loaded"). Nothing is clipped and there is no blank space under the last row.
 | | `maxRows={10}` | no `maxRows` |
 | --- | --- | --- |
 | up to 10 rows | the scroller is as tall as its rows, no inner scroll | every row in the page's flow |
-| more rows | the scroller is 10 rows tall (`max-height`: the header row plus 10 rows as drawn, so density, `row_height` and a host's row-height tokens count) and scrolls inside; sideways scroll stays in it | every loaded row in the page's flow; the header row does not stick |
+| more rows | the scroller is 10 rows tall (`max-height`: the header row plus 10 rows as drawn, so density, `row_height` and a host's row-height tokens count) and scrolls inside; sideways scroll stays in it | every loaded row in the page's flow; the header row is a plain first row (not sticky) and the scroller scrolls sideways only (`overflow-y: hidden`, `data-flow="page"`, N12) |
 | the row window (`virtualize`) | works as under `"fill"`, against the 10-row box | **off**: there is no inner viewport to window against |
 | Infinite | loads more on the sentinel at the end of the box | loads more as the page scrolls (the viewport is the sentinel's root) |
 

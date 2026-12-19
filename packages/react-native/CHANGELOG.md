@@ -9,6 +9,11 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **N12** (TCKH7PWMQ5): `chrome="bare"` (and `chrome={{ preset: "bare", … }}`) is accepted and
+  resolved by the shared `resolveChrome`: a native view draws it as `embedded` with no toolbar
+  (no header, tabs or toolbar; the list scrolls itself, with its pager or Infinite loading as
+  before). The new `chrome.footer` flag is accepted and ignored.
+
 - **N11** (TCKKMQ3RXY): `height` and `maxRows` reach the shared model (`DataViewModelProps`)
   and are accepted and ignored: a native list scrolls itself. One props object serves both
   platforms.

@@ -51,6 +51,16 @@ describe("UdcDataView: frame and tabs", () => {
     expect(screen.queryByTestId("row-count")).toBeNull();
   });
 
+  it("chrome: bare (N12) is embedded with no toolbar: no header, no tabs, no search, the rows", async () => {
+    await renderWith(<UdcDataView collection="companies" chrome="bare" />);
+    await screen.findByTestId("cards-scroll");
+    expect(screen.queryByTestId("data-view-title")).toBeNull();
+    expect(screen.queryByTestId("tab")).toBeNull();
+    expect(screen.queryByTestId("search-input")).toBeNull();
+    expect(screen.queryByTestId("row-count")).toBeNull();
+    expect(cardsShown()).toBeGreaterThan(0);
+  });
+
   it("defaultRenderer opens a view whose default is another tab on it; initialParams seed the state", async () => {
     const reg = createRendererRegistry(cardsRenderer, {
       ...cardsRenderer,

@@ -179,6 +179,7 @@ describe("chrome", () => {
       compactBelow: "40rem",
     };
     expect(resolveChrome(undefined)).toEqual({
+      preset: "full",
       header: true,
       tabs: true,
       pagingToggle: true,
@@ -193,12 +194,14 @@ describe("chrome", () => {
       count: true,
       columnsMenu: true,
       bulkBar: true,
+      footer: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
       pager: PAGER_DEFAULTS,
     });
     // The toolbar is not part of the frame: "embedded" keeps it unless told otherwise.
     expect(resolveChrome("embedded")).toEqual({
+      preset: "embedded",
       header: false,
       tabs: false,
       pagingToggle: false,
@@ -213,6 +216,7 @@ describe("chrome", () => {
       count: true,
       columnsMenu: true,
       bulkBar: true,
+      footer: true,
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
       pager: PAGER_DEFAULTS,

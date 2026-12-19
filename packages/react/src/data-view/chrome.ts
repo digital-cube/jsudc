@@ -5,8 +5,13 @@ import type { PageWindowOptions } from "../table/pageWindow.js";
 /**
  * `full`: today's view, every part drawn. `embedded`: one pane of a host's screen, no part of
  * the frame drawn (the toolbar is not part of the frame: it stays unless `toolbar: false`).
+ * `bare` (N12, 0.22.0): a table in the page's flow, as on a record page: what `embedded` draws
+ * minus the toolbar (`toolbar: false` by default) and the footer (`footer: false`); the web view
+ * is then as tall as its rows whatever `height` says, loads one page and never more, and offers
+ * no selection unless the host asks (`bulkBar: true`, `selectable`). React Native treats it as
+ * `embedded` with no toolbar.
  */
-export type UdcDataViewChromePreset = "full" | "embedded";
+export type UdcDataViewChromePreset = "full" | "embedded" | "bare";
 
 /**
  * Where the toolbar stands. `inside` (default): the first row inside the frame, with a line
@@ -92,11 +97,12 @@ export function resolvePagerOptions(pager: UdcPagerOptions | undefined): Resolve
 
 /**
  * The view's frame, part by part: `true` draws the part. A frame flag left out takes
- * the preset's value (`full`: all `true`; `embedded`: all `false`). The toolbar flags
+ * the preset's value (`full`: all `true`; `embedded` and `bare`: all `false`). The toolbar flags
  * (`toolbar`, `search`, `chips`, `filterBuilder`, `freshness`, `count`, `columnsMenu`) are `true` in
- * either preset, and every control is off when `toolbar` is. The two placements
- * (`toolbarPlacement`, `pagingTogglePlacement`) move a part rather than draw it, and keep
- * today's look when left out. `bulkBar` (M9) is `true` in either preset.
+ * `full` and `embedded`, and every control is off when `toolbar` is (`bare`: `toolbar: false`).
+ * The two placements (`toolbarPlacement`, `pagingTogglePlacement`) move a part rather than draw
+ * it, and keep today's look when left out. `bulkBar` (M9) and `footer` (N12) are `true` in
+ * `full` and `embedded`, `false` in `bare`.
  */
 export interface UdcDataViewChrome {
   preset?: UdcDataViewChromePreset;
@@ -141,12 +147,22 @@ export interface UdcDataViewChrome {
   columnsMenu?: boolean;
   /**
    * M9: the bulk bar (the selected count, "select all that match", the view's bulk actions,
-   * clear), drawn while anything is selected. Default `true` in either preset. `false` draws no
+   * clear), drawn while anything is selected. Default `true` in `full` and `embedded`. N12: `false`
+   * in `bare`, where the web view also offers no selection unless the host passes `selectable`
+   * or sets `bulkBar: true` (the view's own selection and bulk bar then come back). `false` draws no
    * bulk bar whatever is selected: the view's `bulk_actions` are then the host's to offer, from
    * the ids it hears (`onSelectionChange`). The web view only; a native view accepts it and
    * keeps its selection bar (the only way out of its selection mode).
    */
   bulkBar?: boolean;
+  /**
+   * N12 (0.22.0): the renderer's footer: the pager of `pages` mode (its range, "Showing 1–50 of
+   * N", the page numbers) and Infinite's last line ("All N rows loaded", "Loading more…"). Default
+   * `true` in `full` and `embedded`, `false` in `bare`. `false` draws neither; Infinite still
+   * loads as the list scrolls, and in `pages` mode the page is the host's to change (`?p=`).
+   * The table and the cards; the web view only (a native view accepts and ignores it).
+   */
+  footer?: boolean;
   /**
    * `inside` (default) or `outside` the frame: see `UdcDataViewToolbarPlacement`. Either preset
    * defaults to `inside`. The web view only; a native view accepts and ignores it.
@@ -166,8 +182,12 @@ export interface UdcDataViewChrome {
   pager?: UdcPagerOptions;
 }
 
-/** `resolveChrome`'s result: every flag of `chrome`, `pager` with its options filled in. */
+/**
+ * `resolveChrome`'s result: every flag of `chrome`, `pager` with its options filled in, and the
+ * preset in force (`full` when none or an unknown one was named).
+ */
 export type ResolvedDataViewChrome = Required<Omit<UdcDataViewChrome, "preset" | "pager">> & {
+  preset: UdcDataViewChromePreset;
   pager: ResolvedPagerOptions;
 };
 
@@ -176,9 +196,14 @@ export function resolveChrome(
   chrome: UdcDataViewChromePreset | UdcDataViewChrome | undefined,
 ): ResolvedDataViewChrome {
   const flags: UdcDataViewChrome = typeof chrome === "string" ? { preset: chrome } : (chrome ?? {});
-  const on = flags.preset !== "embedded";
-  const toolbar = flags.toolbar ?? true;
+  const preset: UdcDataViewChromePreset =
+    flags.preset === "embedded" || flags.preset === "bare" ? flags.preset : "full";
+  const on = preset === "full";
+  // N12: `bare` is `embedded` with the toolbar, the footer and the bulk bar off by default.
+  const bare = preset === "bare";
+  const toolbar = flags.toolbar ?? !bare;
   return {
+    preset,
     header: flags.header ?? on,
     tabs: flags.tabs ?? on,
     pagingToggle: flags.pagingToggle ?? on,
@@ -192,7 +217,8 @@ export function resolveChrome(
     freshness: toolbar && (flags.freshness ?? true),
     count: toolbar && (flags.count ?? true),
     columnsMenu: toolbar && (flags.columnsMenu ?? true),
-    bulkBar: flags.bulkBar ?? true,
+    bulkBar: flags.bulkBar ?? !bare,
+    footer: flags.footer ?? !bare,
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
     pager: resolvePagerOptions(flags.pager),

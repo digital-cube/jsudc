@@ -239,6 +239,7 @@ export const rendererContract: Equal<
     onChartViewChange?: ((view: ChartViewMode) => void) | undefined;
     height?: DataViewHeight | undefined;
     maxRows?: number | undefined;
+    footer?: boolean | undefined;
   }
 > = true;
 
@@ -369,6 +370,18 @@ export const contentHeight: UdcDataViewProps = {
   height: "content",
   maxRows: 10,
 };
+// N12 (0.22.0): a collection's table flowing in the page, and the footer flag on its own.
+export const bareTable: UdcDataViewProps = {
+  collection: "devices",
+  chrome: "bare",
+  pageSize: 10,
+  onRowActivate: (r) => void r.__meta.id,
+};
+export const bareWithFooter: UdcDataViewProps = {
+  collection: "devices",
+  chrome: { preset: "bare", footer: true, bulkBar: true },
+};
+export const noFooter: UdcDataViewProps = { collection: "devices", chrome: { footer: false } };
 // @ts-expect-error the height is "fill" or "content", not a number of px
 export const badHeight: UdcDataViewProps = { collection: "x", height: 480 };
 
@@ -489,7 +502,7 @@ export const badVisibility: UdcDataViewProps = {
   // @ts-expect-error persist is "local" or "none"
   columnVisibility: { persist: "server" },
 };
-// @ts-expect-error a chrome preset is "full" or "embedded"
+// @ts-expect-error a chrome preset is "full", "embedded" or "bare"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
 
 // RendererProps exactly as 0.4.0 published it: a host renderer written against it still is a
@@ -738,7 +751,8 @@ setUdcStorage({ get: () => null });
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
 // columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
-// channel, the chart tab's view (M15) and the height under `height="content"` (N11).
+// channel, the chart tab's view (M15), the height under `height="content"` (N11) and the
+// footer flag (N12).
 export const webProps: Equal<
   Omit<
     RendererProps,
@@ -755,6 +769,7 @@ export const webProps: Equal<
     | "onChartViewChange"
     | "height"
     | "maxRows"
+    | "footer"
   >,
   RendererPropsBase
 > = true;

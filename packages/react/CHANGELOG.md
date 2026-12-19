@@ -84,9 +84,30 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   root carries `data-height`, the table's scroller `data-max-rows`. Headless:
   `DataViewHeight`, `resolveMaxRows`, `contentMaxHeight`, `contentSkeletonRows`.
   `useInfiniteSentinel` takes `null` for its root (the viewport).
+- **N12: `chrome="bare"`, a collection's table flowing in the page** (TCKH7PWMQ5). A third
+  preset, `chrome="bare"` / `chrome={{ preset: "bare", … }}`: everything `embedded` switches off,
+  plus the toolbar (`toolbar: false`), the bulk bar (`bulkBar: false`) and the new
+  **`footer`** flag (`false`). `footer?: boolean` is a flag of its own (`true` in `full` and
+  `embedded`): `false` draws no pager in `pages` mode and no Infinite last line ("All N rows
+  loaded", "Loading more…") in the table and the cards, in any preset; Infinite still loads as the
+  list scrolls. Under `bare` the web view is as tall as its rows whatever `height` / `maxRows` say
+  (`"content"`, no cap), loads one page in Infinite mode (`pageSize`, else `page_size_default`;
+  `pagingMode` and `pagesPageSize` are not read) and never asks for another: its renderer sees
+  `hasNextPage: false`. `onCount` still hears the list's `total` and `loaded`. Selection is off
+  unless the host passes `selectable` or `bulkBar: true` (the view's selection and bulk bar then
+  come back). Columns, host cells, `onRowActivate`, `row_link`, row actions, live updates and the
+  empty / loading / error states are unchanged. `resolveChrome` returns `preset` (`"full"` for
+  none or an unknown one) and `footer`; `RendererProps.footer`, `TableRendererProps.footer` and
+  `CardRendererProps.footer` are new (passed only as `false`). React Native treats `bare` as
+  `embedded` with no toolbar.
 
 ### Changed
 
+- **N12: a table in the page's flow** (`height="content"` with no `maxRows`, and `chrome="bare"`)
+  has no vertical scroller: its scroller is `overflow-x: auto; overflow-y: hidden` (a wide table
+  still scrolls sideways in its own box) and carries `data-flow="page"`, and its header row is no
+  longer `position: sticky` (there was nothing to stick to: the scroller never scrolled
+  vertically). With `maxRows` or under `"fill"` nothing changes.
 - The pager's page numbers are the kit's `Button` (`size="sm"`, 28 px as before; the current
   page `primary`, the others `ghost` with the foreground colour), and a gap is lucide's
   `Ellipsis` icon (`aria-hidden`, `data-part="pager-gap"`) in a 28 px box rather than the text

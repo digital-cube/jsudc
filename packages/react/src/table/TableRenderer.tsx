@@ -195,6 +195,12 @@ export interface TableRendererProps extends RowActivationProps {
    */
   maxRows?: number | undefined;
   /**
+   * N12 (0.22.0): `false` draws no footer: no pager in `pages` mode, no last line in Infinite
+   * ("All N rows loaded", "Loading more…"); Infinite still loads as the list scrolls. Left out:
+   * `true`. `UdcDataView` passes `chrome.footer`.
+   */
+  footer?: boolean | undefined;
+  /**
    * Long lists (0.5.0): infinite mode mounts only the rows near the viewport. Left out, or
    * `{ enabled: "auto" }`: once more than `threshold` (200) rows are loaded. `true` / `false`
    * force it on or off. Pages mode is never windowed. See README "Long lists".
@@ -354,6 +360,8 @@ export function TableRenderer(props: TableRendererProps) {
   const contentMode = props.height === "content";
   const maxRows = contentMode ? resolveMaxRows(props.maxRows) : undefined;
   const pageFlow = contentMode && maxRows === undefined;
+  // N12: no footer (`chrome.footer: false`, `chrome="bare"`): no pager, no Infinite last line.
+  const footer = props.footer !== false;
   const virtual =
     !showSkeleton && !pageFlow && virtualizationApplies(props.virtualize, mode, data.rows.length);
 
@@ -1260,8 +1268,12 @@ export function TableRenderer(props: TableRendererProps) {
         // J8 (0.19.0): a stable hook for the host's CSS (hiding the scrollbar, say).
         data-part="table-scroll"
         data-max-rows={maxRows}
+        // N12: in the page's flow (`"content"` with no `maxRows`, `chrome="bare"`) there is no
+        // vertical scroller: the page scrolls; a wide table still scrolls sideways in its box.
+        data-flow={pageFlow ? "page" : undefined}
         className={cn(
-          "udc-scroll-thin udc:relative udc:overflow-auto",
+          "udc-scroll-thin udc:relative",
+          pageFlow ? "udc:overflow-x-auto udc:overflow-y-hidden" : "udc:overflow-auto",
           !contentMode && "udc:min-h-0 udc:flex-1",
         )}
         {...(capPx === undefined ? {} : { style: { maxHeight: capPx } })}
@@ -1304,7 +1316,11 @@ export function TableRenderer(props: TableRendererProps) {
             ))}
             {rowActions ? <col style={{ width: actionsWidth }} /> : null}
           </colgroup>
-          <thead ref={headerRef} className="udc:sticky udc:top-0 udc:z-30">
+          {/* N12: in the page's flow there is no scroller to stick to: a plain first row. */}
+          <thead
+            ref={headerRef}
+            className={pageFlow ? "udc:relative udc:z-30" : "udc:sticky udc:top-0 udc:z-30"}
+          >
             <tr>
               {selectHeader}
               {[...left, ...center].map(header)}
@@ -1410,7 +1426,7 @@ export function TableRenderer(props: TableRendererProps) {
 
         {showError && data.error ? <ErrorState error={data.error} onRetry={data.refetch} /> : null}
 
-        {mode === "infinite" && data.rows.length > 0 ? (
+        {footer && mode === "infinite" && data.rows.length > 0 ? (
           <div
             data-testid="infinite-footer"
             className="udc:sticky udc:left-0 udc:flex udc:h-12 udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground"
@@ -1436,7 +1452,8 @@ export function TableRenderer(props: TableRendererProps) {
         />
       </div>
 
-      {mode === "pages" &&
+      {footer &&
+      mode === "pages" &&
       !showError &&
       (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
         <Pager
