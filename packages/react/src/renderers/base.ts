@@ -13,6 +13,7 @@ import type { ComponentType } from "react";
 import type { RowActions } from "../actions/row.js";
 import type { CalendarHostOptions } from "../calendar/host.js";
 import type { ChartWindowState } from "../chart/useChartWindow.js";
+import type { UdcDataViewFooterPlacement } from "../data-view/chrome.js";
 import type { DataViewHeight } from "../data-view/height.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
@@ -222,6 +223,13 @@ export interface RendererProps extends RendererPropsBase {
    * `true`. `UdcDataView` passes `chrome.footer`.
    */
   footer?: boolean | undefined;
+  /**
+   * O2 (0.23.0): `"pinned"` draws Infinite's last line as a bar under the scrolling list, where
+   * the pager stands, always in view; left out, `"inline"`: the last thing inside the list, as
+   * before. `UdcDataView` passes `chrome.footerPlacement` when it is `"pinned"`. The table and
+   * the cards read it; other renderers ignore it.
+   */
+  footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**
    * The host's planner (`UdcDataView`'s `planner` prop, J8b): its rows and groups, folds, the
    * drag's `canDrag` / `canDrop` / `beforeChange`, `onDayOpen`, `nonWorkingDay`, `renderBar`,

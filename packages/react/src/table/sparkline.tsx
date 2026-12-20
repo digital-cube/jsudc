@@ -1,5 +1,6 @@
 import { Navigation2 } from "lucide-react";
 import { cn } from "../lib/utils.js";
+import { CELL_EMPTY } from "./pagerTokens.js";
 import { headingDegrees, sparkGeometry, sparkValues } from "./spark.js";
 
 export { headingDegrees, type SparkGeometry, sparkGeometry, sparkValues } from "./spark.js";
@@ -23,7 +24,7 @@ export function Sparkline({
 }) {
   const values = sparkValues(value);
   const geo = sparkGeometry(values, width, height);
-  if (!geo) return <span className="udc:text-muted-foreground/50">—</span>;
+  if (!geo) return <span className={CELL_EMPTY}>—</span>;
   const last = geo.points[geo.points.length - 1] as [number, number];
   const title = `${format(geo.min)} – ${format(geo.max)} · ${format(values[values.length - 1] as number)}`;
   return (
@@ -59,7 +60,7 @@ export function Sparkline({
 /** An arrow pointing where the value says (north up), the degrees in its tooltip. */
 export function HeadingGlyph({ value }: { value: unknown }) {
   const deg = headingDegrees(value);
-  if (deg === null) return <span className="udc:text-muted-foreground/50">—</span>;
+  if (deg === null) return <span className={CELL_EMPTY}>—</span>;
   const label = `${Math.round(deg)}°`;
   return (
     <span

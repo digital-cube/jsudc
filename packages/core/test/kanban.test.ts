@@ -164,6 +164,14 @@ describe("KanbanOptions", () => {
     expect(parse({ lanes: { hide_empty: "empty" } }).success).toBe(false);
   });
 
+  it('takes lanes.narrow "picker" | "grid" (O6); not set stays unset (the picker)', () => {
+    const parse = (v: unknown) => KanbanOptionsSchema.safeParse({ ...minimal, ...(v as object) });
+    expect(parse({ lanes: { narrow: "grid" } }).data?.lanes?.narrow).toBe("grid");
+    expect(parse({ lanes: { narrow: "picker" } }).data?.lanes?.narrow).toBe("picker");
+    expect(parse({ lanes: {} }).data?.lanes?.narrow).toBeUndefined();
+    expect(parse({ lanes: { narrow: "stack" } }).success).toBe(false);
+  });
+
   it("takes the header looks: count_style, name_overflow, lanes.count_label", () => {
     const opts = KanbanOptionsSchema.parse({
       ...minimal,

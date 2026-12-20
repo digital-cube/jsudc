@@ -187,6 +187,7 @@ export {
   resolvePagerOptions,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewFooterPlacement,
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
   type UdcPagerOptions,
@@ -352,6 +353,10 @@ function DataViewBody(props: UdcDataViewProps) {
   );
   const naturalTab = !onDoc && !onSource && (entry === undefined || entry.contentHeight === true);
   const fillBox = contentMode && live !== undefined && !naturalTab;
+  // O2: `height="fit"`: the view as tall as what it shows, at most what `"fill"` gives it. The
+  // view, its frame and the renderer take their content's height as their basis and shrink to
+  // the parent's; a tab whose renderer needs a height (kanban, calendar, …) keeps `"fill"`.
+  const fitMode = !contentMode && props.height === "fit" && naturalTab;
 
   if (describe.error) {
     return (
@@ -407,14 +412,22 @@ function DataViewBody(props: UdcDataViewProps) {
   // A row of its own (pills, folder bar, bulk bar) outside the frame: a small card of its own.
   const outsideCard = cn(outsideRow, "udc:rounded-lg udc:border udc:border-border");
 
+  // The toolbar's filter group: the view's chips, the filter builder's Filter button.
+  const showChips = Boolean(view?.filters?.length && chrome.chips);
+  const showFilterBuilder = Boolean(live?.filterable.fields.length && chrome.filterBuilder);
+  // A host's slot in the toolbar (O1): `flex: 0 1 auto`, as wide as its content and never wider
+  // than the row. The groups after the search share one wrapping row; a group goes to the next
+  // row only when it does not fit beside the previous one. A content whose max-content width is
+  // more than it draws (an `<input>` of the default size, a long label that truncates) still
+  // makes its slot that wide: that is the content's width to set.
+  const SLOT = cn(
+    "udc:flex udc:flex-initial udc:min-w-0 udc:max-w-full udc:items-center",
+    TOOLBAR_GAP,
+  );
   // The host's slot after the search (J2): only when it has something to draw.
   const afterSearch =
     toolbarAfterSearch != null && toolbarAfterSearch !== false ? (
-      <div
-        data-testid="toolbar-after-search"
-        data-part="toolbar-after-search"
-        className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
-      >
+      <div data-testid="toolbar-after-search" data-part="toolbar-after-search" className={SLOT}>
         {toolbarAfterSearch}
       </div>
     ) : null;
@@ -424,7 +437,7 @@ function DataViewBody(props: UdcDataViewProps) {
       <div
         data-testid="toolbar-before-paging"
         data-part="toolbar-before-paging"
-        className={cn("udc:flex udc:items-center", TOOLBAR_GAP, !view && "udc:ml-auto")}
+        className={cn(SLOT, !view && "udc:ml-auto")}
       >
         {toolbarBeforePaging}
       </div>
@@ -452,11 +465,7 @@ function DataViewBody(props: UdcDataViewProps) {
       )}
     >
       {toolbarStart != null && toolbarStart !== false ? (
-        <div
-          data-testid="toolbar-start"
-          data-part="toolbar-start"
-          className={cn("udc:flex udc:items-center", TOOLBAR_GAP)}
-        >
+        <div data-testid="toolbar-start" data-part="toolbar-start" className={SLOT}>
           {toolbarStart}
         </div>
       ) : null}
@@ -477,31 +486,35 @@ function DataViewBody(props: UdcDataViewProps) {
             />
           ) : null}
           {afterSearch}
-          {/* Its natural width: on a narrow screen the chips wrap as one group, under the search. */}
-          <div
-            data-part="toolbar-filters"
-            className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5"
-          >
-            {view.filters?.length && chrome.chips ? (
-              <FilterChips
-                configs={view.filters}
-                state={state.chips}
-                onChange={state.setChips}
-                label={chipLabel}
-                schema={schema}
-              />
-            ) : null}
-            {live?.filterable.fields.length && chrome.filterBuilder ? (
-              <FilterBuilder
-                fields={live.filterable.fields}
-                tree={userTree}
-                onChange={setUserTree}
-                fieldLabel={fieldLabel}
-                schema={schema}
-                {...(countMatches ? { countMatches } : {})}
-              />
-            ) : null}
-          </div>
+          {/* Its natural width: on a narrow screen the chips wrap as one group, under the search.
+              With neither the chips nor the Filter button there is no group (O1): an empty one
+              would still cost the row a gap. */}
+          {showChips || showFilterBuilder ? (
+            <div
+              data-part="toolbar-filters"
+              className="udc:flex udc:flex-wrap udc:items-center udc:gap-1.5"
+            >
+              {showChips && view.filters ? (
+                <FilterChips
+                  configs={view.filters}
+                  state={state.chips}
+                  onChange={state.setChips}
+                  label={chipLabel}
+                  schema={schema}
+                />
+              ) : null}
+              {showFilterBuilder && live ? (
+                <FilterBuilder
+                  fields={live.filterable.fields}
+                  tree={userTree}
+                  onChange={setUserTree}
+                  fieldLabel={fieldLabel}
+                  schema={schema}
+                  {...(countMatches ? { countMatches } : {})}
+                />
+              ) : null}
+            </div>
+          ) : null}
           {/* Wraps in a narrow pane rather than push the page sideways (360px). */}
           <div
             data-part="toolbar-info"
@@ -553,11 +566,7 @@ function DataViewBody(props: UdcDataViewProps) {
         <div
           data-testid="toolbar-end"
           data-part="toolbar-end"
-          className={cn(
-            "udc:flex udc:items-center",
-            TOOLBAR_GAP,
-            !view && !beforePaging && "udc:ml-auto",
-          )}
+          className={cn(SLOT, !view && !beforePaging && "udc:ml-auto")}
         >
           {toolbarEnd}
         </div>
@@ -626,10 +635,14 @@ function DataViewBody(props: UdcDataViewProps) {
     <div
       className={cn(
         "udc-data-view udc:flex udc:flex-col",
-        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+        contentMode
+          ? "udc:flex-none"
+          : fitMode
+            ? "udc:max-h-full udc:min-h-0 udc:flex-initial"
+            : "udc:min-h-0 udc:flex-1",
       )}
       data-testid="data-view"
-      data-height={contentMode ? "content" : "fill"}
+      data-height={contentMode ? "content" : fitMode ? "fit" : "fill"}
       data-collection={collection}
     >
       {chrome.header || toggleAbove || showTabs ? (
@@ -705,7 +718,9 @@ function DataViewBody(props: UdcDataViewProps) {
             "udc:mx-6 udc:mb-6 udc:rounded-xl udc:border udc:border-border udc:bg-surface udc:shadow-sm udc:shadow-black/[0.03]",
           // `"content"`: no height from the parent; a tab that needs one gets a box of its own.
           !contentMode
-            ? "udc:min-h-0 udc:flex-1"
+            ? fitMode
+              ? "udc:min-h-0 udc:flex-initial"
+              : "udc:min-h-0 udc:flex-1"
             : fillBox
               ? "udc:h-[var(--udc-data-view-fill-height,30rem)] udc:flex-none"
               : "udc:flex-none",
@@ -766,9 +781,14 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
                   {...(chrome.footer ? {} : { footer: false })}
+                  {...(chrome.footerPlacement === "pinned"
+                    ? { footerPlacement: "pinned" as const }
+                    : {})}
                   {...(contentMode && entry.contentHeight
                     ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
-                    : {})}
+                    : fitMode
+                      ? { height: "fit" as const }
+                      : {})}
                   {...(props.chartView ? { chartView: props.chartView } : {})}
                   {...(props.onChartViewChange
                     ? { onChartViewChange: props.onChartViewChange }

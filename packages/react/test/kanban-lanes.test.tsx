@@ -957,6 +957,78 @@ describe("KanbanRenderer: lanes at phone width (TCK672TUCJ)", () => {
   });
 });
 
+describe("KanbanRenderer: lanesNarrow / lanes.narrow (O6)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const expectGrid = async () => {
+    await screen.findByText("c3");
+    const root = screen.getByTestId("kanban-lanes");
+    expect(root).not.toHaveAttribute("data-layout");
+    expect(root).toHaveAttribute("role", "grid");
+    expect(screen.queryByTestId("kanban-lane-picker")).toBeNull();
+    // Every lane on the page, each with its head; the wide board's tracks (the add slot too).
+    expect(laneKeys()).toEqual(["low", "medium", "high", "critical", ""]);
+    expect(screen.getAllByTestId("kanban-lane-header")).toHaveLength(5);
+    expect(screen.getAllByTestId("kanban-cell")).toHaveLength(10);
+    expect(root.style.gridTemplateColumns).toBe(
+      "var(--udc-kanban-lane-head-w, 8.5rem) var(--udc-kanban-bucket-track, 240px) var(--udc-kanban-bucket-track, 240px) auto",
+    );
+    return root;
+  };
+
+  it('"grid" on the host keeps the wide grid in a 360px container, with folds and the corner', async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    renderBoard({
+      lanes: { field: "priority" },
+      buckets: { width_px: 240 },
+      kanbanLanes: { lanesNarrow: "grid" },
+    });
+    await expectGrid();
+    expect(screen.getAllByTestId("kanban-column-fold")).toHaveLength(2);
+    fireEvent.click(within(lane("low")).getByTestId("kanban-lane-fold"));
+    expect(lane("low")).toHaveAttribute("data-folded", "true");
+    fireEvent.click(screen.getByTestId("kanban-fold-all"));
+    for (const key of ["low", "medium", "high", "critical", ""]) {
+      expect(lane(key)).toHaveAttribute("data-folded", "true");
+    }
+  });
+
+  it('lanes.narrow: "grid" in the YAML does the same; the host\'s "picker" goes before it', async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    renderBoard({ lanes: { field: "priority", narrow: "grid" }, buckets: { width_px: 240 } });
+    await expectGrid();
+    cleanup();
+    renderBoard({
+      lanes: { field: "priority", narrow: "grid" },
+      kanbanLanes: { lanesNarrow: "picker" },
+    });
+    await screen.findByText("c3");
+    expect(screen.getByTestId("kanban-lanes")).toHaveAttribute("data-layout", "phone");
+  });
+
+  it('without the option, and with "picker", a narrow container draws the phone layout', async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    for (const kanbanLanes of [undefined, { lanesNarrow: "picker" as const }]) {
+      renderBoard({ lanes: { field: "priority" }, ...(kanbanLanes ? { kanbanLanes } : {}) });
+      await screen.findByText("c3");
+      expect(screen.getByTestId("kanban-lanes")).toHaveAttribute("data-layout", "phone");
+      expect(screen.getByTestId("kanban-lane-picker")).toBeInTheDocument();
+      expect(laneKeys()).toEqual(["low"]);
+      cleanup();
+    }
+  });
+
+  it('"grid" changes nothing in a wide container', async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+    renderBoard({
+      lanes: { field: "priority" },
+      buckets: { width_px: 240 },
+      kanbanLanes: { lanesNarrow: "grid" },
+    });
+    await expectGrid();
+  });
+});
+
 /** The container of a cell's "+ Add ticket" row (the button's or the open form's parent). */
 const addRowIn = (scope: HTMLElement) =>
   (

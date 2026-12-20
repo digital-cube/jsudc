@@ -17,6 +17,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { BareRecordPageRoute } from "./bareRecordPage";
+import { FooterFitRoute } from "./footerFit";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
 import { HostSelectionRoute } from "./hostSelection";
@@ -34,6 +35,7 @@ import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
 import { useTicketsKanban } from "./ticketsKanban";
+import { ToolbarWrapRoute } from "./toolbarWrap";
 import { UiKitPage } from "./uiKit";
 
 /** `/`: the first collection the server lists. */
@@ -59,14 +61,24 @@ function FirstCollection() {
 /** Where a lookup link and a `row_link` go: the collection route below. */
 const collectionPath = (collection: string) => `/udc/${collection}`;
 
+/** O6: `?lanesNarrow=grid` keeps the lanes board's grid in a phone-width container. */
+const LANES_GRID = { lanesNarrow: "grid" } as const;
+
 function CollectionRoute() {
   const { collection = "" } = useParams();
+  const [search] = useSearchParams();
   // The tickets board's host channel: a confirmation before a ticket enters Done.
   const tickets = useTicketsKanban();
+  const lanesGrid = search.get("lanesNarrow") === "grid";
   // Keyed: switching collections starts from a fresh view, not the old one's edit state.
   return collection === "tickets" ? (
     <>
-      <UdcDataView key={collection} collection={collection} kanban={tickets.kanban} />
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        kanban={tickets.kanban}
+        {...(lanesGrid ? { kanbanLanes: LANES_GRID } : {})}
+      />
       {tickets.dialog}
     </>
   ) : (
@@ -293,6 +305,8 @@ export function App() {
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />
                             <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
+                            <Route path="toolbar-wrap/companies" element={<ToolbarWrapRoute />} />
+                            <Route path="footer-fit/companies" element={<FooterFitRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
                             <Route path="host-columns/companies" element={<HostColumnsRoute />} />
                             <Route

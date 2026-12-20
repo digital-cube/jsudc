@@ -76,6 +76,16 @@
 }
 
 /*
+ * `/toolbar-wrap/companies` (O1): Vivex CRM's list on a phone. The search takes a line of its
+ * own; the groups after it share the next one.
+ */
+@media (max-width: 640px) {
+  .toolbar-wrap [data-part="toolbar-search"] {
+    flex-basis: 100%;
+  }
+}
+
+/*
  * `/planner?look=priority` (TCKY7KQ6DX, L3 + L4): Vivex's Work orders design. A bar's edge and
  * fill are its order's priority (`data-priority`, the page's `barProps` / `cardProps`), not its
  * status tone, with no `!important` over any `data-tone`; a done order stays on the plain
@@ -126,6 +136,30 @@
 }
 
 /*
+ * `/planner?design=o7` (TCKJ2WMDM6, O7 + O8): the Week's measures of Vivex's design — a row of
+ * at least 72px, its one line of 28px bars at the top (34px lines, 8px above the first), the
+ * name block at the top with 12px around it; a bar 5px in from its days' edges (46px in a 56px
+ * day) with a 1px border (the edge inside it: `barEdge`); the "Unassigned" head 60px with no
+ * line under it; the Week head's day cells 32px (a head of 24 + 25 + 33 = 82px); the Day's one
+ * column exactly the width beside the row heads.
+ */
+[data-design="o7"] {
+  --udc-planner-row-min-height: 72px;
+  --udc-planner-row-padding: 8px;
+  --udc-planner-row-head-align: start;
+  --udc-planner-row-head-padding: 12px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-height: 28px;
+  --udc-planner-bar-inset: 5px;
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-bar-radius: 6px;
+  --udc-planner-unplaced-head-height: 60px;
+  --udc-planner-unplaced-head-border: none;
+  --udc-planner-head-day-height: 32px;
+  --udc-planner-day-column-min: 0px;
+}
+
+/*
  * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
  * its own around the grid, its teams further apart, the unplaced column on the page's ground.
  */
@@ -140,6 +174,38 @@
  * through its tokens only — a 14px search row, groups inset 6px, 32px items, a stable gutter
  * for the thin bar on a mouse and none on touch, a roomier list on touch.
  */
+/*
+ * O4 (TCK3YK7KTE): a design's dialog.css / input.css through the kit's tokens alone, on the
+ * "New user" dialog of /ui-kit (its panel and its overlay). 512 px, radius 10, padding 24,
+ * gap 16, --shadow-lg, the scrim black at 45%; title 18 / 600, a 12 px description; 36 px
+ * fields, 12 px text, radius 8, #e5e7eb with --shadow-sm, padding 8 / 12; a plain footer;
+ * 36 px buttons at 12 / 500; the close icon 16 px inside the border (17 px from the corner).
+ */
+.design-dialog {
+  --udc-dialog-width: 512px;
+  --udc-dialog-radius: 10px;
+  --udc-dialog-padding: 24px;
+  --udc-dialog-gap: 16px;
+  --udc-dialog-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --udc-dialog-overlay: rgb(0 0 0 / 0.45);
+  --udc-dialog-title-size: 18px;
+  --udc-dialog-title-weight: 600;
+  --udc-dialog-description-size: 12px;
+  --udc-dialog-footer-bg: transparent;
+  --udc-dialog-footer-border: none;
+  --udc-dialog-footer-inset: 0;
+  --udc-dialog-close-inset: 16px;
+  --udc-field-height: 36px;
+  --udc-field-font-size: 12px;
+  --udc-field-radius: 8px;
+  --udc-field-border: #e5e7eb;
+  --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --udc-field-padding: 8px 12px;
+  --udc-button-font-size: 12px;
+  --udc-label-weight: 500;
+  --udc-required-color: var(--sem-danger);
+}
+
 .crm-command {
   --udc-command-input-px: 14px;
   --udc-command-group-padding: 4px 0 4px 6px;

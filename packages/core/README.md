@@ -647,6 +647,7 @@ host flips in YAML (`@jsudc/react`'s README has the board itself):
 | `lanes.fields` | field[] | absent | The fields a "Lanes:" select offers, with "None". |
 | `lanes.empty_label` | string | "No value" (i18n) | The label of the lane of cards without a value (always last). |
 | `lanes.hide_empty` | boolean | `false` | A lane with no card is not drawn. |
+| `lanes.narrow` (O6) | `picker` \| `grid` | `picker` | A board narrower than 640px (its container): `picker` one lane at a time under a lane picker; `grid` the wide board's grid of lanes and columns, scrolling sideways and down. `kanbanLanes.lanesNarrow` (web) goes first; React Native ignores it. |
 | `lanes.count_label` (J5) | boolean | `false` | Under a lane's name, its count with the cards' noun ("6 tickets"; a folded lane, on its one line) instead of the bare number. The words are the i18n message `KANBAN_LANE_COUNT_LABEL`: a collection's own in `TBL_<COLLECTION>`, else the library's neutral "6 cards". |
 
 `add_ticket_visibility` has no schema default on purpose, so a renderer can

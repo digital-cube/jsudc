@@ -68,7 +68,9 @@ export const SEARCH_ICON = cn(
 /**
  * The search input: the toolbar's control height and type, the search's ground, line,
  * radius and text inset. Unset, each is the default kit's value (32 px, 13 px, `--surface`,
- * `--input`, `rounded-md`, 32 px); the line height is inherited, as it is today.
+ * `--input`, `rounded-md`, 32 px); the line height is inherited, as it is today. The kit's
+ * field tokens (`--udc-field-*`, O4) do not reach it: each is replaced here, the padding by
+ * SearchBox's `p-0 pr-8` before these.
  */
 export const SEARCH_INPUT = cn(
   "udc:h-[var(--udc-toolbar-control-height,2rem)]",

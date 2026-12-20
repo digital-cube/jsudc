@@ -24,6 +24,7 @@ export {
 } from "./format.js";
 
 import { BADGE_TONE, badgeTone, displayText, formatNumber, isBlank, renderKind } from "./format.js";
+import { CELL_EMPTY } from "./pagerTokens.js";
 
 function BoolValue({ value, style }: { value: unknown; style: unknown }) {
   const on = value === true;
@@ -139,7 +140,7 @@ export function CellValue({
     return <BoolValue value={value} style={column.render_options?.style} />;
   }
   if (isBlank(value) || (Array.isArray(value) && value.length === 0)) {
-    return <span className="udc:text-muted-foreground/50">—</span>;
+    return <span className={CELL_EMPTY}>—</span>;
   }
   // A lookup shows its target's label as a link, unless the column asks for another render.
   if (def && lookupOf(def) && column.render === undefined) {

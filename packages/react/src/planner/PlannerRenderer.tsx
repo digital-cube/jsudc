@@ -40,6 +40,7 @@ import {
 } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { tagColumnOptions } from "../kanban/cardTags.js";
+import { cn } from "../lib/utils.js";
 import { UdcLookupBatch, useLookupBatch } from "../lookup/batch.js";
 import { lookupColor, lookupLabel } from "../lookup/label.js";
 import { AllRowsStatus } from "../renderers/AllRowsStatus.js";
@@ -167,9 +168,13 @@ const DRAG_THRESHOLD = 4;
  */
 const TOUCH_HOLD_MS = 300;
 const TOUCH_SLOP = 8;
-/** The Day preset's one column: the visible width after the row heads (at least 16rem). */
+/**
+ * The Day preset's one column: the visible width after the row heads, at least
+ * `--udc-planner-day-column-min` (16rem; `0px`: exactly that width, so a phone scrolls nothing
+ * sideways — a bare `0` is no length in `max()`).
+ */
 const DAY_COLUMN =
-  "max(16rem, calc(var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)))";
+  "max(var(--udc-planner-day-column-min, 16rem), calc(var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)))";
 /**
  * A day column of a Day range: `--udc-planner-day-column-width` (10rem) at least, wider when the
  * range's days fit the visible width (they share it); more of them scroll sideways.
@@ -1621,13 +1626,17 @@ function Planner({
         }
       : undefined;
 
+  const foldOnHover = hostOpts?.cornerFold === "on-hover";
   const corner = (
-    <div className="udc-planner-corner">
+    <div className="udc-planner-corner" data-fold={foldOnHover ? "on-hover" : undefined}>
       {groupKeys.length > 0 ? (
         <button
           type="button"
           data-testid="planner-fold-all"
-          className="udc-planner-corner-button"
+          className={cn(
+            "udc-planner-corner-button udc-planner-fold-all",
+            foldOnHover && "udc-planner-reveal",
+          )}
           aria-label={t("APP", allFolded ? "PLANNER_UNFOLD_ALL" : "PLANNER_FOLD_ALL")}
           title={t("APP", allFolded ? "PLANNER_UNFOLD_ALL" : "PLANNER_FOLD_ALL")}
           onClick={() => folds.setAll(groupKeys, !allFolded)}
@@ -1635,7 +1644,7 @@ function Planner({
           {allFolded ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
         </button>
       ) : null}
-      {isDay ? null : (
+      {isDay || hostOpts?.cornerToday === false ? null : (
         <button
           type="button"
           data-testid="planner-today"
@@ -1931,6 +1940,7 @@ function Planner({
         className="udc-planner udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
         data-testid="planner"
         data-narrow={narrow || undefined}
+        data-bar-edge={hostOpts?.barEdge === "inside" ? "inside" : undefined}
         data-preset={preset}
         data-from={dayKey(win.first)}
         data-days={win.days}
@@ -1974,6 +1984,7 @@ function Planner({
               card={(c, tab) => renderCard(c, "unplaced", null, tab)}
               sections={hostOpts?.unplacedSections ?? opts.unplaced?.sections !== false}
               renderHead={hostOpts?.renderUnplacedHead}
+              foldButton={hostOpts?.unplacedFoldButton}
               narrow={narrow}
             />
             {unplacedSide === "start" ? (

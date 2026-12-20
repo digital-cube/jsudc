@@ -111,7 +111,10 @@ export interface LanesBoardProps {
   onOpen: (row: Row) => void;
 }
 
-/** Narrower than this (the board's container, not the viewport): one lane at a time. */
+/**
+ * Narrower than this (the board's container, not the viewport): one lane at a time, unless
+ * `lanesNarrow` / `lanes.narrow` is `"grid"` (O6).
+ */
 const PHONE_WIDTH = 640;
 
 type Active = { type: "card" | "bucket"; id: string } | null;
@@ -267,6 +270,9 @@ export function LanesBoard(props: LanesBoardProps) {
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
+  // O6: `"grid"` keeps the wide board's grid in a narrow container; `"picker"` (default) is one lane.
+  const narrowLayout = props.lanesProp?.lanesNarrow ?? lanesOpt?.narrow ?? "picker";
+  const phone = narrow && narrowLayout === "picker";
   const phoneLane = lanes.find((l) => l.key === folds.phoneLane) ?? lanes[0];
 
   const [moveReq, setMoveReq] = useState<(MoveToRequest & { copy: string }) | null>(null);
@@ -315,7 +321,7 @@ export function LanesBoard(props: LanesBoardProps) {
     const toCopies = target.position === "top" ? [req.copy, ...others] : [...others, req.copy];
     // Where it goes is drawn open: its lane and its column unfold, a phone shows its lane.
     folds.open(target.lane, target.bucket);
-    if (narrow && target.lane !== phoneLane?.key) folds.setPhoneLane(target.lane);
+    if (phone && target.lane !== phoneLane?.key) folds.setPhoneLane(target.lane);
     // J11: a move drawn at its origin until `beforeMove` answers keeps the card where it was.
     setFocusWant({ row: rowId, lane: host.pendingMove() === "origin" ? copy.lane : target.lane });
     commit(req.copy, toKey, toCopies);
@@ -341,7 +347,7 @@ export function LanesBoard(props: LanesBoardProps) {
   };
   // A folded lane's or column's cells take no card, whatever the sensor finds.
   const foldedRef = useRef(folded);
-  foldedRef.current = narrow ? { lanes: NONE, columns: NONE } : folded;
+  foldedRef.current = phone ? { lanes: NONE, columns: NONE } : folded;
   const foldedCell = (key: string) => {
     const meta = cellMeta.get(key);
     return meta
@@ -478,7 +484,7 @@ export function LanesBoard(props: LanesBoardProps) {
   };
 
   // --- render ----------------------------------------------------------------------
-  const addSlot = opts.board.extendable_with_buckets && !readOnly && !narrow;
+  const addSlot = opts.board.extendable_with_buckets && !readOnly && !phone;
   // L1: the tracks are CSS variables (`widths.ts`), the options their fallbacks.
   const template = lanesTemplate({
     buckets: opts.buckets,
@@ -595,7 +601,7 @@ export function LanesBoard(props: LanesBoardProps) {
   };
 
   // A phone-width container: one lane at a time, picked above; its columns scroll sideways.
-  if (narrow) {
+  if (phone) {
     return (
       <div
         ref={rootRef}

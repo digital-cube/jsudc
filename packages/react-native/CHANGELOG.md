@@ -7,6 +7,26 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+The O series of `@jsudc/core` / `@jsudc/react` 0.23.0 (vivex-crm-app, O1–O8), item by item.
+**No change to a native view: a 0.22.0 app needs no change.** The series is the web's toolbar,
+footer, tokens, kit, lanes board and planner; the new options and props that reach the shared
+model are accepted and ignored, so one props object and one view serve both platforms.
+
+### Added
+
+- **O1** (the web toolbar at narrow widths, TCK35NTT3Q): web only; the native toolbar is its own.
+- **O2** (TCK75MTN95): `chrome.footerPlacement` (`"inline"` | `"pinned"`) and `height="fit"`
+  reach the shared `resolveChrome` / model and are accepted and ignored: a native list scrolls
+  itself, with its own footer.
+- **O3, O4, O5, O7, O8** (TCKEN53K5Q, TCK3YK7KTE, TCKJ2WMDM6): the web's pager, footer, blank-cell,
+  Segmented, dialog, field, button, label and planner tokens, the kit's `Button size="lg"` and
+  `Label`, and the planner's `barEdge`, `unplacedFoldButton`, `cornerToday` and `cornerFold` are
+  `@jsudc/react`'s (web only); the native components keep the theme's look.
+- **O6** (TCKTY6KKN7): `kanbanLanes.lanesNarrow` and the view's `kanban_options.lanes.narrow`
+  are accepted and ignored, as lanes are.
+
 ## [0.22.0] - 2026-12-19
 
 The N series of `@jsudc/core` / `@jsudc/react` 0.22.0 (vivex-crm-app, N1–N13; N13 is not in this
@@ -837,7 +857,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0

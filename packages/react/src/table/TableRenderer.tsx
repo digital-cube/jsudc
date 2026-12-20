@@ -38,7 +38,7 @@ import {
 import type { RowActions } from "../actions/row.js";
 import { effectiveRowActionsDisplay, useCanHover } from "../actions/useCanHover.js";
 import { useCellRegistry } from "../cells/registry.js";
-import { useDataViewCountNode } from "../data-view/countContext.js";
+import type { UdcDataViewFooterPlacement } from "../data-view/chrome.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
 import {
   contentMaxHeight,
@@ -100,6 +100,7 @@ import {
   useColumnWidths,
 } from "./columnResize.js";
 import { fieldProblem } from "./editing.js";
+import { InfiniteFooter } from "./InfiniteFooter.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
 import { EmptyState, ErrorState } from "./states.js";
@@ -184,7 +185,9 @@ export interface TableRendererProps extends RowActivationProps {
   /**
    * N11 (0.22.0): `"content"`: the table takes no height from its parent and is as tall as its
    * header row, its rows and its footer; past `maxRows` rows they scroll inside. Left out, or
-   * `"fill"`: it fills its parent and scrolls inside, as before.
+   * `"fill"`: it fills its parent and scrolls inside, as before. O2 (0.23.0): `"fit"`: as tall
+   * as under `"content"` but at most as tall as `"fill"` makes it: past that the rows scroll
+   * inside (the row window and Infinite loading as under `"fill"`); `maxRows` is ignored.
    */
   height?: DataViewHeight | undefined;
   /**
@@ -200,6 +203,13 @@ export interface TableRendererProps extends RowActivationProps {
    * `true`. `UdcDataView` passes `chrome.footer`.
    */
   footer?: boolean | undefined;
+  /**
+   * O2 (0.23.0): `"pinned"`: Infinite's last line ("All N rows loaded", "Loading more…", the
+   * host's `renderCount`) is a bar under the scroller, where the pager stands, with the pager's
+   * top line and ground: always in view, the rows scroll above it. Left out, or `"inline"`: the
+   * last thing inside the scroller, as before. `UdcDataView` passes `chrome.footerPlacement`.
+   */
+  footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**
    * Long lists (0.5.0): infinite mode mounts only the rows near the viewport. Left out, or
    * `{ enabled: "auto" }`: once more than `threshold` (200) rows are loaded. `true` / `false`
@@ -237,12 +247,10 @@ export interface TableRendererProps extends RowActivationProps {
 type EditTarget = { rowId: string; colId: string };
 
 export function TableRenderer(props: TableRendererProps) {
-  const { Skeleton, Spinner, useToast } = useUiKit();
+  const { Skeleton, useToast } = useUiKit();
   const { collection, describe, data, mode, sort } = props;
   const { view, schema, capabilities } = describe;
   const { t, locale, intlLocale } = useI18n();
-  // L7: the host's `renderCount`, in place of the footer's count text.
-  const hostCount = useDataViewCountNode();
   const { timeZone } = useTimezone();
   const { toast } = useToast();
   const mutate = useUdcMutate(collection);
@@ -360,8 +368,15 @@ export function TableRenderer(props: TableRendererProps) {
   const contentMode = props.height === "content";
   const maxRows = contentMode ? resolveMaxRows(props.maxRows) : undefined;
   const pageFlow = contentMode && maxRows === undefined;
+  // O2: `height="fit"`: as tall as the header row, the rows and the footer, at most what the
+  // parent gives under `"fill"`: the root and the scroller take their content's height as their
+  // basis and shrink (min-height 0) when the parent is shorter; the rows then scroll inside.
+  const fitMode = props.height === "fit";
   // N12: no footer (`chrome.footer: false`, `chrome="bare"`): no pager, no Infinite last line.
   const footer = props.footer !== false;
+  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it.
+  const footerPlacement = props.footerPlacement === "pinned" ? "pinned" : "inline";
+  const infiniteFooter = footer && mode === "infinite" && data.rows.length > 0;
   const virtual =
     !showSkeleton && !pageFlow && virtualizationApplies(props.virtualize, mode, data.rows.length);
 
@@ -1254,10 +1269,14 @@ export function TableRenderer(props: TableRendererProps) {
       // J7 (0.19.0): the table's root; `--udc-table-row-height` is the resolved row height, for
       // the host's own styling. Read only: the rows' height is the number above, not this.
       data-part="table"
-      data-height={contentMode ? "content" : undefined}
+      data-height={contentMode ? "content" : fitMode ? "fit" : undefined}
       className={cn(
         "udc:flex udc:flex-col",
-        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+        contentMode
+          ? "udc:flex-none"
+          : fitMode
+            ? "udc:min-h-0 udc:flex-initial"
+            : "udc:min-h-0 udc:flex-1",
       )}
       style={{ "--udc-table-row-height": `${rowHeight}px` } as CSSProperties}
     >
@@ -1277,7 +1296,7 @@ export function TableRenderer(props: TableRendererProps) {
         className={cn(
           "udc-scroll-thin udc:relative",
           pageFlow ? "udc:overflow-x-auto udc:overflow-y-hidden" : "udc:overflow-auto",
-          !contentMode && "udc:min-h-0 udc:flex-1",
+          !contentMode && (fitMode ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
         )}
         {...(capPx === undefined ? {} : { style: { maxHeight: capPx } })}
       >
@@ -1429,31 +1448,33 @@ export function TableRenderer(props: TableRendererProps) {
 
         {showError && data.error ? <ErrorState error={data.error} onRetry={data.refetch} /> : null}
 
-        {footer && mode === "infinite" && data.rows.length > 0 ? (
-          <div
-            data-testid="infinite-footer"
-            className="udc:sticky udc:left-0 udc:flex udc:h-12 udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground"
+        {infiniteFooter && footerPlacement === "inline" ? (
+          <InfiniteFooter
+            placement="inline"
+            loading={isFetchingNextPage}
+            more={hasNextPage}
+            total={total}
+            className="udc:sticky udc:left-0"
             style={{ width: scrollRef.current?.clientWidth }}
-          >
-            {isFetchingNextPage ? (
-              <>
-                <Spinner />
-                {t("APP", "LOADING_MORE")}
-              </>
-            ) : hasNextPage ? null : hostCount !== undefined ? (
-              hostCount
-            ) : (
-              t("APP", "ALL_LOADED", { total: new Intl.NumberFormat(intlLocale).format(total) })
-            )}
-          </div>
+          />
         ) : null}
-        {/* Under `"content"` it takes no room: a page of `maxRows` rows scrolls by nothing. */}
+        {/* Under `"content"` and `"fit"` it takes no room: a short page does not scroll by 1px. */}
         <div
           ref={sentinelRef}
           data-testid="infinite-sentinel"
-          className={cn("udc:h-px", contentMode && "udc:-mt-px")}
+          className={cn("udc:h-px", (contentMode || fitMode) && "udc:-mt-px")}
         />
       </div>
+
+      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands. */}
+      {infiniteFooter && footerPlacement === "pinned" ? (
+        <InfiniteFooter
+          placement="pinned"
+          loading={isFetchingNextPage}
+          more={hasNextPage}
+          total={total}
+        />
+      ) : null}
 
       {footer &&
       mode === "pages" &&

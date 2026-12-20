@@ -1,10 +1,13 @@
 // N11 (0.22.0): `UdcDataView height="content"` and `maxRows`, the parts with no DOM. No JSX.
+// O2 (0.23.0): `height="fit"`.
 
 /**
  * Where a data view's height comes from: `"fill"` its parent's (the default), `"content"` what
- * it shows (a list inside a page that scrolls as a whole).
+ * it shows (a list inside a page that scrolls as a whole), `"fit"` (O2, 0.23.0) what it shows
+ * but at most what `"fill"` would give it: a short list ends under its footer, a long one fills
+ * its parent and scrolls inside as under `"fill"`.
  */
-export type DataViewHeight = "fill" | "content";
+export type DataViewHeight = "fill" | "content" | "fit";
 
 /** `maxRows` as the table reads it: a whole number of at least 1, or none. */
 export function resolveMaxRows(maxRows: number | undefined): number | undefined {
@@ -39,7 +42,8 @@ export function contentMaxHeight(
 }
 
 /**
- * The skeleton rows the table draws while its first page loads: `fallback` under `"fill"`;
+ * The skeleton rows the table draws while its first page loads: `fallback` under `"fill"` and
+ * `"fit"`;
  * under `"content"` no more than the page holds nor than `maxRows`, so the view does not jump
  * when the rows arrive.
  */

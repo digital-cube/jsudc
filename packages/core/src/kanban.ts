@@ -161,6 +161,13 @@ export const KanbanLanesSchema = z.looseObject({
    * library's neutral "{n} cards", or the cards' collection's own in `TBL_<COLLECTION>`.
    */
   count_label: z.boolean().default(false),
+  /**
+   * O6: the board in a container narrower than 640px. `picker` (not set) — one lane at a time,
+   * picked above its columns; `grid` — the same grid of lanes and columns as a wide board,
+   * scrolling sideways and down, with folds and the "+ Add bucket" column.
+   * `kanbanLanes.lanesNarrow` goes before it.
+   */
+  narrow: z.enum(["picker", "grid"]).optional(),
 });
 
 /** The field types a lane field may have. */

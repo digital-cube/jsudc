@@ -1,6 +1,7 @@
 import { type FieldType, isUdcError, type SchemaDoc, type SchemaPosition } from "@jsudc/core";
 import { AlertTriangle, Lock } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { Label } from "../components/ui/label.js";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUdcSchema } from "../udc/hooks.js";
@@ -342,17 +343,14 @@ function Field({
 }) {
   return (
     <div className="udc:flex udc:min-w-0 udc:flex-col udc:gap-1.5">
-      <label
-        htmlFor={id}
-        className="udc:flex udc:items-center udc:gap-1.5 udc:text-xs udc:font-medium"
-      >
+      <Label htmlFor={id} className="udc:flex udc:items-center udc:gap-1.5">
         {label}
         {badge ? (
           <span className="udc:rounded-sm udc:border udc:border-border udc:px-1 udc:font-mono udc:text-[9.5px] udc:leading-3.5 udc:text-muted-foreground">
             {badge}
           </span>
         ) : null}
-      </label>
+      </Label>
       {children}
       {error ? (
         <p data-testid="field-error" data-for={id} className="udc:text-xs udc:text-sem-danger">

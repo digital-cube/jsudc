@@ -44,6 +44,12 @@ import {
 /** The frame's column width and line height, as the frame's own variables. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
 const LINE = "var(--udc-frame-row-height, 2.5rem)";
+/** A Week row's space above its first line of bars and under its last (O7). */
+const ROW_PAD = "var(--udc-planner-row-padding, 0px)";
+/** A Week row's least height, its line at the top included (O7); unset: its lines'. */
+const ROW_MIN = "var(--udc-planner-row-min-height, 0px)";
+/** The free space on either side of a bar within its days (O7). */
+const BAR_INSET = "var(--udc-planner-bar-inset, 0.125rem)";
 
 /** One day column as the head and the rows draw it. */
 export interface PlannerDayInfo {
@@ -363,7 +369,14 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       head={head}
       headProps={rowHeadProps(props.navLine, cursor?.column === -1, row.label)}
       bodyProps={{
-        style: { minHeight: `calc(${packed.lines} * ${LINE})` },
+        style: {
+          // A row with no bar has no line in its grid: the least height is its whole height.
+          minHeight: `max(calc(${packed.lines} * ${LINE} + 2 * ${ROW_PAD}), ${ROW_MIN})`,
+          // The lines start under the row's top padding; a row under its least height is made
+          // up by the space under its lines (not by taller lines), less the row's 1px line.
+          paddingTop: ROW_PAD,
+          paddingBottom: `max(${ROW_PAD}, calc(${ROW_MIN} - 1px - ${ROW_PAD} - ${packed.lines} * ${LINE}))`,
+        },
         className: "udc-planner-row-body",
       }}
     >
@@ -433,7 +446,8 @@ function PlannerBarCell({
     clippedStart: bar.clippedStart,
     clippedEnd: bar.clippedEnd,
   };
-  const style: CSSProperties = { width: `calc(${bar.span} * ${COL} - 0.25rem)` };
+  // The cell's padding is the inset on the bar's start; its width leaves as much at its end.
+  const style: CSSProperties = { width: `calc(${bar.span} * ${COL} - 2 * ${BAR_INSET})` };
   const hostBox = barProps?.(item.row, ctx);
   const own = {
     "data-testid": item.preview ? "planner-bar-preview" : "planner-bar",
@@ -513,7 +527,7 @@ function PlannerBarCell({
           onOpenChange={(open) => onMenuChange(item, row, open)}
           onMoveTo={() => onMoveTo(item, row)}
           className="udc-planner-bar-menu"
-          style={{ left: `calc(${bar.span} * ${COL} - 1.5rem)` }}
+          style={{ left: `calc(${bar.span} * ${COL} - ${BAR_INSET} - 1.375rem)` }}
         />
       ) : null}
     </ScrollFrameCell>

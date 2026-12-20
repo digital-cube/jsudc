@@ -1,6 +1,6 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) and a table in the page's flow (chrome="bare") in 0.22.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) and a table in the page's flow (chrome="bare") in 0.22.0; height="fit" and a pinned Infinite footer in 0.23.0.
 sidebar:
   order: 12
 ---
@@ -15,6 +15,7 @@ import rowsOnlyTsx from "../../../../snippets/embedding/rows-only.tsx?raw";
 import toolbarOutsideTsx from "../../../../snippets/embedding/toolbar-outside.tsx?raw";
 import recordListTsx from "../../../../snippets/embedding/record-list.tsx?raw";
 import bareTablesTsx from "../../../../snippets/embedding/bare-tables.tsx?raw";
+import fitListTsx from "../../../../snippets/embedding/fit-list.tsx?raw";
 
 Until 0.3 a `UdcDataView` was a page: a title, tabs, a toolbar, the rows in a card, and the query
 string to itself. From `@jsudc/react` 0.4.0 it can be one pane of a host's screen: the message
@@ -99,6 +100,24 @@ your own that draws at its own height says `contentHeight: true` on its entry an
 `height` and `maxRows` in its props. `height` left out draws exactly the 0.21 layout;
 `@jsudc/react-native` accepts both props and ignores them.
 
+## As tall as its rows, at most its parent: `height="fit"`
+
+`"fill"` gives a short list its parent's whole height: ten rows in a 734 px pane leave the card
+empty between the last row and the pager. `"content"` takes no height from the parent, so a long
+list grows the page instead of scrolling. From 0.23.0 `height="fit"` is in between: the view is as
+tall as what it shows and at most as tall as `"fill"` would make it.
+
+<Code code={fitListTsx} lang="tsx" title="ClientsPane.tsx" />
+
+With few rows the card ends under its footer (the pager, Infinite's line or its pinned bar) and
+nothing blank stands inside it. With many it is `"fill"`: the frame fills the parent, the rows
+scroll inside and the pager stands at the bottom; the row window and Infinite loading work in that
+scroller as with `"fill"`. `maxRows` is ignored. The table and the cards fit; the kanban, calendar,
+planner, map, chart and tree, and the Doc and Source pages, keep `"fill"`. The parent is the one
+`"fill"` needs, a flex column or a box of a set height. The root carries `data-height="fit"`, a
+renderer of your own with `contentHeight: true` receives `height: "fit"`, and
+`@jsudc/react-native` accepts it and ignores it.
+
 ## Chrome switches and toolbar slots
 
 `chrome` is a preset or flags, `true` drawing the part; a flag left out takes the preset's value:
@@ -131,6 +150,14 @@ button after the count.
 Infinite's last line in any preset, for a host that draws its own. Infinite still loads as the list
 scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a pager of its own).
 `onCount` still hears `total` and `loaded`.
+
+**`footerPlacement`** (O2, 0.23.0): where Infinite's last line stands. `"inline"` (default) is the
+last thing inside the list, seen once it is scrolled to the end. `"pinned"` draws it as a bar under
+the list, where the pager of `pages` mode stands, with the pager's top line, ground and 2.75 rem
+row: the rows scroll above it and it is in view without scrolling. While a next page is still to
+come and none is loading the bar is empty at its height, so it never jumps when "Loading more…" or
+"All N rows loaded" comes. The table and the cards; `footer: false` still draws neither, and React
+Native accepts and ignores it.
 
 **The toolbar outside the frame.** Two flags move a part rather than draw it, and keep the earlier
 markup when left out:
@@ -287,7 +314,7 @@ note in the changelog. Select by these, never by the utility classes.
 | `[data-part="toolbar-start"]` | `toolbarStart`'s wrapper |
 | `[data-part="toolbar-search"]` | the search box's wrapper (class `udc-search`) |
 | `[data-part="toolbar-after-search"]` | `toolbarAfterSearch`'s wrapper |
-| `[data-part="toolbar-filters"]` | the chips and the Filter button |
+| `[data-part="toolbar-filters"]` | the chips and the Filter button (not drawn with neither; 0.23.0) |
 | `[data-part="toolbar-info"]` | the renderer's controls, the live dot, "Updated …", the count, `toolbarBeforePaging`, the "Table columns" menu, the paging toggle in the toolbar |
 | `[data-part="toolbar-before-paging"]` | `toolbarBeforePaging`'s wrapper, inside `toolbar-info` (L6, 0.20.0) |
 | `[data-part="toolbar-end"]` | `toolbarEnd`'s wrapper |
@@ -301,9 +328,25 @@ The library's utilities sit in `@layer utilities`, so a plain rule of the host's
 ```css
 @media (max-width: 640px) {
   .my-app [data-part="toolbar-search"] { flex-basis: 100%; }
-  .my-app [data-part="toolbar-info"] { margin-left: 0; }
 }
 ```
+
+**How the toolbar wraps** (O1, 0.23.0). The toolbar is one wrapping flex row, and its groups are
+its items, each kept whole. A group goes to the next row only when it does not fit beside the one
+before it. `toolbar-info` (`margin-left: auto`) stands at the end of whichever row it is on. With
+the rule above, a 70 px Filter button in `toolbarAfterSearch` and the paging toggle in the toolbar
+take two rows on a 390 px phone: the search, then Filter with Pages · Infinite at the end
+(64 px with 28 px controls). In a 720 px pane, the same toolbar with a button in
+`toolbarBeforePaging` is one row.
+
+- A host's slot (`toolbar-start`, `toolbar-after-search`, `toolbar-before-paging`, `toolbar-end`)
+  is `flex: 0 1 auto` and at most the row's width. It is as wide as its content's max-content
+  width. `w-full`, `flex-1` or a `flex-wrap` row inside it do not widen it.
+- Some content is wider than it looks: an `<input>` with no width, a label that truncates, a box
+  laid out but hidden. It makes the slot that wide, up to the rest of the row, and the next group
+  goes down a row. Give such content a width.
+- `toolbar-filters` is drawn only with the chips or the Filter button in it, so with both off it
+  costs the row no gap.
 
 **The table's scrollbar.** The view has no option for it: a host that wants the rows to scroll
 without a visible vertical bar hides it by a rule on the scroller. On a device with a mouse
