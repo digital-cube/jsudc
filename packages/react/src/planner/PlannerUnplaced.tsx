@@ -41,7 +41,8 @@ export interface PlannerUnplacedColumnProps {
   narrow?: boolean | undefined;
   /**
    * Where the fold button is (`planner.unplacedFoldButton`): `start` (default), or `end-on-hover`
-   * — at the head's end, shown on hover and focus (always on touch, and while folded).
+   * — at the head's end, shown on hover and focus (always on touch, and while folded) — or
+   * `end-overlay`, the same out of the flow: over the head's end, taking no room (P7).
    */
   foldButton?: PlannerHostOptions["unplacedFoldButton"];
 }
@@ -96,7 +97,9 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
   });
   const ownHead = props.renderHead !== undefined;
   // Folded, the button stays first (the strip's arrow, the line's start).
-  const atEnd = props.foldButton === "end-on-hover" && !props.folded;
+  const atEnd =
+    (props.foldButton === "end-on-hover" || props.foldButton === "end-overlay") && !props.folded;
+  const overlay = atEnd && props.foldButton === "end-overlay";
   const chevron = (
     <Chevron aria-hidden className="udc-planner-group-chevron udc-planner-unplaced-chevron" />
   );
@@ -160,6 +163,7 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       data-side={start ? "start" : "end"}
       data-own-head={ownHead || undefined}
       data-fold-button={atEnd ? "end" : undefined}
+      data-fold-overlay={overlay || undefined}
       data-drop-over={drop.allowed || undefined}
       data-drop-refused={drop.refused || undefined}
       data-dragging={drop.dragging || undefined}

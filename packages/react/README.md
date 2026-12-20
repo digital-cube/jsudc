@@ -1786,6 +1786,28 @@ planner_options:
   these lengths their unit — `0px`, not `0`: a bare `0` is no length inside
   CSS `max()` / `calc()`, and the declaration is dropped. A Day
   range keeps `--udc-planner-day-column-width`.
+- **The rest of the design** (P7 + P13). Unset, the planner is drawn as in
+  0.23.0. `planner.unplacedFoldButton: "end-overlay"` is `"end-on-hover"` out
+  of the flow: the fold button stands at the head's end over its content and
+  takes no room, so `renderUnplacedHead`'s content runs the head's full width
+  (less its 0.625rem padding on either side) whether the button shows or not;
+  its top is `--udc-planner-unplaced-fold-top` (unset: centred). Without
+  `renderUnplacedHead` the label and the count keep its room. Folded (and
+  folded in the narrow layout) as `"end-on-hover"`; the column carries
+  `data-fold-overlay`. A new value, not a change of `"end-on-hover"`, which
+  would reflow a 0.23.0 host's head. A card: `--udc-planner-card-padding`
+  (`.25rem 1.75rem .25rem .5rem`, 1.75rem at the right for its ⋯), and
+  `planner.cardMenuRoom: "title-line"` (default `"full-height"`) puts the ⋯ at
+  the card's top end (`--udc-planner-card-menu-top`, 0.25rem) with its room
+  (`--udc-planner-card-menu-room`, 1.5rem) on the title's line only — the
+  library's title, or the element of `renderCard` with
+  `className="udc-planner-card-title-line"` — so the lines under it run the
+  card's full width; the padding then falls back to `.25rem .5rem` and the
+  root carries `data-card-menu="title-line"`. A Day cell:
+  `--udc-planner-day-cell-padding` (`0.375rem 0.5rem`) and
+  `--udc-planner-day-cell-gap` (0.375rem). A group head:
+  `--udc-planner-group-head-border` (the line under an open group's band;
+  `none`) and `--udc-planner-group-toggle-icon-size` (its chevron, 0.875rem).
 
 ```tsx
 <UdcDataView
@@ -1826,6 +1848,8 @@ planner_options:
     // O7:
     barEdge: "inside", // the priority edge a stripe inside the bar's border; default "border"
     unplacedFoldButton: "end-on-hover", // the column's fold button at its head's end; default "start"
+    // P7 + P13: "end-overlay", the same out of the flow, over the head's content
+    cardMenuRoom: "title-line", // a card's ⋯ on its title's line only; default "full-height"
     cornerToday: false, // no "Today" in the Week's corner; default true
     cornerFold: "on-hover", // the corner's fold-all on hover / focus; default "always"
   }}
@@ -1873,8 +1897,9 @@ the `focusRange` under each row),
 `planner-unplaced-list` (`unplaced.sections: false`), `planner-unplaced-head`
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
-carries `data-fold-button="end"`), `planner` carries `data-narrow` and
-`data-bar-edge` (`barEdge: "inside"`),
+carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
+`planner` carries `data-narrow`, `data-bar-edge` (`barEdge: "inside"`) and
+`data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
 `data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
@@ -1902,8 +1927,13 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 `--udc-planner-row-head-padding` (`0 0.75rem`), `--udc-planner-bar-inset`
 (0.125rem), `--udc-planner-unplaced-head-height` (2.5rem),
 `--udc-planner-unplaced-head-border` (`1px solid var(--border)`),
-`--udc-planner-head-day-height` and `--udc-planner-day-column-min` (16rem);
-the row heads' width is the frame's
+`--udc-planner-head-day-height` and `--udc-planner-day-column-min` (16rem),
+and from P7 + P13 `--udc-planner-unplaced-fold-top` (centred),
+`--udc-planner-card-padding`, `--udc-planner-card-menu-top` (0.25rem),
+`--udc-planner-card-menu-room` (1.5rem), `--udc-planner-day-cell-padding`
+(`0.375rem 0.5rem`), `--udc-planner-day-cell-gap` (0.375rem),
+`--udc-planner-group-head-border` (none) and
+`--udc-planner-group-toggle-icon-size` (0.875rem); the row heads' width is the frame's
 `--udc-frame-row-head-width` (12rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 

@@ -7,6 +7,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **P7 + P13** (TCKUYC2MJ5): the planner's `unplacedFoldButton: "end-overlay"`, `cardMenuRoom`
+  and its card, Day cell and group head tokens are `@jsudc/react`'s (web only); a shared props
+  object carrying them is accepted and ignored, and the native planner keeps the theme's look.
+
 ## [0.23.0] - 2026-12-20
 
 The O series of `@jsudc/core` / `@jsudc/react` 0.23.0 (vivex-crm-app, O1–O8), item by item.

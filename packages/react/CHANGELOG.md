@@ -47,6 +47,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `CalendarDays`, `null` none). Example app: `/ui-kit`'s shapes section and
   `/select-control/:collection`; Cypress `shape-tokens.cy.ts`.
 
+- **P7 + P13: the planner's unplaced head, cards, Day cells and group heads** (TCKUYC2MJ5).
+  Additive: every token falls back to 0.23.0's measure and every option's default draws as
+  0.23.0. **Unplaced head:** `planner.unplacedFoldButton: "end-overlay"` — `"end-on-hover"` out
+  of the flow, the button over the head's end taking no room, so `renderUnplacedHead`'s content
+  runs the head's full width (a new value: changing `"end-on-hover"` would reflow a 0.23.0 host's
+  head); `--udc-planner-unplaced-fold-top` (its top; unset centred); the column carries
+  `data-fold-overlay`. **Card:** `--udc-planner-card-padding` (`.25rem 1.75rem .25rem .5rem`);
+  `planner.cardMenuRoom: "title-line"` (default `"full-height"`): the ⋯ at the card's top end
+  (`--udc-planner-card-menu-top`, 0.25rem), its room (`--udc-planner-card-menu-room`, 1.5rem) on
+  the title's line only — the library's title or `renderCard`'s `udc-planner-card-title-line` —
+  so the lines under it run the card's full width; root `data-card-menu`. **Day cell:**
+  `--udc-planner-day-cell-padding` (`0.375rem 0.5rem`), `--udc-planner-day-cell-gap`
+  (0.375rem). **Group head:** `--udc-planner-group-head-border` (the line under an open
+  group's band; `none`), `--udc-planner-group-toggle-icon-size` (0.875rem). Example app
+  `/planner?design=p7`; Cypress `planner-p7.cy.ts`.
+
 ## [0.23.0] - 2026-12-20
 
 The O series for vivex-crm-app (O1–O8, its design prototype compared with the stage on 0.22.0),

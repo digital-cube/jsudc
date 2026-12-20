@@ -356,6 +356,18 @@ export interface PlannerHostOptions {
    * `data-bar-edge="inside"`.
    */
   barEdge?: "border" | "inside" | undefined;
+  /**
+   * The room a card's ⋯ (its "Move to…" menu) takes (P13): `"full-height"` (default, as 0.23.0),
+   * the card's right padding is 1.75rem down its whole height and the ⋯ is centred; under
+   * `"title-line"`, the ⋯ stands at the card's top end (`--udc-planner-card-menu-top`, 0.25rem)
+   * and takes room on the title's line only — the library's title, or the host's element marked
+   * `className="udc-planner-card-title-line"` in `renderCard` (it gets
+   * `padding-inline-end: --udc-planner-card-menu-room`, 1.5rem) — so every line under it runs the
+   * card's full width (its padding being `--udc-planner-card-padding`, unset `.25rem .5rem`).
+   * Cards with `renderCardActions` and the Day column's cards alike. The root carries
+   * `data-card-menu="title-line"`.
+   */
+  cardMenuRoom?: "full-height" | "title-line" | undefined;
   /** A row head's content; default its label and its count (`ctx.narrow`: the narrow layout). */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
   /**
@@ -442,8 +454,15 @@ export interface PlannerHostOptions {
    * `renderUnplacedHead`), a 1.5rem square shown while the pointer is over the head or anything
    * there has the focus — it keeps its tab stop and its name, and shows always on a device that
    * does not hover. Folded, the button is first and shown, as with `"start"`.
+   *
+   * `"end-overlay"` (P7): as `"end-on-hover"`, but the button is out of the flow — it stands at
+   * the head's end over its content and takes no room, so the host's `renderUnplacedHead` is the
+   * head's full width (less its 0.625rem padding on either side) whether the button shows or not.
+   * Its top is `--udc-planner-unplaced-fold-top` (unset: centred in the head). Without
+   * `renderUnplacedHead` the label and the count keep the button's room at the end, so it never
+   * covers the count. Folded, and in the narrow layout folded, as `"end-on-hover"`.
    */
-  unplacedFoldButton?: "start" | "end-on-hover" | undefined;
+  unplacedFoldButton?: "start" | "end-on-hover" | "end-overlay" | undefined;
   /**
    * The unplaced column's two lists as sections (`true`) or one list (`false`) for this render,
    * over the view's `planner_options.unplaced.sections` (default `true`: "Scheduled" and "No

@@ -1196,6 +1196,17 @@
    *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]
    *   --udc-planner-day-column-min       the Day's one column at least [16rem]; 0px: exactly the
    *                                      visible width less the row heads
+   * P7 + P13 (each unset by default, 0.23.0's look):
+   *   --udc-planner-unplaced-fold-top    the unplaced head's fold button's top under
+   *                                      `unplacedFoldButton: "end-overlay"` [centred]
+   *   --udc-planner-card-padding         a card's padding [.25rem 1.75rem .25rem .5rem; under
+   *                                      `cardMenuRoom: "title-line"` .25rem .5rem]
+   *   --udc-planner-card-menu-top        the ⋯'s top under `cardMenuRoom: "title-line"` [0.25rem]
+   *   --udc-planner-card-menu-room       the title line's room for the ⋯ there [1.5rem]
+   *   --udc-planner-day-cell-padding     a Day cell's padding [0.375rem 0.5rem]
+   *   --udc-planner-day-cell-gap         the gap between its cards [0.375rem]
+   *   --udc-planner-group-head-border    the line under an open group's head band [none]
+   *   --udc-planner-group-toggle-icon-size  a group head's chevron [0.875rem]
    */
   .udc-planner-bar {
     --udc-planner-tone-fg: var(--sem-accent);
@@ -1354,6 +1365,12 @@
     height: 0.875rem;
     color: var(--muted-foreground);
   }
+  /* P13: a group head's chevron, `--udc-planner-group-toggle-icon-size` [0.875rem] (the
+     unplaced column's arrow keeps 0.875rem). */
+  .udc-planner-group-head > .udc-planner-group-chevron {
+    width: var(--udc-planner-group-toggle-icon-size, 0.875rem);
+    height: var(--udc-planner-group-toggle-icon-size, 0.875rem);
+  }
   .udc-planner-group-count {
     font-size: 0.75rem;
     font-weight: 400;
@@ -1371,6 +1388,9 @@
     > .udc-scroll-frame-panel-label {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+    /* P13: the line under the band while the group is open, `--udc-planner-group-head-border`
+       [none], e.g. `1px solid var(--border)`; inside the band's height. */
+    border-bottom: var(--udc-planner-group-head-border, none);
   }
   /* `renderGroupHead`: the fold button holds the chevron alone, the host's content beside it. */
   .udc-planner-group-toggle {
@@ -1416,8 +1436,10 @@
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 0.375rem;
-    padding: 0.375rem 0.5rem;
+    /* P13: `--udc-planner-day-cell-gap` [0.375rem], `--udc-planner-day-cell-padding`
+       [0.375rem 0.5rem]; a day of the range's columns too. */
+    gap: var(--udc-planner-day-cell-gap, 0.375rem);
+    padding: var(--udc-planner-day-cell-padding, 0.375rem 0.5rem);
     min-height: var(--udc-frame-row-height, 2.25rem);
     background-color: var(--udc-planner-day-cell-bg, transparent);
   }
@@ -1449,11 +1471,13 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* P13: a card's padding, `--udc-planner-card-padding` [.25rem 1.75rem .25rem .5rem: 1.75rem at
+     the right for its ⋯; under `cardMenuRoom: "title-line"` .25rem .5rem]. */
   .udc-planner-card {
     height: auto;
     min-height: 1.75rem;
     max-width: 18rem;
-    padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+    padding: var(--udc-planner-card-padding, 0.25rem 1.75rem 0.25rem 0.5rem);
     white-space: normal;
   }
   .udc-planner-card .udc-planner-bar-content {
@@ -1610,6 +1634,31 @@
   .udc-planner-day-column .udc-planner-card-frame {
     width: 100%;
     max-width: none;
+  }
+  /*
+   * P13: `planner.cardMenuRoom: "title-line"` (`data-card-menu` on the planner's root): a card's
+   * ⋯ at its top end, `--udc-planner-card-menu-top` [0.25rem] from the card's top, and its room
+   * (`--udc-planner-card-menu-room` [1.5rem]) taken on the title's line only — the library's
+   * title, or the host's `udc-planner-card-title-line` in `renderCard` —, so the lines under it
+   * run the card's full width less `--udc-planner-card-padding` [.25rem .5rem].
+   */
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card {
+    padding: var(--udc-planner-card-padding, 0.25rem 0.5rem);
+  }
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card > .udc-planner-bar-content {
+    flex: 1 1 auto;
+  }
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card-wrap > .udc-planner-card-menu,
+  .udc-planner[data-card-menu="title-line"]
+    .udc-planner-card-wrap[data-card-actions]
+    > .udc-planner-card-menu {
+    top: var(--udc-planner-card-menu-top, 0.25rem);
+    translate: none;
+  }
+  .udc-planner[data-card-menu="title-line"]
+    .udc-planner-card
+    :is(.udc-planner-card-title, .udc-planner-card-title-line) {
+    padding-inline-end: var(--udc-planner-card-menu-room, 1.5rem);
   }
   .udc-planner-bar-cell:hover .udc-lanes-reveal,
   .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
@@ -1835,6 +1884,49 @@
   .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
     flex-direction: column;
     padding: 0.25rem 0;
+  }
+  /*
+   * P7: `planner.unplacedFoldButton: "end-overlay"` (`data-fold-overlay` beside
+   * `data-fold-button="end"`, unfolded): the fold button out of the flow, at the head's end over
+   * its content — the host's content (`renderUnplacedHead`) runs the head's full width less its
+   * 0.625rem padding, the button shown or not. Its top, `--udc-planner-unplaced-fold-top`
+   * [centred in the head]. On the column's ground, so the content's end does not show through.
+   * Without the host's head the label and the count keep its room (it never covers the count).
+   */
+  .udc-planner-unplaced[data-fold-button="end"][data-fold-overlay] > .udc-planner-unplaced-toggle {
+    position: relative;
+    padding-inline-end: 2.25rem;
+  }
+  .udc-planner-unplaced[data-fold-button="end"][data-fold-overlay]
+    > .udc-planner-unplaced-toggle
+    > .udc-planner-unplaced-chevron-end {
+    position: absolute;
+    top: var(--udc-planner-unplaced-fold-top, calc(50% - 0.75rem));
+    inset-inline-end: 0.375rem;
+    margin: 0;
+  }
+  .udc-planner-unplaced[data-fold-overlay] .udc-planner-unplaced-head {
+    position: relative;
+  }
+  .udc-planner-unplaced[data-fold-overlay] .udc-planner-unplaced-head-content {
+    padding-inline: 0.625rem;
+  }
+  .udc-planner-unplaced[data-fold-overlay]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle {
+    position: absolute;
+    top: var(--udc-planner-unplaced-fold-top, calc(50% - 0.75rem));
+    inset-inline-end: 0.625rem;
+    margin: 0;
+    background: var(
+      --udc-planner-unplaced-bg,
+      var(--udc-frame-panel-bg, var(--surface, var(--background)))
+    );
+  }
+  .udc-planner-unplaced[data-fold-overlay]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle:hover {
+    background: var(--muted);
   }
   /*
    * M10: the narrow layout (`data-narrow` on the planner's root, its own width under
