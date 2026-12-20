@@ -265,11 +265,12 @@
  * Sheet tokens (M12). `SheetContent` from `@jsudc/react/ui` reads these with the dialog's look
  * as the fallback; NOT set here. Set them on :root / .dark, or on the panel through its
  * className / style. Hooks: `data-part="sheet"` with `data-side="right" | "left"` and Radix's
- * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`,
- * `sheet-close`.
+ * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-title`, `sheet-description`,
+ * `sheet-body`, `sheet-footer`, `sheet-close`.
  *
- *   --udc-sheet-width     the panel's width; the whole width under 640px regardless
- *                         [min(44rem, 100vw): 704px]
+ *   --udc-sheet-width     the panel's width from 640px up [min(44rem, 100vw): 704px]
+ *   --udc-sheet-width-narrow  its width under 640px, any width value (75%) [100%: the whole
+ *                         width, whatever --udc-sheet-width says]
  *   --udc-sheet-bg        its ground [var(--surface-raised)]
  *   --udc-sheet-border    the line on its inner edge, a border value [1px solid var(--border)]
  *   --udc-sheet-shadow    its box-shadow, or none [the dialog's: 0 25px 50px -12px at 15%
@@ -277,10 +278,29 @@
  *   --udc-sheet-overlay   the overlay's ground [the dialog's: black at 35%, 55% in .dark]
  *   --udc-sheet-duration  the slide in (out takes three quarters of it); none at all under
  *                         prefers-reduced-motion [200ms]
+ *   --udc-sheet-header-padding  SheetHeader's, a padding value [16px above and under, 20px at
+ *                         the start, 48px at the end for the ×; mirrored under dir="rtl"]
+ *   --udc-sheet-header-border   the line under it, a border-bottom value; none for none
+ *                         [1px solid var(--border)]
+ *   --udc-sheet-header-gap      between its parts (title, description) [0.25rem]
+ *   --udc-sheet-body-padding    SheetBody's, a padding value [1rem 1.25rem]; the room between
+ *                         header and body is the header's bottom padding and the body's top one
+ *   --udc-sheet-title-size      [15px]
+ *   --udc-sheet-title-line-height  a line-height value [unset: the inherited line, 22.5px]
+ *   --udc-sheet-close-inset     the × icon's distance from the panel's top and end edges
+ *                         [18px: the 24px button 14px from them]
+ * The × reads the shared --udc-close-* tokens too (see "Dialog tokens").
  *
  * e.g. a 560 px panel without a shadow over a lighter overlay:
  *   :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none;
  *           --udc-sheet-overlay: rgb(0 0 0 / 0.2); }
+ * e.g. vivex-crm-app's design (P12): 75% of a phone, no header band, 24px all round, 16px
+ * between header and body, an 18px title on a tight line, a bare 16px × 16px from the corner:
+ *   :root { --udc-sheet-width-narrow: 75%; --udc-sheet-header-border: none;
+ *     --udc-sheet-header-padding: 24px 24px 16px; --udc-sheet-body-padding: 0 24px 24px;
+ *     --udc-sheet-title-size: 18px; --udc-sheet-title-line-height: 1;
+ *     --udc-sheet-close-inset: 16px; --udc-close-padding: 0px; --udc-close-opacity: 0.7;
+ *     --udc-close-hover-bg: transparent; }
  */
 
 /*
@@ -298,6 +318,9 @@
  *                                   [28rem: 448px]
  *   --udc-dialog-radius             its corners, and the footer's bottom ones
  *                                   [calc(var(--radius) * 1.5): 12px]
+ *   --udc-dialog-inset              its distance from the window's sides: the width is
+ *                                   calc(100vw - 2 * inset) up to --udc-dialog-width [1rem];
+ *                                   write zero as 0px (a bare 0 breaks the calc)
  *   --udc-dialog-padding            its inset: the sides of the header, body and footer, the room
  *                                   above the title and under the last part
  *                                   [sides 1.25rem, top 1rem, under the footer 0.75rem, under a
@@ -309,6 +332,8 @@
  *   --udc-dialog-overlay            the overlay's ground [black at 35%, 55% in .dark]
  *   --udc-dialog-title-size         [15px]
  *   --udc-dialog-title-weight       [600]
+ *   --udc-dialog-title-line-height  a line-height value [unset: the inherited line, 22.5px]
+ *   --udc-dialog-header-gap         between the title and the description [0.25rem]
  *   --udc-dialog-description-size   the line under the title, muted [13px]
  *   --udc-dialog-footer-bg          the footer's band [var(--muted) at 50%]
  *   --udc-dialog-footer-border      the line above it, a border-top value [1px solid var(--border)]
@@ -316,6 +341,11 @@
  *                                   [0.75rem]; a plain footer: transparent, none and 0
  *   --udc-dialog-close-inset        the close icon's (16px) distance from the panel's top and
  *                                   end, inside the border [20px from the top, 18px from the end]
+ *   --udc-close-size                the × icon of the dialog and the sheet [1rem]
+ *   --udc-close-padding             around it, inside its button; 0px leaves the bare icon
+ *                                   (zero as 0px: it is read in a calc) [0.25rem]
+ *   --udc-close-opacity             the × at rest; 1 on hover and keyboard focus [1]
+ *   --udc-close-hover-bg            its ground on hover; transparent for none [var(--hover)]
  *   --udc-field-height              Input, NativeSelect, the Select trigger [2rem]
  *   --udc-field-font-size           [13px]
  *   --udc-field-radius              [calc(var(--radius) * 0.75), rounded-md]
@@ -341,6 +371,13 @@
  *     --udc-field-radius: 8px; --udc-field-border: #e5e7eb; --udc-field-padding: 8px 12px;
  *     --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
  *     --udc-button-font-size: 12px; }
+ *
+ * On a phone (P2): the whole width and square corners, by a media query on the same selector as
+ * the other values (on :root when they are on :root; a rule on :root loses to a class on the
+ * panel); and `DialogFooter stack="narrow"` stacks its buttons there, the primary on top:
+ *   @media (max-width: 40rem) { .design-dialog { --udc-dialog-inset: 0px;
+ *     --udc-dialog-radius: 0px; } }
+ *   .design-dialog { --udc-dialog-title-line-height: 1; --udc-dialog-header-gap: 6px; }
  */
 
 /*

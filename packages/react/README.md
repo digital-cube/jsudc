@@ -4569,7 +4569,8 @@ const [partId, setPartId] = useState<string | null>(null);
 | `SheetFooter`                             | the fixed bottom: the button row, clear of a phone's home indicator (`safe-area-inset-bottom`)             |
 
 The panel is the window's height (`100dvh`) and `--udc-sheet-width` wide, `min(44rem, 100vw)`
-(704 px) by default; under 640 px it takes the whole width whatever the token says. It slides in
+(704 px) by default; under 640 px it is `--udc-sheet-width-narrow` wide, the whole width unless
+that is set, whatever `--udc-sheet-width` says. It slides in
 from its side in about 200 ms and out a little faster; under `prefers-reduced-motion: reduce` it
 does not move. Radix focuses the first focusable element in the panel; `onOpenAutoFocus` with
 `preventDefault()` lets the host choose. Under `styles.scoped.css` the panel and the overlay
@@ -4582,18 +4583,42 @@ Read with the dialog's look as the fallback, not set by the library: put them on
 
 | Token                   | Default                                                     |
 | ----------------------- | ----------------------------------------------------------- |
-| `--udc-sheet-width`     | `min(44rem, 100vw)`; the whole width under 640 px regardless |
+| `--udc-sheet-width`     | `min(44rem, 100vw)`, from 640 px up                          |
+| `--udc-sheet-width-narrow` | the width under 640 px, any width value (`75%`): `100%`, whatever `--udc-sheet-width` says |
 | `--udc-sheet-bg`        | `var(--surface-raised)`                                     |
 | `--udc-sheet-border`    | the inner edge, a `border` value: `1px solid var(--border)` |
 | `--udc-sheet-shadow`    | the dialog's: `0 25px 50px -12px` black at 15 %, 50 % in `.dark` |
 | `--udc-sheet-overlay`   | the dialog's: black at 35 %, 55 % in `.dark`                |
 | `--udc-sheet-duration`  | `200ms` (out: three quarters of it)                         |
+| `--udc-sheet-header-padding` | `SheetHeader`'s, a `padding` value: 16 px above and under, 20 px at the start, 48 px at the end (room for the ×), mirrored under `dir="rtl"` |
+| `--udc-sheet-header-border` | the line under the header, a `border-bottom` value: `1px solid var(--border)`; `none` for none |
+| `--udc-sheet-header-gap` | between the header's parts (title, description): `0.25rem`  |
+| `--udc-sheet-body-padding` | `SheetBody`'s, a `padding` value: `1rem 1.25rem`. The room between header and body is the header's bottom padding plus the body's top one |
+| `--udc-sheet-title-size` | `15px`                                                     |
+| `--udc-sheet-title-line-height` | a `line-height` value; unset, the inherited line (22.5 px at 15 px) |
+| `--udc-sheet-close-inset` | the × icon's distance from the panel's top and end edges: 18 px (the 24 px button 14 px from them) |
+
+The × reads the shared `--udc-close-size`, `--udc-close-padding`, `--udc-close-opacity` and
+`--udc-close-hover-bg` too ("Dialog and field tokens"); its focus ring stays.
 
 Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the panel,
-`sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`, `sheet-close`.
+`sheet-overlay`, `sheet-header`, `sheet-title`, `sheet-description`, `sheet-body`,
+`sheet-footer`, `sheet-close`.
 
 ```css
 :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
+
+/* A design's sheet (P12): 75 % of a phone, no header band, 24 px all round, 16 px between header
+   and body, an 18 px title on a tight line, a bare 16 px × 16 px from the corner at 70 %. */
+:root {
+  --udc-sheet-width-narrow: 75%;
+  --udc-sheet-header-border: none;
+  --udc-sheet-header-padding: 24px 24px 16px; --udc-sheet-body-padding: 0 24px 24px;
+  --udc-sheet-title-size: 18px; --udc-sheet-title-line-height: 1;
+  --udc-sheet-close-inset: 16px;
+  --udc-close-size: 16px; --udc-close-padding: 0px; --udc-close-opacity: 0.7;
+  --udc-close-hover-bg: transparent;
+}
 ```
 
 ### A form dialog: Dialog, fields, Button `lg` and Label
@@ -4639,6 +4664,7 @@ import {
 | `Label` `required`             | a `*` after the text in `--udc-required-color`, hidden from assistive technology: mark the field itself `required` |
 | `Label`                        | a `<label>`, 12 px on a 16 px line, weight `--udc-label-weight` (500), the colour inherited    |
 | `DialogContent` `overlayClassName` | classes for the overlay, a sibling of the panel in the portal (where a dialog's own `--udc-dialog-overlay` goes) |
+| `DialogFooter` `stack`         | `"narrow"` (under 640 px of the window) or `"always"`: the buttons in a column, the primary (the row's last child) on top, each the footer's width; `data-stack` on the footer. Unset: one row at the end, as before. The DOM order, and so the Tab order, stays |
 
 #### Dialog and field tokens
 
@@ -4651,16 +4677,23 @@ keeps its own `--udc-toolbar-*` / `--udc-search-*`.
 | -------------------------------- | ----------------------------------------------------------------------------- |
 | `--udc-dialog-width`             | the panel's max width, `28rem` (448 px); a `className` such as `max-w-lg` still wins |
 | `--udc-dialog-radius`            | `calc(var(--radius) * 1.5)` (12 px); the footer's bottom corners follow        |
+| `--udc-dialog-inset`             | the panel's distance from the window's sides, `1rem`: its width is `calc(100vw - 2 * inset)` up to `--udc-dialog-width`. Zero is `0px` (a bare `0` breaks the `calc()`) |
 | `--udc-dialog-padding`           | the panel's inset: the sides of header, body and footer (20 px), above the title (16 px), under the footer (12 px) or under a last body (16 px) |
 | `--udc-dialog-gap`               | under the header (12 px) and under the body (16 px)                           |
 | `--udc-dialog-shadow`            | `0 25px 50px -12px` black at 15 %, 50 % in `.dark`; `none` is valid           |
 | `--udc-dialog-overlay`           | black at 35 %, 55 % in `.dark`                                                |
 | `--udc-dialog-title-size` / `-title-weight` | `15px` / `600`                                                     |
+| `--udc-dialog-title-line-height` | a `line-height` value; unset, the inherited line (22.5 px at 15 px)          |
+| `--udc-dialog-header-gap`        | between the title and the description: `0.25rem`                             |
 | `--udc-dialog-description-size`  | `13px`, muted                                                                 |
 | `--udc-dialog-footer-bg`         | the band, `var(--muted)` at 50 %                                              |
 | `--udc-dialog-footer-border`     | the line above it, a `border-top` value: `1px solid var(--border)`            |
 | `--udc-dialog-footer-inset`      | above the footer's buttons, inside the band: `0.75rem`. A plain footer: `transparent`, `none`, `0` |
 | `--udc-dialog-close-inset`       | the close icon's (16 px) distance from the panel's top and end, inside the border: 20 px / 18 px |
+| `--udc-close-size`               | the × icon of the dialog and the sheet: `1rem`                                 |
+| `--udc-close-padding`            | around the icon, inside its button: `0.25rem`; `0px` leaves the bare icon (zero as `0px`: it is read in a `calc()`) |
+| `--udc-close-opacity`            | the × at rest: `1`; it is 1 on hover and on keyboard focus                     |
+| `--udc-close-hover-bg`           | its ground on hover: `var(--hover)`; `transparent` for none. The focus ring stays |
 | `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger: `2rem`                          |
 | `--udc-field-font-size`          | `13px`                                                                        |
 | `--udc-field-radius`             | `calc(var(--radius) * 0.75)` (`rounded-md`)                                    |
@@ -4693,8 +4726,31 @@ Hooks: `data-part="dialog"` on the panel, `dialog-overlay`, `dialog-header`, `di
 }
 ```
 
+On a phone (P2) the design's dialog takes the screen's whole width with square corners and stacks
+its footer. Put the media query on the same selector as the other values: a rule on `:root` loses
+to a class on the panel.
+
+```css
+.crm-dialog { --udc-dialog-title-line-height: 1; --udc-dialog-header-gap: 6px; }
+@media (max-width: 40rem) {
+  .crm-dialog { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; }
+}
+/* With the values on :root instead: */
+@media (max-width: 40rem) {
+  :root { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; }
+}
+```
+
+```tsx
+<DialogFooter stack="narrow">
+  <DialogClose asChild><Button size="lg">Cancel</Button></DialogClose>
+  <Button size="lg" variant="primary" type="submit">Create user</Button>
+</DialogFooter>
+```
+
 The example app's `/ui-kit` has this dialog ("New user") in the kit's look and with these values;
-Cypress `dialog-tokens.cy.ts` measures both.
+Cypress `dialog-tokens.cy.ts` measures both, and `dialog-sheet-phone.cy.ts` the phone, the
+stacked footer, the title's line and the sheet's tokens at 390 × 844.
 
 ### Stepper and Progress
 

@@ -7,6 +7,29 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **P2 + P3 + P12: the kit's Dialog and Sheet on a phone, their parts' tokens** (TCK9T9HH2F).
+  Additive: every token falls back to 0.23.0's measure and the new prop's default is 0.23.0's
+  drawing. **Dialog:** `--udc-dialog-inset` (the panel's distance from the window's sides, 1rem;
+  its width `calc(100vw - 2 * inset)` up to `--udc-dialog-width`), so `@media (max-width: 40rem)
+  { :root { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; } }` gives a phone the whole width
+  with square corners (zero as `0px`; the rule on the same selector as the other values);
+  `DialogFooter` `stack="narrow" | "always"` (under 640 px / always: a column, the primary — the
+  row's last child — on top, each button the footer's width; `data-stack`; unset one row, as
+  before; types `DialogFooterProps`, `DialogFooterStack`); `--udc-dialog-title-line-height`
+  (unset, the inherited line) and `--udc-dialog-header-gap` (title ↔ description, 0.25rem).
+  **Sheet:** `--udc-sheet-width-narrow` (the width under 640 px, 100%; `--udc-sheet-width` keeps
+  its meaning, ignored there), `--udc-sheet-header-padding` (16 / 48 / 16 / 20 px, mirrored under
+  `dir="rtl"`), `--udc-sheet-header-border` (`none` drops the line), `--udc-sheet-header-gap`
+  (0.25rem), `--udc-sheet-body-padding` (`1rem 1.25rem`), `--udc-sheet-title-size` (15px),
+  `--udc-sheet-title-line-height`, `--udc-sheet-close-inset` (the × icon from the top and end,
+  18 px); hooks `sheet-title`, `sheet-description`. **The × of both:** `--udc-close-size` (1rem),
+  `--udc-close-padding` (0.25rem; `0px` a bare icon), `--udc-close-opacity` (1; 1 on hover and
+  keyboard focus), `--udc-close-hover-bg` (`var(--hover)`; `transparent` for none); the focus ring
+  stays. Example app `/ui-kit`: the "New user" design look stacks its footer and fills a phone;
+  Cypress `dialog-sheet-phone.cy.ts`.
+
 ## [0.23.0] - 2026-12-20
 
 The O series for vivex-crm-app (O1–O8, its design prototype compared with the stage on 0.22.0),

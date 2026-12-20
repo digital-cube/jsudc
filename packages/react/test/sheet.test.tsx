@@ -203,19 +203,63 @@ describe("Sheet", () => {
     expect(sheet()).not.toHaveClass("udc:end-0");
   });
 
-  it("reads its width from --udc-sheet-width (min(44rem, 100vw)), full width under 640px", async () => {
+  it("reads its width from --udc-sheet-width (min(44rem, 100vw)), --udc-sheet-width-narrow (100%) under 640px", async () => {
     const user = userEvent.setup();
     render(<Part style={{ "--udc-sheet-width": "30rem" } as React.CSSProperties} />);
     await user.click(screen.getByTestId("trigger"));
     const panel = sheet() as HTMLElement;
     expect(panel).toHaveClass(
       "udc:w-[var(--udc-sheet-width,min(44rem,100vw))]",
-      "udc:max-sm:w-full",
+      "udc:max-sm:w-[var(--udc-sheet-width-narrow,100%)]",
     );
     expect(panel.style.getPropertyValue("--udc-sheet-width")).toBe("30rem");
     // A whole-height column: the header and the footer stay, the body scrolls between them.
     expect(panel).toHaveClass("udc:h-dvh", "udc:flex-col");
     expect(screen.getByTestId("body")).toHaveClass("udc:flex-1", "udc:overflow-y-auto");
+  });
+
+  it("P12: the header, the title, the body and the × read their tokens, 0.23.0 as the fallback", async () => {
+    const user = userEvent.setup();
+    render(<Part />);
+    await user.click(screen.getByTestId("trigger"));
+    const panel = sheet() as HTMLElement;
+    const at = (part: string) => panel.querySelector(`[data-part="${part}"]`) as HTMLElement;
+    const cls = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+    // 0.23.0: gap-1 border-b border-border py-4 ps-5 pe-12, mirrored under dir="rtl".
+    expect(cls(at("sheet-header"))).toEqual(
+      expect.arrayContaining([
+        "udc:gap-[var(--udc-sheet-header-gap,0.25rem)]",
+        "udc:[border-bottom:var(--udc-sheet-header-border,1px_solid_var(--border))]",
+        "udc:p-[var(--udc-sheet-header-padding,1rem_3rem_1rem_1.25rem)]",
+        "udc:rtl:p-[var(--udc-sheet-header-padding,1rem_1.25rem_1rem_3rem)]",
+      ]),
+    );
+    // 15px; the line inherited while unset (no fallback on purpose).
+    expect(cls(at("sheet-title"))).toEqual(
+      expect.arrayContaining([
+        "udc:text-[length:var(--udc-sheet-title-size,15px)]",
+        "udc:leading-[var(--udc-sheet-title-line-height)]",
+      ]),
+    );
+    expect(at("sheet-title")).toHaveTextContent("Brake pad 4711");
+    expect(at("sheet-description")).toHaveTextContent("Front axle, ceramic");
+    // px-5 py-4.
+    expect(cls(at("sheet-body"))).toContain("udc:p-[var(--udc-sheet-body-padding,1rem_1.25rem)]");
+    // The 24 px × 14 px from the corner: its icon at 18 px, less the 4 px padding.
+    const close = at("sheet-close");
+    expect(cls(close)).toEqual(
+      expect.arrayContaining([
+        "udc:top-[calc(var(--udc-sheet-close-inset,1.125rem)-var(--udc-close-padding,0.25rem))]",
+        "udc:end-[calc(var(--udc-sheet-close-inset,1.125rem)-var(--udc-close-padding,0.25rem))]",
+        "udc:p-[var(--udc-close-padding,0.25rem)]",
+        "udc:opacity-[var(--udc-close-opacity,1)]",
+        "udc:hover:opacity-100",
+        "udc:focus-visible:ring-2",
+      ]),
+    );
+    expect(cls(close.querySelector("svg") as Element)).toContain(
+      "udc:size-[var(--udc-close-size,1rem)]",
+    );
   });
 
   it("passes Radix content props through: onOpenAutoFocus, onEscapeKeyDown", async () => {

@@ -3,7 +3,7 @@
 // tokens, each with 0.22.0's value as its fallback. jsdom computes no Tailwind: here the classes
 // (and that each fallback is the value of the utility it replaced); the computed look, with
 // and without the tokens, is the Cypress spec's (dialog-tokens.cy.ts).
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Button } from "../src/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "../src/components/ui/dialog";
@@ -75,7 +75,9 @@ describe("Dialog tokens", () => {
       "font --udc-dialog-title-weight": "600",
     });
     expect(part("title")).toHaveTextContent("New user");
+    // mt-1 (P3: --udc-dialog-header-gap), 13px.
     expect(tokensOf(part("description"))).toEqual({
+      "mt --udc-dialog-header-gap": "0.25rem",
       "text --udc-dialog-description-size": "13px",
     });
     expect(panel).toHaveAttribute("aria-describedby", part("description").id);
@@ -89,11 +91,47 @@ describe("Dialog tokens", () => {
     const mr = classes(close).find((c) => c.startsWith("udc:mr-")) as string;
     // Unset: (pt + 4px) - pt - 4px = 0; (px - 2px) - px - 4px = -6px, whatever the padding is.
     expect(mt).toBe(
-      "udc:mt-[calc(var(--udc-dialog-close-inset,calc(var(--udc-dialog-padding,1rem)+0.25rem))-var(--udc-dialog-padding,1rem)-0.25rem)]",
+      "udc:mt-[calc(var(--udc-dialog-close-inset,calc(var(--udc-dialog-padding,1rem)+0.25rem))-var(--udc-dialog-padding,1rem)-var(--udc-close-padding,0.25rem))]",
     );
     expect(mr).toBe(
-      "udc:mr-[calc(var(--udc-dialog-close-inset,calc(var(--udc-dialog-padding,1.25rem)-0.125rem))-var(--udc-dialog-padding,1.25rem)-0.25rem)]",
+      "udc:mr-[calc(var(--udc-dialog-close-inset,calc(var(--udc-dialog-padding,1.25rem)-0.125rem))-var(--udc-dialog-padding,1.25rem)-var(--udc-close-padding,0.25rem))]",
     );
+  });
+
+  it("P2: the panel's width is the window's less --udc-dialog-inset at each side (1rem)", () => {
+    const { panel } = openDialog(<DialogContent title="t" />);
+    // 0.23.0's w-[calc(100vw-2rem)], now read from the inset.
+    expect(classes(panel)).toContain("udc:w-[calc(100vw-2*var(--udc-dialog-inset,1rem))]");
+    expect(classes(panel).filter((c) => c.startsWith("udc:w-"))).toHaveLength(1);
+  });
+
+  it("P3: the title's line has no fallback (inherited while unset), the header gap 0.25rem", () => {
+    const { part } = openDialog(<DialogContent title="t" description="d" />);
+    // No fallback on purpose: an unset token leaves the inherited line, as in 0.23.0.
+    expect(classes(part("title"))).toContain("udc:leading-[var(--udc-dialog-title-line-height)]");
+    expect(classes(part("description"))).not.toContain("udc:mt-1");
+  });
+
+  it("P12: the × reads the shared --udc-close-* tokens, 0.23.0's look as the fallback", () => {
+    const { part } = openDialog(<DialogContent title="t" />);
+    const close = part("close");
+    // p-1, opacity 1 (1 on hover / focus), hover:bg-hover, size-4; the focus ring stays.
+    expect(tokensOf(close)).toEqual({
+      "p --udc-close-padding": "0.25rem",
+      "opacity --udc-close-opacity": "1",
+    });
+    expect(classes(close)).toEqual(
+      expect.arrayContaining([
+        "udc:hover:bg-[color:var(--udc-close-hover-bg,var(--hover))]",
+        "udc:hover:opacity-100",
+        "udc:focus-visible:opacity-100",
+        "udc:focus-visible:ring-2",
+        "udc:focus-visible:ring-ring",
+      ]),
+    );
+    expect(tokensOf(close.querySelector("svg") as Element)).toEqual({
+      "size --udc-close-size": "1rem",
+    });
   });
 
   it("the body and the footer: their insets, the footer's band and line", () => {
@@ -118,6 +156,55 @@ describe("Dialog tokens", () => {
       "pt --udc-dialog-footer-inset": "0.75rem",
       "pb --udc-dialog-padding": "0.75rem",
     });
+  });
+
+  it("DialogFooter stack: unset a row as in 0.23.0; narrow / always a reversed column of full-width buttons", () => {
+    const { part } = openDialog(
+      <DialogContent title="t">
+        <DialogFooter>
+          <Button>Cancel</Button>
+          <Button variant="primary">Save</Button>
+        </DialogFooter>
+      </DialogContent>,
+    );
+    const row = part("footer");
+    expect(row).not.toHaveAttribute("data-stack");
+    expect(classes(row)).toEqual(expect.arrayContaining(["udc:flex", "udc:items-center"]));
+    expect(classes(row).filter((c) => /flex-col|items-stretch/.test(c))).toEqual([]);
+    cleanup();
+
+    const always = openDialog(
+      <DialogContent title="t">
+        <DialogFooter stack="always">
+          <Button>Cancel</Button>
+          <Button variant="primary">Save</Button>
+        </DialogFooter>
+      </DialogContent>,
+    ).part("footer");
+    expect(always).toHaveAttribute("data-stack", "always");
+    expect(classes(always)).toEqual(
+      expect.arrayContaining(["udc:flex-col-reverse", "udc:items-stretch"]),
+    );
+    // items-stretch replaces items-center (twMerge): each button the footer's width.
+    expect(classes(always)).not.toContain("udc:items-center");
+    // The DOM order stays: Cancel first (the primary is drawn on top).
+    expect([...always.children].map((b) => b.textContent)).toEqual(["Cancel", "Save"]);
+    cleanup();
+
+    const narrow = openDialog(
+      <DialogContent title="t">
+        <DialogFooter stack="narrow" />
+      </DialogContent>,
+    ).part("footer");
+    expect(narrow).toHaveAttribute("data-stack", "narrow");
+    expect(classes(narrow)).toEqual(
+      expect.arrayContaining([
+        "udc:items-center",
+        "udc:max-sm:flex-col-reverse",
+        "udc:max-sm:items-stretch",
+      ]),
+    );
+    expect(classes(narrow)).not.toContain("udc:flex-col-reverse");
   });
 
   it("a className still wins over the width token", () => {

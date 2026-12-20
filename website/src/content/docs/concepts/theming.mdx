@@ -381,8 +381,9 @@ through.
 
 <Code code={region(sheetTsx, "sheet")} lang="tsx" />
 
-It is the window's height and `--udc-sheet-width` wide (`min(44rem, 100vw)`, 704 px), the whole
-width under 640 px whatever the token says. It slides in from its side in about 200 ms
+It is the window's height and `--udc-sheet-width` wide (`min(44rem, 100vw)`, 704 px); under
+640 px it is `--udc-sheet-width-narrow` wide, the whole width unless that is set, so a host that
+sets the desktop width does not get a narrow panel on a phone. It slides in from its side in about 200 ms
 (`--udc-sheet-duration`) and does not move under `prefers-reduced-motion`. Its look falls back to
 the dialog's: `--udc-sheet-bg` (`var(--surface-raised)`), `--udc-sheet-border` (its inner edge,
 `1px solid var(--border)`), `--udc-sheet-shadow` and `--udc-sheet-overlay`:
@@ -392,6 +393,28 @@ the dialog's: `--udc-sheet-bg` (`var(--surface-raised)`), `--udc-sheet-border` (
   --udc-sheet-width: min(35rem, 100vw);
   --udc-sheet-shadow: none;
   --udc-sheet-overlay: rgb(0 0 0 / 0.2);
+}
+```
+
+Its parts have tokens of their own, each with the default look as the fallback: the header's
+padding, its line and the room between its parts, the body's padding, the title's size and line,
+and where the × stands. The × of the sheet and of the dialog share `--udc-close-*`: the icon's
+size, the padding around it (`0px` for a bare icon), its opacity at rest (1 on hover) and its
+ground on hover. A design's sheet:
+
+```css
+:root {
+  --udc-sheet-width-narrow: 75%;           /* of a phone; the whole width by default */
+  --udc-sheet-header-border: none;         /* no band under the header */
+  --udc-sheet-header-padding: 24px 24px 16px; /* 16 px to the body … */
+  --udc-sheet-body-padding: 0 24px 24px;   /* … which adds none above */
+  --udc-sheet-title-size: 18px;
+  --udc-sheet-title-line-height: 1;
+  --udc-sheet-close-inset: 16px;           /* the icon from the top and end edges */
+  --udc-close-size: 16px;
+  --udc-close-padding: 0px;                /* a bare icon, zero as 0px */
+  --udc-close-opacity: 0.7;
+  --udc-close-hover-bg: transparent;
 }
 ```
 
@@ -435,6 +458,24 @@ unaffected, and the toolbar's search keeps its own tokens.
   --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --udc-field-padding: 8px 12px;
   --udc-button-font-size: 12px;
+}
+```
+
+On a phone the design's dialog takes the screen's whole width with square corners:
+`--udc-dialog-inset` is the panel's distance from the window's sides (1rem), so a media query sets
+it and the radius to `0px` (zero with its unit: the inset is read in a `calc()`). Put the rule on
+the same selector as the other values: one on `:root` loses to a class on the panel.
+`DialogFooter`'s `stack="narrow"` stacks the buttons under 640 px, the primary on top and each as
+wide as the footer (`"always"` at any width); `--udc-dialog-title-line-height` and
+`--udc-dialog-header-gap` (0.25rem) set the title's line and the room under it.
+
+```css
+.crm-dialog {
+  --udc-dialog-title-line-height: 1;  /* an 18 px title on an 18 px line */
+  --udc-dialog-header-gap: 6px;       /* the description 6 px under it */
+}
+@media (max-width: 40rem) {
+  .crm-dialog { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; }
 }
 ```
 

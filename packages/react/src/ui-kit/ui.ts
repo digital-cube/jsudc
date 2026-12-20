@@ -35,6 +35,8 @@ export {
   DialogClose,
   DialogContent,
   DialogFooter,
+  type DialogFooterProps,
+  type DialogFooterStack,
   DialogTrigger,
 } from "../components/ui/dialog.js";
 export {

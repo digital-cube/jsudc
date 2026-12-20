@@ -782,7 +782,7 @@ const ROLES = ["Member", "Admin", "Viewer"];
  * `description`, `Label` (`required`), `Input`, `NativeSelect`, `Checkbox`, `DialogFooter` and two
  * `lg` buttons. "Kit" opens it as the kit draws it; "Design" opens the same form with
  * `.design-dialog` (index.css) on the panel and the overlay: a design's dialog.css / input.css
- * through the tokens alone.
+ * through the tokens alone, and (P2, TCK9T9HH2F) its footer stacked under 640 px.
  */
 function NewUserDemo() {
   const [open, setOpen] = useState<"kit" | "design" | null>(null);
@@ -860,7 +860,7 @@ function NewUserDemo() {
                   <Label htmlFor="new-user-invite">Send an invitation email</Label>
                 </div>
               </DialogBody>
-              <DialogFooter>
+              <DialogFooter stack={open === "design" ? "narrow" : undefined}>
                 <DialogClose asChild>
                   <Button size="lg" data-testid="new-user-cancel">
                     Cancel
