@@ -781,9 +781,9 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
                   {...(chrome.footer ? {} : { footer: false })}
-                  {...(chrome.footerPlacement === "pinned"
-                    ? { footerPlacement: "pinned" as const }
-                    : {})}
+                  {...(chrome.footerPlacement === "inline"
+                    ? {}
+                    : { footerPlacement: chrome.footerPlacement })}
                   {...(contentMode && entry.contentHeight
                     ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
                     : fitMode

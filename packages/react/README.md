@@ -2526,7 +2526,7 @@ left out takes the preset's value:
 **The footer** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}`
 drops the pager and Infinite's last line in the table and the cards, in any
 preset, for a host that draws its own. Where Infinite's line stands is
-`footerPlacement` (O2, 0.23.0, see below): inside the list or pinned under it. Infinite still loads as the list
+`footerPlacement` (O2, 0.23.0, see below): inside the list, pinned under it, or (P1, 0.24.0) right under the last row. Infinite still loads as the list
 scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a
 pager of its own). `onCount` still hears `total` and `loaded`.
 
@@ -2568,7 +2568,7 @@ earlier releases:
 | ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `toolbarPlacement`      | `"inside"` (default) \| `"outside"`        | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border, background or bottom line; its side inset is the frame's (`mx-6` when framed, none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` (8 px) above the next row. The frame then holds only the renderer (header row, rows, footer / pager). The filter pills, the folder bar and the bulk bar become rows of their own between the toolbar and the frame, each a small bordered card. |
 | `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"`         | `toolbar`: the pages / infinite toggle is drawn in the toolbar, after the row count and before `toolbarEnd`. Nothing is drawn for it above: when that row then has no title and no tabs it is not rendered at all. `pagingToggle: false` still removes the toggle; with `toolbar: false` no toggle is drawn anywhere (it does not fall back to the row above).                                                                                  |
-| `footerPlacement`       | `"inline"` (default) \| `"pinned"`         | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned"`. `footer: false` still draws neither. |
+| `footerPlacement`       | `"inline"` (default) \| `"pinned"` \| `"after-rows"` | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned" \| "after-rows"`. `footer: false` still draws neither. P1, 0.24.0: `after-rows`, the footer follows the rows (see below). |
 
 ```tsx
 // One toolbar row on the page, a bordered card under it with only the table:
@@ -2586,6 +2586,37 @@ under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
 view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
+
+**The footer that follows the rows** (P1, 0.24.0). `footerPlacement: "after-rows"`
+is for a list in a pane of a set height (`height="fill"`, the default) that keeps
+its card to the pane's foot whatever the row count: while the rows are fewer than
+the frame holds, the footer stands **right under the last row** and the frame
+keeps its full height, its border and ground running on to the bottom, empty
+under the bar. Once the rows fill the frame it is exactly `"pinned"`: the rows
+scroll above the bar at the frame's foot. It holds for Infinite's line (drawn as
+the pinned bar: top line, ground, 2.75 rem, `data-placement="after-rows"`) and for
+the pager of `pages` mode, in the table and the cards. Under `height="fit"` and
+`"content"` it is `"pinned"` (the card already ends under the rows there).
+
+For Pages, `chrome.pager.afterRows: "center"` stands the pager in the middle of
+the room left between the last row and the frame's foot, at its own height and
+with its own tokens; `"top"` (default) keeps it right under the rows. Under any
+other placement it changes nothing.
+
+```tsx
+<div className="flex h-[734px] flex-col">
+  <UdcDataView
+    collection="clients"
+    chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }}
+  />
+</div>
+```
+
+The room under the bar (and above the pager when centred) is an empty
+`[data-part="footer-room"]` element with `data-edge="below" | "above"`, no
+ground of its own; with no footer drawn (no rows yet, the empty state, an error,
+`footer: false`) there is none and the scroller fills the frame as under
+`"fill"`. React Native accepts and ignores both.
 
 ### A table in the page's flow (`chrome="bare"`)
 
@@ -2745,6 +2776,7 @@ either preset:
 | `status`    | `boolean` (default `true`)                   | `false`: no "Page N of M" (`pager-status`); the page numbers then stand at the right, the range at the left.                                                                                                                                                                   |
 | `window`    | `{ all?: number; radius?: number }`          | The page numbers shown. `all` (default 0): every page while there are at most that many. Otherwise the first and last page, `radius` (default 1) pages either side of the current one, and a gap of exactly one page shows that page rather than an ellipsis.                    |
 | `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px, a string `"<n>px"` or `"<n>rem"`; `false` or `0`: never compact. |
+| `afterRows` | `"top"` (default) \| `"center"` | P1, 0.24.0. Under `footerPlacement: "after-rows"` and `height="fill"`: the pager right under the last row, or in the middle of the room between it and the frame's foot. No room once the rows fill the frame; ignored under any other placement. |
 
 ```tsx
 // "31–40 of 78    ‹ Previous 1 2 3 4 5 … 8 Next ›"

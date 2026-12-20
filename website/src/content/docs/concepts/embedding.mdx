@@ -159,6 +159,15 @@ come and none is loading the bar is empty at its height, so it never jumps when 
 "All N rows loaded" comes. The table and the cards; `footer: false` still draws neither, and React
 Native accepts and ignores it.
 
+`"after-rows"` (P1, 0.24.0): the footer follows the rows. Under `height="fill"` the bar (Infinite's,
+drawn as the pinned one, and the pager of `pages` mode) stands right under the last row while the
+rows are fewer than the frame holds, and the frame keeps its full height, its border and ground
+running to the bottom, empty under the bar. Once the rows fill the frame it is `"pinned"`. Under
+`"fit"` and `"content"` it is `"pinned"` too. For Pages, `chrome.pager.afterRows: "center"` stands
+the pager in the middle of the room left under the rows instead:
+`chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }}`. The room is an empty
+`[data-part="footer-room"]`; React Native accepts and ignores both.
+
 **The toolbar outside the frame.** Two flags move a part rather than draw it, and keep the earlier
 markup when left out:
 
@@ -186,6 +195,7 @@ the 0.21 pager:
 | `status` | `boolean` (default `true`) | `false`: no "Page N of M"; the page numbers stand at the right. |
 | `window` | `{ all?: number; radius?: number }` | `all` (default 0): every page while there are at most that many; else the first and last page and `radius` (default 1) pages either side of the current one. A gap of one page shows that page. |
 | `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px; `false` or `0`: never. |
+| `afterRows` | `"top"` (default) \| `"center"` | P1, 0.24.0. Under `footerPlacement: "after-rows"` and `"fill"`: the pager right under the last row, or centred in the room between it and the frame's foot. Ignored under any other placement. |
 
 Every control is the kit's `Button` at 28 px, a gap is an ellipsis icon, and the test ids are
 unchanged (`pager`, `pager-first`, `pager-prev`, `pager-next`, `pager-last`, `pager-page-N`,

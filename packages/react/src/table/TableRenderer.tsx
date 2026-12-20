@@ -100,6 +100,7 @@ import {
   useColumnWidths,
 } from "./columnResize.js";
 import { fieldProblem } from "./editing.js";
+import { FooterRoom, footerPlacementOf, useFooterLayout } from "./footerRoom.js";
 import { InfiniteFooter } from "./InfiniteFooter.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
@@ -207,7 +208,10 @@ export interface TableRendererProps extends RowActivationProps {
    * O2 (0.23.0): `"pinned"`: Infinite's last line ("All N rows loaded", "Loading more…", the
    * host's `renderCount`) is a bar under the scroller, where the pager stands, with the pager's
    * top line and ground: always in view, the rows scroll above it. Left out, or `"inline"`: the
-   * last thing inside the scroller, as before. `UdcDataView` passes `chrome.footerPlacement`.
+   * last thing inside the scroller, as before. P1 (0.24.0): `"after-rows"`: under `"fill"` the
+   * bar (or the pager) right under the last row while the rows leave room in the frame, the room
+   * under it empty; `"pinned"` once they fill it, and under `"fit"` / `"content"`. `UdcDataView`
+   * passes `chrome.footerPlacement`.
    */
   footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**
@@ -374,8 +378,9 @@ export function TableRenderer(props: TableRendererProps) {
   const fitMode = props.height === "fit";
   // N12: no footer (`chrome.footer: false`, `chrome="bare"`): no pager, no Infinite last line.
   const footer = props.footer !== false;
-  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it.
-  const footerPlacement = props.footerPlacement === "pinned" ? "pinned" : "inline";
+  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it;
+  // P1: `after-rows`, the bar (or the pager) right under the rows while they leave room in the frame.
+  const footerPlacement = footerPlacementOf(props.footerPlacement);
   const infiniteFooter = footer && mode === "infinite" && data.rows.length > 0;
   const virtual =
     !showSkeleton && !pageFlow && virtualizationApplies(props.virtualize, mode, data.rows.length);
@@ -773,6 +778,18 @@ export function TableRenderer(props: TableRendererProps) {
   };
 
   const showError = data.error !== null && data.rows.length === 0;
+  // P1: the pager of `pages` mode is drawn (N12: not with `footer: false`).
+  const pager =
+    footer &&
+    mode === "pages" &&
+    !showError &&
+    (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0);
+  const { afterRows, centerPager } = useFooterLayout({
+    placement: footerPlacement,
+    fill: !contentMode && !fitMode,
+    drawn: infiniteFooter || pager,
+    pages: mode === "pages",
+  });
   const showEmpty = !showSkeleton && !showError && data.rows.length === 0;
   // N11: under `"content"` no more skeleton rows than the page or `maxRows` will show.
   const skeletonRows = contentSkeletonRows(props.height, maxRows, props.limit, SKELETON_ROWS);
@@ -1296,7 +1313,9 @@ export function TableRenderer(props: TableRendererProps) {
         className={cn(
           "udc-scroll-thin udc:relative",
           pageFlow ? "udc:overflow-x-auto udc:overflow-y-hidden" : "udc:overflow-auto",
-          !contentMode && (fitMode ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
+          // P1: `after-rows`: as tall as its rows, as under `"fit"`; the room under the footer fills.
+          !contentMode &&
+            (fitMode || afterRows ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
         )}
         {...(capPx === undefined ? {} : { style: { maxHeight: capPx } })}
       >
@@ -1462,24 +1481,23 @@ export function TableRenderer(props: TableRendererProps) {
         <div
           ref={sentinelRef}
           data-testid="infinite-sentinel"
-          className={cn("udc:h-px", (contentMode || fitMode) && "udc:-mt-px")}
+          className={cn("udc:h-px", (contentMode || fitMode || afterRows) && "udc:-mt-px")}
         />
       </div>
 
-      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands. */}
-      {infiniteFooter && footerPlacement === "pinned" ? (
+      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands
+          (P1: `after-rows` the same bar, the room left under it). */}
+      {infiniteFooter && footerPlacement !== "inline" ? (
         <InfiniteFooter
-          placement="pinned"
+          placement={footerPlacement}
           loading={isFetchingNextPage}
           more={hasNextPage}
           total={total}
         />
       ) : null}
 
-      {footer &&
-      mode === "pages" &&
-      !showError &&
-      (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
+      {centerPager ? <FooterRoom edge="above" /> : null}
+      {pager ? (
         <Pager
           page={props.page}
           limit={props.limit}
@@ -1488,6 +1506,7 @@ export function TableRenderer(props: TableRendererProps) {
           onPage={props.onPage}
         />
       ) : null}
+      {afterRows ? <FooterRoom edge="below" /> : null}
     </div>
   );
 }

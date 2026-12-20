@@ -70,6 +70,18 @@ describe("UdcDataView: frame and tabs", () => {
     expect(cardsShown()).toBe(50);
   });
 
+  it('accepts and ignores chrome.footerPlacement "after-rows" and pager.afterRows (P1, web only)', async () => {
+    await renderWith(
+      <UdcDataView
+        collection="companies"
+        chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }}
+      />,
+    );
+    await ready();
+    expect(screen.getByTestId("data-view-title")).toBeTruthy();
+    expect(cardsShown()).toBe(50);
+  });
+
   it("defaultRenderer opens a view whose default is another tab on it; initialParams seed the state", async () => {
     const reg = createRendererRegistry(cardsRenderer, {
       ...cardsRenderer,

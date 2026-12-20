@@ -177,6 +177,7 @@ describe("chrome", () => {
       status: true,
       window: { all: 0, radius: 1 },
       compactBelow: "40rem",
+      afterRows: "top",
     };
     expect(resolveChrome(undefined)).toEqual({
       preset: "full",

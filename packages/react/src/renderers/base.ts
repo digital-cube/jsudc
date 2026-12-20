@@ -226,8 +226,10 @@ export interface RendererProps extends RendererPropsBase {
   /**
    * O2 (0.23.0): `"pinned"` draws Infinite's last line as a bar under the scrolling list, where
    * the pager stands, always in view; left out, `"inline"`: the last thing inside the list, as
-   * before. `UdcDataView` passes `chrome.footerPlacement` when it is `"pinned"`. The table and
-   * the cards read it; other renderers ignore it.
+   * before. P1 (0.24.0): `"after-rows"`, under `height="fill"` the bar (or the pager) right under
+   * the last row while the rows leave room in the frame, `"pinned"` once they fill it.
+   * `UdcDataView` passes `chrome.footerPlacement` when it is not `"inline"`. The table and the
+   * cards read it; other renderers ignore it.
    */
   footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**
