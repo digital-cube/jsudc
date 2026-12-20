@@ -7,104 +7,193 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+The P series for vivex-crm-app (P1–P16, its design compared with the stage on 0.23.0), ordered by
+P number. **Additive: every new option, prop, token and export is optional, and a 0.23.0 view
+draws as before.** Each token falls back to exactly 0.23.0's value and each option's default is
+0.23.0's drawing; what a 0.23.0 host can notice without opting in (no drawing, a few new hooks and
+keys) is under "Upgrading from 0.23.0". What React Native does for each item is in its CHANGELOG.
+
 ### Added
 
-- **P14 + P15: the kanban lane count's indent, the menus' width and corners, the FileDropzone's
-  border width, gap and font size** (TCKXU2XXFQ). Additive: with nothing set every measure is
-  0.23.0's. **P14:** `--udc-kanban-lane-count-indent`, an unfolded lane's count under its name
-  (unset: 2.125rem). The kit's `DropdownMenuContent` and `DropdownMenuSubContent` read
-  `--udc-menu-min-width` (unset: 12rem, a sub menu 10rem) and `--udc-menu-radius` (unset:
-  `var(--radius)`, `rounded-lg`); its items' and sub triggers' corners are three quarters of the menu's
-  (unset: `rounded-md`), so every menu of the library — the card, row, column-header, planner
-  and tree menus — follows. The panel is portalled to `<body>`, so a token on an ancestor of the
-  trigger does not reach it: the kanban card menu's panel carries the class
-  `udc-kanban-card-menu` and the new web-only host option `kanban.cardMenuClassName`, to scope
-  the tokens to it. **P15:** `--udc-file-dropzone-border-width` (unset: 1.5px),
-  `--udc-file-dropzone-gap` (0.25rem) and `--udc-file-dropzone-font-size` (13px). Example app:
-  `/p14-p15`; Cypress `p14-p15.cy.ts`.
-- **P8 + P9 + P10 + P11: the pager's Previous / Next padding, the paging toggle's icons, a third
-  `sortIndicator` mode, the search box's end inset** (TCKDFPFFP5). Additive: with nothing set the
-  view draws 0.23.0's. **P8:** `--udc-pager-nav-px`, the padding on both sides of the worded
-  Previous / Next (unset: 6 px on the chevron's side, 10 px on the word's). **P9:**
-  `chrome.pagingToggleIcons: { pages?, infinite? }` (type `UdcPagingToggleIcons`), any
-  `ReactNode` before each label of the pages / infinite toggle; a key left out keeps `Rows3` /
-  `Infinity`, `null` draws the label alone; `resolveChrome` returns the keys set (`{}` unset).
-  **P10:** `sortIndicator` / the view's `sort_indicator` take `"user"`: the unsorted ↕ on hover as
-  under `sorted`, the sorted column's ↑ / ↓ at rest only while the sort is not the default (the
-  host's `defaultSort`, else the view's `default_sort`), so a list in its default order marks no
-  column at rest and the arrow shows on that header's hover; `aria-sort` in every mode. The table
-  gets the default as the new web-only renderer prop `defaultSort` (a table mounted without it
-  reads the view's `default_sort`).
-  **P11:** `--udc-search-inset-end`, the search input's end padding (unset: 2rem, 0.23.0's
-  `pr-8`); while the clear button shows the input keeps at least its 2rem. Example app:
-  `/pager/companies?icons=design | none` and `/sort-user/:collection`; Cypress `p8-p11.cy.ts`.
-- **P2 + P3 + P12: the kit's Dialog and Sheet on a phone, their parts' tokens** (TCK9T9HH2F).
-  Additive: every token falls back to 0.23.0's measure and the new prop's default is 0.23.0's
-  drawing. **Dialog:** `--udc-dialog-inset` (the panel's distance from the window's sides, 1rem;
-  its width `calc(100vw - 2 * inset)` up to `--udc-dialog-width`), so `@media (max-width: 40rem)
-  { :root { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; } }` gives a phone the whole width
-  with square corners (zero as `0px`; the rule on the same selector as the other values);
-  `DialogFooter` `stack="narrow" | "always"` (under 640 px / always: a column, the primary — the
-  row's last child — on top, each button the footer's width; `data-stack`; unset one row, as
-  before; types `DialogFooterProps`, `DialogFooterStack`); `--udc-dialog-title-line-height`
-  (unset, the inherited line) and `--udc-dialog-header-gap` (title ↔ description, 0.25rem).
-  **Sheet:** `--udc-sheet-width-narrow` (the width under 640 px, 100%; `--udc-sheet-width` keeps
-  its meaning, ignored there), `--udc-sheet-header-padding` (16 / 48 / 16 / 20 px, mirrored under
-  `dir="rtl"`), `--udc-sheet-header-border` (`none` drops the line), `--udc-sheet-header-gap`
-  (0.25rem), `--udc-sheet-body-padding` (`1rem 1.25rem`), `--udc-sheet-title-size` (15px),
-  `--udc-sheet-title-line-height`, `--udc-sheet-close-inset` (the × icon from the top and end,
-  18 px); hooks `sheet-title`, `sheet-description`. **The × of both:** `--udc-close-size` (1rem),
-  `--udc-close-padding` (0.25rem; `0px` a bare icon), `--udc-close-opacity` (1; 1 on hover and
-  keyboard focus), `--udc-close-hover-bg` (`var(--hover)`; `transparent` for none); the focus ring
-  stays. Example app `/ui-kit`: the "New user" design look stacks its footer and fills a phone;
-  Cypress `dialog-sheet-phone.cy.ts`.
+- **P1: a footer that follows the rows — `chrome.footerPlacement: "after-rows"`,
+  `chrome.pager.afterRows`** (TCK5TPFW2F). A third value of `UdcDataViewFooterPlacement`
+  beside `"inline"` / `"pinned"`: under `height="fill"`, while the rows are fewer than the frame
+  holds, the footer — Infinite's line, drawn as the pinned bar with `data-placement="after-rows"`,
+  and the pager of `pages` mode — stands right under the last row and the frame keeps its full
+  height, its border and ground running on to the bottom over an empty
+  `[data-part="footer-room"]` (`data-edge="below" | "above"`). Once the rows fill the frame it is
+  exactly `"pinned"`; under `height="fit"` and `"content"` it is `"pinned"`. The table and the
+  cards alike. `chrome.pager.afterRows: "top" | "center"` (default `"top"`): `"center"` stands the
+  pager in the middle of the room between the last row and the frame's foot, at its own height and
+  tokens; any other placement ignores it. `"inline"` and `"pinned"` draw as in 0.23.0. README
+  "The footer that follows the rows"; example app `/footer-fit/companies?footer=after-rows` (and
+  `&pagerAt=center`), Cypress `footer-after-rows.cy.ts`. Web only.
+  Usage: `<UdcDataView chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }} />` in a box of a set height.
+- **P2: the kit's Dialog on a phone** (TCK9T9HH2F). `--udc-dialog-inset`, the panel's distance
+  from the window's sides (unset 1rem; its width `calc(100vw - 2 * inset)` up to
+  `--udc-dialog-width`), so a media query with the inset and `--udc-dialog-radius` at `0px` gives a
+  phone the whole width with square corners (write zero as `0px`, on the same selector as the other
+  dialog values). `DialogFooter` `stack="narrow" | "always"` (types `DialogFooterProps`,
+  `DialogFooterStack`): under 640 px of the window / always, a column with the primary — the row's
+  last child — on top and each button the footer's width, `data-stack` on the footer; unset, one
+  row as before. Example app `/ui-kit` ("New user", the design look); Cypress
+  `dialog-sheet-phone.cy.ts`. Web only.
+  Usage: `@media (max-width: 40rem) { :root { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; } }` and `<DialogFooter stack="narrow">…</DialogFooter>`.
+- **P3: the dialog's title line and header gap** (TCK9T9HH2F). `--udc-dialog-title-line-height`
+  (unset: the inherited line) and `--udc-dialog-header-gap` (title ↔ description; unset 0.25rem,
+  0.23.0's `mt-1`). Web only.
+  Usage: `.design-dialog { --udc-dialog-title-line-height: 1; --udc-dialog-header-gap: 6px; }`.
+- **P4: the kit's Button corners and border** (TCKRDTQYYF). `--udc-button-radius` (every size;
+  unset `rounded-md`), `--udc-button-border` (the outline variant's border colour; unset
+  `border-strong` at 80 %) and `--udc-button-border-hover` (unset `border-strong`). Example app
+  `/ui-kit`'s shapes section; Cypress `shape-tokens.cy.ts`. Web only.
+  Usage: `:root { --udc-button-radius: 8px; --udc-button-border: var(--border); }`.
+- **P5: the kit's Checkbox corners and the table's select column** (TCKRDTQYYF).
+  `--udc-checkbox-radius` (unset `rounded-sm`); the kit's `Checkbox` takes `indeterminate` (the
+  mixed state over `checked`). `--udc-table-select-width` (unset 40px): the
+  select column's `col`, header and cells, the columns pinned left after it standing at
+  `calc(<width> + offset)`. `UdcDataView` `selectControl: "native" | "kit"` (type
+  `RowSelectControl`, default `"native"`, 0.23.0's): `"kit"` draws the UI kit's `Checkbox`
+  (`useUiKit().Checkbox`) in the table and the cards, keeping the mixed header, shift-click ranges,
+  Space on the active row, the names, the hover reveal, `disabled` and the test ids
+  (`select-page`, `select-row`). `UiCheckboxProps` gains the optional `indeterminate` (passed only
+  while mixed) and `aria-label`, so a host kit keeps working. Example app
+  `/select-control/:collection`; Cypress `shape-tokens.cy.ts`. Web only.
+  Usage: `:root { --udc-checkbox-radius: 3px; --udc-table-select-width: 32px; }` and `<UdcDataView selectControl="kit" />`.
+- **P6: the DatePicker / DateRangePicker trigger on the field tokens** (TCKRDTQYYF). The trigger
+  reads `--udc-field-height`, `-font-size`, `-radius`, `-border`, `-shadow` and `-padding`, each
+  with the trigger's own 0.23.0 value as its fallback (its border stays `border-strong` at 80 %); a
+  `className` height still wins and the clear control keeps its room at 36 px. `icon?: ReactNode`
+  on both pickers (default `CalendarDays`, `null` none). Web only.
+  Usage: `.design-dialog { --udc-field-height: 2.25rem; --udc-field-font-size: 12px; --udc-field-radius: 8px; }` and `<DatePicker icon={<Calendar className="size-4" />} … />`.
+- **P7: the Unassigned head's fold button out of the flow** (TCKUYC2MJ5).
+  `planner.unplacedFoldButton: "end-overlay"`, a new value: `"end-on-hover"` with the button out of
+  the flow, over the head's end and taking no room, so `renderUnplacedHead`'s content runs the
+  head's full width less its padding, shown or not (`"end-on-hover"` itself is unchanged: making it
+  overlay would reflow a 0.23.0 host's head). `--udc-planner-unplaced-fold-top` places it (unset:
+  centred); the column carries `data-fold-overlay`. Folded and narrow as `"end-on-hover"`. Example
+  app `/planner?design=p7`; Cypress `planner-p7.cy.ts`. Web only.
+  Usage: `planner={{ unplacedFoldButton: "end-overlay" }}` and `:root { --udc-planner-unplaced-fold-top: 10px; }`.
+- **P8: the pager's Previous / Next padding** (TCKDFPFFP5). `--udc-pager-nav-px`, the padding on
+  both sides of the worded Previous / Next (unset: 0.23.0's 6 px on the chevron's side, 10 px on the
+  word's). Example app `/pager/companies`; Cypress `p8-p11.cy.ts`. Web only.
+  Usage: `:root { --udc-pager-nav-px: 10px; }`.
+- **P9: the paging toggle's icons** (TCKDFPFFP5). `chrome.pagingToggleIcons: { pages?, infinite? }`
+  (type `UdcPagingToggleIcons`), any `ReactNode` before each label of the Pages · Infinite toggle;
+  a key left out keeps `Rows3` / `Infinity`, `null` draws the label alone. Example app
+  `/pager/companies?icons=design | none`. Web only.
+  Usage: `<UdcDataView chrome={{ pagingToggleIcons: { pages: <Table className="size-4" /> } }} />`.
+- **P10: `sortIndicator: "user"`** (TCKDFPFFP5), with core's `sort_indicator: user`. The unsorted
+  ↕ on hover as under `"sorted"`; the sorted column's ↑ / ↓ at rest only while the sort is not the
+  default (the host's `defaultSort`, else the view's `default_sort`), so a list in its default
+  order marks no column at rest and the arrow shows on that header's hover; after a click on
+  another column, or one that reverses the default, the column is marked. `aria-sort` in every
+  mode. The table gets the default as the new web-only renderer prop `defaultSort` (a table
+  mounted without it reads the view's `default_sort`). Example app `/sort-user/:collection`;
+  Cypress `p8-p11.cy.ts`.
+  Usage: `<UdcDataView sortIndicator="user" />`, or `sort_indicator: user` in the view.
+- **P11: the search box's end inset** (TCKDFPFFP5). `--udc-search-inset-end`, the search input's
+  end padding (unset 2rem, 0.23.0's `pr-8`); while the clear button shows the input keeps at least
+  its 2rem. Web only.
+  Usage: `:root { --udc-search-inset-end: 10px; }`.
+- **P12: the kit's Sheet on a phone, its parts and the × of both** (TCK9T9HH2F). **Sheet:**
+  `--udc-sheet-width-narrow` (the width under 640 px; unset 100%, 0.23.0's; `--udc-sheet-width`
+  keeps its meaning and is still ignored there), `--udc-sheet-header-padding` (16 / 48 / 16 /
+  20 px, mirrored under `dir="rtl"`), `--udc-sheet-header-border` (`none` drops the line),
+  `--udc-sheet-header-gap` (0.25rem), `--udc-sheet-body-padding` (`1rem 1.25rem`),
+  `--udc-sheet-title-size` (15px), `--udc-sheet-title-line-height`, `--udc-sheet-close-inset` (the
+  × from the top and end, 18 px); hooks `data-part="sheet-title"` / `"sheet-description"`. **The ×
+  of the Dialog and the Sheet:** `--udc-close-size` (1rem), `--udc-close-padding` (0.25rem; `0px`
+  a bare icon), `--udc-close-opacity` (1; always 1 on hover and keyboard focus),
+  `--udc-close-hover-bg` (`var(--hover)`; `transparent` for none); the focus ring stays. Cypress
+  `dialog-sheet-phone.cy.ts`. Web only.
+  Usage: `:root { --udc-sheet-width-narrow: 75%; --udc-sheet-header-padding: 24px; --udc-sheet-header-border: none; --udc-sheet-header-gap: 16px; --udc-sheet-body-padding: 0 24px 24px; --udc-sheet-title-size: 18px; --udc-sheet-title-line-height: 1; --udc-sheet-close-inset: 16px; --udc-close-padding: 0px; --udc-close-opacity: 0.7; --udc-close-hover-bg: transparent; }`.
+- **P13: the planner's card, Day cell and group head** (TCKUYC2MJ5). **Card:**
+  `--udc-planner-card-padding` (unset `.25rem 1.75rem .25rem .5rem`); `planner.cardMenuRoom:
+  "full-height" | "title-line"` (default `"full-height"`, 0.23.0's): `"title-line"` puts the ⋯ at
+  the card's top end (`--udc-planner-card-menu-top`, 0.25rem) and its room
+  (`--udc-planner-card-menu-room`, 1.5rem) on the title's line only — the library's title or
+  `renderCard`'s `udc-planner-card-title-line` — so the lines under it run the card's full width;
+  root `data-card-menu`. **Day cell:** `--udc-planner-day-cell-padding` (`0.375rem 0.5rem`),
+  `--udc-planner-day-cell-gap` (0.375rem). **Group head:** `--udc-planner-group-head-border` (the
+  line under an open group's band; unset `none`), `--udc-planner-group-toggle-icon-size`
+  (0.875rem). Example app `/planner?design=p7`; Cypress `planner-p7.cy.ts`. Web only.
+  Usage: `planner={{ cardMenuRoom: "title-line" }}` and `:root { --udc-planner-card-padding: 6px 8px; --udc-planner-day-cell-padding: 8px; --udc-planner-day-cell-gap: 8px; --udc-planner-group-head-border: 1px solid var(--border); --udc-planner-group-toggle-icon-size: 1rem; }`.
+- **P14: the kanban lane count's indent and the card menu** (TCKXU2XXFQ).
+  `--udc-kanban-lane-count-indent`, an unfolded lane's count under its name (unset 2.125rem). The
+  kit's `DropdownMenuContent` and `DropdownMenuSubContent` read `--udc-menu-min-width` (unset
+  12rem, a sub menu 10rem) and `--udc-menu-radius` (unset `var(--radius)`, `rounded-lg`); their
+  items' and sub triggers' corners are three quarters of the menu's (unset `rounded-md`), so every
+  menu of the library — the card, row, column-header, planner and tree menus — follows. The panel
+  is portalled to `<body>`, so a token on an ancestor of the trigger does not reach it: the kanban
+  card menu's panel carries the class `udc-kanban-card-menu` and takes the new web-only host option
+  `kanban.cardMenuClassName`, to scope the tokens to it. Example app
+  `/udc/tickets?menuClass=…`; Cypress `p14-p15.cy.ts`. Web only.
+  Usage: `kanban={{ cardMenuClassName: "design-card-menu" }}` with `.design-card-menu { --udc-menu-min-width: 128px; --udc-menu-radius: 8px; }` and `:root { --udc-kanban-lane-count-indent: 22px; }`.
+- **P15: the FileDropzone's border width, gap and font size** (TCKXU2XXFQ).
+  `--udc-file-dropzone-border-width` (unset 1.5px), `--udc-file-dropzone-gap` (the trigger's,
+  0.25rem) and `--udc-file-dropzone-font-size` (13px). Cypress `p14-p15.cy.ts`. Web only.
+  Usage: `:root { --udc-file-dropzone-border-width: 1px; --udc-file-dropzone-gap: 6px; --udc-file-dropzone-font-size: 12px; }`.
+- **P16: a vertical Stepper step that holds its content** (TCK3QQ6353). `StepperStep.content?:
+  ReactNode`: in a vertical stepper, drawn in the step's `<li>` after the trigger
+  (`data-part="stepper-content"`), under the label and the description, its inline start the
+  label's and as wide as the room beside the marker (`min-width: 0`), the rail running past it to
+  the next marker; outside the trigger, so a done step that is a button (`onStepSelect`) does not
+  wrap the content's own buttons and inputs. A horizontal stepper does not draw it (the host holds
+  the step's content under the row, as before; the narrow container is unchanged). Tokens:
+  `--udc-stepper-content-gap` (the content under the text, 0.5rem), `--udc-stepper-label-font-size`
+  (13px), `--udc-stepper-done-label-weight` / `-current-label-weight` / `-upcoming-label-weight`
+  (500 / 600 / 500), `--udc-stepper-step-gap` (the room under a vertical step, 1.25rem). Without
+  `content` a stepper's markup and measures are 0.23.0's. Example app `/ui-kit`'s "Stepper: a step
+  that holds its content"; Cypress `stepper-content.cy.ts`. Web only.
+  Usage: `<Stepper orientation="vertical" current="upload" steps={[{ id: "upload", label: "Upload", content: <FileDropzone … /> }, …]} />` and `:root { --udc-stepper-label-font-size: 14px; --udc-stepper-done-label-weight: 600; }`.
 
-- **P4 + P5 + P6: the kit's Button, Checkbox and date-picker shapes, the table's select column**
-  (TCKRDTQYYF). Additive: every token falls back to 0.23.0's measure and every new prop's
-  default draws as 0.23.0. **Button:** `--udc-button-radius` (every size, `rounded-md`),
-  `--udc-button-border` (the outline variant's border colour, `border-strong` at 80 %) and
-  `--udc-button-border-hover` (`border-strong`). **Checkbox:** `--udc-checkbox-radius`
-  (`rounded-sm`); `indeterminate` (the mixed state over `checked`). **Select column:**
-  `--udc-table-select-width` (40px; the columns pinned left after it stand at
-  `calc(<width> + offset)`); `UdcDataView` `selectControl: "native" | "kit"` (type
-  `RowSelectControl`; `kit` draws the UI kit's `Checkbox` in the table and the cards, keeping
-  the mixed header, shift-click ranges, Space, the names, the hover reveal, `disabled` and the
-  test ids); `UiCheckboxProps` gains the optional `indeterminate` and `aria-label`.
-  **Date pickers:** the `DatePicker` / `DateRangePicker` trigger reads `--udc-field-height`,
-  `-font-size`, `-radius`, `-border`, `-shadow` and `-padding`, with its own 0.23.0 border
-  (`border-strong` at 80 %) as that token's fallback; `icon?: ReactNode` on both (default
-  `CalendarDays`, `null` none). Example app: `/ui-kit`'s shapes section and
-  `/select-control/:collection`; Cypress `shape-tokens.cy.ts`.
+### Upgrading from 0.23.0
 
-- **P7 + P13: the planner's unplaced head, cards, Day cells and group heads** (TCKUYC2MJ5).
-  Additive: every token falls back to 0.23.0's measure and every option's default draws as
-  0.23.0. **Unplaced head:** `planner.unplacedFoldButton: "end-overlay"` — `"end-on-hover"` out
-  of the flow, the button over the head's end taking no room, so `renderUnplacedHead`'s content
-  runs the head's full width (a new value: changing `"end-on-hover"` would reflow a 0.23.0 host's
-  head); `--udc-planner-unplaced-fold-top` (its top; unset centred); the column carries
-  `data-fold-overlay`. **Card:** `--udc-planner-card-padding` (`.25rem 1.75rem .25rem .5rem`);
-  `planner.cardMenuRoom: "title-line"` (default `"full-height"`): the ⋯ at the card's top end
-  (`--udc-planner-card-menu-top`, 0.25rem), its room (`--udc-planner-card-menu-room`, 1.5rem) on
-  the title's line only — the library's title or `renderCard`'s `udc-planner-card-title-line` —
-  so the lines under it run the card's full width; root `data-card-menu`. **Day cell:**
-  `--udc-planner-day-cell-padding` (`0.375rem 0.5rem`), `--udc-planner-day-cell-gap`
-  (0.375rem). **Group head:** `--udc-planner-group-head-border` (the line under an open
-  group's band; `none`), `--udc-planner-group-toggle-icon-size` (0.875rem). Example app
-  `/planner?design=p7`; Cypress `planner-p7.cy.ts`.
+Nothing to change, and nothing draws differently: with no new token, option or prop set, every
+measure is 0.23.0's (the P tickets' Cypress specs and unit tests check the defaults). What a
+0.23.0 host can still notice, none of it drawn:
 
-- **P16: a vertical Stepper step that holds its content** (TCK3QQ6353). Additive: without
-  `content` a stepper's markup and measures are 0.23.0's, and every token falls back to 0.23.0's
-  value. `StepperStep.content?: ReactNode`: in a vertical stepper, drawn in the step's `<li>`
-  after the trigger (`data-part="stepper-content"`), under the label and the description, its
-  inline start the label's and as wide as the room beside the marker (`min-width: 0`), the rail
-  running past it to the next marker; outside the trigger, so a done step that is a button
-  (`onStepSelect`) does not wrap the content's own buttons and inputs. A horizontal stepper does
-  not draw it (the host holds the step's content under the row, as before; the narrow container
-  is unchanged). Tokens: `--udc-stepper-content-gap` (the content under the text, 0.5rem),
-  `--udc-stepper-label-font-size` (13px), `--udc-stepper-done-label-weight` /
-  `-current-label-weight` / `-upcoming-label-weight` (500 / 600 / 500), `--udc-stepper-step-gap`
-  (the room under a vertical step, 1.25rem). Example app `/ui-kit`'s "Stepper: a step that holds
-  its content"; Cypress `stepper-content.cy.ts`.
+- **New markup hooks**: the kit's `SheetTitle` / `SheetDescription` carry `data-part="sheet-title"`
+  / `"sheet-description"` (P12), and the kanban card menu's panel the class `udc-kanban-card-menu`
+  (P14). A host stylesheet that styles every `[data-part]` or a test that snapshots the markup sees
+  them.
+- **New keys in resolved objects**: `resolveChrome()` returns `pagingToggleIcons` (`{}` unset, P9)
+  and `resolvePagerOptions()` `afterRows` (`"top"` unset, P1). A test that compares them whole
+  sees the key.
+- **Two new optional renderer props**, `defaultSort` (P10) and `selectControl` (P5): a host's own
+  table or cards renderer receives them and may ignore them.
+- **The kit's checkbox contract**: `UiCheckboxProps` gains the optional `indeterminate` and
+  `aria-label` (P5). A host kit's `Checkbox` is handed `indeterminate` only under
+  `selectControl="kit"`, while the box is mixed.
+
+### The answer to vivex-crm-app (P1–P16)
+
+Each request, what it became and where. "RN" is `@jsudc/react-native` 0.24.0.
+
+| P | Answer | Version | Name as shipped |
+|---|---|---|---|
+| P1 | accepted: a third footer placement, for Infinite's line and the pager alike; the pager centred in the room left is an option of the pager | 0.24.0 | `chrome.footerPlacement: "after-rows"` (beside `"inline"` / `"pinned"`), `chrome.pager.afterRows: "top" \| "center"` (default `"top"`); `data-placement="after-rows"`, `[data-part="footer-room"]`. RN: accepted and ignored |
+| P2 | different shape: not a "phone" option of the dialog but a token for the panel's distance from the window's sides, set to `0px` with the radius in the host's own media query; the stacked footer as asked, a prop of `DialogFooter` | 0.24.0 | `--udc-dialog-inset` (1rem); `DialogFooter` `stack="narrow" \| "always"` (unset: one row), `data-stack`. Web only |
+| P3 | accepted | 0.24.0 | `--udc-dialog-title-line-height`, `--udc-dialog-header-gap` (0.25rem). Web only |
+| P4 | accepted | 0.24.0 | `--udc-button-radius`, `--udc-button-border`, `--udc-button-border-hover`. Web only |
+| P5 | accepted; the kit's Checkbox in the select column is an option, the browser's checkbox stays the default | 0.24.0 | `--udc-checkbox-radius`, the kit `Checkbox`'s `indeterminate`; `--udc-table-select-width` (40px); `UdcDataView` `selectControl: "native" \| "kit"` (default `"native"`). RN: `selectControl` accepted and ignored |
+| P6 | accepted | 0.24.0 | the `DatePicker` / `DateRangePicker` trigger on `--udc-field-height`, `-font-size`, `-radius`, `-border`, `-shadow`, `-padding`; `icon?: ReactNode` (default `CalendarDays`, `null` none). Web only |
+| P7 | different shape: a new value rather than a change to `"end-on-hover"`, whose 0.23.0 hosts would see their head reflow | 0.24.0 | `planner.unplacedFoldButton: "end-overlay"`, `--udc-planner-unplaced-fold-top` (unset: centred), `data-fold-overlay`. RN: accepted and ignored |
+| P8 | accepted | 0.24.0 | `--udc-pager-nav-px` (unset: 6 px chevron side, 10 px word side). Web only |
+| P9 | accepted | 0.24.0 | `chrome.pagingToggleIcons: { pages?, infinite? }` (`UdcPagingToggleIcons`; a key left out keeps `Rows3` / `Infinity`, `null` the label alone). RN: accepted and ignored |
+| P10 | different name: not `"none"`, which reads as "never"; `"user"` marks a sort the user chose and not the view's default | 0.24.0 | `sortIndicator: "user"`, view `sort_indicator: user` (core `SORT_INDICATOR_MODES`); the renderer prop `defaultSort`. RN: parses, the native header keeps its arrow |
+| P11 | accepted | 0.24.0 | `--udc-search-inset-end` (2rem; at least 2rem while the clear button shows). Web only |
+| P12 | accepted, the sheet's phone width in a different shape: `--udc-sheet-width` keeps its 0.23.0 meaning (ignored under 640 px) and a new token sets the width there, so a host that sets the width today does not get a narrow sheet on a phone | 0.24.0 | `--udc-sheet-width-narrow` (100%), `--udc-sheet-header-padding`, `-header-border`, `-header-gap`, `-body-padding`, `-title-size`, `-title-line-height`, `-close-inset`; the × of the dialog and the sheet `--udc-close-size`, `-padding`, `-opacity`, `-hover-bg`; `data-part="sheet-title"` / `"sheet-description"`. Web only |
+| P13 | accepted, and the ⋯'s room on the title's line only as an option, so the lines under the title run the card's full width | 0.24.0 | `--udc-planner-card-padding`; `planner.cardMenuRoom: "full-height" \| "title-line"` (default `"full-height"`), `--udc-planner-card-menu-top`, `--udc-planner-card-menu-room`, `udc-planner-card-title-line`; `--udc-planner-day-cell-padding`, `--udc-planner-day-cell-gap`; `--udc-planner-group-head-border`, `--udc-planner-group-toggle-icon-size`. RN: accepted and ignored |
+| P14 | accepted, the card menu through the kit's menu tokens: the menu is portalled to `<body>`, so they are scoped with a class on the card menu's panel, not on the board | 0.24.0 | `--udc-kanban-lane-count-indent` (2.125rem); `--udc-menu-min-width` (12rem), `--udc-menu-radius` (every menu of the library); `kanban.cardMenuClassName`, the class `udc-kanban-card-menu`. RN: `kanban.cardMenuClassName` accepted and ignored |
+| P15 | accepted | 0.24.0 | `--udc-file-dropzone-border-width` (1.5px), `--udc-file-dropzone-gap` (0.25rem), `--udc-file-dropzone-font-size` (13px). Web only |
+| P16 | accepted for a vertical stepper; a horizontal stepper does not draw the content (the host holds it under the row, as before) | 0.24.0 | `StepperStep.content`, `data-part="stepper-content"`; `--udc-stepper-content-gap`, `--udc-stepper-label-font-size`, `--udc-stepper-done-label-weight`, `--udc-stepper-current-label-weight`, `--udc-stepper-upcoming-label-weight`, `--udc-stepper-step-gap`. Web only |
+| N13 | withdrawn by vivex-crm-app: no client-side `matrix` renderer. Vivex pivots on the server (one row per device type, a field per column) and draws it with `chrome="bare"` (N12) and `cell_color` (N10), both in since 0.22.0 | — | — |
+
+Not planned: none.
 
 ## [0.23.0] - 2026-12-20
 
@@ -3024,7 +3113,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0

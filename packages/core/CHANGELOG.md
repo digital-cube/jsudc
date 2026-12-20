@@ -7,12 +7,21 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+The P series for vivex-crm-app (P1–P16): the view config of P10. The other items are in
+`@jsudc/react` only (what React Native does for each is in its CHANGELOG; the answer to each
+request is in `@jsudc/react`'s). **Additive: a 0.23.0 view parses to the same object and means
+what it meant.**
+
 ### Added
 
 - **P10: `sort_indicator: user`** (TCKDFPFFP5), a third value of `SORT_INDICATOR_MODES` /
   `SortIndicatorSchema`: `@jsudc/react`'s table then marks the sorted column at rest only while
   the sort is not the view's `default_sort`. Additive: `always` and `sorted` mean what they meant,
-  an absent key is still `sorted`, and any other value is still refused.
+  an absent key is still `sorted`, and any other value is still refused. Schema only; no server
+  change.
+  Usage: `sort_indicator: user` beside `default_sort` in the view.
 
 ## [0.23.0] - 2026-12-20
 
@@ -680,7 +689,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
