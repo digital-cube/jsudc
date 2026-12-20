@@ -7,21 +7,50 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+The O series for vivex-crm-app (O1–O8, its design prototype compared with the stage on 0.22.0),
+ordered by O number. **Additive: every new option, prop, token and export is optional, and a
+0.22.0 view draws as before** — each token falls back to exactly 0.22.0's value and each option's
+default is 0.22.0's behaviour — with one difference under Changed (O1: the toolbar's empty filter
+group is no longer drawn, and the host slots are never wider than the row). What React Native
+does for each item is in its CHANGELOG.
+
 ### Added
 
-- **O6: the lanes board at phone width as a grid** (TCKTY6KKN7). `kanbanLanes.lanesNarrow:
-  "grid" | "picker"` (YAML twin `kanban_options.lanes.narrow`; the host's prop goes first). With
-  `"grid"` a container narrower than 640px draws the wide board's grid of lanes × columns — every
-  lane, no lane picker, no `data-layout="phone"` — scrolling sideways and down inside
-  `kanban-scroll`, the column heads on top and the lane heads at the left;
-  `--udc-kanban-lane-head-w` (136px) and the bucket track (`width_px`,
-  `--udc-kanban-bucket-track`, else `minmax(14rem, 1fr)` at its minimum) as on the desktop, and
-  the folds, the fold-all corner, "+ Add bucket" and "Move to…" with them. `"picker"` or not set:
-  0.22.0's phone layout, unchanged. Example app `/udc/tickets?lanesNarrow=grid`, Cypress
-  `kanban-lanes-narrow.cy.ts`. React Native ignores it, as it ignores lanes.
+- **O2: `chrome.footerPlacement` and `height="fit"`** (TCK75MTN95). `chrome.footerPlacement:
+  "inline" | "pinned"` (default `"inline"`, 0.22.0's): `"pinned"` draws Infinite's last line
+  ("All N rows loaded", "Loading more…", the host's `renderCount`) as a bar under the scroller,
+  where the pager of `pages` mode stands, with the pager's box (its top line, `bg-surface`, its
+  2.75rem row): the rows scroll above it and it is in view without scrolling. While a next page is
+  to come and none loads, the bar is empty at its height, so it never jumps. The table and the
+  cards share it; the sentinel stays in the scroller; `footer: false` still draws none. The line
+  carries `data-part="infinite-footer"` and `data-placement="inline" | "pinned"`. `height="fit"`
+  (`DataViewHeight` gains `"fit"`): the view is as tall as what it shows and at most as tall as
+  `"fill"` would make it — few rows, the card ends under its footer; many, the same frame as
+  `"fill"`, the rows scrolling inside with the row window and Infinite loading in that scroller.
+  `maxRows` is ignored; the renderers that need a height (kanban, calendar, planner, map, chart,
+  tree, Doc / Source) keep `"fill"`. Neither set: the markup and classes are 0.22.0's. Example app
+  `/footer-fit/companies`, Cypress `footer-fit.cy.ts`.
+  Usage: `<UdcDataView chrome={{ footerPlacement: "pinned" }} height="fit" />` in a flex column or a box of a set height.
+- **O3 + O5: the pager's, the footer bar's and the blank cell's tokens** (TCKEN53K5Q). The pager
+  reads `--udc-pager-fg` (range and status; unset `--muted-foreground`), `--udc-pager-nav-fg`
+  (Previous / Next and First / Last; unset the ghost button's colour), `--udc-pager-icon-size`
+  (their chevrons; 1rem), `--udc-pager-nav-gap` (chevron ↔ word; 0.25rem), `--udc-pager-gap`
+  (between page buttons; 0.125rem), `--udc-pager-radius` (its buttons' corners; the kit's
+  `rounded-md`), `--udc-pager-current-border` and `--udc-pager-current-shadow` (the outlined
+  current page; the outline button's line and `shadow-xs`). The footer bar — the pager and
+  Infinite's last line, inline or pinned (O2) — reads `--udc-footer-height`, `--udc-footer-padding`
+  and `--udc-footer-fg` (Infinite's line). A blank cell's "—" reads `--udc-cell-empty-color`
+  (unset `--muted-foreground` at 50%), in every table cell, sparkline, heading glyph and a card's
+  metric. The kit's `Segmented` reads `--udc-segmented-gap` (between options; 0.125rem) and
+  `--udc-segmented-item-gap` (icon ↔ label; 0.375rem). Each falls back to 0.22.0's value and is
+  applied as a class on the kit's `Button`, so a host kit follows; nothing changes until one is
+  set. README "Pager and footer tokens"; Cypress `pager-tokens.cy.ts`. Web only.
+  Usage: `:root { --udc-pager-fg: var(--foreground); --udc-pager-icon-size: 0.75rem; --udc-pager-nav-gap: 0.375rem; --udc-pager-gap: 0.25rem; --udc-pager-radius: 0.5rem; --udc-pager-current-shadow: 0 1px 2px rgb(0 0 0 / 5%); --udc-footer-height: 45px; --udc-footer-padding: 0.5rem 0.75rem; --udc-footer-fg: var(--foreground); --udc-cell-empty-color: #6a7282; }`.
 - **O4: a design's form dialog through the kit's tokens** (TCK3YK7KTE). `DialogContent`,
-  `DialogBody` and `DialogFooter` of `@jsudc/react/ui` read `--udc-dialog-width`, `-radius`,
-  `-padding`, `-gap`, `-shadow`, `-overlay`, `-title-size`, `-title-weight`,
+  `DialogBody` and `DialogFooter` of `@jsudc/react/ui` read `--udc-dialog-width` (unset 28rem),
+  `-radius`, `-padding`, `-gap`, `-shadow`, `-overlay`, `-title-size`, `-title-weight`,
   `-description-size`, `-footer-bg`, `-footer-border`, `-footer-inset` and `-close-inset`; the
   fields (`Input`, `NativeSelect`, `inputClass`, the `Select` trigger) read `--udc-field-height`,
   `-font-size`, `-radius`, `-border`, `-shadow` and `-padding`; every `Button` size with text
@@ -32,17 +61,45 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the dialog's parts. The schema editor's field labels are the kit's `Label` (same measures). The
   toolbar's search keeps its own tokens over the field ones. Example app `/ui-kit` ("New user"),
   Cypress `dialog-tokens.cy.ts`. Web only.
-- **O3 + O5: the pager's, the footer bar's and the blank cell's tokens** (TCKEN53K5Q). The pager
-  reads `--udc-pager-fg` (range and status), `--udc-pager-nav-fg` (Previous / Next and First /
-  Last), `--udc-pager-icon-size` (their chevrons), `--udc-pager-nav-gap` (chevron ↔ word),
-  `--udc-pager-gap` (between page buttons), `--udc-pager-radius` (its buttons' corners),
-  `--udc-pager-current-border` and `--udc-pager-current-shadow` (the outlined current page). The
-  footer bar — the pager and Infinite's last line, inline or pinned — reads `--udc-footer-height`,
-  `--udc-footer-padding` and `--udc-footer-fg` (Infinite's line). A blank cell's "—" reads
-  `--udc-cell-empty-color`, in every table cell and a card's metric. The kit's `Segmented` reads
-  `--udc-segmented-gap` (between options) and `--udc-segmented-item-gap` (icon ↔ label). Each
-  falls back to 0.22.0's value, so nothing changes until one is set. README "Pager and footer
-  tokens"; Cypress `pager-tokens.cy.ts`. Web only.
+  Usage: `.design-dialog { --udc-dialog-width: 512px; --udc-dialog-radius: 10px; --udc-dialog-padding: 24px; --udc-field-height: 36px; --udc-field-radius: 8px; }` and `<DialogContent className="design-dialog" title="New user" description="…">…<Label htmlFor="name" required>Name</Label><Input id="name" />…<Button size="lg">Create</Button></DialogContent>`.
+- **O6: the lanes board at phone width as a grid** (TCKTY6KKN7). `kanbanLanes.lanesNarrow:
+  "grid" | "picker"` (YAML twin `kanban_options.lanes.narrow`; the host's prop goes first; default
+  `"picker"`, 0.22.0's). With `"grid"` a container narrower than 640px draws the wide board's grid
+  of lanes × columns — every lane, no lane picker, no `data-layout="phone"` — scrolling sideways
+  and down inside `kanban-scroll`, the column heads on top and the lane heads at the left;
+  `--udc-kanban-lane-head-w` (136px) and the bucket track (`width_px`,
+  `--udc-kanban-bucket-track`, else `minmax(14rem, 1fr)` at its minimum) as on the desktop, and
+  the folds, the fold-all corner, "+ Add bucket" and "Move to…" with them. `"picker"` or not set:
+  0.22.0's phone layout, unchanged. Example app `/udc/tickets?lanesNarrow=grid`, Cypress
+  `kanban-lanes-narrow.cy.ts`. React Native ignores it, as it ignores lanes.
+  Usage: `<UdcDataView kanbanLanes={{ lanesNarrow: "grid" }} />`, or `kanban_options: { lanes: { narrow: grid } }` in the view.
+- **O7: the planner's Week as a design measures it** (TCKJ2WMDM6). Tokens, each unset by default
+  (0.22.0's look): `--udc-planner-row-min-height` (a Week row's least height, its 1px line
+  included; unset its lines') and `--udc-planner-row-padding` (above the first line of bars and
+  under the last; 0) — the lines stay `--udc-planner-line-height` each and start at the top, so
+  one line of 28px bars sits at the top of a 72px row and more lines grow the row;
+  `--udc-planner-row-head-align` (`center`, or `start` for the name block at the top) and
+  `--udc-planner-row-head-padding` (`0 0.75rem`); `--udc-planner-bar-inset` (0.125rem: a bar's
+  free space on either side within its days); `--udc-planner-unplaced-head-height` (2.5rem) and
+  `--udc-planner-unplaced-head-border` (`1px solid var(--border)`; `none` removes it);
+  `--udc-planner-head-day-height` (a Week day head's height; its content's, at least 1.5rem).
+  Options of `planner`: `barEdge: "border" | "inside"` (default `"border"`; `"inside"` draws the
+  priority edge as a 3px stripe inside the bar's border, `data-bar-edge="inside"` on the root);
+  `unplacedFoldButton: "start" | "end-on-hover"` (default `"start"`; `"end-on-hover"` puts the
+  fold button at the head's end, shown on hover and focus, always on a device that does not hover
+  and while folded); `cornerToday` (default `true`; `false` draws no "Today", `handle.today()`
+  stays); `cornerFold: "always" | "on-hover"` (default `"always"`). The Unassigned label's type
+  and the sentence under it are the host's through `renderUnplacedHead`. Drag, the resize handles
+  and keyboard moves work with the inset and the inner edge. Example app `/planner?design=o7`,
+  Cypress `planner-o7.cy.ts`. Web only.
+  Usage: `:root { --udc-planner-row-min-height: 72px; --udc-planner-row-padding: 8px; --udc-planner-row-head-align: start; --udc-planner-row-head-padding: 12px; --udc-planner-bar-inset: 5px; --udc-planner-unplaced-head-height: 60px; --udc-planner-unplaced-head-border: none; --udc-planner-head-day-height: 32px; }` and `planner={{ barEdge: "inside", unplacedFoldButton: "end-on-hover", cornerToday: false, cornerFold: "on-hover" }}`.
+- **O8: the Day's column on a phone** (TCKJ2WMDM6). The Day's one column is
+  `max(--udc-planner-day-column-min, the visible width less the row heads)`;
+  `--udc-planner-day-column-min` is 16rem unset (0.22.0's), and `0px` makes the column exactly the
+  width beside the row heads, so a 390px screen scrolls nothing sideways. Give it a unit (`0px`,
+  not `0`: a bare `0` is no length inside `max()` and the declaration is dropped). A Day range
+  keeps `--udc-planner-day-column-width`. Web only.
+  Usage: `@media (max-width: 40rem) { :root { --udc-planner-day-column-min: 0px; } }`.
 
 ### Changed
 
@@ -60,6 +117,37 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   plain button, 0.22.0 already gave two rows at 390 px and one in a 720 px pane. Example app
   `/toolbar-wrap/companies`, Cypress `toolbar-wrap.cy.ts`. Web only; React Native's toolbar is
   its own.
+
+### The answer to vivex-crm-app (O1–O8)
+
+Each request, what it became and where. "RN" is `@jsudc/react-native` 0.23.0.
+
+| O | Answer | Version | Name as shipped |
+|---|---|---|---|
+| O1 | accepted, as reproduced: jsudc gives `toolbar-after-search` no fixed share of the row — a slot is as wide as its content's max-content width. With Vivex's setup a plain 70 px Filter button after the search already gave one row in a 720 px pane on 0.22.0; the slot took the rest of the row (416 = 720 − 288 − 2 × 8) only because its content was wider at max-content than it drew (an `<input>` with no width, a truncating label, a box laid out but hidden). What jsudc changed: no empty `toolbar-filters` group (8 px back: a 620 px pane holds one row), and host slots never wider than the row | 0.23.0 | `toolbar-start`, `toolbar-after-search`, `toolbar-before-paging`, `toolbar-end`: `flex: 0 1 auto; min-width: 0; max-width: 100%`; `toolbar-filters` drawn only with chips or the Filter button; README "How the toolbar wraps". RN: its own toolbar |
+| O2 | different shape: Infinite's line as a bar under the list is `chrome.footerPlacement: "pinned"`; a frame that ends under its rows is `height="fit"`, not `chrome.pagesHeight` (it works in both paging modes) | 0.23.0 | `chrome.footerPlacement: "inline" \| "pinned"` (default `"inline"`), `height: "fill" \| "content" \| "fit"` (default `"fill"`); `data-placement`, `data-height="fit"`. RN: accepted and ignored |
+| O3 | accepted | 0.23.0 | `--udc-pager-fg`, `--udc-pager-nav-fg`, `--udc-pager-icon-size`, `--udc-pager-nav-gap`, `--udc-pager-gap`, `--udc-pager-radius`, `--udc-pager-current-border`, `--udc-pager-current-shadow`, `--udc-footer-height`, `--udc-footer-padding`, `--udc-footer-fg`. Web only |
+| O4 | different shape: `@jsudc/react` has no collection form dialog; the measured dialog is the kit of `@jsudc/react/ui` composed by the app. The kit's `Dialog`, fields and `Button` read tokens; `description` already existed on `DialogContent`; `Checkbox` was already exported; the width is the app's `className` or `--udc-dialog-width`; the label and its `*` are the app's markup, now with the kit's `Label` (`required`) if it wants one | 0.23.0 | `--udc-dialog-*` (13), `--udc-field-*` (6), `--udc-button-font-size`, `--udc-label-weight`, `--udc-required-color`; `Button size="lg"`, `Label`, `DialogContent` `overlayClassName`. Web only |
+| O5 | accepted | 0.23.0 | `--udc-cell-empty-color` (unset `--muted-foreground` at 50%). Web only |
+| O6 | accepted | 0.23.0 | `kanbanLanes.lanesNarrow: "grid" \| "picker"` (default `"picker"`), view `kanban_options.lanes.narrow` (core). RN: ignored |
+| O7 | accepted | 0.23.0 | `--udc-planner-row-min-height`, `--udc-planner-row-padding`, `--udc-planner-row-head-align`, `--udc-planner-row-head-padding`, `--udc-planner-bar-inset`, `--udc-planner-unplaced-head-height`, `--udc-planner-unplaced-head-border`, `--udc-planner-head-day-height`; `planner.barEdge`, `planner.unplacedFoldButton`, `planner.cornerToday`, `planner.cornerFold`. Web only |
+| O8 | accepted | 0.23.0 | `--udc-planner-day-column-min` (16rem; `0px` = the width beside the row heads). Web only |
+
+The five confirmations asked with the O series:
+
+1. **The Segmented's tokens** — true: the `--udc-segmented-*` tokens exist since 0.21.0 (`-bg`,
+   `-border`, `-border-width`, `-radius`, `-fg`, `-weight`, `-item-height`, `-item-px`,
+   `-item-radius`, `-on-bg`, `-on-fg`, `-on-shadow`, `-on-weight`). The icon–label gap and the gap
+   between options were fixed in 0.22.0; they are tokens from 0.23.0 (O3's ticket):
+   `--udc-segmented-item-gap` and `--udc-segmented-gap`.
+2. **`chrome.count: false` switches off only the toolbar's count**, the footer keeps its line —
+   true (the footer is `chrome.footer`).
+3. **The planner's "no unplaced items" sentence** is `APP.PLANNER_UNPLACED_EMPTY`, overridden
+   through `<UdcI18nProvider messages>` — true.
+4. **A planner group head's ground** is `--udc-planner-group-head-bg` — true.
+5. **`height="content"` without `maxRows`** puts every loaded row in the page's flow — true.
+
+Not planned: none.
 
 ## [0.22.0] - 2026-12-19
 
@@ -2837,7 +2925,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0

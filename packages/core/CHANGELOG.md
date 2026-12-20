@@ -7,12 +7,20 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+The O series for vivex-crm-app (O1–O8): the view config of O6. O1–O5, O7 and O8 are in
+`@jsudc/react` only (what React Native does for each is in its CHANGELOG; the answer to each
+request is in `@jsudc/react`'s). **Additive: the new key is optional, with no default written, and
+a 0.22.0 view parses to the same object and means what it meant.**
+
 ### Added
 
 - **O6: `kanban_options.lanes.narrow: picker | grid`** (TCKTY6KKN7), optional: how `@jsudc/react`
-  draws the lanes board in a container narrower than 640px — `picker` (not set) one lane at a
-  time, `grid` the wide board's grid scrolling both ways. A 0.22.0 view parses and means what it
-  meant. React Native ignores it.
+  draws the lanes board in a container narrower than 640px — `picker` (not set; 0.22.0's) one lane
+  at a time, `grid` the wide board's grid scrolling both ways. `@jsudc/react`'s
+  `kanbanLanes.lanesNarrow` beats it. React Native ignores it. Schema only; no server change.
+  Usage: `kanban_options: { lanes: { narrow: grid } }`.
 
 ## [0.22.0] - 2026-12-19
 
@@ -665,7 +673,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0

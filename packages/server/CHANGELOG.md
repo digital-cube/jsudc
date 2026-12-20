@@ -7,6 +7,12 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+No change; released with core and react (the O series for vivex-crm-app, O1–O8). The one new view
+key, O6's `kanban_options.lanes.narrow`, is `@jsudc/core`'s and reaches a client through the views
+the server already serves, validated by `ViewConfigSchema`. **No 0.22.0 host needs a change.**
+
 ## [0.22.0] - 2026-12-19
 
 No change; released with core and react (the N series for vivex-crm-app, N1–N13). The new view keys
@@ -736,7 +742,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/digital-cube/jsudc/compare/v0.19.0...v0.20.0
