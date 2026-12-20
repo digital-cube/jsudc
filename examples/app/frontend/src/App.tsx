@@ -31,6 +31,7 @@ import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
 import { RecordPageRoute } from "./recordPage";
 import { EXAMPLE_RENDERERS } from "./renderers";
+import { SelectControlRoute } from "./selectControl";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
@@ -312,6 +313,10 @@ export function App() {
                             <Route
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}
+                            />
+                            <Route
+                              path="select-control/:collection"
+                              element={<SelectControlRoute />}
                             />
                             <Route path="record/companies" element={<RecordPageRoute />} />
                             <Route path="record/bare" element={<BareRecordPageRoute />} />

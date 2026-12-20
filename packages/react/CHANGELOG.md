@@ -30,6 +30,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   stays. Example app `/ui-kit`: the "New user" design look stacks its footer and fills a phone;
   Cypress `dialog-sheet-phone.cy.ts`.
 
+- **P4 + P5 + P6: the kit's Button, Checkbox and date-picker shapes, the table's select column**
+  (TCKRDTQYYF). Additive: every token falls back to 0.23.0's measure and every new prop's
+  default draws as 0.23.0. **Button:** `--udc-button-radius` (every size, `rounded-md`),
+  `--udc-button-border` (the outline variant's border colour, `border-strong` at 80 %) and
+  `--udc-button-border-hover` (`border-strong`). **Checkbox:** `--udc-checkbox-radius`
+  (`rounded-sm`); `indeterminate` (the mixed state over `checked`). **Select column:**
+  `--udc-table-select-width` (40px; the columns pinned left after it stand at
+  `calc(<width> + offset)`); `UdcDataView` `selectControl: "native" | "kit"` (type
+  `RowSelectControl`; `kit` draws the UI kit's `Checkbox` in the table and the cards, keeping
+  the mixed header, shift-click ranges, Space, the names, the hover reveal, `disabled` and the
+  test ids); `UiCheckboxProps` gains the optional `indeterminate` and `aria-label`.
+  **Date pickers:** the `DatePicker` / `DateRangePicker` trigger reads `--udc-field-height`,
+  `-font-size`, `-radius`, `-border`, `-shadow` and `-padding`, with its own 0.23.0 border
+  (`border-strong` at 80 %) as that token's fallback; `icon?: ReactNode` on both (default
+  `CalendarDays`, `null` none). Example app: `/ui-kit`'s shapes section and
+  `/select-control/:collection`; Cypress `shape-tokens.cy.ts`.
+
 ## [0.23.0] - 2026-12-20
 
 The O series for vivex-crm-app (O1–O8, its design prototype compared with the stage on 0.22.0),

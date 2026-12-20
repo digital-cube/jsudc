@@ -479,6 +479,27 @@ wide as the footer (`"always"` at any width); `--udc-dialog-title-line-height` a
 }
 ```
 
+The kit's other shapes are tokens too (P4–P6): `--udc-button-radius` (every `Button` size,
+`rounded-md` unset), `--udc-button-border` and `--udc-button-border-hover` (the `outline` variant's
+line, `border-strong` at 80 % and `border-strong` unset), and `--udc-checkbox-radius` (the 16 px
+`Checkbox`, `rounded-sm` unset). The `DatePicker` and `DateRangePicker` trigger reads the field
+tokens like the inputs, so the same rule draws a dialog's pickers at 36 px; their `icon` prop
+swaps the calendar icon.
+
+```css
+.crm-dialog {
+  --udc-button-radius: 8px;
+  --udc-button-border: var(--border);
+  --udc-checkbox-radius: 3px;
+}
+```
+
+```tsx
+import { Calendar } from "lucide-react";
+
+<DatePicker value={due} onChange={setDue} icon={<Calendar />} />;
+```
+
 `--udc-dialog-title-weight`, `--udc-label-weight` and `--udc-required-color` complete the list.
 The field shadow shares `box-shadow` with the focus ring: no shadow is `0 0 #0000`, not `none`.
 Defaults, hooks (`data-part="dialog"`, `dialog-header`, `dialog-footer`, …) and the props are in

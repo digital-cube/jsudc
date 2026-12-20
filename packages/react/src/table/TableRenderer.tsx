@@ -59,6 +59,7 @@ import {
   useRowActivation,
 } from "../rows/useRowActivation.js";
 import type {
+  RowSelectControl,
   RowSelection,
   RowSelectionLabels,
   RowSelectVisibility,
@@ -147,8 +148,15 @@ const BODY_LINE = "udc:border-b udc:border-border";
 const DEFAULT_ROW_HEIGHT = 40;
 /** The trailing `+` header cell that adds a column at the end. */
 const ADD_COLUMN_WIDTH = 44;
-/** The checkbox column pinned at the start while the view selects. */
+/** The checkbox column pinned at the start while the view selects, px while unset. */
 const SELECT_COLUMN_WIDTH = 40;
+/**
+ * P5: the checkbox column's width as drawn, `--udc-table-select-width` (unset 40 px). The columns
+ * pinned left after it stand at `calc(<this> + their offset)`, so they follow the drawn width.
+ */
+const SELECT_WIDTH_CSS = `var(--udc-table-select-width, ${SELECT_COLUMN_WIDTH}px)`;
+/** A left offset after the checkbox column: `px` past its drawn width. */
+const afterSelect = (px: number) => `calc(${SELECT_WIDTH_CSS} + ${px}px)`;
 
 export { fieldProblem };
 
@@ -181,6 +189,8 @@ export interface TableRendererProps extends RowActivationProps {
   selectVisibility?: RowSelectVisibility | undefined;
   /** M9: the checkboxes' accessible names: `all` the header's, `row(row)` a row's. */
   selectionLabels?: RowSelectionLabels | undefined;
+  /** P5: the browser's checkbox (default) or the kit's `Checkbox` (`RowSelectControl`). */
+  selectControl?: RowSelectControl | undefined;
   /** Row actions (0.5.0): a trailing column pinned at the end, inline buttons or a "more" menu. */
   rowActions?: RowActions | undefined;
   /**
@@ -301,7 +311,27 @@ export function TableRenderer(props: TableRendererProps) {
   );
 
   const selection = props.selection;
-  const selectWidth = selection ? SELECT_COLUMN_WIDTH : 0;
+  // P5: the checkbox column's drawn width (`--udc-table-select-width`), measured from its header
+  // cell for the free width the fill columns share; the pinned offsets read the token directly.
+  const selectHeadRef = useRef<HTMLTableCellElement>(null);
+  const [selectDrawn, setSelectDrawn] = useState(SELECT_COLUMN_WIDTH);
+  const selectWidth = selection ? selectDrawn : 0;
+  const selectControl = props.selectControl ?? "native";
+  const selecting = !!selection;
+  useLayoutEffect(() => {
+    const el = selectHeadRef.current;
+    if (!selecting || !el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      // jsdom draws nothing: keep the 40 px there.
+      if (w > 0) setSelectDrawn((prev) => (Math.abs(prev - w) > 0.5 ? w : prev));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [selecting]);
   // Row actions (0.5.0): a column pinned at the end, after any column pinned right. `hover`
   // (0.8.1): a zero-width column whose bar lies over the trailing cells (`menu` on touch).
   const rowActions = props.rowActions;
@@ -740,13 +770,19 @@ export function TableRenderer(props: TableRendererProps) {
       // J5: a floor for the content, and the pinned offsets from the widths as drawn.
       const width = autoWidth(c);
       const sum = (cols: Column<Row, unknown>[]) => cols.reduce((n, x) => n + drawnWidth(x), 0);
-      if (pin === "left") return { width, left: sum(left.slice(0, left.indexOf(c))) + selectWidth };
+      if (pin === "left") {
+        const offset = sum(left.slice(0, left.indexOf(c)));
+        return { width, left: selection ? afterSelect(offset) : offset };
+      }
       if (pin === "right")
         return { width, right: sum(right.slice(right.indexOf(c) + 1)) + actionsWidth };
       return { width };
     }
     const width = c.getSize();
-    if (pin === "left") return { width, left: c.getStart("left") + selectWidth };
+    if (pin === "left") {
+      const offset = c.getStart("left");
+      return { width, left: selection ? afterSelect(offset) : offset };
+    }
     if (pin === "right") return { width, right: c.getAfter("right") + actionsWidth };
     return { width };
   };
@@ -977,13 +1013,15 @@ export function TableRenderer(props: TableRendererProps) {
     <th
       key="__select"
       scope="col"
+      ref={selectHeadRef}
       data-testid="th-select"
-      style={{ width: SELECT_COLUMN_WIDTH }}
+      style={{ width: SELECT_WIDTH_CSS }}
       className={cn(selectClass, "udc:z-[15]", HEADER_CELL)}
     >
       <SelectCheckbox
         data-testid="select-page"
         label={props.selectionLabels?.all ?? t("APP", "SELECT_PAGE")}
+        control={selectControl}
         reveal
         checked={pageState === "all"}
         indeterminate={pageState === "some"}
@@ -997,13 +1035,14 @@ export function TableRenderer(props: TableRendererProps) {
       <td
         key="__select"
         data-testid="cell-select"
-        style={{ width: SELECT_COLUMN_WIDTH }}
+        style={{ width: SELECT_WIDTH_CSS }}
         className={cn(selectClass, BODY_LINE, className)}
       >
         <SelectCheckbox
           data-testid="select-row"
           label={props.selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
           checked={selection.isSelected(row.__meta.id)}
+          control={selectControl}
           reveal
           onToggle={(range) => selection.toggle(row.__meta.id, { range })}
         />
@@ -1346,7 +1385,7 @@ export function TableRenderer(props: TableRendererProps) {
           }
         >
           <colgroup>
-            {selection ? <col style={{ width: SELECT_COLUMN_WIDTH }} /> : null}
+            {selection ? <col style={{ width: SELECT_WIDTH_CSS }} /> : null}
             {[...left, ...center].map((c) => (
               <col key={c.id} style={{ width: contentLayout ? autoWidth(c) : c.getSize() }} />
             ))}
@@ -1394,7 +1433,7 @@ export function TableRenderer(props: TableRendererProps) {
                       {selection ? (
                         <td
                           aria-hidden
-                          style={{ width: SELECT_COLUMN_WIDTH }}
+                          style={{ width: SELECT_WIDTH_CSS }}
                           className={cn(selectClass, BODY_LINE, "udc:bg-surface")}
                         />
                       ) : null}

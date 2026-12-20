@@ -169,6 +169,7 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "requiredMarkers"
       | "planner"
       | "selectVisibility"
+      | "selectControl"
       | "selectionLabels"
       | "chartView"
       | "onChartViewChange"

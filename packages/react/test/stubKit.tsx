@@ -96,11 +96,15 @@ export const stubKit: UiKit = {
   ),
   Input: (props) => <input {...stub("Input")} {...props} />,
   NativeSelect: (props) => <select {...stub("NativeSelect")} {...props} />,
-  Checkbox: ({ onCheckedChange, ...props }) => (
+  Checkbox: ({ onCheckedChange, indeterminate, ...props }) => (
     <input
       type="checkbox"
       {...stub("Checkbox")}
       {...props}
+      // P5: the mixed state is a DOM property, not an attribute.
+      ref={(el) => {
+        if (el) el.indeterminate = !!indeterminate;
+      }}
       onChange={(e) => onCheckedChange(e.target.checked)}
     />
   ),

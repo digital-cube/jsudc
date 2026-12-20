@@ -129,6 +129,8 @@ describe("Pager tokens", () => {
       "rounded --udc-pager-radius": RADIUS,
       "border --udc-pager-current-border": OUTLINE_BORDER,
       "shadow --udc-pager-current-shadow": SHADOW_XS,
+      // P4: the outline Button's hover line, `border-strong` while unset as before.
+      "hover:border --udc-button-border-hover": "var(--color-border-strong)",
     });
     expect(classes(page(2))).not.toContain("udc:border-border-strong/80");
     expect(classes(page(2))).not.toContain("udc:shadow-xs");

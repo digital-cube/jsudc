@@ -88,11 +88,21 @@ describe("the toolbar's tokens, default kit", () => {
     for (const gone of ["udc:size-4", "udc:left-2.5"]) expect(classes(icon)).not.toContain(gone);
 
     // The chip and the Filter button: 28 px, 12 px / 16 px, as `h-7 text-xs` drew them.
-    for (const el of [chipShell(), byId("fb-open")]) {
+    // P4: the Filter button is the kit's outline Button: its border tokens come with it.
+    const outline = {
+      "border --udc-button-border":
+        "color-mix(in_oklab,var(--color-border-strong)_80%,transparent)",
+      "hover:border --udc-button-border-hover": "var(--color-border-strong)",
+    };
+    for (const [el, own] of [
+      [chipShell(), {}],
+      [byId("fb-open"), outline],
+    ] as const) {
       expect(tokensOf(el)).toEqual({
         "h --udc-toolbar-control-height": "1.75rem",
         "text --udc-toolbar-font-size": "0.75rem",
         "leading --udc-toolbar-line-height": "1rem",
+        ...own,
       });
       expect(classes(el)).not.toContain("udc:h-7");
       expect(classes(el)).not.toContain("udc:text-xs");

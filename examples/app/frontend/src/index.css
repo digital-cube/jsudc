@@ -222,6 +222,19 @@
   }
 }
 
+/* P4–P6 (TCKRDTQYYF): a design's buttons, checkboxes and 36 px fields (src/uiKit.tsx, the shapes). */
+.design-shapes {
+  --udc-button-radius: 8px;
+  --udc-button-border: var(--border);
+  --udc-checkbox-radius: 3px;
+  --udc-field-height: 2.25rem;
+  --udc-field-font-size: 12px;
+  --udc-field-radius: 8px;
+  --udc-field-border: var(--border);
+  --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --udc-field-padding: 8px 12px;
+}
+
 .crm-command {
   --udc-command-input-px: 14px;
   --udc-command-group-padding: 4px 0 4px 6px;

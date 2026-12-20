@@ -11,6 +11,8 @@ import {
   CommandList,
   CommandSeparator,
   CommandStatus,
+  DatePicker,
+  DateRangePicker,
   Dialog,
   DialogBody,
   DialogClose,
@@ -40,7 +42,7 @@ import {
   Stepper,
   type StepperStep,
 } from "@jsudc/react/ui";
-import { CalendarRange, ChevronsUpDown } from "lucide-react";
+import { Calendar as CalendarIcon, CalendarRange, ChevronsUpDown } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 const PEOPLE = [
@@ -62,7 +64,8 @@ const FRUITS = {
  * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
  * at the side of the window; `Stepper` and `Progress` (M13), the parts import's step row and its
  * bar; `FileDropzone` (M14), the file the import starts from; `Dialog` (O4), a "New user" form
- * in the kit's look and in a design's through the `--udc-dialog-*` / `--udc-field-*` tokens. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * in the kit's look and in a design's through the `--udc-dialog-*` / `--udc-field-*` tokens;
+ * the shapes (P4–P6): Button, Checkbox and the date pickers unset and under a design's tokens. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -83,6 +86,7 @@ export function UiKitPage() {
         <ProgressDemo />
         <FileDropzoneDemo />
         <NewUserDemo />
+        <ShapesDemo />
       </div>
     </div>
   );
@@ -874,6 +878,57 @@ function NewUserDemo() {
           </DialogContent>
         ) : null}
       </Dialog>
+    </Section>
+  );
+}
+
+/**
+ * P4–P6 (TCKRDTQYYF): the same Button (`lg`, outline), Checkbox and date pickers twice: in the
+ * kit's look (no token set, 0.23.0's measures) and under `.design-shapes` (index.css), a design's
+ * 8 px buttons on `--border`, 3 px checkboxes and 36 px fields; its pickers draw the `calendar`
+ * icon (`icon`).
+ */
+function ShapesDemo() {
+  const [day, setDay] = useState<string | null>("2026-12-11");
+  const [range, setRange] = useState<DateRange | null>({ from: "2026-12-07", to: "2026-12-18" });
+  const [ticked, setTicked] = useState(true);
+  return (
+    <Section title="Button, Checkbox and the date pickers: their shape tokens" id="shape-section">
+      {(["kit", "design"] as const).map((look) => (
+        <div
+          key={look}
+          data-testid={`shape-${look}`}
+          className={`${look === "design" ? "design-shapes " : ""}mt-3 flex flex-wrap items-center gap-3 first:mt-0`}
+        >
+          <span className="w-14 text-xs text-muted-foreground">{look}</span>
+          <Button size="lg" data-testid={`shape-button-${look}`}>
+            Cancel
+          </Button>
+          <Checkbox
+            aria-label={`Ticked (${look})`}
+            data-testid={`shape-checkbox-${look}`}
+            checked={ticked}
+            onCheckedChange={(v) => setTicked(v === true)}
+          />
+          <DatePicker
+            data-testid={`shape-date-${look}`}
+            value={day}
+            onChange={setDay}
+            clearable
+            {...(look === "design"
+              ? { icon: <CalendarIcon data-testid="shape-date-icon-design" /> }
+              : {})}
+          />
+          <DateRangePicker
+            data-testid={`shape-range-${look}`}
+            value={range}
+            onChange={setRange}
+            clearable
+            format="DD/MM/YYYY"
+            {...(look === "design" ? { icon: <CalendarIcon /> } : {})}
+          />
+        </div>
+      ))}
     </Section>
   );
 }

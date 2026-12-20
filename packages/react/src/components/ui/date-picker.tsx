@@ -31,8 +31,20 @@ function useDefaultFormat(format: string | undefined): string | undefined {
 
 // ---------- The trigger ----------
 
+/*
+ * P6: the trigger reads the field tokens (`--udc-field-*`, input.tsx's `FIELD_TOKENS`), so a form
+ * that sets them draws its pickers like its inputs. While unset it keeps 0.23.0's look: the
+ * font size, radius, padding and shadow are the Input's fallbacks too (13 px, `rounded-md`,
+ * 0 / 10 px, `shadow-xs`); the border keeps its own `border-strong` at 80% where the Input's is
+ * `--input`. The height is the shell's (`--udc-field-height`, 32 px); the trigger fills it.
+ */
 const triggerClass = cn(
-  "udc:inline-flex udc:h-full udc:w-full udc:min-w-0 udc:items-center udc:gap-2 udc:rounded-md udc:border udc:border-border-strong/80 udc:bg-surface udc:px-2.5 udc:text-left udc:text-[13px] udc:text-foreground udc:shadow-xs udc:transition-colors",
+  "udc:inline-flex udc:h-full udc:w-full udc:min-w-0 udc:items-center udc:gap-2 udc:border udc:bg-surface udc:text-left udc:text-foreground udc:transition-colors",
+  "udc:text-[length:var(--udc-field-font-size,13px)]",
+  "udc:rounded-[var(--udc-field-radius,calc(var(--radius)*0.75))]",
+  "udc:border-[color:var(--udc-field-border,color-mix(in_oklab,var(--color-border-strong)_80%,transparent))]",
+  "udc:p-[var(--udc-field-padding,0_0.625rem)]",
+  "udc:shadow-[shadow:var(--udc-field-shadow,0_1px_2px_0_#0000000d)]",
   "udc:hover:border-border-strong udc:hover:bg-hover",
   "udc:focus-visible:border-ring udc:focus-visible:outline-none udc:focus-visible:ring-3 udc:focus-visible:ring-ring/20",
   "udc:disabled:pointer-events-none udc:disabled:opacity-50",
@@ -48,13 +60,15 @@ interface TriggerProps {
   invalid?: boolean | undefined;
   disabled?: boolean | undefined;
   testId?: string | undefined;
+  /** P6: the icon before the text; `undefined` draws `CalendarDays`, `null` none. */
+  icon?: ReactNode;
   onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => void;
   onClick?: () => void;
 }
 
 /** The button the popover opens from; forwards its ref (the kit's trigger merges into it). */
 const Trigger = forwardRef<HTMLButtonElement, TriggerProps>(function Trigger(
-  { id, text, empty, label, invalid, disabled, testId, onKeyDown, clearRoom, ...rest },
+  { id, text, empty, label, invalid, disabled, testId, icon, onKeyDown, clearRoom, ...rest },
   ref,
 ) {
   return (
@@ -72,7 +86,17 @@ const Trigger = forwardRef<HTMLButtonElement, TriggerProps>(function Trigger(
       onKeyDown={onKeyDown}
       {...rest}
     >
-      <CalendarDays aria-hidden className="udc:size-4 udc:shrink-0 udc:text-muted-foreground" />
+      {icon === undefined ? (
+        <CalendarDays aria-hidden className="udc:size-4 udc:shrink-0 udc:text-muted-foreground" />
+      ) : icon === null ? null : (
+        <span
+          aria-hidden
+          data-part="date-picker-icon"
+          className="udc:inline-flex udc:shrink-0 udc:text-muted-foreground udc:[&_svg]:size-4"
+        >
+          {icon}
+        </span>
+      )}
       <span
         className={cn(
           "udc:min-w-0 udc:flex-1 udc:truncate udc:tabular-nums",
@@ -156,7 +180,7 @@ function PickerShell({
   return (
     <div
       className={cn(
-        "udc:relative udc:inline-flex udc:h-8 udc:w-60 udc:max-w-full udc:min-w-0",
+        "udc:relative udc:inline-flex udc:h-[var(--udc-field-height,2rem)] udc:w-60 udc:max-w-full udc:min-w-0",
         props.className,
       )}
       data-date-picker={testIdBase}
@@ -172,6 +196,7 @@ function PickerShell({
             invalid={props["aria-invalid"]}
             disabled={props.disabled}
             testId={testId}
+            icon={props.icon}
             onKeyDown={core.onTriggerKey}
             clearRoom={clear}
           />

@@ -19,7 +19,11 @@ import {
   type RowActivationProps,
   useRowActivation,
 } from "../rows/useRowActivation.js";
-import type { RowSelection, RowSelectionLabels } from "../rows/useRowSelection.js";
+import type {
+  RowSelectControl,
+  RowSelection,
+  RowSelectionLabels,
+} from "../rows/useRowSelection.js";
 import { CellValue } from "../table/cells.js";
 import { FooterRoom, footerPlacementOf, useFooterLayout } from "../table/footerRoom.js";
 import { displayText, isBlank, renderKind } from "../table/format.js";
@@ -85,6 +89,8 @@ export interface CardRendererProps extends RowActivationProps {
   selection?: RowSelection | undefined;
   /** M9: the checkboxes' accessible names; the cards read `row`. */
   selectionLabels?: RowSelectionLabels | undefined;
+  /** P5: the browser's checkbox (default) or the kit's `Checkbox` (`RowSelectControl`). */
+  selectControl?: RowSelectControl | undefined;
   /** Row actions (0.5.0): a "more" menu on each card, also on right-click and from the keyboard. */
   rowActions?: RowActions | undefined;
   /**
@@ -229,6 +235,7 @@ export function CardRenderer(props: CardRendererProps) {
                     activation={activation}
                     selection={selection}
                     selectionLabels={props.selectionLabels}
+                    selectControl={props.selectControl}
                     rowActions={props.rowActions}
                     rowMenu={rowMenu}
                   />
@@ -296,6 +303,7 @@ function Card({
   activation,
   selection,
   selectionLabels,
+  selectControl,
   rowActions,
   rowMenu,
 }: {
@@ -308,6 +316,7 @@ function Card({
   activation: RowActivation;
   selection?: RowSelection | undefined;
   selectionLabels?: RowSelectionLabels | undefined;
+  selectControl?: RowSelectControl | undefined;
   rowActions?: RowActions | undefined;
   rowMenu: RowMenuState;
 }) {
@@ -384,6 +393,7 @@ function Card({
               data-testid="select-card"
               label={selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
               checked={checked}
+              control={selectControl}
               onToggle={(range) => selection.toggle(row.__meta.id, { range })}
               className="udc:h-auto udc:w-auto udc:shrink-0"
             />

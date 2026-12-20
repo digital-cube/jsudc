@@ -287,6 +287,7 @@ export {
 export {
   EMPTY_SELECTION,
   pageSelectionState,
+  type RowSelectControl,
   type RowSelection,
   type RowSelectionLabels,
   type RowSelectionState,

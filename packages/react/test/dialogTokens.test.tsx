@@ -279,13 +279,20 @@ describe("Button: lg and --udc-button-font-size", () => {
     expect(classes(lg)).toEqual(
       expect.arrayContaining(["udc:h-9", "udc:px-4", "udc:py-2", "udc:font-medium"]),
     );
-    expect(tokensOf(lg)).toEqual({ "text --udc-button-font-size": "13px" });
+    // P4: every size's corners and the outline's line read their tokens too.
+    const outline = {
+      "rounded --udc-button-radius": "calc(var(--radius)*0.75)",
+      "border --udc-button-border":
+        "color-mix(in_oklab,var(--color-border-strong)_80%,transparent)",
+    };
+    expect(tokensOf(lg)).toEqual({ "text --udc-button-font-size": "13px", ...outline });
     expect(tokensOf(screen.getByRole("button", { name: "md" }))).toEqual({
       "text --udc-button-font-size": "13px",
+      ...outline,
     });
     // text-xs was 12 px on a 16 px line: the line is kept.
     const sm = screen.getByRole("button", { name: "sm" });
-    expect(tokensOf(sm)).toEqual({ "text --udc-button-font-size": "0.75rem" });
+    expect(tokensOf(sm)).toEqual({ "text --udc-button-font-size": "0.75rem", ...outline });
     expect(classes(sm)).toContain("udc:leading-4");
   });
 });

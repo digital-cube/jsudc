@@ -68,6 +68,8 @@
  *                                  sort_indicator: always [0.4]
  *   --udc-table-divider-color      the column dividers at rest, with column_dividers
  *                                  [var(--input)]
+ *   --udc-table-select-width       the selection checkbox column (P5); the columns pinned
+ *                                  left after it follow it [40px]
  *   --udc-cell-empty-color         the "—" of a blank cell, in every table cell (and a card's
  *                                  field, metric, sparkline or heading with no value)
  *                                  [var(--muted-foreground) at 50%]
@@ -346,7 +348,10 @@
  *                                   (zero as 0px: it is read in a calc) [0.25rem]
  *   --udc-close-opacity             the × at rest; 1 on hover and keyboard focus [1]
  *   --udc-close-hover-bg            its ground on hover; transparent for none [var(--hover)]
- *   --udc-field-height              Input, NativeSelect, the Select trigger [2rem]
+ *   --udc-field-height              Input, NativeSelect, the Select trigger, and (P6) the
+ *                                   DatePicker / DateRangePicker trigger [2rem]; the pickers
+ *                                   read every field token below, their border's fallback
+ *                                   staying border-strong at 80%
  *   --udc-field-font-size           [13px]
  *   --udc-field-radius              [calc(var(--radius) * 0.75), rounded-md]
  *   --udc-field-border              the border's colour [var(--input)]
@@ -355,6 +360,13 @@
  *   --udc-field-padding             any padding value; it counts inside the height [0 0.625rem]
  *   --udc-button-font-size          every Button size with text; the weight stays 500
  *                                   [sm 0.75rem, md and lg 13px]
+ *   --udc-button-radius             every Button size's corners (P4)
+ *                                   [calc(var(--radius) * 0.75), rounded-md]
+ *   --udc-button-border             the outline Button's border colour
+ *                                   [var(--border-strong) at 80%]
+ *   --udc-button-border-hover       the same on hover [var(--border-strong)]
+ *   --udc-checkbox-radius           the 16 px Checkbox's corners (P5)
+ *                                   [calc(var(--radius) * 0.5), rounded-sm]
  *   --udc-label-weight              Label's weight; its size is 12px [500]
  *   --udc-required-color            Label's required * [var(--sem-danger)]
  *

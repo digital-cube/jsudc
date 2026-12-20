@@ -3585,6 +3585,7 @@ M9 (`UdcDataView` props; on React Native `selection` and the two callbacks work 
 | `onSelectionStateChange` | `(state: RowSelectionState) => void`         | The whole state after each change, in either mode: `{ mode: "ids", ids }` or `{ mode: "matching", except }`, both with the shift-range `anchor`.                                                                                                                                                                         |
 | `selectVisibility`       | `"always"` (default) \| `"hover"`            | The table's checkboxes (`data-select-visibility` on `udc-table`). `hover`: a row's shows while the row is hovered, holds the focus or is selected, the header's while the head is hovered or focused, all of them while anything is selected, and always where the device cannot hover (`@media (hover: none)`).         |
 | `selectionLabels`        | `{ all?: string; row?: (row) => string }`    | The accessible names of the table's header checkbox (`all`, default `APP.SELECT_PAGE`) and of each row's or card's (`row`, default `APP.SELECT_ROW`).                                                                                                                                                                  |
+| `selectControl`          | `"native"` (default) \| `"kit"`              | P5: what draws the table's and the cards' checkboxes. `native`: the browser's, as in 0.23.0. `kit`: the UI kit's `Checkbox` (the host's own when it set a kit), told `indeterminate` for the header's mixed state; shift-click ranges, Space, the names, the hover reveal, `disabled` and the test ids are the same.     |
 | `chrome.bulkBar`         | `boolean` (default `true`)                   | `false`: no bulk bar, whatever is selected.                                                                                                                                                                                                                                                                          |
 
 **"Survives the filter" is controlled selection.** Pass `selection` and the
@@ -3608,6 +3609,23 @@ a bulk action leaves selected (the failed rows), each reported through
 as before, and tells the host each time, `[]` for the clearing. While the user
 has taken "all that match" there are no ids to report; `onSelectionStateChange`
 carries that state.
+
+**The kit's checkbox and the column's width (P5).** `selectControl="kit"` draws the UI kit's
+`Checkbox` (16 px, its corners `--udc-checkbox-radius`) where the browser's checkbox was. The
+kit's box reports no modifier keys, so the view reads the shift from the press that toggles it
+(the mouse button going down, or the key); a host kit's `Checkbox` gets two optional props for
+it, `indeterminate` (passed only while mixed) and `aria-label`. The column is
+`--udc-table-select-width` wide (unset `40px`); the columns pinned left after it stand at that
+width plus their own offset, so they follow it.
+
+```css
+/* A design's table: the kit's checkbox with 3 px corners in a 32 px column. */
+:root { --udc-table-select-width: 32px; --udc-checkbox-radius: 3px; }
+```
+
+```tsx
+<UdcDataView collection="devices" selectable selectControl="kit" />
+```
 
 **Hover checkboxes.** With `selectVisibility="hover"` a hidden checkbox is
 transparent, not removed: the column keeps its 40px in every state (nothing
@@ -4283,8 +4301,15 @@ import { DatePicker, DateRangePicker, type DateRange } from "@jsudc/react";
 | `clearable`, `disabled`     | a clear control on the trigger while there is a value; a trigger that does not open                 |
 | `defaultOpen`, `autoFocus`  | open on mount with the focus on the day (an inline editor); focus the trigger on mount              |
 | `aria-label`, `data-testid` | the trigger's name (the value is read after it); `<id>-calendar` is the popover, `<id>-clear`        |
+| `icon`                      | P6: the trigger's icon, drawn 16 px in the muted colour (`data-part="date-picker-icon"`); default `CalendarDays`, `null` none |
 
-The trigger is an outline button of the kit's control height (32 px) with a calendar icon. The
+The trigger is an outline button of the kit's control height (32 px) with a calendar icon. It
+reads the field tokens (P6): `--udc-field-height` (on the picker's box), `-font-size`, `-radius`,
+`-border`, `-shadow` and `-padding`, so a form that sets them for its inputs draws its pickers
+alike; unset it keeps 0.23.0's look (240 × 32, 13 px, `rounded-md`, `border-strong` at 80 %, the
+`xs` shadow, 10 px padding; the range picker 280 px wide). A `className` height on the picker
+still wins (the table's editor is `h-7`). The clear control keeps its 32 px of room whatever the
+padding. The
 popover holds one month (two side by side for a range, the span shaded), today and the selected
 day marked, and buttons for the month and the year. Keys in the grid: arrows by a day / a week,
 PageUp / PageDown by a month (Shift: a year), Home / End to the week's ends, Enter / Space pick,
@@ -4694,13 +4719,17 @@ keeps its own `--udc-toolbar-*` / `--udc-search-*`.
 | `--udc-close-padding`            | around the icon, inside its button: `0.25rem`; `0px` leaves the bare icon (zero as `0px`: it is read in a `calc()`) |
 | `--udc-close-opacity`            | the × at rest: `1`; it is 1 on hover and on keyboard focus                     |
 | `--udc-close-hover-bg`           | its ground on hover: `var(--hover)`; `transparent` for none. The focus ring stays |
-| `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger: `2rem`                          |
+| `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger, and (P6) the `DatePicker` / `DateRangePicker` trigger: `2rem` |
 | `--udc-field-font-size`          | `13px`                                                                        |
 | `--udc-field-radius`             | `calc(var(--radius) * 0.75)` (`rounded-md`)                                    |
 | `--udc-field-border`             | the border's colour, `var(--input)`                                           |
 | `--udc-field-shadow`             | `0 1px 2px 0 #0000000d`; it shares `box-shadow` with the focus ring, so no shadow is `0 0 #0000`, not `none` |
 | `--udc-field-padding`            | any `padding` value, `0 0.625rem`; it counts inside the height                |
 | `--udc-button-font-size`         | every `Button` size with text: `sm` 12 px, `md` and `lg` 13 px; the weight stays 500 |
+| `--udc-button-radius`            | P4: every `Button` size's corners, `calc(var(--radius) * 0.75)` (`rounded-md`)  |
+| `--udc-button-border`            | P4: the `outline` Button's border colour, `var(--border-strong)` at 80 %        |
+| `--udc-button-border-hover`      | the same on hover, `var(--border-strong)`                                      |
+| `--udc-checkbox-radius`          | P5: the 16 px `Checkbox`'s corners, `calc(var(--radius) * 0.5)` (`rounded-sm`)  |
 | `--udc-label-weight`             | `500`                                                                          |
 | `--udc-required-color`           | `Label`'s `*`: `var(--sem-danger)`                                            |
 

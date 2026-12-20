@@ -18,6 +18,7 @@ import type { DataViewHeight } from "../data-view/height.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type {
+  RowSelectControl,
   RowSelection,
   RowSelectionLabels,
   RowSelectVisibility,
@@ -169,6 +170,11 @@ export interface RendererProps extends RendererPropsBase {
    * passed only when the host set it. The table reads it; other renderers ignore it.
    */
   selectVisibility?: RowSelectVisibility | undefined;
+  /**
+   * P5: what draws the selection checkboxes (`UdcDataView`'s `selectControl`), passed only when
+   * the host set it. The table and the cards read it; other renderers ignore it.
+   */
+  selectControl?: RowSelectControl | undefined;
   /**
    * M9: the selection checkboxes' accessible names (`UdcDataView`'s `selectionLabels`), passed
    * only when the host set it. The table reads `all` and `row`, the cards `row`.

@@ -768,6 +768,9 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(selecting && props.selectionLabels !== undefined
                     ? { selectionLabels: props.selectionLabels }
                     : {})}
+                  {...(selecting && props.selectControl !== undefined
+                    ? { selectControl: props.selectControl }
+                    : {})}
                   {...(rowActions ? { rowActions } : {})}
                   {...(virtualize === undefined ? {} : { virtualize })}
                   {...(columnResize === undefined ? {} : { columnResize })}
