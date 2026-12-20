@@ -347,6 +347,15 @@ export interface PlannerHostOptions {
    * `planner-bar-preview`): see `PlannerBoxProps`. Called while drawing: keep it cheap.
    */
   barProps?: ((row: Row, ctx: PlannerBarContext) => PlannerBoxProps | undefined) | undefined;
+  /**
+   * How a Week bar draws its priority edge (`--udc-planner-bar-edge`): `"border"` (default), its
+   * 3px left border, in place of `--udc-planner-bar-border` on that side; `"inside"`, a 3px
+   * stripe inside the bar's border, as tall as the bar less the border, its corners following
+   * the bar's — so a `--udc-planner-bar-border: 1px solid …` shows on every side with the edge
+   * within it. Drag, the resize handles and the keyboard work the same. The root carries
+   * `data-bar-edge="inside"`.
+   */
+  barEdge?: "border" | "inside" | undefined;
   /** A row head's content; default its label and its count (`ctx.narrow`: the narrow layout). */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
   /**
@@ -428,6 +437,14 @@ export interface PlannerHostOptions {
    */
   renderUnplacedHead?: ((ctx: PlannerUnplacedHeadContext) => ReactNode) | undefined;
   /**
+   * Where the unplaced column's fold button is: `"start"` (default), first in the head;
+   * `"end-on-hover"`, at the head's end (after the label and the count, or the host's
+   * `renderUnplacedHead`), a 1.5rem square shown while the pointer is over the head or anything
+   * there has the focus — it keeps its tab stop and its name, and shows always on a device that
+   * does not hover. Folded, the button is first and shown, as with `"start"`.
+   */
+  unplacedFoldButton?: "start" | "end-on-hover" | undefined;
+  /**
    * The unplaced column's two lists as sections (`true`) or one list (`false`) for this render,
    * over the view's `planner_options.unplaced.sections` (default `true`: "Scheduled" and "No
    * date", each titled). One list keeps the order — the window's items, then those with no day.
@@ -454,6 +471,17 @@ export interface PlannerHostOptions {
    * Week's head and `handle.setPreset` only call `onPresetChange`.
    */
   preset?: PlannerPreset | undefined;
+  /**
+   * `false`: no "Today" in the Week's corner (for a host's own button: `handle.today()` still
+   * scrolls the strip to today). Default `true`.
+   */
+  cornerToday?: boolean | undefined;
+  /**
+   * The corner's fold-all ("Collapse every region", with groups): `"always"` (default) shown;
+   * `"on-hover"`, a 1.5rem square shown while the pointer is over the corner or it has the
+   * focus — it keeps its tab stop and its name, and shows always on a device that does not hover.
+   */
+  cornerFold?: "always" | "on-hover" | undefined;
   /** Hears every change of preset asked for, controlled or not. */
   onPresetChange?: ((preset: PlannerPreset) => void) | undefined;
   /** Hears what the planner shows whenever it changes (and once on mount): a host toolbar's label. */

@@ -11,6 +11,7 @@ import type { PlannerUnplacedSide } from "@jsudc/core";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { cn } from "../lib/utils.js";
 import { usePlannerDropTarget } from "./dnd.js";
 import type { PlannerHostOptions } from "./host.js";
 import type { DrawnCard } from "./PlannerParts.js";
@@ -38,6 +39,11 @@ export interface PlannerUnplacedColumnProps {
   renderHead?: PlannerHostOptions["renderUnplacedHead"];
   /** The planner's narrow layout: stacked above the grid, folding to one line. */
   narrow?: boolean | undefined;
+  /**
+   * Where the fold button is (`planner.unplacedFoldButton`): `start` (default), or `end-on-hover`
+   * — at the head's end, shown on hover and focus (always on touch, and while folded).
+   */
+  foldButton?: PlannerHostOptions["unplacedFoldButton"];
 }
 
 const CARD_SELECTOR = '[data-testid="planner-card"]';
@@ -89,6 +95,11 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
     narrow: props.narrow === true,
   });
   const ownHead = props.renderHead !== undefined;
+  // Folded, the button stays first (the strip's arrow, the line's start).
+  const atEnd = props.foldButton === "end-on-hover" && !props.folded;
+  const chevron = (
+    <Chevron aria-hidden className="udc-planner-group-chevron udc-planner-unplaced-chevron" />
+  );
   const toggle = (
     <button
       type="button"
@@ -97,10 +108,13 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       aria-label={t("APP", props.folded ? "PLANNER_UNFOLD" : "PLANNER_FOLD", {
         name: props.label,
       })}
-      className="udc-planner-unplaced-toggle"
+      className={cn(
+        "udc-planner-unplaced-toggle",
+        atEnd && (ownHead ? "udc-planner-reveal" : "udc-planner-reveal-host"),
+      )}
       onClick={() => props.onFold(!props.folded)}
     >
-      <Chevron aria-hidden className="udc-planner-group-chevron udc-planner-unplaced-chevron" />
+      {atEnd ? null : chevron}
       {ownHead ? null : (
         <>
           <span className="udc-planner-unplaced-label">{props.label}</span>
@@ -109,16 +123,29 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
           </span>
         </>
       )}
+      {atEnd && !ownHead ? (
+        <span
+          className="udc-planner-unplaced-chevron-end udc-planner-reveal"
+          data-testid="planner-unplaced-fold"
+        >
+          {chevron}
+        </span>
+      ) : null}
+      {atEnd && ownHead ? chevron : null}
     </button>
   );
   const head = ownHead ? (
     // The library's fold button, then the host's content (which may hold controls of its own:
-    // it is not inside the button).
-    <div className="udc-planner-unplaced-head" data-testid="planner-unplaced-head">
-      {toggle}
+    // it is not inside the button); `end-on-hover`, the content then the button.
+    <div
+      className={cn("udc-planner-unplaced-head", atEnd && "udc-planner-reveal-host")}
+      data-testid="planner-unplaced-head"
+    >
+      {atEnd ? null : toggle}
       <div className="udc-planner-unplaced-head-content" data-testid="planner-unplaced-head-host">
         {hostHead}
       </div>
+      {atEnd ? toggle : null}
     </div>
   ) : (
     toggle
@@ -132,6 +159,7 @@ export function PlannerUnplacedColumn(props: PlannerUnplacedColumnProps) {
       data-folded={props.folded || undefined}
       data-side={start ? "start" : "end"}
       data-own-head={ownHead || undefined}
+      data-fold-button={atEnd ? "end" : undefined}
       data-drop-over={drop.allowed || undefined}
       data-drop-refused={drop.refused || undefined}
       data-dragging={drop.dragging || undefined}

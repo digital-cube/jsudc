@@ -1736,6 +1736,41 @@ planner_options:
   keep their own height. `--udc-planner-week-shade` is the Week's weekend and
   day-off shade (else `--udc-planner-shade`, which the Day keeps). **The row
   heads' width was already a token**: `--udc-frame-row-head-width` (12rem).
+- **A design's measures** (O7 + O8). Each is unset by default, so the planner
+  is drawn as before. A Week row: `--udc-planner-row-min-height` (its least
+  height, its 1px line included; unset: its lines') and
+  `--udc-planner-row-padding` (above its first line of bars and under its
+  last; 0) — the lines stay `--udc-planner-line-height` each and start at the
+  top, so one line of 28px bars sits at the top of a 72px row, and a row of
+  more lines grows past the minimum. A row head:
+  `--udc-planner-row-head-align` (`center`; `start` puts the name block at
+  the top) and `--udc-planner-row-head-padding` (`0 0.75rem`). A bar:
+  `--udc-planner-bar-inset` (0.125rem: the free space on either side within
+  its days; 5px makes a one-day bar 46px of a 56px day), and
+  `planner.barEdge: "inside"` (default `"border"`) draws the priority edge as
+  a 3px stripe **inside** the bar's border — so `--udc-planner-bar-border`
+  shows on every side, the edge within it, its corners following the bar's
+  (the root carries `data-bar-edge="inside"`). The unplaced column's head:
+  `--udc-planner-unplaced-head-height` (2.5rem) and
+  `--udc-planner-unplaced-head-border` (`1px solid var(--border)`; `none`),
+  and `planner.unplacedFoldButton: "end-on-hover"` (default `"start"`) puts
+  the fold button at the head's end, a 1.5rem square shown while the pointer
+  is over the head or anything there has the focus (its tab stop and name
+  stay; always shown on a device that does not hover, and first and shown
+  while folded). The label's type is the host's through
+  `renderUnplacedHead` ("UNASSIGNED", its count, a sentence below). The
+  corner: `planner.cornerToday: false` draws no "Today" (`handle.today()`
+  stays for a host's own button) and `planner.cornerFold: "on-hover"` shows
+  the fold-all, a 1.5rem square, on the corner's hover and focus only (same
+  rule). The Week head: `--udc-planner-head-day-height` (a day cell's height;
+  its content's, at least 1.5rem — the month and week lines stay 1.5rem and
+  a 1px line each, so 32px makes an 82px head). The Day: its one column is
+  `max(--udc-planner-day-column-min, the visible width less the row heads)`;
+  `--udc-planner-day-column-min` is 16rem, and `0px` makes the column exactly
+  the width beside the row heads (a phone scrolls nothing sideways). Give
+  these lengths their unit — `0px`, not `0`: a bare `0` is no length inside
+  CSS `max()` / `calc()`, and the declaration is dropped. A Day
+  range keeps `--udc-planner-day-column-width`.
 
 ```tsx
 <UdcDataView
@@ -1773,6 +1808,11 @@ planner_options:
     renderWeekHead: ({ week, year, first, last }, { label, current }) => `Week ${week}`,
     renderEmptyCell: (day, plannerRow, { label }) => label ?? "Free", // the Day's empty cells
     renderGroupHead: (group, { folded, rowCount, itemCount, rowsLabel }) => <TeamHead team={group} />,
+    // O7:
+    barEdge: "inside", // the priority edge a stripe inside the bar's border; default "border"
+    unplacedFoldButton: "end-on-hover", // the column's fold button at its head's end; default "start"
+    cornerToday: false, // no "Today" in the Week's corner; default true
+    cornerFold: "on-hover", // the corner's fold-all on hover / focus; default "always"
   }}
 />
 ```
@@ -1816,7 +1856,10 @@ the `focusRange` under each row),
 `planner-unplaced` (`data-folded`, `data-side`), `planner-unplaced-toggle`,
 `planner-unplaced-count`, `planner-unplaced-dated` / `-undated`,
 `planner-unplaced-list` (`unplaced.sections: false`), `planner-unplaced-head`
-and `-head-host` (with `renderUnplacedHead`), `planner` carries `data-narrow`,
+and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
+arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
+carries `data-fold-button="end"`), `planner` carries `data-narrow` and
+`data-bar-edge` (`barEdge: "inside"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
 `data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
@@ -1839,7 +1882,13 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 (none), `--udc-planner-bar-radius`, `--udc-planner-bar-height` (100%),
 `--udc-planner-week-shade` (the Week's; `--udc-planner-shade`),
 `--udc-planner-group-head-bg` (transparent) and `--udc-planner-empty-cell-fg`
-(`--muted-foreground`); the row heads' width is the frame's
+(`--muted-foreground`), and from O7 + O8 `--udc-planner-row-min-height`,
+`--udc-planner-row-padding` (0), `--udc-planner-row-head-align` (`center`),
+`--udc-planner-row-head-padding` (`0 0.75rem`), `--udc-planner-bar-inset`
+(0.125rem), `--udc-planner-unplaced-head-height` (2.5rem),
+`--udc-planner-unplaced-head-border` (`1px solid var(--border)`),
+`--udc-planner-head-day-height` and `--udc-planner-day-column-min` (16rem);
+the row heads' width is the frame's
 `--udc-frame-row-head-width` (12rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 

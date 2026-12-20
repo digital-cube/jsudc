@@ -136,6 +136,30 @@
 }
 
 /*
+ * `/planner?design=o7` (TCKJ2WMDM6, O7 + O8): the Week's measures of Vivex's design — a row of
+ * at least 72px, its one line of 28px bars at the top (34px lines, 8px above the first), the
+ * name block at the top with 12px around it; a bar 5px in from its days' edges (46px in a 56px
+ * day) with a 1px border (the edge inside it: `barEdge`); the "Unassigned" head 60px with no
+ * line under it; the Week head's day cells 32px (a head of 24 + 25 + 33 = 82px); the Day's one
+ * column exactly the width beside the row heads.
+ */
+[data-design="o7"] {
+  --udc-planner-row-min-height: 72px;
+  --udc-planner-row-padding: 8px;
+  --udc-planner-row-head-align: start;
+  --udc-planner-row-head-padding: 12px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-height: 28px;
+  --udc-planner-bar-inset: 5px;
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-bar-radius: 6px;
+  --udc-planner-unplaced-head-height: 60px;
+  --udc-planner-unplaced-head-border: none;
+  --udc-planner-head-day-height: 32px;
+  --udc-planner-day-column-min: 0px;
+}
+
+/*
  * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
  * its own around the grid, its teams further apart, the unplaced column on the page's ground.
  */

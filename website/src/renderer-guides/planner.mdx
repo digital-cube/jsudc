@@ -429,6 +429,71 @@ grid. A group head stands on `--udc-planner-group-head-bg` (unset: the panel's g
 }
 ```
 
+### A design's measures
+
+A design that measures the Week differently — taller rows with the name at the top, narrower bars
+with their edge inside a border, a quieter "Unassigned" head and corner — sets these. Each is unset
+by default, and the planner is then drawn as before.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-row-min-height` | a Week row's least height, its 1px line included | its lines' |
+| `--udc-planner-row-padding` | a Week row's space above its first line of bars and under its last | `0` |
+| `--udc-planner-row-head-align` | a row head's vertical alignment: `center` or `start` | `center` |
+| `--udc-planner-row-head-padding` | a row head's padding | `0 0.75rem` |
+| `--udc-planner-bar-inset` | the free space on either side of a Week bar within its days | `0.125rem` |
+| `--udc-planner-unplaced-head-height` | the unplaced column's head | `2.5rem` |
+| `--udc-planner-unplaced-head-border` | the line under that head; `none` draws none | `1px solid var(--border)` |
+| `--udc-planner-head-day-height` | a Week day head's height (the month and week lines stay `1.5rem`) | its content's, at least `1.5rem` |
+| `--udc-planner-day-column-min` | the Day's one column at least; `0px` makes it exactly the width beside the row heads | `16rem` |
+
+The lines of bars stay `--udc-planner-line-height` each and start at the row's top padding, so one
+line of 28px bars sits at the top of a 72px row and a row of more lines grows past the minimum.
+The Day's one column is the visible width less the row heads, at least
+`--udc-planner-day-column-min`: with `0px` a phone scrolls nothing sideways. A Day range keeps
+`--udc-planner-day-column-width`. The lengths need their unit: a bare `0` is no length inside
+CSS `max()` and `calc()`, which drops the declaration.
+
+| Option | Does | Default |
+| --- | --- | --- |
+| `barEdge: "inside"` | a Week bar's priority edge (`--udc-planner-bar-edge`) is a 3px stripe inside its border, as tall as the bar less the border, its corners following the bar's — so `--udc-planner-bar-border` shows on every side | `"border"`: the edge is the bar's 3px left border |
+| `unplacedFoldButton: "end-on-hover"` | the unplaced column's fold button at its head's end, a 1.5rem square shown while the pointer is over the head or anything there has the focus | `"start"`: first in the head, shown |
+| `cornerToday: false` | no "Today" in the Week's corner (`handle.today()` stays, for a host's own button) | `true` |
+| `cornerFold: "on-hover"` | the corner's fold-all, a 1.5rem square, shown on the corner's hover and focus | `"always"` |
+
+A button shown on hover keeps its tab stop and its name: Tab reaches it and shows it. On a device
+that does not hover it is always shown, and the unplaced column's is first and shown while folded.
+The head's "UNASSIGNED", its count and a sentence below are the host's `renderUnplacedHead`.
+
+```css
+.work-orders {
+  --udc-planner-row-min-height: 72px;
+  --udc-planner-row-padding: 8px;
+  --udc-planner-row-head-align: start;
+  --udc-planner-row-head-padding: 12px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-bar-height: 28px;
+  --udc-planner-bar-inset: 5px; /* a one-day bar: 46px of a 56px day */
+  --udc-planner-bar-border: 1px solid var(--border);
+  --udc-planner-unplaced-head-height: 60px;
+  --udc-planner-unplaced-head-border: none;
+  --udc-planner-head-day-height: 32px; /* a head of 82px */
+  --udc-planner-day-column-min: 0px;
+}
+```
+
+```tsx
+<UdcDataView
+  collection="work_orders"
+  planner={{
+    barEdge: "inside",
+    unplacedFoldButton: "end-on-hover",
+    cornerToday: false,
+    cornerFold: "on-hover",
+  }}
+/>
+```
+
 ### The keyboard and a host's focus
 
 The grid's roving focus is the DOM focus: the bar or card the arrows reach is focused, so

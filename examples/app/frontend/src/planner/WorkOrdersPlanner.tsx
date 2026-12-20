@@ -84,6 +84,15 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * its people and orders beside the library's fold button (`renderGroupHead`), and the page's
  * stylesheet (`[data-heads="host"]`) setting the bar's tokens — 28px tall in a 34px line, a 1px
  * border, 6px corners — a Week weekend shade of its own and the team heads' ground.
+ *
+ * `?design=o7` (TCKJ2WMDM6, O7 + O8): Vivex's Week as its design measures it — rows of at least
+ * 72px with the name block at the top (`--udc-planner-row-min-height`, `-row-padding`,
+ * `-row-head-align` / `-padding`), 46px bars in a 56px day (`--udc-planner-bar-inset`) with the
+ * priority edge inside the 1px border (`barEdge: "inside"`), an "Unassigned" head of 60px
+ * without its line, its sentence below and the fold button at its end on hover
+ * (`unplacedFoldButton`), an empty corner at rest (`cornerToday: false`, `cornerFold:
+ * "on-hover"`), an 82px head (`--udc-planner-head-day-height`) and the Day's one column the
+ * width of a phone (`--udc-planner-day-column-min: 0`). The stylesheet is `[data-design="o7"]`.
  */
 
 type Writes = "jsudc" | "host";
@@ -169,6 +178,9 @@ const designDayHead: NonNullable<PlannerHostOptions["renderDayHead"]> = (day, ct
     </span>
   );
 
+/** The page's O7 design from a link (`?design=o7`). */
+const designFromUrl = () => new URLSearchParams(window.location.search).get("design") === "o7";
+
 /** The page's look from a link (`?look=priority`). */
 const lookFromUrl = () => new URLSearchParams(window.location.search).get("look") === "priority";
 
@@ -245,6 +257,7 @@ export function WorkOrdersPlanner() {
   const [priorityLook, setPriorityLook] = useState(lookFromUrl);
   const [hostLayout] = useState(hostLayoutFromUrl);
   const [hostHeads] = useState(hostHeadsFromUrl);
+  const [design] = useState(designFromUrl);
   const handle = useRef<PlannerHandle>(null);
   const [view, setView] = useState<PlannerView | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -327,6 +340,37 @@ export function WorkOrdersPlanner() {
             ),
           }
         : {}),
+      ...(design
+        ? {
+            barEdge: "inside" as const,
+            unplacedFoldButton: "end-on-hover" as const,
+            cornerToday: false,
+            cornerFold: "on-hover" as const,
+            renderUnplacedHead: (ctx) => (
+              <span data-testid="design-unplaced-head" className="flex min-w-0 flex-col gap-0.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold tracking-wide uppercase">Unassigned</span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {ctx.count}
+                  </span>
+                </span>
+                {ctx.folded ? null : (
+                  <span className="truncate text-xs font-normal text-muted-foreground">
+                    Drag onto a technician to assign
+                  </span>
+                )}
+              </span>
+            ),
+            renderRowHead: (r, ctx) => (
+              <span data-testid="design-row-head" className="flex min-w-0 flex-col">
+                <span className="truncate text-[13px] font-semibold">{r.label}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {ctx.count} {ctx.count === 1 ? "work order" : "work orders"}
+                </span>
+              </span>
+            ),
+          }
+        : {}),
       // The page's filter: the Day's days, and the Week's range to scroll to and mark.
       ...(plannedDays
         ? { dayRange: plannedDays, onDayRangeChange: setPlannedDays, focusRange: plannedDays }
@@ -394,7 +438,7 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree, unplaced, hostLayout, hostHeads, previewBox],
+    [client, writes, plannedDays, showFree, unplaced, hostLayout, hostHeads, design, previewBox],
   );
 
   return (
@@ -404,6 +448,7 @@ export function WorkOrdersPlanner() {
       data-testid="planner-page"
       data-look={priorityLook ? "priority" : undefined}
       data-heads={hostHeads ? "host" : undefined}
+      data-design={design ? "o7" : undefined}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold tracking-tight">Work orders</h1>

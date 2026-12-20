@@ -992,6 +992,13 @@
   .udc-planner-today-button {
     margin-left: auto;
   }
+  /* O7: `planner.cornerFold: "on-hover"`: the fold-all a 1.5rem square, shown on the corner's
+     hover and focus (`.udc-planner-reveal`). */
+  .udc-planner-corner[data-fold="on-hover"] .udc-planner-fold-all {
+    justify-content: center;
+    width: 1.5rem;
+    padding: 0;
+  }
   .udc-planner-day {
     justify-content: center;
     padding: 0;
@@ -1032,6 +1039,11 @@
     flex-direction: column;
     padding: 0.125rem 0;
   }
+  /* O7: a Week day head's height, `--udc-planner-head-day-height` [its content's, at least
+     1.5rem]; the cell clips what it does not hold. */
+  .udc-planner-head-days > .udc-planner-day {
+    height: var(--udc-planner-head-day-height, auto);
+  }
   .udc-planner-weekday {
     font-size: 0.625rem;
     line-height: 0.75rem;
@@ -1066,6 +1078,12 @@
     background: var(--udc-planner-today-color);
     opacity: 0.7;
   }
+  /* O7: a row head's alignment, `--udc-planner-row-head-align` (`center`, or `start`: its
+     content at the top), and its padding, `--udc-planner-row-head-padding` [0 0.75rem]. */
+  .udc-planner-frame .udc-scroll-frame-row-head {
+    align-items: var(--udc-planner-row-head-align, center);
+    padding: var(--udc-planner-row-head-padding, 0 0.75rem);
+  }
   .udc-planner-row-head {
     display: flex;
     align-items: center;
@@ -1089,8 +1107,10 @@
   [data-refused] > .udc-planner-row-body {
     background-color: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
   }
+  /* A bar's inset within its days, `--udc-planner-bar-inset` [0.125rem]: the cell's padding at
+     its start, and as much taken off the bar's width at its end. */
   .udc-planner-bar-cell {
-    padding: 0.1875rem 0.125rem;
+    padding: 0.1875rem var(--udc-planner-bar-inset, 0.125rem);
   }
   /*
    * A bar's (and a card's) box. The tone of `color_field` lives in private variables
@@ -1103,7 +1123,10 @@
    *   --udc-planner-bar-padding  a bar's padding (not a card's) [0 0.5rem]
    *   --udc-planner-bar-gap      the gap between the content's parts [0.25rem]
    *   --udc-planner-bar-border   an outer border, e.g. `1px solid var(--border)` [none]; the
-   *                              left edge stays `--udc-planner-bar-edge`'s 3px over it
+   *                              left edge stays `--udc-planner-bar-edge`'s 3px over it (with
+   *                              `planner.barEdge: "inside"` a 3px stripe inside it, O7)
+   *   --udc-planner-bar-inset    a Week bar's free space on either side within its days
+   *                              [0.125rem; 5px: a one-day bar 46px of a 56px day]
    *   --udc-planner-bar-radius   the corners [calc(var(--radius) * 0.75)]
    *   --udc-planner-bar-height   a Week bar's height in its line [100%: the line less the
    *                              cell's 0.1875rem above and below, 30px]. The line is
@@ -1111,6 +1134,19 @@
    *                              line is `--udc-planner-bar-height: 28px` with
    *                              `--udc-planner-line-height: 34px`; a shorter bar is centred.
    * The resolved values are `--udc-planner-bar-*-color`, for the parts drawn in them.
+   *
+   * A design's measures (O7 + O8), each unset by default (today's look). Lengths take their
+   * unit — `0px`, not `0`: a bare `0` is no length inside `max()` / `calc()`.
+   *   --udc-planner-row-min-height       a Week row's least height, its 1px line included [its
+   *                                      lines']; the lines start at the top, more grow past it
+   *   --udc-planner-row-padding          above a Week row's first line and under its last [0px]
+   *   --udc-planner-row-head-align       a row head's alignment: center | start [center]
+   *   --udc-planner-row-head-padding     a row head's padding [0 0.75rem]
+   *   --udc-planner-unplaced-head-height the unplaced column's head [2.5rem]
+   *   --udc-planner-unplaced-head-border the line under it [1px solid var(--border)]; none
+   *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]
+   *   --udc-planner-day-column-min       the Day's one column at least [16rem]; 0px: exactly the
+   *                                      visible width less the row heads
    */
   .udc-planner-bar {
     --udc-planner-tone-fg: var(--sem-accent);
@@ -1221,6 +1257,29 @@
   }
   .udc-planner-bar-edge-end {
     right: 0;
+  }
+  /*
+   * O7: `planner.barEdge: "inside"` (`data-bar-edge` on the planner's root) — a Week bar's
+   * priority edge is a 3px stripe inside its border (`--udc-planner-bar-border` on every side),
+   * as tall as the bar less its border, its corners following the bar's.
+   */
+  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar {
+    border-left: var(--udc-planner-bar-border, none);
+  }
+  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    border-top-left-radius: inherit;
+    border-bottom-left-radius: inherit;
+    background: var(--udc-planner-bar-edge-color);
+    pointer-events: none;
+  }
+  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell .udc-planner-bar-edge-start {
+    left: 0;
   }
   .udc-planner-group-head {
     display: inline-flex;
@@ -1560,13 +1619,15 @@
   .udc-planner-unplaced[data-drop-refused] {
     background: color-mix(in oklch, var(--sem-danger-bg) 60%, transparent);
   }
+  /* O7: the head's height, `--udc-planner-unplaced-head-height` [2.5rem], and the line under it,
+     `--udc-planner-unplaced-head-border` [1px solid var(--border)]; `none` draws none. */
   .udc-planner-unplaced-toggle {
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    min-height: 2.5rem;
+    min-height: var(--udc-planner-unplaced-head-height, 2.5rem);
     padding: 0 0.625rem;
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--udc-planner-unplaced-head-border, 1px solid var(--border));
     color: inherit;
     font-size: 0.8125rem;
     font-weight: 600;
@@ -1655,15 +1716,15 @@
   .udc-planner-unplaced-head {
     display: flex;
     align-items: center;
-    min-height: 2.5rem;
-    border-bottom: 1px solid var(--border);
+    min-height: var(--udc-planner-unplaced-head-height, 2.5rem);
+    border-bottom: var(--udc-planner-unplaced-head-border, 1px solid var(--border));
   }
   .udc-planner-unplaced .udc-planner-unplaced-head > .udc-planner-unplaced-toggle {
     flex: none;
     flex-direction: row;
     justify-content: center;
     align-self: stretch;
-    min-height: 2.5rem;
+    min-height: var(--udc-planner-unplaced-head-height, 2.5rem);
     padding: 0 0.375rem 0 0.625rem;
     border-bottom: 0;
   }
@@ -1675,6 +1736,43 @@
     min-width: 0;
     padding-right: 0.625rem;
     font-size: 0.8125rem;
+  }
+  /*
+   * O7: `planner.unplacedFoldButton: "end-on-hover"` (`data-fold-button="end"` on the column,
+   * unfolded): the fold button a 1.5rem square at the head's end, after the label and the count
+   * (or the host's content); shown on hover and focus (`.udc-planner-reveal`).
+   */
+  .udc-planner-unplaced[data-fold-button="end"] .udc-planner-unplaced-chevron-end {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline-end: -0.25rem;
+    border-radius: calc(var(--radius) * 0.75);
+  }
+  .udc-planner-unplaced[data-fold-button="end"] .udc-planner-unplaced-toggle:hover {
+    background: transparent;
+  }
+  .udc-planner-unplaced[data-fold-button="end"]
+    .udc-planner-unplaced-toggle:hover
+    .udc-planner-unplaced-chevron-end {
+    background: var(--muted);
+  }
+  .udc-planner-unplaced[data-fold-button="end"]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle {
+    align-self: center;
+    justify-content: center;
+    width: 1.5rem;
+    min-height: 0;
+    height: 1.5rem;
+    margin-inline-end: 0.625rem;
+    padding: 0;
+    border-radius: calc(var(--radius) * 0.75);
+  }
+  .udc-planner-unplaced[data-fold-button="end"] .udc-planner-unplaced-head-content {
+    padding-inline: 0.625rem 0.375rem;
   }
   .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
     flex: 1 1 auto;
@@ -1742,6 +1840,24 @@
   }
   [dir="rtl"] .udc-planner[data-narrow] .udc-planner-unplaced-chevron {
     transform: none;
+  }
+  /*
+   * O7: the planner's controls shown on hover (`planner.unplacedFoldButton: "end-on-hover"`,
+   * `planner.cornerFold: "on-hover"`): where the device hovers, drawn while the pointer is over
+   * their head (the column's head, the grid's corner) or anything there has the focus; always
+   * on touch, and while folded. Opacity only: each keeps its space and its tab stop.
+   */
+  @media (hover: hover) {
+    .udc-planner-reveal:not([data-folded]) {
+      opacity: 0;
+      transition: opacity 100ms;
+    }
+    .udc-planner-reveal-host:hover .udc-planner-reveal,
+    .udc-planner-reveal-host:focus-within .udc-planner-reveal,
+    .udc-scroll-frame-corner:hover .udc-planner-reveal,
+    .udc-scroll-frame-corner:focus-within .udc-planner-reveal {
+      opacity: 1;
+    }
   }
   /*
    * The kanban lanes board's fold and card-menu buttons (TCK672TUCJ): where the device hovers,
