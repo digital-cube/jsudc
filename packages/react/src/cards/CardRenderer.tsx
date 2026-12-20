@@ -24,6 +24,7 @@ import { CellValue } from "../table/cells.js";
 import { displayText, isBlank, renderKind } from "../table/format.js";
 import { InfiniteFooter } from "../table/InfiniteFooter.js";
 import { Pager } from "../table/Pager.js";
+import { CELL_EMPTY } from "../table/pagerTokens.js";
 import { SelectCheckbox } from "../table/SelectCheckbox.js";
 import { Sparkline } from "../table/sparkline.js";
 import { EmptyState, ErrorState } from "../table/states.js";
@@ -445,7 +446,7 @@ function Card({
               className="udc:text-xl udc:leading-7 udc:font-semibold udc:tracking-tight udc:tabular-nums"
             >
               {metricText(row[slots.metric.field], slots.metric, intlLocale) ?? (
-                <span className="udc:text-muted-foreground/50">—</span>
+                <span className={CELL_EMPTY}>—</span>
               )}
             </span>
           </div>

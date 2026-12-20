@@ -4,6 +4,7 @@ import { useDataViewCountNode } from "../data-view/countContext.js";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { INFINITE_FOOTER_INLINE, INFINITE_FOOTER_PINNED } from "./pagerTokens.js";
 
 /**
  * Infinite mode's last line, the table's and the cards': "Loading more…" while a next page
@@ -41,10 +42,11 @@ export function InfiniteFooter({
       data-part="infinite-footer"
       data-placement={placement}
       className={cn(
-        "udc:flex udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground",
+        "udc:flex udc:items-center udc:justify-center udc:gap-2 udc:text-xs",
+        // O3: its height, padding and text colour are the footer tokens (pagerTokens.ts).
         pinned
-          ? "udc:min-h-11 udc:shrink-0 udc:border-t udc:border-border udc:bg-surface udc:px-3"
-          : "udc:h-12",
+          ? cn("udc:shrink-0 udc:border-t udc:border-border udc:bg-surface", INFINITE_FOOTER_PINNED)
+          : INFINITE_FOOTER_INLINE,
         className,
       )}
       style={style}

@@ -22,6 +22,17 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   the dialog's parts. The schema editor's field labels are the kit's `Label` (same measures). The
   toolbar's search keeps its own tokens over the field ones. Example app `/ui-kit` ("New user"),
   Cypress `dialog-tokens.cy.ts`. Web only.
+- **O3 + O5: the pager's, the footer bar's and the blank cell's tokens** (TCKEN53K5Q). The pager
+  reads `--udc-pager-fg` (range and status), `--udc-pager-nav-fg` (Previous / Next and First /
+  Last), `--udc-pager-icon-size` (their chevrons), `--udc-pager-nav-gap` (chevron ↔ word),
+  `--udc-pager-gap` (between page buttons), `--udc-pager-radius` (its buttons' corners),
+  `--udc-pager-current-border` and `--udc-pager-current-shadow` (the outlined current page). The
+  footer bar — the pager and Infinite's last line, inline or pinned — reads `--udc-footer-height`,
+  `--udc-footer-padding` and `--udc-footer-fg` (Infinite's line). A blank cell's "—" reads
+  `--udc-cell-empty-color`, in every table cell and a card's metric. The kit's `Segmented` reads
+  `--udc-segmented-gap` (between options) and `--udc-segmented-item-gap` (icon ↔ label). Each
+  falls back to 0.22.0's value, so nothing changes until one is set. README "Pager and footer
+  tokens"; Cypress `pager-tokens.cy.ts`. Web only.
 
 ### Changed
 

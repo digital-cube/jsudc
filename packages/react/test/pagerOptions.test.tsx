@@ -294,8 +294,9 @@ describe("Pager on a narrow box (compactBelow)", () => {
     expect(screen.getByTestId("pager-next")).toHaveAccessibleName("Next page");
     // The wrap: the range takes the whole first line, the height follows the content.
     expect(nav.className).toContain("udc:flex-wrap");
-    expect(nav.className).toContain("udc:min-h-11");
-    expect(nav.className).toContain("udc:py-2");
+    // O3: min-h-11 and py-2 px-3 until `--udc-footer-height` / `-padding` are set.
+    expect(nav.className).toContain("udc:min-h-[var(--udc-footer-height,2.75rem)]");
+    expect(nav.className).toContain("udc:p-[var(--udc-footer-padding,0.5rem_0.75rem)]");
     expect(nav.className).not.toContain("udc:h-11 ");
     const range = nav.querySelector('[data-part="pager-range"]') as HTMLElement;
     expect(range.className).toContain("udc:basis-full");

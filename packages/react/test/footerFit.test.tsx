@@ -166,7 +166,9 @@ describe("the table's Infinite footer, by placement", () => {
     expect(scroller()).toContainElement(footerBar());
     expect(footerBar()).toHaveAttribute("data-placement", "inline");
     expect(footerBar().className).toMatch(/udc:sticky udc:left-0/);
-    expect(footerBar().className).toMatch(/udc:h-12/);
+    // O3: 3rem high (h-12) and no padding until `--udc-footer-height` / `-padding` are set.
+    expect(footerBar().className).toContain("udc:h-[var(--udc-footer-height,3rem)]");
+    expect(footerBar().className).toContain("udc:p-[var(--udc-footer-padding,0)]");
     expect(footerBar().className).not.toMatch(/border-t/);
     expect(footerBar()).toHaveTextContent("All 5 rows loaded");
   });
@@ -181,7 +183,10 @@ describe("the table's Infinite footer, by placement", () => {
     expect(bar.previousElementSibling).toBe(scroller());
     expect(bar).toHaveAttribute("data-placement", "pinned");
     expect(bar).toHaveAttribute("data-part", "infinite-footer");
-    expect(bar.className).toMatch(/udc:min-h-11 udc:shrink-0 udc:border-t udc:border-border/);
+    expect(bar.className).toMatch(/udc:shrink-0 udc:border-t udc:border-border/);
+    // O3: the pager's 2.75rem (min-h-11) and px-3 until the footer tokens are set.
+    expect(bar.className).toContain("udc:min-h-[var(--udc-footer-height,2.75rem)]");
+    expect(bar.className).toContain("udc:p-[var(--udc-footer-padding,0_0.75rem)]");
     expect(bar.className).toMatch(/udc:bg-surface/);
     expect(bar).toHaveTextContent("All 5 rows loaded");
     // The sentinel stays in the scroller and observes it.
@@ -200,7 +205,7 @@ describe("the table's Infinite footer, by placement", () => {
       { wrapper: wrapperFor([]) },
     );
     expect(footerBar()).toBeEmptyDOMElement();
-    expect(footerBar().className).toMatch(/udc:min-h-11/);
+    expect(footerBar().className).toContain("udc:min-h-[var(--udc-footer-height,2.75rem)]");
     rerender(
       <TableRenderer
         {...tableProps(rowsOf(5), {

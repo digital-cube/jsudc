@@ -14,7 +14,7 @@ export type { SegmentedOption };
 /** The group: `data-part="segmented"`. */
 export const SEGMENTED_ROOT = [
   "udc:h-[calc(var(--udc-segmented-item-height,1.75rem)+0.25rem+2*var(--udc-segmented-border-width,0px))]",
-  "udc:inline-flex udc:items-center udc:gap-0.5 udc:p-0.5 udc:border-solid",
+  "udc:inline-flex udc:items-center udc:gap-[var(--udc-segmented-gap,0.125rem)] udc:p-0.5 udc:border-solid",
   "udc:border-[length:var(--udc-segmented-border-width,0px)]",
   "udc:border-[color:var(--udc-segmented-border,var(--border))]",
   "udc:rounded-[var(--udc-segmented-radius,calc(var(--radius)*0.75))]",
@@ -23,7 +23,7 @@ export const SEGMENTED_ROOT = [
 
 /** Each option: `data-part="segmented-item"`, `data-state="on" | "off"` (Radix). */
 export const SEGMENTED_ITEM = [
-  "udc:inline-flex udc:h-[var(--udc-segmented-item-height,1.75rem)] udc:items-center udc:gap-1.5 udc:px-[var(--udc-segmented-item-px,0.625rem)] udc:text-xs udc:transition-colors",
+  "udc:inline-flex udc:h-[var(--udc-segmented-item-height,1.75rem)] udc:items-center udc:gap-[var(--udc-segmented-item-gap,0.375rem)] udc:px-[var(--udc-segmented-item-px,0.625rem)] udc:text-xs udc:transition-colors",
   "udc:rounded-[var(--udc-segmented-item-radius,calc(var(--radius)*0.625))]",
   "udc:font-[number:var(--udc-segmented-weight,500)] udc:text-[color:var(--udc-segmented-fg,var(--muted-foreground))]",
   "udc:hover:text-foreground udc:focus-visible:outline-none udc:focus-visible:ring-2 udc:focus-visible:ring-ring",

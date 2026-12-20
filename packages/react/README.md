@@ -2724,6 +2724,10 @@ otherwise, as before).
 `@jsudc/react-native` honours `window`, `ends` and `status`, has no "per page"
 to hide, and accepts and ignores `current` and `navLabels`.
 
+Its colours and measures — the text, the chevrons, the gaps, the current page's
+line, shadow and corners, the bar's height and padding — are tokens: see
+[Pager and footer tokens](#pager-and-footer-tokens).
+
 ### The toolbar for a host: onCount, a slot after the search, stable parts
 
 Since 0.19.0 a host that builds its screen around the view gets four more
@@ -4999,6 +5003,8 @@ builder's switches. It carries two stable hooks (M5, 0.21.0) — the group
 | `--udc-segmented-radius`       | the group's corners                             | `calc(var(--radius) * 0.75)` (`rounded-md`)                   |
 | `--udc-segmented-item-height`  | an option's height; the group is it + 4 px      | `1.75rem` (in the toolbar: `--udc-toolbar-control-height` − 4 px) |
 | `--udc-segmented-item-px`      | an option's left / right padding                | `0.625rem`                                                    |
+| `--udc-segmented-item-gap`     | icon ↔ label inside an option                   | `0.375rem` (`gap-1.5`)                                        |
+| `--udc-segmented-gap`          | between the options                             | `0.125rem` (`gap-0.5`)                                        |
 | `--udc-segmented-item-radius`  | an option's corners                             | `calc(var(--radius) * 0.625)`                                 |
 | `--udc-segmented-fg`           | an option's text                                | `var(--muted-foreground)`                                     |
 | `--udc-segmented-weight`       | an option's weight                              | `500`                                                         |
@@ -5147,6 +5153,7 @@ column menu's fade, and the body and skeleton cells.
 | `--udc-table-sort-color`         | the sorted column's ↑ / ↓                                                                     | `var(--primary)`          |
 | `--udc-table-sort-rest-opacity`  | an unsorted column's ↕ at rest, with `sortIndicator="always"`                                 | `0.4`                     |
 | `--udc-table-divider-color`      | the column dividers at rest, with `columnDividers`                                            | `var(--input)`            |
+| `--udc-cell-empty-color`         | the "—" of a blank cell, in every table cell (and a card's field, metric, sparkline or heading with no value) | `var(--muted-foreground)` at 50% |
 
 ```css
 /* A 40 px header, 600 labels, a lighter ground with an inset line, 16 px cells. */
@@ -5169,6 +5176,62 @@ the table lays out with `table-layout: fixed`, the padding sits inside each
 column's width, and pinned columns are offset by the columns' widths. The
 example app's `/header/companies` and `/header/boards` set these tokens with
 `sortIndicator="always"` and `columnDividers`.
+
+### Pager and footer tokens
+
+The footer bar under a table or the cards — the pager in `pages` mode and
+Infinite's last line ("All N rows loaded", "Loading more…"), inline or pinned
+(`chrome.footerPlacement`) — reads these, each with 0.22.0's look as the
+fallback (none is set by the library). They are applied where jsudc draws the
+pager: on its own boxes and as `className` on the kit's `Button`, so a host's
+kit (`UdcUiProvider`) follows them when its `Button` forwards `className`.
+
+| Variable                     | What it sizes or paints                                                                    | Unset                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `--udc-footer-height`        | the bar's min height: the pager and the pinned line; the inline line's height              | `2.75rem`; the inline line `3rem`                                     |
+| `--udc-footer-padding`       | its padding, any `padding` value                                                           | the pager `0.25rem 0.75rem` (compact `0.5rem 0.75rem`), the pinned line `0 0.75rem`, the inline line `0` |
+| `--udc-footer-fg`            | Infinite's line's text                                                                     | `var(--muted-foreground)`                                             |
+| `--udc-pager-fg`             | the pager's range ("Rows 1–10 of 23") and "Page N of M"                                    | `var(--muted-foreground)`                                             |
+| `--udc-pager-nav-fg`         | Previous / Next and First / Last, word and chevron (on hover `--foreground`, as before)    | `var(--muted-foreground)` (the ghost button's)                        |
+| `--udc-pager-icon-size`      | their chevrons                                                                             | `1rem`                                                                |
+| `--udc-pager-nav-gap`        | chevron ↔ word (`chrome.pager.navLabels`)                                                  | `0.25rem`                                                             |
+| `--udc-pager-gap`            | between the page buttons                                                                   | `0.125rem`                                                            |
+| `--udc-pager-radius`         | the corners of every button of the pager                                                   | `calc(var(--radius) * 0.75)` (`rounded-md`)                           |
+| `--udc-pager-current-border` | the current page's line, with `chrome.pager.current: "outline"`                            | `color-mix(in oklab, var(--border-strong) 80%, transparent)` (the outline button's) |
+| `--udc-pager-current-shadow` | its shadow, any `box-shadow`                                                               | `0 1px 2px 0 #0000000d` (the outline button's `shadow-xs`)            |
+
+```css
+/* vivex-crm-app's footer: foreground text, 12 px chevrons 6 px from the word, pages 4 px
+   apart, the current page with a light line, a small shadow and 8 px corners, a 45 px bar. */
+.udc-data-view {
+  --udc-footer-height: 45px;
+  --udc-footer-padding: 8px 12px;
+  --udc-footer-fg: var(--foreground);
+  --udc-pager-fg: var(--foreground);
+  --udc-pager-nav-fg: var(--foreground);
+  --udc-pager-icon-size: 0.75rem;
+  --udc-pager-nav-gap: 0.375rem;
+  --udc-pager-gap: 0.25rem;
+  --udc-pager-radius: 0.5rem;
+  --udc-pager-current-border: oklch(0.928 0.006 264.531);
+  --udc-pager-current-shadow: 0 1px 2px 0 #0000000d;
+}
+/* Infinite's line its own height and padding: 41 px, 12 px all round. */
+.udc-data-view [data-part="infinite-footer"] {
+  --udc-footer-height: 41px;
+  --udc-footer-padding: 12px;
+}
+```
+
+One `--udc-footer-height` serves the pager and Infinite's line; set it on the
+line itself (`[data-part="infinite-footer"]`) to give them two, as above. The
+compact pager (narrow, `data-compact`) keeps its own 0.5rem gap between the
+range and the pages: `--udc-footer-padding` sets only the box around its two
+lines, in both layouts. For no shadow on the current page set
+`--udc-pager-current-shadow: 0 0 #0000` rather than `none`: the shadow shares
+`box-shadow` with the focus ring, and `none` would leave the ring out of the
+list. The current page's line keeps the outline button's 1 px width; a filled
+current page (`current: "filled"`) reads only `--udc-pager-radius`.
 
 ### Stable classes
 

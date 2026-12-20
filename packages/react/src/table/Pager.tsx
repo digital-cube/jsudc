@@ -8,6 +8,15 @@ import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { usePagerCompact } from "./pagerCompact.js";
+import {
+  PAGER_BAR,
+  PAGER_BAR_COMPACT,
+  PAGER_CURRENT_OUTLINE,
+  PAGER_NAV,
+  PAGER_NAV_GAP,
+  PAGER_PAGES_GAP,
+  PAGER_RADIUS,
+} from "./pagerTokens.js";
 import { pageWindow } from "./pageWindow.js";
 
 export { pageWindow };
@@ -77,6 +86,7 @@ export function Pager({
         data-testid={`pager-${id}`}
         disabled={disabled}
         onClick={() => onPage(target)}
+        className={PAGER_NAV}
       >
         {icon}
       </Button>
@@ -98,7 +108,11 @@ export function Pager({
       data-testid={`pager-${id}`}
       disabled={disabled}
       onClick={() => onPage(target)}
-      className={cn("udc:gap-1", id === "prev" ? "udc:pr-2.5 udc:pl-1.5" : "udc:pr-1.5 udc:pl-2.5")}
+      className={cn(
+        PAGER_NAV,
+        PAGER_NAV_GAP,
+        id === "prev" ? "udc:pr-2.5 udc:pl-1.5" : "udc:pr-1.5 udc:pl-2.5",
+      )}
     >
       {id === "prev" ? icon : null}
       <span data-part="pager-nav-label">{word}</span>
@@ -135,9 +149,11 @@ export function Pager({
       data-compact={compact || undefined}
       // One row of 2.75rem as in 0.21; the row wraps rather than run off the edge (a long range
       // beside many pages). Compact (N1): the range on the first line, the pages on the second.
+      // Its height, padding and text colour are the footer tokens (O3, pagerTokens.ts).
       className={cn(
-        "udc-pager udc:flex udc:min-h-11 udc:shrink-0 udc:flex-wrap udc:items-center udc:justify-between udc:border-t udc:border-border udc:bg-surface udc:px-3 udc:text-xs udc:text-muted-foreground",
-        compact ? "udc:gap-x-4 udc:gap-y-2 udc:py-2" : "udc:gap-x-4 udc:gap-y-1 udc:py-1",
+        "udc-pager udc:flex udc:shrink-0 udc:flex-wrap udc:items-center udc:justify-between udc:border-t udc:border-border udc:bg-surface udc:text-xs",
+        PAGER_BAR,
+        compact ? cn("udc:gap-x-4 udc:gap-y-2", PAGER_BAR_COMPACT) : "udc:gap-x-4 udc:gap-y-1",
       )}
     >
       <div
@@ -163,7 +179,7 @@ export function Pager({
         {o.perPage ? t("APP", "PER_PAGE", { n: limit }) : null}
       </div>
       <div
-        className="udc:flex udc:min-w-0 udc:flex-wrap udc:items-center udc:gap-0.5"
+        className={cn("udc:flex udc:min-w-0 udc:flex-wrap udc:items-center", PAGER_PAGES_GAP)}
         data-part="pager-pages"
       >
         {ends ? nav(t("APP", "PAGE_FIRST"), 1, page <= 1, <ChevronsLeft />, "first") : null}
@@ -187,7 +203,15 @@ export function Pager({
               {...(p === page
                 ? { "aria-current": "page" as const, "aria-disabled": true }
                 : { onClick: () => onPage(p) })}
-              className={cn(NUMBER, p === page ? CURRENT : "udc:text-foreground")}
+              className={cn(
+                NUMBER,
+                PAGER_RADIUS,
+                p !== page
+                  ? "udc:text-foreground"
+                  : o.current === "outline"
+                    ? cn(CURRENT, PAGER_CURRENT_OUTLINE)
+                    : CURRENT,
+              )}
             >
               {p}
             </Button>
