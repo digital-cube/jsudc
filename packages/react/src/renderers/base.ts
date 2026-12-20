@@ -202,6 +202,12 @@ export interface RendererProps extends RendererPropsBase {
    */
   sortIndicator?: SortIndicatorMode | undefined;
   /**
+   * P10 (0.24.0): the order the rows come in until the user picks one, `UdcDataView`'s
+   * `defaultSort` else the view's `default_sort`. The table reads it under
+   * `sortIndicator: "user"`; other renderers ignore it.
+   */
+  defaultSort?: readonly SortKey[] | undefined;
+  /**
    * The table's column dividers: `UdcDataView`'s `columnDividers`, passed only when the host
    * set it. The table lays it over the view's `column_dividers`; other renderers ignore it.
    */

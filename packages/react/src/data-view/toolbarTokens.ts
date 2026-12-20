@@ -70,7 +70,7 @@ export const SEARCH_ICON = cn(
  * radius and text inset. Unset, each is the default kit's value (32 px, 13 px, `--surface`,
  * `--input`, `rounded-md`, 32 px); the line height is inherited, as it is today. The kit's
  * field tokens (`--udc-field-*`, O4) do not reach it: each is replaced here, the padding by
- * SearchBox's `p-0 pr-8` before these.
+ * SearchBox's `p-0` before these and `SEARCH_INPUT_END` after them.
  */
 export const SEARCH_INPUT = cn(
   "udc:h-[var(--udc-toolbar-control-height,2rem)]",
@@ -82,3 +82,11 @@ export const SEARCH_INPUT = cn(
   SEARCH_RADIUS,
   "udc:pl-[var(--udc-search-inset,2rem)]",
 );
+
+/**
+ * P11: the search input's end padding, `--udc-search-inset-end` (unset: 2rem, 0.23.0's `pr-8`).
+ * While the clear button shows (the box has text) it is at least the button's room, 2rem, so the
+ * text never runs under the ×.
+ */
+export const SEARCH_INPUT_END = "udc:pr-[var(--udc-search-inset-end,2rem)]";
+export const SEARCH_INPUT_END_CLEAR = "udc:pr-[max(2rem,var(--udc-search-inset-end,2rem))]";

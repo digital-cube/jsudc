@@ -1,5 +1,6 @@
 // The data view's frame, part by part, resolved against its preset (React Native 2/19: out of
 // UdcDataView.tsx, so the headless model and a native view resolve it alike).
+import type { ReactNode } from "react";
 import type { PageWindowOptions } from "../table/pageWindow.js";
 
 /**
@@ -43,6 +44,16 @@ export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
  * rows scroll above the bar at the frame's foot. Under `"fit"` and `"content"` it is `pinned`.
  * `chrome.pager.afterRows: "center"` stands the pager in the middle of the room left instead.
  */
+/**
+ * P9 (0.24.0): the icons of the pages / infinite toggle, each beside its label. A key left out
+ * (or `undefined`) keeps today's icon (`Rows3` for Pages, `Infinity` for Infinite); `null` draws
+ * the label alone. Any `ReactNode`, typically a lucide icon such as `<Table />`.
+ */
+export interface UdcPagingToggleIcons {
+  pages?: ReactNode;
+  infinite?: ReactNode;
+}
+
 export type UdcDataViewFooterPlacement = "inline" | "pinned" | "after-rows";
 
 /**
@@ -213,6 +224,11 @@ export interface UdcDataViewChrome {
    */
   pagingTogglePlacement?: UdcDataViewPagingTogglePlacement;
   /**
+   * P9 (0.24.0): the toggle's icons: see `UdcPagingToggleIcons`. Unset, today's `Rows3` and
+   * `Infinity`. The web view only; a native view accepts and ignores it.
+   */
+  pagingToggleIcons?: UdcPagingToggleIcons;
+  /**
    * The pager of `pages` mode (0.22.0): see `UdcPagerOptions`. Either preset keeps the 0.21
    * pager. A native view honours `window`, `ends` and `status` (it draws no "per page"); it
    * accepts and ignores `current` and `navLabels`.
@@ -228,6 +244,18 @@ export type ResolvedDataViewChrome = Required<Omit<UdcDataViewChrome, "preset" |
   preset: UdcDataViewChromePreset;
   pager: ResolvedPagerOptions;
 };
+
+/**
+ * The toggle's icons as given: only the keys a host set (`null` kept, it means "no icon"); `{}`
+ * when none, which the view reads as today's two icons.
+ */
+function resolvePagingToggleIcons(icons: UdcPagingToggleIcons | undefined): UdcPagingToggleIcons {
+  const out: UdcPagingToggleIcons = {};
+  if (!icons || typeof icons !== "object") return out;
+  if (icons.pages !== undefined) out.pages = icons.pages;
+  if (icons.infinite !== undefined) out.infinite = icons.infinite;
+  return out;
+}
 
 /** Every flag of `chrome` resolved against its preset. */
 export function resolveChrome(
@@ -263,6 +291,7 @@ export function resolveChrome(
         : "inline",
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
+    pagingToggleIcons: resolvePagingToggleIcons(flags.pagingToggleIcons),
     pager: resolvePagerOptions(flags.pager),
   };
 }

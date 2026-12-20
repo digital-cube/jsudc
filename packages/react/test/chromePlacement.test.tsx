@@ -267,3 +267,57 @@ describe("the page view (Doc / Source) with the toolbar outside", () => {
     expect(topLevel()).toEqual(["header", "toolbar", "data-view-frame"]);
   });
 });
+
+// P9 (TCKDFPFFP5): the toggle's icons as options of `chrome`.
+describe("chrome.pagingToggleIcons", () => {
+  it("resolves to the keys a host set, null kept; {} when unset or not an object", () => {
+    expect(resolveChrome(undefined).pagingToggleIcons).toEqual({});
+    expect(resolveChrome({ pagingToggleIcons: {} }).pagingToggleIcons).toEqual({});
+    const pages = <i data-testid="my-pages" />;
+    expect(resolveChrome({ pagingToggleIcons: { pages } }).pagingToggleIcons).toEqual({ pages });
+    expect(
+      resolveChrome({ pagingToggleIcons: { pages: undefined, infinite: null } }).pagingToggleIcons,
+    ).toEqual({ infinite: null });
+    const odd = { pagingToggleIcons: "table" } as unknown as UdcDataViewChrome;
+    expect(resolveChrome(odd).pagingToggleIcons).toEqual({});
+  });
+
+  const option = (id: string) => screen.getByTestId(id);
+
+  it("unset: today's Rows3 and Infinity beside the labels", async () => {
+    mountWith(<UdcDataView collection="messages" />);
+    await screen.findByTestId("udc-table");
+    expect(option("paging-pages").querySelector("svg.lucide-rows-3")).not.toBeNull();
+    expect(option("paging-infinite").querySelector("svg.lucide-infinity")).not.toBeNull();
+  });
+
+  it("draws the passed icons in place of today's", async () => {
+    mountWith(
+      <UdcDataView
+        collection="messages"
+        chrome={{
+          pagingToggleIcons: {
+            pages: <svg data-testid="icon-table" />,
+            infinite: <svg data-testid="icon-inf" />,
+          },
+        }}
+      />,
+    );
+    await screen.findByTestId("udc-table");
+    expect(within(option("paging-pages")).getByTestId("icon-table")).toBeInTheDocument();
+    expect(option("paging-pages").querySelectorAll("svg")).toHaveLength(1);
+    expect(option("paging-pages")).toHaveTextContent("Pages");
+    expect(within(option("paging-infinite")).getByTestId("icon-inf")).toBeInTheDocument();
+    expect(option("paging-infinite").querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("null draws the label alone; the other key keeps today's icon", async () => {
+    mountWith(
+      <UdcDataView collection="messages" chrome={{ pagingToggleIcons: { pages: null } }} />,
+    );
+    await screen.findByTestId("udc-table");
+    expect(option("paging-pages").querySelector("svg")).toBeNull();
+    expect(option("paging-pages")).toHaveTextContent("Pages");
+    expect(option("paging-infinite").querySelector("svg.lucide-infinity")).not.toBeNull();
+  });
+});

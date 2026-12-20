@@ -462,7 +462,7 @@ host's word winning, as with `columnResize`:
 
 | View key           | Prop              | Values                                    | Unset                                       |
 | ------------------ | ----------------- | ----------------------------------------- | ------------------------------------------- |
-| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
+| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"` \| `"user"`    | `"sorted"`: the ↕ shows on hover only       |
 | `column_dividers`  | `columnDividers`  | `boolean`                                 | `false`: no dividers                        |
 | `required_markers` | `requiredMarkers` | `boolean`                                 | `true`: a `*` after a required field's label |
 
@@ -475,6 +475,19 @@ host's word winning, as with `columnResize`:
   (0.4), 0.6 on hover. The icon is `aria-hidden`; the `<th>` keeps `aria-sort`
   and the header button sorts by click, Enter and Space as before. The sorted
   column's ↑ / ↓ is `--udc-table-sort-color` in either mode.
+- **`sortIndicator="user"`** (`sort_indicator: user`, P10, 0.24.0): the
+  unsorted columns as under `sorted` (their ↕ on hover). The sorted column's
+  ↑ / ↓ shows at rest only while the sort is not the default one: the host's
+  `defaultSort` prop, else the view's `default_sort`. So a list in its default
+  order marks no column at rest (the arrow shows on that header's hover, and the
+  label keeps its muted colour), and a sort the user chose (a click on another
+  column, a click that reverses the default, a sort restored from the URL or the
+  saved state) is marked as under `sorted`. `aria-sort` on the `<th>` says the
+  order in every mode. Not `"none"`: the arrow is not hidden for good, only while
+  it would repeat the default. The table gets the default as the renderer prop
+  `defaultSort` (web only); a table mounted without it reads the view's
+  `default_sort`. `@jsudc/react-native` accepts the view key and draws its
+  sorted column's arrow as before (a phone has no hover).
 - **`columnDividers`**: a 1 px × 16 px line, vertically centred, in
   `--udc-table-divider-color`, at the right edge of every view column's header
   but the last (`data-divider` on the `<th>`). On a resizable column it is the
@@ -2598,6 +2611,7 @@ earlier releases:
 | ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `toolbarPlacement`      | `"inside"` (default) \| `"outside"`        | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border, background or bottom line; its side inset is the frame's (`mx-6` when framed, none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` (8 px) above the next row. The frame then holds only the renderer (header row, rows, footer / pager). The filter pills, the folder bar and the bulk bar become rows of their own between the toolbar and the frame, each a small bordered card. |
 | `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"`         | `toolbar`: the pages / infinite toggle is drawn in the toolbar, after the row count and before `toolbarEnd`. Nothing is drawn for it above: when that row then has no title and no tabs it is not rendered at all. `pagingToggle: false` still removes the toggle; with `toolbar: false` no toggle is drawn anywhere (it does not fall back to the row above).                                                                                  |
+| `pagingToggleIcons`     | `{ pages?: ReactNode; infinite?: ReactNode }` | P9, 0.24.0. The toggle's icons, each before its label. A key left out keeps today's (`Rows3` for Pages, `Infinity` for Infinite); `null` draws the label alone. `chrome={{ pagingToggleIcons: { pages: <Table /> } }}` gives Pages lucide's `Table`. Wherever the toggle stands; the web view only (a native view accepts and ignores it). |
 | `footerPlacement`       | `"inline"` (default) \| `"pinned"` \| `"after-rows"` | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned" \| "after-rows"`. `footer: false` still draws neither. P1, 0.24.0: `after-rows`, the footer follows the rows (see below). |
 
 ```tsx
@@ -5194,6 +5208,7 @@ the views inside it.
 | `--udc-search-shadow`          | its shadow: any `box-shadow`, or `none`                                                                        | `0 1px 2px 0 #0000000d` (`shadow-xs`)                                        |
 | `--udc-search-radius`          | its corners                                                                                                    | `calc(var(--radius) * 0.75)` (`rounded-md`)                                  |
 | `--udc-search-inset`           | where its text starts, after the magnifier icon                                                                | `2rem`                                                                       |
+| `--udc-search-inset-end`       | the room after its text, at the end (P11, 0.24.0); while the clear button shows, at least its `2rem`          | `2rem`                                                                       |
 | `--udc-search-icon-size`       | the magnifier icon's width and height                                                                          | `1rem`                                                                       |
 | `--udc-search-icon-inset`      | the icon's distance from the box's left edge                                                                   | `0.625rem`                                                                   |
 | `--udc-search-width`           | its width                                                                                                      | `18rem`                                                                      |
@@ -5443,6 +5458,7 @@ kit (`UdcUiProvider`) follows them when its `Button` forwards `className`.
 | `--udc-pager-nav-fg`         | Previous / Next and First / Last, word and chevron (on hover `--foreground`, as before)    | `var(--muted-foreground)` (the ghost button's)                        |
 | `--udc-pager-icon-size`      | their chevrons                                                                             | `1rem`                                                                |
 | `--udc-pager-nav-gap`        | chevron ↔ word (`chrome.pager.navLabels`)                                                  | `0.25rem`                                                             |
+| `--udc-pager-nav-px`         | Previous / Next with their word: the padding on both sides (P8, 0.24.0)                    | unset: `0.375rem` on the chevron's side, `0.625rem` on the word's     |
 | `--udc-pager-gap`            | between the page buttons                                                                   | `0.125rem`                                                            |
 | `--udc-pager-radius`         | the corners of every button of the pager                                                   | `calc(var(--radius) * 0.75)` (`rounded-md`)                           |
 | `--udc-pager-current-border` | the current page's line, with `chrome.pager.current: "outline"`                            | `color-mix(in oklab, var(--border-strong) 80%, transparent)` (the outline button's) |

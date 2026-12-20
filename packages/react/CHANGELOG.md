@@ -9,6 +9,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **P8 + P9 + P10 + P11: the pager's Previous / Next padding, the paging toggle's icons, a third
+  `sortIndicator` mode, the search box's end inset** (TCKDFPFFP5). Additive: with nothing set the
+  view draws 0.23.0's. **P8:** `--udc-pager-nav-px`, the padding on both sides of the worded
+  Previous / Next (unset: 6 px on the chevron's side, 10 px on the word's). **P9:**
+  `chrome.pagingToggleIcons: { pages?, infinite? }` (type `UdcPagingToggleIcons`), any
+  `ReactNode` before each label of the pages / infinite toggle; a key left out keeps `Rows3` /
+  `Infinity`, `null` draws the label alone; `resolveChrome` returns the keys set (`{}` unset).
+  **P10:** `sortIndicator` / the view's `sort_indicator` take `"user"`: the unsorted ↕ on hover as
+  under `sorted`, the sorted column's ↑ / ↓ at rest only while the sort is not the default (the
+  host's `defaultSort`, else the view's `default_sort`), so a list in its default order marks no
+  column at rest and the arrow shows on that header's hover; `aria-sort` in every mode. The table
+  gets the default as the new web-only renderer prop `defaultSort` (a table mounted without it
+  reads the view's `default_sort`).
+  **P11:** `--udc-search-inset-end`, the search input's end padding (unset: 2rem, 0.23.0's
+  `pr-8`); while the clear button shows the input keeps at least its 2rem. Example app:
+  `/pager/companies?icons=design | none` and `/sort-user/:collection`; Cypress `p8-p11.cy.ts`.
 - **P2 + P3 + P12: the kit's Dialog and Sheet on a phone, their parts' tokens** (TCK9T9HH2F).
   Additive: every token falls back to 0.23.0's measure and the new prop's default is 0.23.0's
   drawing. **Dialog:** `--udc-dialog-inset` (the panel's distance from the window's sides, 1rem;

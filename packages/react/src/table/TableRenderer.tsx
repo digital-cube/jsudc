@@ -115,6 +115,8 @@ import {
   resolveTableHeader,
   SORT_COLOR,
   type SortIndicatorMode,
+  sortedClass,
+  sortMarked,
   sortRestClass,
 } from "./tableHeader.js";
 import { datePatternOf } from "./transforms.js";
@@ -161,6 +163,16 @@ const afterSelect = (px: number) => `calc(${SELECT_WIDTH_CSS} + ${px}px)`;
 export { fieldProblem };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The view's `default_sort`, read loosely (a core older than 0.6.0 sends none): `[]` when none. */
+function viewDefaultSortOf(view: object): readonly SortKey[] {
+  const raw = (view as { default_sort?: unknown }).default_sort;
+  return Array.isArray(raw)
+    ? raw.filter(
+        (k): k is SortKey => typeof k === "object" && k !== null && typeof k.field === "string",
+      )
+    : [];
+}
 
 export interface TableRendererProps extends RowActivationProps {
   collection: string;
@@ -238,8 +250,16 @@ export interface TableRendererProps extends RowActivationProps {
   /**
    * The sort icon of a sortable column that is not sorted (J3), laid over the view's
    * `sort_indicator`: `always` keeps a dimmed ↕ at rest, `sorted` shows it on hover only.
+   * `user` (P10): as `sorted`, and the sorted column's ↑ / ↓ shows at rest only while `sort`
+   * is not `defaultSort`.
    */
   sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * The order the rows come in until the user picks one (P10): `UdcDataView`'s `defaultSort`
+   * prop, else the view's `default_sort`. Read by `sortIndicator: "user"` only; left out, the
+   * view's `default_sort`.
+   */
+  defaultSort?: readonly SortKey[] | undefined;
   /**
    * A short line at the right edge of each header cell but the last (J3), laid over the
    * view's `column_dividers`.
@@ -393,6 +413,12 @@ export function TableRenderer(props: TableRendererProps) {
     columnDividers: props.columnDividers,
     requiredMarkers: props.requiredMarkers,
   });
+  // P10: under `user`, a sort that is the default one marks no column at rest.
+  const markSorted = sortMarked(
+    headerOptions.sortIndicator,
+    sort,
+    props.defaultSort ?? viewDefaultSortOf(view),
+  );
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
 
   // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
@@ -894,7 +920,7 @@ export function TableRenderer(props: TableRendererProps) {
               "udc:flex udc:h-full udc:w-full udc:items-center udc:gap-1 udc:outline-none udc:transition-colors udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:ring-inset",
               CELL_PX,
               alignClass(c),
-              dir && "udc:text-foreground",
+              dir && markSorted && "udc:text-foreground",
             )}
           >
             {text}
@@ -904,7 +930,7 @@ export function TableRenderer(props: TableRendererProps) {
               className={cn(
                 "udc:size-3.5 udc:shrink-0 udc:transition-opacity",
                 dir
-                  ? cn(SORT_COLOR, "udc:opacity-100")
+                  ? cn(SORT_COLOR, sortedClass(markSorted))
                   : sortRestClass(headerOptions.sortIndicator),
               )}
             />

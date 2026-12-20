@@ -30,6 +30,8 @@
  *                                 [0 1px 2px 0 #0000000d]
  *   --udc-search-radius           its corners [calc(var(--radius) * 0.75), rounded-md]
  *   --udc-search-inset            where its text starts, after the icon [2rem]
+ *   --udc-search-inset-end        the room after its text, at the end [2rem]; while the clear
+ *                                 button shows (the box has text) at least its 2rem
  *   --udc-search-icon-size        the magnifier's width and height [1rem]
  *   --udc-search-icon-inset       its distance from the box's left edge [0.625rem]; move
  *                                 --udc-search-inset with it and the icon's size
@@ -101,6 +103,8 @@
  *                                they turn --foreground as before [var(--muted-foreground)]
  *   --udc-pager-icon-size        their chevrons' width and height [1rem]
  *   --udc-pager-nav-gap          chevron <-> word, with chrome.pager.navLabels [0.25rem]
+ *   --udc-pager-nav-px           Previous / Next with their word: the padding on both sides
+ *                                [unset: 0.375rem on the chevron's side, 0.625rem on the word's]
  *   --udc-pager-gap              between the page buttons [0.125rem]
  *   --udc-pager-radius           the corners of every button of the pager
  *                                [calc(var(--radius) * 0.75), rounded-md]

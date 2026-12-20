@@ -14,6 +14,8 @@ import {
   PAGER_CURRENT_OUTLINE,
   PAGER_NAV,
   PAGER_NAV_GAP,
+  PAGER_NAV_NEXT_PX,
+  PAGER_NAV_PREV_PX,
   PAGER_PAGES_GAP,
   PAGER_RADIUS,
 } from "./pagerTokens.js";
@@ -111,7 +113,7 @@ export function Pager({
       className={cn(
         PAGER_NAV,
         PAGER_NAV_GAP,
-        id === "prev" ? "udc:pr-2.5 udc:pl-1.5" : "udc:pr-1.5 udc:pl-2.5",
+        id === "prev" ? PAGER_NAV_PREV_PX : PAGER_NAV_NEXT_PX,
       )}
     >
       {id === "prev" ? icon : null}

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import { setUdcStorage, type UdcStorage } from "../src/lib/storage";
+import { cn } from "../src/lib/utils";
 import { TableRenderer, type TableRendererProps } from "../src/table";
 import { loadColumnWidths } from "../src/table/columnResize";
 import {
@@ -18,6 +19,8 @@ import {
   HEADER_TEXT,
   resolveTableHeader,
   SORT_COLOR,
+  sortedClass,
+  sortMarked,
   sortRestClass,
 } from "../src/table/tableHeader";
 import type { UdcCollectionResult } from "../src/udc/hooks";
@@ -139,6 +142,41 @@ describe("resolveTableHeader", () => {
   });
 });
 
+// P10 (TCKDFPFFP5): `user`, the third mode.
+describe("resolveTableHeader: sort_indicator user", () => {
+  it("takes user from the view and from the host's prop; the prop wins", () => {
+    expect(resolveTableHeader({ sort_indicator: "user" }).sortIndicator).toBe("user");
+    expect(resolveTableHeader({}, { sortIndicator: "user" }).sortIndicator).toBe("user");
+    expect(resolveTableHeader({ sort_indicator: "user" }, { sortIndicator: "always" })).toEqual({
+      ...DEFAULT_TABLE_HEADER,
+      sortIndicator: "always",
+    });
+    expect(
+      resolveTableHeader({ sort_indicator: "always" }, { sortIndicator: "user" }).sortIndicator,
+    ).toBe("user");
+    // "none" is not a mode (it would read as "never").
+    expect(resolveTableHeader({ sort_indicator: "none" })).toEqual(DEFAULT_TABLE_HEADER);
+  });
+
+  it("sortMarked: only user on the default sort leaves the sorted column unmarked", () => {
+    const def = [{ field: "subject", dir: "desc" as const }];
+    for (const mode of ["always", "sorted"] as const) {
+      expect(sortMarked(mode, def, def)).toBe(true);
+    }
+    expect(sortMarked("user", def, def)).toBe(false);
+    expect(sortMarked("user", [{ field: "subject", dir: "asc" }], def)).toBe(true);
+    expect(sortMarked("user", [{ field: "from", dir: "desc" }], def)).toBe(true);
+    expect(sortMarked("user", [...def, { field: "from" }], def)).toBe(true);
+    // A missing dir is asc on either side.
+    expect(sortMarked("user", [{ field: "a" }], [{ field: "a", dir: "asc" }])).toBe(false);
+    // No default: any sort is the user's.
+    expect(sortMarked("user", def, [])).toBe(true);
+    expect(sortRestClass("user")).toBe(sortRestClass("sorted"));
+    expect(sortedClass(true)).toBe("udc:opacity-100");
+    expect(sortedClass(false)).toBe("udc:opacity-0 udc:group-hover/th:opacity-100");
+  });
+});
+
 describe("the header's tokens", () => {
   it("every header cell reads them, each with today's value as fallback", () => {
     mount(describeWith(), {
@@ -212,6 +250,60 @@ describe("the sort icon at rest", () => {
     // The button still sorts.
     fireEvent.click(screen.getByTestId("sort-from"));
     expect(onSort).toHaveBeenCalledWith("from", false);
+  });
+});
+
+describe("sortIndicator: user (P10)", () => {
+  const DEFAULT = [{ field: "subject", dir: "desc" as const }];
+
+  it("the view's default sort marks no column at rest; the arrow shows on hover; aria-sort stays", () => {
+    mount(describeWith({ sort_indicator: "user", default_sort: DEFAULT }), { sort: DEFAULT });
+    expect(hasAll(icon("subject"), cn(SORT_COLOR, sortedClass(false)))).toBe(true);
+    expect(icon("subject")).not.toHaveClass("udc:opacity-100");
+    expect(screen.getByTestId("sort-subject")).not.toHaveClass("udc:text-foreground");
+    expect(th("subject")).toHaveAttribute("aria-sort", "descending");
+    // The other columns: as under `sorted`.
+    expect(hasAll(icon("from"), sortRestClass("sorted"))).toBe(true);
+  });
+
+  it("a sort other than the default is marked, the reversed default too", () => {
+    const view = describeWith({ sort_indicator: "user", default_sort: DEFAULT });
+    const { unmount } = mount(view, { sort: [{ field: "from", dir: "asc" }] });
+    expect(icon("from")).toHaveClass("udc:opacity-100");
+    expect(screen.getByTestId("sort-from")).toHaveClass("udc:text-foreground");
+    expect(th("from")).toHaveAttribute("aria-sort", "ascending");
+    expect(th("subject")).not.toHaveAttribute("aria-sort");
+    unmount();
+    mount(view, { sort: [{ field: "subject", dir: "asc" }] });
+    expect(icon("subject")).toHaveClass("udc:opacity-100");
+    expect(th("subject")).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("the host's defaultSort stands in for the view's; the prop's user wins over the view", () => {
+    const own = [{ field: "from", dir: "asc" as const }];
+    const view = describeWith({ sort_indicator: "sorted", default_sort: DEFAULT });
+    const { unmount } = mount(view, { sortIndicator: "user", sort: own, defaultSort: own });
+    expect(icon("from")).not.toHaveClass("udc:opacity-100");
+    expect(th("from")).toHaveAttribute("aria-sort", "ascending");
+    unmount();
+    // The view's default is then just another sort: marked.
+    mount(view, { sortIndicator: "user", sort: DEFAULT, defaultSort: own });
+    expect(icon("subject")).toHaveClass("udc:opacity-100");
+  });
+
+  it("without a default sort every sort is the user's", () => {
+    mount(describeWith({ sort_indicator: "user" }), { sort: DEFAULT });
+    expect(icon("subject")).toHaveClass("udc:opacity-100");
+  });
+
+  it("sorted and always still mark the default sort at rest", () => {
+    for (const mode of ["sorted", "always"] as const) {
+      const { unmount } = mount(describeWith({ sort_indicator: mode, default_sort: DEFAULT }), {
+        sort: DEFAULT,
+      });
+      expect(icon("subject")).toHaveClass("udc:opacity-100");
+      unmount();
+    }
   });
 });
 

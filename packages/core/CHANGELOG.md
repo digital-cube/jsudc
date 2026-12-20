@@ -7,6 +7,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **P10: `sort_indicator: user`** (TCKDFPFFP5), a third value of `SORT_INDICATOR_MODES` /
+  `SortIndicatorSchema`: `@jsudc/react`'s table then marks the sorted column at rest only while
+  the sort is not the view's `default_sort`. Additive: `always` and `sorted` mean what they meant,
+  an absent key is still `sorted`, and any other value is still refused.
+
 ## [0.23.0] - 2026-12-20
 
 The O series for vivex-crm-app (O1–O8): the view config of O6. O1–O5, O7 and O8 are in

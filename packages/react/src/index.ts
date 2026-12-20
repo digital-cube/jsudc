@@ -135,6 +135,7 @@ export {
   type UdcDataViewProps,
   type UdcDataViewToolbarPlacement,
   type UdcPagerOptions,
+  type UdcPagingToggleIcons,
 } from "./data-view/UdcDataView.js";
 export type { DateRange, Weekday } from "./datepicker/model.js";
 // Strings: the provider, the library dictionary and the helpers over it.

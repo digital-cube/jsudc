@@ -17,6 +17,7 @@ import sheetTsx from "../../../../snippets/theming/sheet.tsx?raw";
 import formDialogTsx from "../../../../snippets/theming/form-dialog.tsx?raw";
 import stepperTsx from "../../../../snippets/theming/stepper.tsx?raw";
 import fileDropzoneTsx from "../../../../snippets/theming/file-dropzone.tsx?raw";
+import datePickerIconTsx from "../../../../snippets/theming/date-picker-icon.tsx?raw";
 
 `@jsudc/react` is cut into three layers. A host enters at the depth it needs: recolour the
 default look, draw it with its own components, or build its own renderers on the data layer.
@@ -81,6 +82,7 @@ pages / infinite toggle when it stands in the toolbar, and the row count:
   --udc-search-shadow: none;             /* unset: shadow-xs; the focus ring stays */
   --udc-search-radius: 0.5rem;           /* unset: calc(var(--radius) * 0.75) */
   --udc-search-inset: 1.875rem;          /* text start after the icon; unset: 2rem */
+  --udc-search-inset-end: 10px;          /* room at the end; unset: 2rem, never < 2rem with text */
   --udc-search-icon-size: 0.75rem;       /* the magnifier; unset: 1rem */
   --udc-search-icon-inset: 0.5rem;       /* its left offset; unset: 0.625rem */
   --udc-search-width: 18rem;
@@ -136,6 +138,7 @@ default. A design's footer, with Infinite's line given its own height and paddin
   --udc-pager-nav-fg: var(--foreground);       /* Previous / Next; unset: the ghost button's */
   --udc-pager-icon-size: 0.75rem;              /* their chevrons; unset: 1rem */
   --udc-pager-nav-gap: 0.375rem;               /* chevron ↔ word; unset: 0.25rem */
+  --udc-pager-nav-px: 10px;                    /* Previous / Next, both sides; unset: 6 / 10 px */
   --udc-pager-gap: 0.25rem;                    /* between page buttons; unset: 0.125rem */
   --udc-pager-radius: 0.5rem;                  /* unset: rounded-md */
   --udc-pager-current-border: oklch(0.928 0.006 264.531); /* current: "outline" */
@@ -494,11 +497,7 @@ swaps the calendar icon.
 }
 ```
 
-```tsx
-import { Calendar } from "lucide-react";
-
-<DatePicker value={due} onChange={setDue} icon={<Calendar />} />;
-```
+<Code code={region(datePickerIconTsx, "date-picker-icon")} lang="tsx" />
 
 `--udc-dialog-title-weight`, `--udc-label-weight` and `--udc-required-color` complete the list.
 The field shadow shares `box-shadow` with the focus ring: no shadow is `0 0 #0000`, not `none`.

@@ -457,9 +457,14 @@ export function resolveTableRowHeight(
  * When the table's header shows the sort icon of a sortable column that is not
  * sorted (J3, 0.16.0). `sorted` (the default): only on hover of the header
  * cell, and always on the sorted column. `always`: the ↕ icon stays visible at
- * rest, dimmed.
+ * rest, dimmed. `user` (P10, 0.24.0): as `sorted`, but the sorted column's ↑ / ↓
+ * shows at rest only while the sort is not the view's `default_sort` (the user
+ * chose it: a click, a restored URL or state); while the rows come in their
+ * default order no column is marked at rest, the arrow shows on hover. The
+ * header's `aria-sort` is the same in every mode. React Native draws no hover:
+ * it accepts every mode and keeps its own header (the sorted column's arrow).
  */
-export const SORT_INDICATOR_MODES = ["always", "sorted"] as const;
+export const SORT_INDICATOR_MODES = ["always", "sorted", "user"] as const;
 export const SortIndicatorSchema = z.enum(SORT_INDICATOR_MODES);
 export type SortIndicator = z.infer<typeof SortIndicatorSchema>;
 
@@ -733,7 +738,10 @@ export const ViewConfigSchema = z
     /**
      * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
      * `sorted` (absent) shows it on hover of the header only, `always` keeps
-     * a dimmed ↕ beside the label at rest. See `resolveTableHeader`.
+     * a dimmed ↕ beside the label at rest. `user` (0.24.0): as `sorted`, and
+     * the sorted column's ↑ / ↓ shows at rest only once the sort is not the
+     * view's `default_sort` (the user chose it); `aria-sort` is kept in every
+     * mode. See `resolveTableHeader`.
      */
     sort_indicator: SortIndicatorSchema.optional(),
     /**

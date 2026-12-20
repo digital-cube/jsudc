@@ -96,13 +96,23 @@ describe("Pager tokens", () => {
 
   it("worded Previous / Next: colour, chevron size, chevron ↔ word gap, corners", () => {
     const { prev, next } = mountPager(APP);
-    for (const b of [prev, next]) {
+    // P8: `--udc-pager-nav-px` on both sides; unset, 0.23.0's 6 px chevron side, 10 px word side.
+    const px = { prev: ["0.375rem", "0.625rem"], next: ["0.625rem", "0.375rem"] };
+    for (const [b, [pl, pr]] of [
+      [prev, px.prev],
+      [next, px.next],
+    ] as const) {
       expect(tokensOf(b)).toEqual({
         "rounded --udc-pager-radius": RADIUS,
         "text --udc-pager-nav-fg": "var(--muted-foreground)",
         "[&_svg]:size --udc-pager-icon-size": "1rem",
         "gap --udc-pager-nav-gap": "0.25rem",
+        "pl --udc-pager-nav-px": pl,
+        "pr --udc-pager-nav-px": pr,
       });
+      for (const old of ["udc:pl-1.5", "udc:pr-1.5", "udc:pl-2.5", "udc:pr-2.5"]) {
+        expect(classes(b)).not.toContain(old);
+      }
       // The ghost button's hover still turns the word --foreground.
       expect(classes(b)).toContain("udc:hover:text-foreground");
       for (const old of ["udc:gap-1", "udc:gap-1.5", "udc:[&_svg]:size-4", "udc:rounded-md"]) {

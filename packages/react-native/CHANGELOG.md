@@ -9,6 +9,10 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ### Added
 
+- **P8 + P9 + P10 + P11** (TCKDFPFFP5): `--udc-pager-nav-px`, `chrome.pagingToggleIcons` and
+  `--udc-search-inset-end` are `@jsudc/react`'s (web only); a shared `chrome` carrying the icons is
+  accepted and ignored. The view's `sort_indicator: user` parses (core) and is ignored like the
+  other two modes: the native header keeps its sorted column's arrow, a phone having no hover.
 - **P7 + P13** (TCKUYC2MJ5): the planner's `unplacedFoldButton: "end-overlay"`, `cardMenuRoom`
   and its card, Day cell and group head tokens are `@jsudc/react`'s (web only); a shared props
   object carrying them is accepted and ignored, and the native planner keeps the theme's look.

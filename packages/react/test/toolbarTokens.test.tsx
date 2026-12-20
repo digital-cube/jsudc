@@ -4,7 +4,7 @@
 // toolbar, with the default kit or its own. jsdom computes no Tailwind, so the computed values
 // are the Cypress spec's (toolbar-tokens.cy.ts); here: the classes, and that each fallback is
 // the value of the utility it replaced.
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { UdcDataView } from "../src/data-view/UdcDataView";
 import { at, mountWith } from "./embedFixture";
@@ -57,6 +57,8 @@ describe("the toolbar's tokens, default kit", () => {
       "border --udc-search-border": "var(--input)",
       "rounded --udc-search-radius": "calc(var(--radius)*0.75)",
       "pl --udc-search-inset": "2rem",
+      // P11: the end, 0.23.0's `pr-8`.
+      "pr --udc-search-inset-end": "2rem",
     });
     expect(tokensOf(wrapper)).toEqual({
       "w --udc-search-width": "18rem",
@@ -72,11 +74,12 @@ describe("the toolbar's tokens, default kit", () => {
       "udc:shadow-xs",
       "udc:rounded-md",
       "udc:pl-8",
+      "udc:pr-8",
     ]) {
       expect(classes(input)).not.toContain(gone);
     }
     // O4: the kit's padding is `--udc-field-padding` now; the search replaces it with `p-0`.
-    expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:pr-8", "udc:p-0");
+    expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:p-0");
     expect(classes(wrapper)).not.toContain("udc:w-72");
 
     // N9: the magnifier, 16 px at 10 px from the left edge; the clear button keeps its place.
@@ -172,5 +175,25 @@ describe("the toolbar's tokens, a host's kit", () => {
     expect(byId("row-count")).toHaveClass(
       "udc:text-[color:var(--udc-count-color,var(--muted-foreground))]",
     );
+  });
+});
+
+// P11 (TCKDFPFFP5): `--udc-search-inset-end`, and the clear button's room while it shows.
+describe("the search box's end inset", () => {
+  it("is the token at rest; at least the clear button's 2rem while the box has text", async () => {
+    await mountToolbar();
+    const input = byId("search-input") as HTMLInputElement;
+    expect(input).toHaveClass("udc:pr-[var(--udc-search-inset-end,2rem)]");
+    fireEvent.change(input, { target: { value: "a long query" } });
+    await waitFor(() => expect(screen.getByLabelText("Clear search")).toBeInTheDocument());
+    expect(input).toHaveClass("udc:pr-[max(2rem,var(--udc-search-inset-end,2rem))]");
+    expect(input).not.toHaveClass("udc:pr-[var(--udc-search-inset-end,2rem)]");
+    fireEvent.click(screen.getByLabelText("Clear search"));
+    await waitFor(() => expect(input).toHaveClass("udc:pr-[var(--udc-search-inset-end,2rem)]"));
+  });
+
+  it("a host's kit gets it as className", async () => {
+    await mountToolbar(stubKit);
+    expect(byId("search-input")).toHaveClass("udc:pr-[var(--udc-search-inset-end,2rem)]");
   });
 });
