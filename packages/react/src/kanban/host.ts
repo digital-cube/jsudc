@@ -104,6 +104,13 @@ export interface KanbanLanesProp {
    */
   cornerLabel?: string | undefined;
   /**
+   * O6: the board in a container narrower than 640px (else `lanes.narrow`, else `"picker"`).
+   * `"picker"` — one lane at a time, picked above its columns (`data-layout="phone"`); `"grid"` —
+   * the wide board's grid of lanes and columns, scrolling sideways and down inside the scroll
+   * box, the column heads on top and the lane heads at the left, folds and "+ Add bucket" kept.
+   */
+  lanesNarrow?: "grid" | "picker" | undefined;
+  /**
    * The folded lanes and columns, controlled: given, the kanban stores nothing and draws exactly
    * this. Leave it out and the kanban keeps them per board and lane field through `UdcStorage`
    * (`udc:kanban:lanes:<collection>:<boardId>`).

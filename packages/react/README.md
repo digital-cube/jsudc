@@ -1255,6 +1255,7 @@ board. React Native's kanban (no lanes) reads `name_overflow` only.
     emptyLabel: "No priority",
     hideEmpty: false,                  // or true, or "no-value": only an empty no-value lane is left out
     cornerLabel: "Prioritet",          // optional: the corner's text (else the field's name; "" none)
+    lanesNarrow: "grid",               // optional: below 640px the whole grid (else lanes.narrow, else "picker")
     folded: { lanes: ["low"], columns: [] },  // optional: controlled folds (kanbanColumns.folded wins for columns)
     onFoldedChange: setFolded,
   }}
@@ -1300,6 +1301,20 @@ the viewport: it may sit in a side panel) one lane at a time: a lane picker
 which scroll sideways as the plain board's do. The picked lane is kept with the
 folds; a lane change on a phone goes through Move to….
 
+**Phone width as a grid (O6).** `kanbanLanes.lanesNarrow: "grid"` (YAML:
+`kanban_options.lanes.narrow: grid`; the host's prop goes first) keeps the
+wide board's grid in such a container: every lane on the page, no picker, no
+`data-layout`, the board scrolling sideways and down inside `kanban-scroll`
+with the column heads on top and the lane heads at the left. The lane-names
+column is `--udc-kanban-lane-head-w` (136px by default) and a column its track
+(`buckets.width_px`, `--udc-kanban-bucket-track` — e.g. `240px` in a host's
+media query — else `minmax(14rem, 1fr)`, which the grid does not squeeze below
+14rem). Folds, the fold-all corner, "+ Add bucket" and Move to… work as on the
+desktop. On touch a card is dragged after a 180ms press (the wide board's
+`TouchSensor`), so a quicker swipe scrolls the board. `"picker"`, or leaving
+both out, is the phone layout above. In the example app the tickets route
+takes `?lanesNarrow=grid` (`kanban-lanes-narrow.cy.ts`).
+
 **What lanes do not do.** Lanes are drawn from the field's values; there is no
 editing of lanes on the board (no add, rename, reorder or delete of a lane:
 an enum's lanes change with the schema, a lookup's with its rows, the host's
@@ -1316,7 +1331,7 @@ for a confirmation when a ticket enters the board's last column
 `kanban-lanes.cy.ts` walks every case above.
 
 Test ids: `kanban-lanes` (the grid; `data-board-id`, `data-lane-field`,
-`data-layout="phone"` at phone width), `kanban-lane` (`data-lane`,
+`data-layout="phone"` at phone width, unless `lanesNarrow: "grid"`), `kanban-lane` (`data-lane`,
 `data-folded`), `kanban-lane-header`, `kanban-lane-count`, `kanban-cell`
 (`data-bucket-id`, `data-lane`, `data-folded`), `kanban-cell-count`,
 `kanban-lanes-select`, `kanban-lane-fold`, `kanban-column-fold`,
@@ -2436,7 +2451,7 @@ Every prop below is optional; without them the view is what it always was.
 | `filterMatchCount`           | `true`: the filter builder's footer says how many rows the draft would leave ("4 of 12 rows match"), asked (debounced) with the search, chips and host filter; off by default, each edit costs two counted requests |
 | `calendar`                   | `{ beforeChange }`: asked before the calendar moves, resizes, edits or deletes an event; see [The calendar's host](#the-calendars-host-beforechange-and-series)                                    |
 | `kanban`                     | `{ beforeMove, pendingMove, canDrop, onCardOpen, renderCardBody, cardMenu, … }`: asked before a card move is written, where the card waits meanwhile, which columns a dragged card may land in (or with a warning), the host's own card screen, the host's content inside a card, and a card's menu; see [The kanban's host](#the-kanbans-host-beforemove-candrop-oncardopen) |
-| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
+| `kanbanLanes`                | `{ field, onFieldChange, lanes, emptyLabel, hideEmpty, cornerLabel, lanesNarrow, folded, onFoldedChange }`: the web kanban's lanes (swimlanes) as data; see [Kanban lanes](#kanban-lanes-swimlanes) |
 
 **The host's filter** is what the host decides and the user does not: the
 folder, the account, the project. The user still searches, picks chips and

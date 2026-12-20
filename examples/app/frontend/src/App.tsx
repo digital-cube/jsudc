@@ -61,14 +61,24 @@ function FirstCollection() {
 /** Where a lookup link and a `row_link` go: the collection route below. */
 const collectionPath = (collection: string) => `/udc/${collection}`;
 
+/** O6: `?lanesNarrow=grid` keeps the lanes board's grid in a phone-width container. */
+const LANES_GRID = { lanesNarrow: "grid" } as const;
+
 function CollectionRoute() {
   const { collection = "" } = useParams();
+  const [search] = useSearchParams();
   // The tickets board's host channel: a confirmation before a ticket enters Done.
   const tickets = useTicketsKanban();
+  const lanesGrid = search.get("lanesNarrow") === "grid";
   // Keyed: switching collections starts from a fresh view, not the old one's edit state.
   return collection === "tickets" ? (
     <>
-      <UdcDataView key={collection} collection={collection} kanban={tickets.kanban} />
+      <UdcDataView
+        key={collection}
+        collection={collection}
+        kanban={tickets.kanban}
+        {...(lanesGrid ? { kanbanLanes: LANES_GRID } : {})}
+      />
       {tickets.dialog}
     </>
   ) : (

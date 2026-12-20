@@ -43,7 +43,8 @@ kanban_options:
 - **Folding, keyboard, phone.** Lanes and columns fold (kept per board in
   `UdcStorage`; columns in one state with the plain board's, see below); **M** on a focused card opens *Move to…* (column, lane, top
   or bottom); below 640px of the board's width one lane is shown at a time,
-  under a lane picker.
+  under a lane picker — or the whole grid, with `lanes.narrow: grid` (see
+  [Lanes at phone width](#lanes-at-phone-width-picker-or-grid)).
 - **"+ Add ticket" on hover** (0.15.0). A cell's "+ Add ticket" row shows
   only while the pointer is over that cell or the keyboard focus is in it;
   it keeps its space (an opacity fade, so nothing moves), stays in the tab
@@ -69,6 +70,40 @@ kanban_options:
 The [`@jsudc/react` README](https://github.com/digital-cube/jsudc/tree/main/packages/react#kanban-lanes-swimlanes)
 has the whole contract; the example app's tickets board and its Cypress spec
 `kanban-lanes.cy.ts` show every case.
+
+## Lanes at phone width: picker or grid
+
+Below 640px of the board's own width (its box, not the viewport: it may sit in
+a side panel) the lanes board draws one lane at a time by default, under a
+lane picker (`kanban-lane-picker`, `data-layout="phone"`). A design that wants
+the same grid of lanes and columns on a phone asks for it:
+
+```yaml
+kanban_options:
+  lanes:
+    narrow: grid   # picker (not set) | grid
+```
+
+```tsx
+<UdcDataView collection="tickets" kanbanLanes={{ lanesNarrow: "grid" }} />
+```
+
+- **`grid`**: every lane is on the page, as on a desktop: the board scrolls
+  sideways and down inside its scroll box (`kanban-scroll`), the column heads
+  stay on top and the lane heads at the left. The lane-names column is
+  `--udc-kanban-lane-head-w` (136px by default); a column is its track —
+  `buckets.width_px`, `--udc-kanban-bucket-track` (for example `240px` in a
+  host's media query), else the shared `minmax(14rem, 1fr)`, never narrower
+  than its 14rem minimum. Folds, the fold-all corner, "+ Add bucket" and
+  *Move to…* work as on the desktop; no lane picker.
+- **`picker`** (or not set): the phone layout as before.
+- **`kanbanLanes.lanesNarrow`** goes before `lanes.narrow`.
+- **Touch.** A card is dragged after a 180ms press, as on the wide board; a
+  shorter swipe scrolls the board, both ways.
+
+React Native ignores it, as it ignores lanes. The example's tickets route
+takes `?lanesNarrow=grid`; its Cypress spec `kanban-lanes-narrow.cy.ts` checks
+the grid at 390 × 844.
 
 ## Folding a column, on both boards
 

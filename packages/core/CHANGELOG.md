@@ -7,6 +7,13 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **O6: `kanban_options.lanes.narrow: picker | grid`** (TCKTY6KKN7), optional: how `@jsudc/react`
+  draws the lanes board in a container narrower than 640px — `picker` (not set) one lane at a
+  time, `grid` the wide board's grid scrolling both ways. A 0.22.0 view parses and means what it
+  meant. React Native ignores it.
+
 ## [0.22.0] - 2026-12-19
 
 The N series for vivex-crm-app (N1–N13, the design of 18 Dec 2026): the view config of N6 and N10.

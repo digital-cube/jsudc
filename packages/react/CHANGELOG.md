@@ -9,6 +9,16 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **O6: the lanes board at phone width as a grid** (TCKTY6KKN7). `kanbanLanes.lanesNarrow:
+  "grid" | "picker"` (YAML twin `kanban_options.lanes.narrow`; the host's prop goes first). With
+  `"grid"` a container narrower than 640px draws the wide board's grid of lanes × columns — every
+  lane, no lane picker, no `data-layout="phone"` — scrolling sideways and down inside
+  `kanban-scroll`, the column heads on top and the lane heads at the left;
+  `--udc-kanban-lane-head-w` (136px) and the bucket track (`width_px`,
+  `--udc-kanban-bucket-track`, else `minmax(14rem, 1fr)` at its minimum) as on the desktop, and
+  the folds, the fold-all corner, "+ Add bucket" and "Move to…" with them. `"picker"` or not set:
+  0.22.0's phone layout, unchanged. Example app `/udc/tickets?lanesNarrow=grid`, Cypress
+  `kanban-lanes-narrow.cy.ts`. React Native ignores it, as it ignores lanes.
 - **O4: a design's form dialog through the kit's tokens** (TCK3YK7KTE). `DialogContent`,
   `DialogBody` and `DialogFooter` of `@jsudc/react/ui` read `--udc-dialog-width`, `-radius`,
   `-padding`, `-gap`, `-shadow`, `-overlay`, `-title-size`, `-title-weight`,
