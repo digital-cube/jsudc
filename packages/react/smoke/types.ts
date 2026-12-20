@@ -41,6 +41,7 @@ import {
   type RowActions,
   RowActionsControls,
   type RowActivationProps,
+  type RowSelectControl,
   type RowSelection,
   type RowSelectionLabels,
   type RowSelectVisibility,
@@ -230,9 +231,11 @@ export const rendererContract: Equal<
     columnResize?: ColumnResizeProp | undefined;
     hiddenColumns?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
+    defaultSort?: readonly SortKey[] | undefined;
     columnDividers?: boolean | undefined;
     requiredMarkers?: boolean | undefined;
     selectVisibility?: RowSelectVisibility | undefined;
+    selectControl?: RowSelectControl | undefined;
     selectionLabels?: RowSelectionLabels | undefined;
     planner?: PlannerHostOptions | undefined;
     chartView?: ChartViewMode | undefined;
@@ -751,7 +754,8 @@ setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
-// columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
+// defaultSort (P10),
+// columnDividers, requiredMarkers, selectVisibility, selectControl (P5) and selectionLabels, the planner's host
 // channel, the chart tab's view (M15), the height under `height="content"` (N11), the
 // footer flag (N12) and the footer's placement (O2).
 export const webProps: Equal<
@@ -761,9 +765,11 @@ export const webProps: Equal<
     | "columnResize"
     | "hiddenColumns"
     | "sortIndicator"
+    | "defaultSort"
     | "columnDividers"
     | "requiredMarkers"
     | "selectVisibility"
+    | "selectControl"
     | "selectionLabels"
     | "planner"
     | "chartView"

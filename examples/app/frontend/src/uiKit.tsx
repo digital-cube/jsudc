@@ -11,6 +11,8 @@ import {
   CommandList,
   CommandSeparator,
   CommandStatus,
+  DatePicker,
+  DateRangePicker,
   Dialog,
   DialogBody,
   DialogClose,
@@ -40,8 +42,8 @@ import {
   Stepper,
   type StepperStep,
 } from "@jsudc/react/ui";
-import { CalendarRange, ChevronsUpDown } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Calendar as CalendarIcon, CalendarRange, ChevronsUpDown } from "lucide-react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 
 const PEOPLE = [
   { id: "ada", name: "Ada Lovelace", role: "Analyst", team: "Engines" },
@@ -62,7 +64,8 @@ const FRUITS = {
  * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
  * at the side of the window; `Stepper` and `Progress` (M13), the parts import's step row and its
  * bar; `FileDropzone` (M14), the file the import starts from; `Dialog` (O4), a "New user" form
- * in the kit's look and in a design's through the `--udc-dialog-*` / `--udc-field-*` tokens. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * in the kit's look and in a design's through the `--udc-dialog-*` / `--udc-field-*` tokens;
+ * the shapes (P4–P6): Button, Checkbox and the date pickers unset and under a design's tokens. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -80,9 +83,11 @@ export function UiKitPage() {
         <CalendarDemo />
         <SheetDemo />
         <StepperDemo />
+        <StepperContentDemo />
         <ProgressDemo />
         <FileDropzoneDemo />
         <NewUserDemo />
+        <ShapesDemo />
       </div>
     </div>
   );
@@ -655,6 +660,83 @@ function StepperDemo() {
 }
 
 /**
+ * P16 (TCK3QQ6353): a vertical `Stepper` whose current step holds its content
+ * (`StepperStep.content`) — a paragraph, a button and a `FileDropzone` — beside the marker, under
+ * the label, the rail running past it. The labels in the design's measure (14px, 600 once
+ * reached) through the tokens. A done step is a way back (`onStepSelect`); the content's own
+ * button stands outside it.
+ */
+function StepperContentDemo() {
+  const [current, setCurrent] = useState("columns");
+  const [files, setFiles] = useState<readonly File[]>([]);
+  const [matched, setMatched] = useState(0);
+  const body = (id: string) =>
+    id !== current ? null : id === "columns" ? (
+      <div className="space-y-2" data-testid="stepper-content-columns">
+        <p className="text-[13px] text-muted-foreground">
+          Pick the sheet's column for every field of a part, or let the import match them.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="stepper-content-auto"
+          onClick={() => setMatched((n) => n + 1)}
+        >
+          Auto-match
+        </Button>
+        <FileDropzone
+          value={files}
+          onChange={setFiles}
+          accept=".xlsx,.xls"
+          data-testid="stepper-content-dropzone"
+        />
+      </div>
+    ) : (
+      <p className="text-[13px] text-muted-foreground">
+        {id === "file" ? "parts.xlsx, 412 rows." : "412 rows to import."}
+      </p>
+    );
+  const steps: StepperStep[] = [
+    { id: "file", label: "Choose the file", content: body("file") },
+    { id: "columns", label: "Match the columns", content: body("columns") },
+    { id: "check", label: "Check and import", content: body("check") },
+  ];
+  return (
+    <Section title="Stepper: a step that holds its content" id="stepper-content-section">
+      <Stepper
+        steps={steps}
+        current={current}
+        orientation="vertical"
+        onStepSelect={setCurrent}
+        aria-label="Import of parts, with the steps' content"
+        data-testid="stepper-content"
+        style={
+          {
+            "--udc-stepper-label-font-size": "14px",
+            "--udc-stepper-done-label-weight": "600",
+          } as CSSProperties
+        }
+      />
+      <div className="mt-4 flex items-center gap-2">
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="stepper-content-next"
+          disabled={current === "check"}
+          onClick={() => setCurrent(current === "file" ? "columns" : "check")}
+        >
+          Next
+        </Button>
+        <p className="ms-auto text-xs text-muted-foreground">
+          Step: <span data-testid="stepper-content-state">{current}</span> · Auto-matched:{" "}
+          <span data-testid="stepper-content-matched">{matched}</span>
+        </p>
+      </div>
+    </Section>
+  );
+}
+
+/**
  * M13: `Progress`, the import's bar: 0 / 40 / 100 or indeterminate (reading the file), named
  * by the line above it; the same value in a right-to-left box fills from the right.
  */
@@ -782,7 +864,7 @@ const ROLES = ["Member", "Admin", "Viewer"];
  * `description`, `Label` (`required`), `Input`, `NativeSelect`, `Checkbox`, `DialogFooter` and two
  * `lg` buttons. "Kit" opens it as the kit draws it; "Design" opens the same form with
  * `.design-dialog` (index.css) on the panel and the overlay: a design's dialog.css / input.css
- * through the tokens alone.
+ * through the tokens alone, and (P2, TCK9T9HH2F) its footer stacked under 640 px.
  */
 function NewUserDemo() {
   const [open, setOpen] = useState<"kit" | "design" | null>(null);
@@ -860,7 +942,7 @@ function NewUserDemo() {
                   <Label htmlFor="new-user-invite">Send an invitation email</Label>
                 </div>
               </DialogBody>
-              <DialogFooter>
+              <DialogFooter stack={open === "design" ? "narrow" : undefined}>
                 <DialogClose asChild>
                   <Button size="lg" data-testid="new-user-cancel">
                     Cancel
@@ -874,6 +956,57 @@ function NewUserDemo() {
           </DialogContent>
         ) : null}
       </Dialog>
+    </Section>
+  );
+}
+
+/**
+ * P4–P6 (TCKRDTQYYF): the same Button (`lg`, outline), Checkbox and date pickers twice: in the
+ * kit's look (no token set, 0.23.0's measures) and under `.design-shapes` (index.css), a design's
+ * 8 px buttons on `--border`, 3 px checkboxes and 36 px fields; its pickers draw the `calendar`
+ * icon (`icon`).
+ */
+function ShapesDemo() {
+  const [day, setDay] = useState<string | null>("2026-12-11");
+  const [range, setRange] = useState<DateRange | null>({ from: "2026-12-07", to: "2026-12-18" });
+  const [ticked, setTicked] = useState(true);
+  return (
+    <Section title="Button, Checkbox and the date pickers: their shape tokens" id="shape-section">
+      {(["kit", "design"] as const).map((look) => (
+        <div
+          key={look}
+          data-testid={`shape-${look}`}
+          className={`${look === "design" ? "design-shapes " : ""}mt-3 flex flex-wrap items-center gap-3 first:mt-0`}
+        >
+          <span className="w-14 text-xs text-muted-foreground">{look}</span>
+          <Button size="lg" data-testid={`shape-button-${look}`}>
+            Cancel
+          </Button>
+          <Checkbox
+            aria-label={`Ticked (${look})`}
+            data-testid={`shape-checkbox-${look}`}
+            checked={ticked}
+            onCheckedChange={(v) => setTicked(v === true)}
+          />
+          <DatePicker
+            data-testid={`shape-date-${look}`}
+            value={day}
+            onChange={setDay}
+            clearable
+            {...(look === "design"
+              ? { icon: <CalendarIcon data-testid="shape-date-icon-design" /> }
+              : {})}
+          />
+          <DateRangePicker
+            data-testid={`shape-range-${look}`}
+            value={range}
+            onChange={setRange}
+            clearable
+            format="DD/MM/YYYY"
+            {...(look === "design" ? { icon: <CalendarIcon /> } : {})}
+          />
+        </div>
+      ))}
     </Section>
   );
 }

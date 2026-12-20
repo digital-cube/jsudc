@@ -48,7 +48,8 @@ export function NewUser({
               <Label htmlFor="invite">Send an invitation email</Label>
             </div>
           </DialogBody>
-          <DialogFooter>
+          {/* Under 640 px the buttons stack, the primary on top. */}
+          <DialogFooter stack="narrow">
             <DialogClose asChild>
               <Button size="lg">Cancel</Button>
             </DialogClose>

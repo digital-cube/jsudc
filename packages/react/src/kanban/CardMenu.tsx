@@ -24,6 +24,8 @@ interface CardMenuParts {
   items: ReactNode;
   moveTo: (() => void) | undefined;
   icon: ReactNode;
+  /** P14: the host's `cardMenuClassName`, on the menu's content. */
+  className: string | undefined;
 }
 
 const nothing = (n: ReactNode) => n === null || n === undefined || n === false;
@@ -33,7 +35,7 @@ const nothing = (n: ReactNode) => n === null || n === undefined || n === false;
  * the built-in "Move to…" (`moveTo`, unless `cardMenuMoveTo: false`).
  */
 function useCardMenuParts(args: CardMenuArgs): CardMenuParts | null {
-  const { cardMenu, cardMenuMoveTo, cardMenuIcon } = useKanbanCardLook();
+  const { cardMenu, cardMenuMoveTo, cardMenuIcon, cardMenuClassName } = useKanbanCardLook();
   const { row, moveTo } = args;
   const items = cardMenu
     ? cardMenu(row, {
@@ -53,6 +55,7 @@ function useCardMenuParts(args: CardMenuArgs): CardMenuParts | null {
     items: nothing(items) ? null : items,
     moveTo: builtIn,
     icon: cardMenuIcon,
+    className: cardMenuClassName,
   };
 }
 
@@ -100,7 +103,11 @@ function CardMenuButton({ parts, corner }: { parts: CardMenuParts; corner: boole
             {parts.icon ?? <MoreHorizontal className="udc:size-4" />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" data-testid="kanban-card-menu-content">
+        <DropdownMenuContent
+          align="end"
+          data-testid="kanban-card-menu-content"
+          className={cn("udc-kanban-card-menu", parts.className)}
+        >
           {parts.items}
           {parts.items !== null && parts.moveTo ? <DropdownMenuSeparator /> : null}
           {parts.moveTo ? (

@@ -95,6 +95,14 @@ export interface UiCheckboxProps extends Base {
   checked: boolean;
   /** (0.19.0, optional) The box cannot be changed: the columns menu's non-hideable column. */
   disabled?: boolean;
+  /**
+   * (P5, optional) The mixed state, drawn over `checked`: the table's header box while some of
+   * the page is selected (`UdcDataView selectControl="kit"`). A kit that ignores it shows
+   * `checked`.
+   */
+  indeterminate?: boolean;
+  /** (P5, optional) The box's accessible name: a selection checkbox's "Select row". */
+  "aria-label"?: string;
   onCheckedChange: (checked: boolean | "indeterminate") => void;
 }
 
@@ -321,6 +329,11 @@ export interface UiDatePickerBaseProps extends Base {
   autoFocus?: boolean;
   /** The calendar opened or closed. */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * (P6) The trigger's icon, before the text, drawn 16 px in the muted colour. Default the
+   * `CalendarDays` icon; `null` draws none.
+   */
+  icon?: ReactNode;
 }
 
 /** One civil date, ISO `YYYY-MM-DD` (no zone moves it); `null` when empty. */

@@ -7,6 +7,12 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+No change; released with core and react (the P series for vivex-crm-app, P1–P16). The one new
+view value, P10's `sort_indicator: user`, is `@jsudc/core`'s and reaches a client through the views
+the server already serves, validated by `ViewConfigSchema`. **No 0.23.0 host needs a change.**
+
 ## [0.23.0] - 2026-12-20
 
 No change; released with core and react (the O series for vivex-crm-app, O1–O8). The one new view
@@ -742,7 +748,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0

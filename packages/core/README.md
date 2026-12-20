@@ -532,7 +532,7 @@ M6, 0.21.0), all optional and absent from a parsed view that does not set them;
 of 0.15.0:
 
 ```yaml
-sort_indicator: always  # always | sorted (default): a sortable column's ↕ at rest, or on hover only
+sort_indicator: always  # always | sorted (default) | user: a sortable column's ↕ at rest, or on hover only
 column_dividers: true   # default false: a short line at the right edge of each header but the last
 required_markers: false # default true: the red * after the header label of a required field
 ```
@@ -542,7 +542,12 @@ read-only list); forms and the inline cell editor keep theirs.
 
 With `sort_indicator: always` the ↕ of every sortable column that is not sorted
 stays visible beside the label, dimmed; `sorted` shows it only on hover of the
-header (the sorted column always shows its ↑ / ↓). With `column_dividers: true`
+header (the sorted column always shows its ↑ / ↓). `user` (P10, 0.24.0) is
+`sorted` for the unsorted columns, and marks the sorted column at rest only
+while the sort is not the view's `default_sort`: the user chose it, by a click
+or from a restored URL or state. While the rows come in their default order no
+column is marked at rest; the ↑ / ↓ shows on that header's hover. The header's
+`aria-sort` says the order in every mode. With `column_dividers: true`
 the header draws a 1 px × 16 px line between the columns; on a resizable column
 it is the resize handle's line at rest. They sit beside `column_resize`, not in
 a `table_options` block: the view has none, and the table's options stay in one

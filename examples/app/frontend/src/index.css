@@ -143,7 +143,8 @@
  * line under it; the Week head's day cells 32px (a head of 24 + 25 + 33 = 82px); the Day's one
  * column exactly the width beside the row heads.
  */
-[data-design="o7"] {
+[data-design="o7"],
+[data-design="p7"] {
   --udc-planner-row-min-height: 72px;
   --udc-planner-row-padding: 8px;
   --udc-planner-row-head-align: start;
@@ -157,6 +158,23 @@
   --udc-planner-unplaced-head-border: none;
   --udc-planner-head-day-height: 32px;
   --udc-planner-day-column-min: 0px;
+}
+
+/*
+ * `/planner?design=p7` (TCKUYC2MJ5, P7 + P13), over O7's: the "Unassigned" fold button 10px from
+ * the head's top (out of the flow: `unplacedFoldButton: "end-overlay"`); a 290px column, so its
+ * cards are 272px — with a 3px edge and a 1px border, 8px 12px 8px 10px of padding leaves their
+ * lines 246px (the ⋯ on the title's line only: `cardMenuRoom: "title-line"`); the Day's cells
+ * 8px around and between their cards; a line under each team's band and a 16px chevron.
+ */
+[data-design="p7"] {
+  --udc-planner-unplaced-fold-top: 10px;
+  --udc-planner-unplaced-width: 290px;
+  --udc-planner-card-padding: 8px 12px 8px 10px;
+  --udc-planner-day-cell-padding: 8px;
+  --udc-planner-day-cell-gap: 8px;
+  --udc-planner-group-head-border: 1px solid var(--border);
+  --udc-planner-group-toggle-icon-size: 16px;
 }
 
 /*
@@ -179,7 +197,9 @@
  * "New user" dialog of /ui-kit (its panel and its overlay). 512 px, radius 10, padding 24,
  * gap 16, --shadow-lg, the scrim black at 45%; title 18 / 600, a 12 px description; 36 px
  * fields, 12 px text, radius 8, #e5e7eb with --shadow-sm, padding 8 / 12; a plain footer;
- * 36 px buttons at 12 / 500; the close icon 16 px inside the border (17 px from the corner).
+ * 36 px buttons at 12 / 500; the close icon 16 px inside the border (17 px from the corner);
+ * the title on an 18 px line, 6 px above the description; on a phone the whole width, square,
+ * and the footer stacked (`stack="narrow"` in uiKit.tsx).
  */
 .design-dialog {
   --udc-dialog-width: 512px;
@@ -204,6 +224,33 @@
   --udc-button-font-size: 12px;
   --udc-label-weight: 500;
   --udc-required-color: var(--sem-danger);
+  /* P3 (TCK9T9HH2F): the title on an 18 px line, the description 6 px under it. */
+  --udc-dialog-title-line-height: 1;
+  --udc-dialog-header-gap: 6px;
+}
+/*
+ * P2 (TCK9T9HH2F): on a phone the design's dialog takes the screen's whole width with square
+ * corners. The rule sits on the same class as the 10 px radius: a :root rule would lose to it.
+ * Zero is written 0px (the inset is read inside a calc()).
+ */
+@media (max-width: 40rem) {
+  .design-dialog {
+    --udc-dialog-inset: 0px;
+    --udc-dialog-radius: 0px;
+  }
+}
+
+/* P4–P6 (TCKRDTQYYF): a design's buttons, checkboxes and 36 px fields (src/uiKit.tsx, the shapes). */
+.design-shapes {
+  --udc-button-radius: 8px;
+  --udc-button-border: var(--border);
+  --udc-checkbox-radius: 3px;
+  --udc-field-height: 2.25rem;
+  --udc-field-font-size: 12px;
+  --udc-field-radius: 8px;
+  --udc-field-border: var(--border);
+  --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --udc-field-padding: 8px 12px;
 }
 
 .crm-command {

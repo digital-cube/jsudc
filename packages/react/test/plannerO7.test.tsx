@@ -325,3 +325,81 @@ describe("the Day's column (O8)", () => {
     expect(width).toContain("max(var(--udc-planner-day-column-min, 16rem), calc(");
   });
 });
+
+// P7 + P13 (TCKUYC2MJ5): the unplaced head's fold button out of the flow
+// (`unplacedFoldButton: "end-overlay"`, `--udc-planner-unplaced-fold-top`), the card's ⋯ on its
+// title's line (`cardMenuRoom: "title-line"`) and the card / Day cell / group head tokens. The
+// measures (a 60px head's full-width content, a 246px line, 8px cells, a 16px chevron) are
+// `planner-p7.cy.ts`'s.
+describe('unplacedFoldButton: "end-overlay"', () => {
+  it("marks the column; the host's content, then the button, as end-on-hover", async () => {
+    renderPlanner({
+      block: COLUMN_BLOCK,
+      planner: {
+        unplacedFoldButton: "end-overlay",
+        renderUnplacedHead: (ctx) => <span data-testid="host-head">Unassigned {ctx.count}</span>,
+      },
+    });
+    const head = await screen.findByTestId("planner-unplaced-head");
+    const column = screen.getByTestId("planner-unplaced");
+    expect(column.getAttribute("data-fold-button")).toBe("end");
+    expect(column.hasAttribute("data-fold-overlay")).toBe(true);
+    const toggle = screen.getByTestId("planner-unplaced-toggle");
+    expect(head.lastElementChild).toBe(toggle);
+    expect(toggle.classList.contains("udc-planner-reveal")).toBe(true);
+    expect(toggle.getAttribute("aria-label")).toBeTruthy();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(column.hasAttribute("data-folded")).toBe(true));
+    // Folded: as end-on-hover (and start), the button first and in the flow.
+    expect(column.hasAttribute("data-fold-overlay")).toBe(false);
+    expect(column.hasAttribute("data-fold-button")).toBe(false);
+    expect(screen.getByTestId("planner-unplaced-head").firstElementChild).toBe(
+      screen.getByTestId("planner-unplaced-toggle"),
+    );
+  });
+
+  it("without the host's head: the label, the count, the arrow", async () => {
+    renderPlanner({ block: COLUMN_BLOCK, planner: { unplacedFoldButton: "end-overlay" } });
+    const toggle = await screen.findByTestId("planner-unplaced-toggle");
+    expect(screen.getByTestId("planner-unplaced").hasAttribute("data-fold-overlay")).toBe(true);
+    expect(toggle.lastElementChild).toBe(screen.getByTestId("planner-unplaced-fold"));
+  });
+
+  it("end-on-hover stays in the flow (0.23.0)", async () => {
+    renderPlanner({ block: COLUMN_BLOCK, planner: { unplacedFoldButton: "end-on-hover" } });
+    await screen.findByTestId("planner-unplaced-toggle");
+    expect(screen.getByTestId("planner-unplaced").hasAttribute("data-fold-overlay")).toBe(false);
+  });
+
+  it("is absolute at the head's end, its top the token (centred unset)", () => {
+    expect(css).toMatch(
+      /\[data-fold-overlay\]\s+\.udc-planner-unplaced-head\s+> \.udc-planner-unplaced-toggle \{[^}]*position: absolute;[^}]*top: var\(--udc-planner-unplaced-fold-top, calc\(50% - 0\.75rem\)\);/,
+    );
+  });
+});
+
+describe("cardMenuRoom and the P13 tokens", () => {
+  it("unset: no attribute, 0.23.0's measures as the tokens' defaults", async () => {
+    renderPlanner({ block: COLUMN_BLOCK });
+    await screen.findAllByTestId("planner-card");
+    expect(root().hasAttribute("data-card-menu")).toBe(false);
+    expect(css).toContain(
+      "padding: var(--udc-planner-card-padding, 0.25rem 1.75rem 0.25rem 0.5rem);",
+    );
+    expect(css).toContain("gap: var(--udc-planner-day-cell-gap, 0.375rem);");
+    expect(css).toContain("padding: var(--udc-planner-day-cell-padding, 0.375rem 0.5rem);");
+    expect(css).toContain("border-bottom: var(--udc-planner-group-head-border, none);");
+    expect(css).toContain("width: var(--udc-planner-group-toggle-icon-size, 0.875rem);");
+    expect(css).toContain("height: var(--udc-planner-group-toggle-icon-size, 0.875rem);");
+  });
+
+  it('"title-line" marks the root; the ⋯ at the top, room on the title only', async () => {
+    renderPlanner({ block: COLUMN_BLOCK, planner: { cardMenuRoom: "title-line" } });
+    const cards = await screen.findAllByTestId("planner-card");
+    expect(root().getAttribute("data-card-menu")).toBe("title-line");
+    expect(cards[0]?.querySelector(".udc-planner-card-title")).toBeTruthy();
+    expect(css).toContain("padding: var(--udc-planner-card-padding, 0.25rem 0.5rem);");
+    expect(css).toContain("top: var(--udc-planner-card-menu-top, 0.25rem);");
+    expect(css).toContain("padding-inline-end: var(--udc-planner-card-menu-room, 1.5rem);");
+  });
+});

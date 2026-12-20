@@ -16,6 +16,14 @@ export interface StepperStep {
   disabled?: boolean;
   /** `"error"`: a cross in its marker and the label in the danger colour, whatever its place. */
   state?: "error";
+  /**
+   * What the step holds — text, buttons, a drop zone, a table — drawn in its `<li>` under the
+   * label and the description, in the column beside the marker, the rail running past it to the
+   * next marker (`data-part="stepper-content"`). Outside the trigger: a done step that is a
+   * button (`onStepSelect`) does not wrap it. Vertical only: a horizontal stepper does not draw
+   * it (its host holds the step's content under the row, as before).
+   */
+  content?: ReactNode;
 }
 
 export type StepperOrientation = "horizontal" | "vertical";
@@ -38,7 +46,8 @@ export interface StepperProps extends Omit<ComponentProps<"ol">, "children"> {
 }
 
 /**
- * A numbered row of steps, presentational: the host holds `current` and the steps' content.
+ * A numbered row of steps, presentational: the host holds `current` and the steps' content
+ * (a vertical stepper draws a step's `content` beside its marker, under its label).
  * An ordered list; each item is `done` (a check), `current` (`aria-current="step"`) or
  * `upcoming` (its number), in `data-state`. With `onStepSelect` a done step is a button.
  * Horizontal, it is a size container: under 32rem only the current step's label stays on the
@@ -120,6 +129,11 @@ export const Stepper = forwardRef<HTMLOListElement, StepperProps>(function Stepp
                 {inner}
               </div>
             )}
+            {orientation === "vertical" && step.content != null ? (
+              <div data-part="stepper-content" className="udc-stepper-content">
+                {step.content}
+              </div>
+            ) : null}
             {i < steps.length - 1 ? (
               <span data-part="stepper-connector" className="udc-stepper-connector" aria-hidden />
             ) : null}

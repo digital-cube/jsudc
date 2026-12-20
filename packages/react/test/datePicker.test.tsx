@@ -513,3 +513,63 @@ describe("the table's inline date editor", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 });
+
+describe("P6: the trigger on the field tokens, its icon", () => {
+  it("reads --udc-field-* with 0.23.0's values as the fallbacks; the shell the height", () => {
+    render(
+      <Wrap>
+        <Single />
+      </Wrap>,
+    );
+    const trigger = screen.getByTestId("dp");
+    const cls = trigger.className;
+    expect(cls).toContain("udc:text-[length:var(--udc-field-font-size,13px)]");
+    expect(cls).toContain("udc:rounded-[var(--udc-field-radius,calc(var(--radius)*0.75))]");
+    expect(cls).toContain(
+      "udc:border-[color:var(--udc-field-border,color-mix(in_oklab,var(--color-border-strong)_80%,transparent))]",
+    );
+    expect(cls).toContain("udc:p-[var(--udc-field-padding,0_0.625rem)]");
+    expect(cls).toContain("udc:shadow-[shadow:var(--udc-field-shadow,0_1px_2px_0_#0000000d)]");
+    const shell = trigger.closest("[data-date-picker]") as HTMLElement;
+    expect(shell.className).toContain("udc:h-[var(--udc-field-height,2rem)]");
+    expect(shell.className).toContain("udc:w-60");
+  });
+
+  it("a host's className height still wins over the token (the table's editor)", () => {
+    render(
+      <Wrap>
+        <Single className="udc:h-7 udc:w-full" />
+      </Wrap>,
+    );
+    const shell = screen.getByTestId("dp").closest("[data-date-picker]") as HTMLElement;
+    expect(shell.className).toContain("udc:h-7");
+    expect(shell.className).not.toContain("--udc-field-height");
+  });
+
+  it("draws CalendarDays by default, the passed icon, or none for null; on both pickers", () => {
+    const { unmount } = render(
+      <Wrap>
+        <Single />
+      </Wrap>,
+    );
+    expect(screen.getByTestId("dp").querySelector("svg.lucide-calendar-days")).not.toBeNull();
+    unmount();
+    render(
+      <Wrap>
+        <Single icon={<svg data-testid="own-icon" />} />
+        <DateRangePicker
+          data-testid="dr"
+          value={null}
+          onChange={() => {}}
+          icon={<svg data-testid="own-range-icon" />}
+        />
+        <DatePicker data-testid="bare" value={null} onChange={() => {}} icon={null} />
+      </Wrap>,
+    );
+    const own = screen.getByTestId("own-icon");
+    expect(own.closest("[data-part='date-picker-icon']")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("dp").querySelector("svg.lucide-calendar-days")).toBeNull();
+    expect(screen.getByTestId("dr")).toContainElement(screen.getByTestId("own-range-icon"));
+    expect(screen.getByTestId("bare").querySelector("svg")).toBeNull();
+  });
+});

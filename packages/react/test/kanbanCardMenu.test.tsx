@@ -440,6 +440,19 @@ describe("card menu: the host's items (cardMenu)", () => {
     await screen.findByText("c1");
     expect(within(triggerOf("c1") as HTMLElement).getByTestId("host-dots")).toBeInTheDocument();
   });
+
+  it("P14: the panel carries udc-kanban-card-menu and the host's cardMenuClassName", async () => {
+    renderBoard({
+      kanban: {
+        cardMenu: (row, ctx) => <HostItems row={row} ctx={ctx} />,
+        cardMenuClassName: "crm-card-menu",
+      },
+    });
+    await screen.findByText("c1");
+    open(triggerOf("c1") as HTMLElement);
+    const panel = await screen.findByTestId("kanban-card-menu-content");
+    expect(panel).toHaveClass("udc-kanban-card-menu", "crm-card-menu", "udc-float");
+  });
 });
 
 describe("card menu: the keyboard — a submenu and a radio group", () => {

@@ -18,6 +18,7 @@ import type { DataViewHeight } from "../data-view/height.js";
 import type { KanbanColumnsProp, KanbanHostOptions, KanbanLanesProp } from "../kanban/host.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type {
+  RowSelectControl,
   RowSelection,
   RowSelectionLabels,
   RowSelectVisibility,
@@ -170,6 +171,11 @@ export interface RendererProps extends RendererPropsBase {
    */
   selectVisibility?: RowSelectVisibility | undefined;
   /**
+   * P5: what draws the selection checkboxes (`UdcDataView`'s `selectControl`), passed only when
+   * the host set it. The table and the cards read it; other renderers ignore it.
+   */
+  selectControl?: RowSelectControl | undefined;
+  /**
    * M9: the selection checkboxes' accessible names (`UdcDataView`'s `selectionLabels`), passed
    * only when the host set it. The table reads `all` and `row`, the cards `row`.
    */
@@ -195,6 +201,12 @@ export interface RendererProps extends RendererPropsBase {
    * set it. The table lays it over the view's `sort_indicator`; other renderers ignore it.
    */
   sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * P10 (0.24.0): the order the rows come in until the user picks one, `UdcDataView`'s
+   * `defaultSort` else the view's `default_sort`. The table reads it under
+   * `sortIndicator: "user"`; other renderers ignore it.
+   */
+  defaultSort?: readonly SortKey[] | undefined;
   /**
    * The table's column dividers: `UdcDataView`'s `columnDividers`, passed only when the host
    * set it. The table lays it over the view's `column_dividers`; other renderers ignore it.
@@ -226,8 +238,10 @@ export interface RendererProps extends RendererPropsBase {
   /**
    * O2 (0.23.0): `"pinned"` draws Infinite's last line as a bar under the scrolling list, where
    * the pager stands, always in view; left out, `"inline"`: the last thing inside the list, as
-   * before. `UdcDataView` passes `chrome.footerPlacement` when it is `"pinned"`. The table and
-   * the cards read it; other renderers ignore it.
+   * before. P1 (0.24.0): `"after-rows"`, under `height="fill"` the bar (or the pager) right under
+   * the last row while the rows leave room in the frame, `"pinned"` once they fill it.
+   * `UdcDataView` passes `chrome.footerPlacement` when it is not `"inline"`. The table and the
+   * cards read it; other renderers ignore it.
    */
   footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**

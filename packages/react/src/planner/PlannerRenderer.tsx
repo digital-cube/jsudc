@@ -1941,6 +1941,7 @@ function Planner({
         data-testid="planner"
         data-narrow={narrow || undefined}
         data-bar-edge={hostOpts?.barEdge === "inside" ? "inside" : undefined}
+        data-card-menu={hostOpts?.cardMenuRoom === "title-line" ? "title-line" : undefined}
         data-preset={preset}
         data-from={dayKey(win.first)}
         data-days={win.days}

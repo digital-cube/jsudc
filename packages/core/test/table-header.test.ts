@@ -24,8 +24,9 @@ describe("view.sort_indicator and view.column_dividers", () => {
     expect(resolveTableHeader(v)).toEqual(TABLE_HEADER_DEFAULTS);
   });
 
-  it("parses both values of sort_indicator and a boolean column_dividers", () => {
-    expect(SORT_INDICATOR_MODES).toEqual(["always", "sorted"]);
+  it("parses every value of sort_indicator and a boolean column_dividers", () => {
+    // P10 (0.24.0): `user` beside 0.16.0's two.
+    expect(SORT_INDICATOR_MODES).toEqual(["always", "sorted", "user"]);
     for (const mode of SORT_INDICATOR_MODES) {
       const v = ViewConfigSchema.parse({ sort_indicator: mode });
       expect(v.sort_indicator).toBe(mode);
@@ -50,6 +51,14 @@ describe("view.sort_indicator and view.column_dividers", () => {
     expect(
       resolveTableHeader(ViewConfigSchema.parse({ required_markers: true })).required_markers,
     ).toBe(true);
+  });
+
+  it("sort_indicator: user is a view key of its own; an unknown mode is refused", () => {
+    const v = ViewConfigSchema.parse({ sort_indicator: "user", default_sort: [{ field: "a" }] });
+    expect(resolveTableHeader(v)).toEqual({ ...TABLE_HEADER_DEFAULTS, sort_indicator: "user" });
+    for (const bad of ["none", "never", "User", true, 1]) {
+      expect(ViewConfigSchema.safeParse({ sort_indicator: bad }).success).toBe(false);
+    }
   });
 
   it("sit beside column_resize, each on its own", () => {

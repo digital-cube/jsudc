@@ -44,12 +44,18 @@ function tokensOf(el: Element): Record<string, string> {
 }
 
 /** The look every panel shares: the scope, the float class, the edge; none of 0.21's own. */
-function expectPanel(el: HTMLElement, shadow: "--udc-menu-shadow" | "--udc-popover-shadow") {
+function expectPanel(
+  el: HTMLElement,
+  shadow: "--udc-menu-shadow" | "--udc-popover-shadow",
+  /** A panel's own tokens besides these (the menu's width and corners, P14). */
+  own: Record<string, string> = {},
+) {
   expect(el).toHaveClass(UDC_SCOPE_CLASS, FLOAT_CLASS, "udc:border");
   expect(tokensOf(el)).toEqual({
     "border --udc-float-border": "var(--border)",
     [`box-shadow ${shadow}`]: LIGHT_5,
     [`dark:box-shadow ${shadow}`]: DARK_40,
+    ...own,
   });
   for (const gone of ["udc:border-border", "udc:shadow-lg", "udc:shadow-black/5"]) {
     expect(el).not.toHaveClass(gone);
@@ -88,8 +94,20 @@ describe("the floating panels' tokens (N8)", () => {
         </DropdownMenuContent>
       </DropdownMenu>,
     );
-    expectPanel(screen.getByTestId("menu"), "--udc-menu-shadow");
-    expectPanel(screen.getByTestId("sub"), "--udc-menu-shadow");
+    // P14: the least width and the corners are tokens, 0.23.0's min-w-48 / -40 and rounded-lg
+    // (`var(--radius)`) the fallback; an item's corners three quarters of the menu's.
+    expectPanel(screen.getByTestId("menu"), "--udc-menu-shadow", {
+      "min-w --udc-menu-min-width": "12rem",
+      "rounded --udc-menu-radius": "var(--radius)",
+    });
+    expectPanel(screen.getByTestId("sub"), "--udc-menu-shadow", {
+      "min-w --udc-menu-min-width": "10rem",
+      "rounded --udc-menu-radius": "var(--radius)",
+    });
+    for (const el of [screen.getByText("One"), screen.getByTestId("sub-trigger")]) {
+      expect(el).toHaveClass("udc:rounded-[calc(var(--udc-menu-radius,var(--radius))*0.75)]");
+      expect(el).not.toHaveClass("udc:rounded-md");
+    }
     // Inside, the page's token classes: the panel re-points the tokens they read.
     expect(screen.getByRole("separator")).toHaveClass("udc:bg-border");
     expect(screen.getByText("One")).toHaveClass("udc:data-[highlighted]:bg-hover");

@@ -1,5 +1,6 @@
 // The data view's frame, part by part, resolved against its preset (React Native 2/19: out of
 // UdcDataView.tsx, so the headless model and a native view resolve it alike).
+import type { ReactNode } from "react";
 import type { PageWindowOptions } from "../table/pageWindow.js";
 
 /**
@@ -35,8 +36,25 @@ export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
  * scroll above it and it is always in view. While a next page is still to come and none is
  * loading the bar stays empty at its height (it does not jump when "Loading more…" or
  * "All N rows loaded" comes). The pager of `pages` mode is a bar under the list either way.
+ *
+ * P1 (0.24.0): `after-rows`: the footer follows the rows. Under `height="fill"` the bar (Infinite's,
+ * drawn as `pinned` draws it, and the pager of `pages` mode) stands right under the last row while
+ * the rows are fewer than the frame holds, and the frame keeps its full height: its border and
+ * ground run to the bottom, empty under the bar. Once the rows fill the frame it is `pinned`: the
+ * rows scroll above the bar at the frame's foot. Under `"fit"` and `"content"` it is `pinned`.
+ * `chrome.pager.afterRows: "center"` stands the pager in the middle of the room left instead.
  */
-export type UdcDataViewFooterPlacement = "inline" | "pinned";
+/**
+ * P9 (0.24.0): the icons of the pages / infinite toggle, each beside its label. A key left out
+ * (or `undefined`) keeps today's icon (`Rows3` for Pages, `Infinity` for Infinite); `null` draws
+ * the label alone. Any `ReactNode`, typically a lucide icon such as `<Table />`.
+ */
+export interface UdcPagingToggleIcons {
+  pages?: ReactNode;
+  infinite?: ReactNode;
+}
+
+export type UdcDataViewFooterPlacement = "inline" | "pinned" | "after-rows";
 
 /**
  * The pager of `pages` mode (0.22.0, N2–N5). Every option left out keeps the 0.21 pager.
@@ -75,6 +93,14 @@ export interface UdcPagerOptions {
    * only.
    */
   compactBelow?: string | number | false;
+  /**
+   * P1 (0.24.0): where the pager stands in the room left under the rows, under
+   * `footerPlacement: "after-rows"` and `height="fill"`. `top` (default): right under the last
+   * row. `center`: in the middle of the room between the last row and the frame's foot, with its
+   * own height and tokens. Once the rows fill the frame there is no room and either is the
+   * pinned pager. Any other placement ignores it. The web view only.
+   */
+  afterRows?: "top" | "center";
 }
 
 /** The default `chrome.pager.compactBelow`: under 40rem (640px) of its own width the pager is compact. */
@@ -89,6 +115,11 @@ export interface ResolvedPagerOptions {
   status: boolean;
   window: Required<PageWindowOptions>;
   compactBelow: string | number | false;
+  /**
+   * P1 (0.24.0): `resolvePagerOptions` always fills it; optional so options a host built for
+   * `DataViewPagerContext` before 0.24.0 still type. Left out: `top`.
+   */
+  afterRows?: "top" | "center";
 }
 
 /** Every option of `chrome.pager` resolved; nothing given is the 0.21 pager. */
@@ -102,6 +133,7 @@ export function resolvePagerOptions(pager: UdcPagerOptions | undefined): Resolve
     status: p.status ?? true,
     window: { all: p.window?.all ?? 0, radius: p.window?.radius ?? 1 },
     compactBelow: p.compactBelow ?? PAGER_COMPACT_BELOW,
+    afterRows: p.afterRows === "center" ? "center" : "top",
   };
 }
 
@@ -174,7 +206,8 @@ export interface UdcDataViewChrome {
    */
   footer?: boolean;
   /**
-   * O2 (0.23.0): `inline` (default) or `pinned`: see `UdcDataViewFooterPlacement`. Either preset
+   * O2 (0.23.0): `inline` (default) or `pinned`; P1 (0.24.0): `after-rows` (the bar follows the
+   * rows under `height="fill"`): see `UdcDataViewFooterPlacement`. Either preset
    * defaults to `inline`; `footer: false` still draws no footer wherever it would stand. The
    * table and the cards; the web view only (a native view accepts and ignores it).
    */
@@ -191,6 +224,11 @@ export interface UdcDataViewChrome {
    */
   pagingTogglePlacement?: UdcDataViewPagingTogglePlacement;
   /**
+   * P9 (0.24.0): the toggle's icons: see `UdcPagingToggleIcons`. Unset, today's `Rows3` and
+   * `Infinity`. The web view only; a native view accepts and ignores it.
+   */
+  pagingToggleIcons?: UdcPagingToggleIcons;
+  /**
    * The pager of `pages` mode (0.22.0): see `UdcPagerOptions`. Either preset keeps the 0.21
    * pager. A native view honours `window`, `ends` and `status` (it draws no "per page"); it
    * accepts and ignores `current` and `navLabels`.
@@ -206,6 +244,18 @@ export type ResolvedDataViewChrome = Required<Omit<UdcDataViewChrome, "preset" |
   preset: UdcDataViewChromePreset;
   pager: ResolvedPagerOptions;
 };
+
+/**
+ * The toggle's icons as given: only the keys a host set (`null` kept, it means "no icon"); `{}`
+ * when none, which the view reads as today's two icons.
+ */
+function resolvePagingToggleIcons(icons: UdcPagingToggleIcons | undefined): UdcPagingToggleIcons {
+  const out: UdcPagingToggleIcons = {};
+  if (!icons || typeof icons !== "object") return out;
+  if (icons.pages !== undefined) out.pages = icons.pages;
+  if (icons.infinite !== undefined) out.infinite = icons.infinite;
+  return out;
+}
 
 /** Every flag of `chrome` resolved against its preset. */
 export function resolveChrome(
@@ -235,9 +285,13 @@ export function resolveChrome(
     columnsMenu: toolbar && (flags.columnsMenu ?? true),
     bulkBar: flags.bulkBar ?? !bare,
     footer: flags.footer ?? !bare,
-    footerPlacement: flags.footerPlacement === "pinned" ? "pinned" : "inline",
+    footerPlacement:
+      flags.footerPlacement === "pinned" || flags.footerPlacement === "after-rows"
+        ? flags.footerPlacement
+        : "inline",
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
+    pagingToggleIcons: resolvePagingToggleIcons(flags.pagingToggleIcons),
     pager: resolvePagerOptions(flags.pager),
   };
 }

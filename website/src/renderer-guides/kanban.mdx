@@ -282,6 +282,12 @@ kanban_options:
   example's tickets read "1 ticket / 2 tickets", "1 tiket / 2 tiketa / 5
   tiketa".
 
+A lane's count stands under its name, indented to line up with the name past
+the fold chevron: `--udc-kanban-lane-count-indent` (P14; unset `2.125rem`,
+34 px). Set it on the board or an ancestor — `.my-app
+{ --udc-kanban-lane-count-indent: 22px; }` — a folded lane's count, on its one
+line, has no indent either way.
+
 React Native draws columns without lanes: it reads `name_overflow` (two lines
 with `wrap`) and ignores `count_style` (its count is plain text already). The
 example's Cypress spec `kanban-headers.cy.ts` checks all three in `en` and
@@ -471,6 +477,17 @@ the plain board and on the lanes board. It is set through the data view's
   from the card reaches its trigger. Enter, Space or ArrowDown opens the menu,
   arrows move through it, ArrowRight opens a submenu, and closing gives the
   focus back to the trigger.
+- **The panel's width and corners** (P14). The menu is the kit's
+  `DropdownMenuContent`: 12rem at least, `--radius` corners, read from
+  `--udc-menu-min-width` and `--udc-menu-radius` (its items' corners are three
+  quarters of the menu's). It is portalled to `<body>`, so these set on the
+  board do not reach it. Its panel carries the class `udc-kanban-card-menu`
+  (and the host's `cardMenuClassName`): scope them there, and every other menu
+  of the page keeps its own.
+
+  ```css
+  .udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+  ```
 
 The submenu and radio parts (`DropdownMenuSub`, `DropdownMenuSubTrigger`,
 `DropdownMenuSubContent`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`)

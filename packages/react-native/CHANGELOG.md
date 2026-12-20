@@ -7,6 +7,35 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+The P series of `@jsudc/core` / `@jsudc/react` 0.24.0 (vivex-crm-app, P1–P16), item by item.
+**No change to a native view: a 0.23.0 app needs no change.** The series is the web's footer, kit,
+table, planner, kanban and stepper measures; the new options and props that reach the shared model
+are accepted and ignored, so one props object and one view serve both platforms.
+
+### Added
+
+- **P1** (TCK5TPFW2F): `chrome.footerPlacement: "after-rows"` and `chrome.pager.afterRows` reach
+  the shared `resolveChrome` / pager options and are accepted and ignored, as `"pinned"` is: a
+  native list scrolls itself, with its own footer.
+- **P2, P3, P12** (TCK9T9HH2F): the kit's Dialog and Sheet tokens, `DialogFooter`'s `stack` and the
+  ×'s tokens are `@jsudc/react/ui`'s (web only); nothing native changes.
+- **P4, P5, P6** (TCKRDTQYYF): the Button, Checkbox, select-column and date-picker tokens and the
+  pickers' `icon` are `@jsudc/react`'s (web only). `selectControl` is a prop of the shared model
+  and is accepted and ignored: the native list keeps its own selection control.
+- **P7 + P13** (TCKUYC2MJ5): the planner's `unplacedFoldButton: "end-overlay"`, `cardMenuRoom`
+  and its card, Day cell and group head tokens are `@jsudc/react`'s (web only); a shared props
+  object carrying them is accepted and ignored, and the native planner keeps the theme's look.
+- **P8 + P9 + P10 + P11** (TCKDFPFFP5): `--udc-pager-nav-px`, `chrome.pagingToggleIcons` and
+  `--udc-search-inset-end` are `@jsudc/react`'s (web only); a shared `chrome` carrying the icons is
+  accepted and ignored. The view's `sort_indicator: user` parses (core) and is ignored like the
+  other two modes: the native header keeps its sorted column's arrow, a phone having no hover.
+- **P14 + P15** (TCKXU2XXFQ): the lane count, menu and FileDropzone tokens are `@jsudc/react`'s
+  (web only); `kanban.cardMenuClassName`, an option of the shared model, is accepted and ignored.
+- **P16** (TCK3QQ6353): `StepperStep.content` and the Stepper's label and content tokens are
+  `@jsudc/react/ui`'s, a web-only part; nothing native changes.
+
 ## [0.23.0] - 2026-12-20
 
 The O series of `@jsudc/core` / `@jsudc/react` 0.23.0 (vivex-crm-app, O1–O8), item by item.
@@ -857,7 +886,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/digital-cube/jsudc/compare/v0.20.0...v0.21.0

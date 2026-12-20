@@ -5,8 +5,12 @@ import { cn } from "../../lib/utils.js";
 const VARIANTS = {
   primary:
     "udc:bg-primary udc:text-primary-foreground udc:shadow-sm udc:hover:bg-primary/90 udc:disabled:bg-primary/50",
+  /*
+   * P4: the border's colour is `--udc-button-border` (unset: `border-strong` at 80%), its hover
+   * `--udc-button-border-hover` (unset: `border-strong`, a step stronger than either).
+   */
   outline:
-    "udc:border udc:border-border-strong/80 udc:bg-surface udc:text-foreground udc:shadow-xs udc:hover:bg-hover udc:hover:border-border-strong",
+    "udc:border udc:border-[color:var(--udc-button-border,color-mix(in_oklab,var(--color-border-strong)_80%,transparent))] udc:bg-surface udc:text-foreground udc:shadow-xs udc:hover:bg-hover udc:hover:border-[color:var(--udc-button-border-hover,var(--color-border-strong))]",
   ghost: "udc:text-muted-foreground udc:hover:bg-hover udc:hover:text-foreground",
   subtle: "udc:bg-muted udc:text-foreground udc:hover:bg-selected",
   danger:
@@ -17,14 +21,16 @@ const VARIANTS = {
  * Every size with text reads `--udc-button-font-size` (O4), its own size as the fallback: 12 px
  * (`sm`, its 16 px line kept), 13 px (`md`, `lg`). One token for all sizes, the weight stays 500:
  * `[data-part="dialog"] { --udc-button-font-size: 12px }` gives a dialog's buttons 12 / 500.
+ * Every size's corners read `--udc-button-radius` (P4), unset `rounded-md`.
  */
+const RADIUS = "udc:rounded-[var(--udc-button-radius,calc(var(--radius)*0.75))]";
 const SIZES = {
-  sm: "udc:h-7 udc:gap-1.5 udc:rounded-md udc:px-2.5 udc:text-[length:var(--udc-button-font-size,0.75rem)] udc:leading-4",
-  md: "udc:h-8 udc:gap-2 udc:rounded-md udc:px-3 udc:text-[length:var(--udc-button-font-size,13px)]",
+  sm: `udc:h-7 udc:gap-1.5 ${RADIUS} udc:px-2.5 udc:text-[length:var(--udc-button-font-size,0.75rem)] udc:leading-4`,
+  md: `udc:h-8 udc:gap-2 ${RADIUS} udc:px-3 udc:text-[length:var(--udc-button-font-size,13px)]`,
   /** 36 px, padding 8 / 16 (O4): a form dialog's buttons beside 36 px fields. */
-  lg: "udc:h-9 udc:gap-2 udc:rounded-md udc:px-4 udc:py-2 udc:text-[length:var(--udc-button-font-size,13px)]",
-  icon: "udc:size-8 udc:rounded-md",
-  "icon-sm": "udc:size-7 udc:rounded-md",
+  lg: `udc:h-9 udc:gap-2 ${RADIUS} udc:px-4 udc:py-2 udc:text-[length:var(--udc-button-font-size,13px)]`,
+  icon: `udc:size-8 ${RADIUS}`,
+  "icon-sm": `udc:size-7 ${RADIUS}`,
 } as const;
 
 export type ButtonProps = ComponentProps<"button"> & {

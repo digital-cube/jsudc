@@ -19,8 +19,13 @@ import {
   type RowActivationProps,
   useRowActivation,
 } from "../rows/useRowActivation.js";
-import type { RowSelection, RowSelectionLabels } from "../rows/useRowSelection.js";
+import type {
+  RowSelectControl,
+  RowSelection,
+  RowSelectionLabels,
+} from "../rows/useRowSelection.js";
 import { CellValue } from "../table/cells.js";
+import { FooterRoom, footerPlacementOf, useFooterLayout } from "../table/footerRoom.js";
 import { displayText, isBlank, renderKind } from "../table/format.js";
 import { InfiniteFooter } from "../table/InfiniteFooter.js";
 import { Pager } from "../table/Pager.js";
@@ -84,6 +89,8 @@ export interface CardRendererProps extends RowActivationProps {
   selection?: RowSelection | undefined;
   /** M9: the checkboxes' accessible names; the cards read `row`. */
   selectionLabels?: RowSelectionLabels | undefined;
+  /** P5: the browser's checkbox (default) or the kit's `Checkbox` (`RowSelectControl`). */
+  selectControl?: RowSelectControl | undefined;
   /** Row actions (0.5.0): a "more" menu on each card, also on right-click and from the keyboard. */
   rowActions?: RowActions | undefined;
   /**
@@ -101,6 +108,8 @@ export interface CardRendererProps extends RowActivationProps {
   /**
    * O2 (0.23.0): `"pinned"`: Infinite's last line is a bar under the scrolling grid, where the
    * pager stands, always in view. Left out, or `"inline"`: the last thing inside the grid.
+   * P1 (0.24.0): `"after-rows"`: under `"fill"` the bar (or the pager) right under the grid while
+   * the cards leave room in the frame, `"pinned"` once they fill it.
    */
   footerPlacement?: UdcDataViewFooterPlacement | undefined;
 }
@@ -148,9 +157,22 @@ export function CardRenderer(props: CardRendererProps) {
   const showError = data.error !== null && data.rows.length === 0;
   const showEmpty = !showSkeleton && !showError && data.rows.length === 0;
   const total = data.total ?? data.rows.length;
-  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it.
-  const footerPlacement = props.footerPlacement === "pinned" ? "pinned" : "inline";
+  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it;
+  // P1: `after-rows`, the bar (or the pager) right under the rows while they leave room in the frame.
+  const footerPlacement = footerPlacementOf(props.footerPlacement);
   const infiniteFooter = props.footer !== false && mode === "infinite" && data.rows.length > 0;
+  // P1: the pager of `pages` mode is drawn (N12: not with `footer: false`).
+  const pager =
+    props.footer !== false &&
+    mode === "pages" &&
+    !showError &&
+    (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0);
+  const { afterRows, centerPager } = useFooterLayout({
+    placement: footerPlacement,
+    fill: !contentMode && !fitMode,
+    drawn: infiniteFooter || pager,
+    pages: mode === "pages",
+  });
   const grid = {
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${CARD_MIN_WIDTH[slots.size]}px), 1fr))`,
   };
@@ -172,7 +194,9 @@ export function CardRenderer(props: CardRendererProps) {
         data-testid="cards-scroll"
         className={cn(
           "udc-scroll-thin udc:relative udc:overflow-auto udc:bg-background/60",
-          !contentMode && (fitMode ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
+          // P1: `after-rows`: as tall as its rows, as under `"fit"`; the room under the footer fills.
+          !contentMode &&
+            (fitMode || afterRows ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
         )}
       >
         {data.isFetching && !data.isLoading && !data.isFetchingNextPage ? (
@@ -211,6 +235,7 @@ export function CardRenderer(props: CardRendererProps) {
                     activation={activation}
                     selection={selection}
                     selectionLabels={props.selectionLabels}
+                    selectControl={props.selectControl}
                     rowActions={props.rowActions}
                     rowMenu={rowMenu}
                   />
@@ -238,24 +263,23 @@ export function CardRenderer(props: CardRendererProps) {
         <div
           ref={sentinelRef}
           data-testid="infinite-sentinel"
-          className={cn("udc:h-px", fitMode && "udc:-mt-px")}
+          className={cn("udc:h-px", (fitMode || afterRows) && "udc:-mt-px")}
         />
       </div>
 
-      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands. */}
-      {infiniteFooter && footerPlacement === "pinned" ? (
+      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands
+          (P1: `after-rows` the same bar, the room left under it). */}
+      {infiniteFooter && footerPlacement !== "inline" ? (
         <InfiniteFooter
-          placement="pinned"
+          placement={footerPlacement}
           loading={data.isFetchingNextPage}
           more={data.hasNextPage}
           total={total}
         />
       ) : null}
 
-      {props.footer !== false &&
-      mode === "pages" &&
-      !showError &&
-      (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
+      {centerPager ? <FooterRoom edge="above" /> : null}
+      {pager ? (
         <Pager
           page={props.page}
           limit={props.limit}
@@ -264,6 +288,7 @@ export function CardRenderer(props: CardRendererProps) {
           onPage={props.onPage}
         />
       ) : null}
+      {afterRows ? <FooterRoom edge="below" /> : null}
     </div>
   );
 }
@@ -278,6 +303,7 @@ function Card({
   activation,
   selection,
   selectionLabels,
+  selectControl,
   rowActions,
   rowMenu,
 }: {
@@ -290,6 +316,7 @@ function Card({
   activation: RowActivation;
   selection?: RowSelection | undefined;
   selectionLabels?: RowSelectionLabels | undefined;
+  selectControl?: RowSelectControl | undefined;
   rowActions?: RowActions | undefined;
   rowMenu: RowMenuState;
 }) {
@@ -366,6 +393,7 @@ function Card({
               data-testid="select-card"
               label={selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
               checked={checked}
+              control={selectControl}
               onToggle={(range) => selection.toggle(row.__meta.id, { range })}
               className="udc:h-auto udc:w-auto udc:shrink-0"
             />

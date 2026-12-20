@@ -32,6 +32,9 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
  * after which the lanes board adds its own "Move to…"; `?menu=body` also draws the card itself
  * (`renderCardBody`) with the menu's trigger, vertical dots, at the end of its first row, and
  * leaves the built-in item out (`cardMenuMoveTo: false`).
+ *
+ * P14 (`p14-p15.cy.ts`): `?menuClass=<class>` hands the board `cardMenuClassName`, the class a
+ * host scopes the menu tokens on (`--udc-menu-min-width`, `--udc-menu-radius`).
  */
 export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNode } {
   const client = useUdcClient();
@@ -115,6 +118,7 @@ export function useTicketsKanban(): { kanban: KanbanHostOptions; dialog: ReactNo
             ),
           }
         : {}),
+      ...(query.get("menuClass") ? { cardMenuClassName: query.get("menuClass") as string } : {}),
       ...(query.get("pending") === "origin" ? { pendingMove: "origin" as const } : {}),
       ...(warn
         ? {

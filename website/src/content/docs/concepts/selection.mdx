@@ -91,6 +91,7 @@ and prints them.
 | `onSelectionStateChange` | `(state: RowSelectionState) => void` | The whole state after each change, in either mode. |
 | `selectVisibility` | `"always"` (default) \| `"hover"` | `hover`: a row's checkbox shows while the row is hovered, holds the focus or is selected; the header's while the head is hovered or focused; every one while anything is selected; always on a touch device. |
 | `selectionLabels` | `{ all?: string; row?: (row) => string }` | The accessible names of the header checkbox (default "Select all rows shown") and of each row's (default "Select row"). |
+| `selectControl` | `"native"` (default) \| `"kit"` | `kit`: the UI kit's `Checkbox` in the table and the cards instead of the browser's, the header's mixed state included; shift-click ranges and the keys work as before. |
 | `chrome.bulkBar` | `boolean` (default `true`) | `false`: no bulk bar, whatever is selected; the `bulk_actions` are the host's to offer. |
 
 **"Survives the filter" is controlled selection.** With `selection` the host's list is the truth:
@@ -104,6 +105,11 @@ Shift-range and the keys work as before.
 
 **Hover checkboxes** are transparent, never removed: the column keeps its width, and each checkbox
 stays a tab stop that shows when focused.
+
+**The column's width** is `--udc-table-select-width` (40px unset); the columns pinned left after
+it follow it. A design's 32 px column with the kit's 3 px checkboxes:
+`:root { --udc-table-select-width: 32px; --udc-checkbox-radius: 3px; }` and
+`selectControl="kit"`.
 
 <Code code={hostIdsTsx} lang="tsx" title="Devices.tsx" />
 

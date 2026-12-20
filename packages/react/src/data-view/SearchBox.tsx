@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { SEARCH_ICON, SEARCH_INPUT, SEARCH_WRAPPER } from "./toolbarTokens.js";
+import {
+  SEARCH_ICON,
+  SEARCH_INPUT,
+  SEARCH_INPUT_END,
+  SEARCH_INPUT_END_CLEAR,
+  SEARCH_WRAPPER,
+} from "./toolbarTokens.js";
 
 /** The search box's default wait after the last keystroke (`SEARCH_DEBOUNCE_DEFAULT_MS` of core). */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -96,11 +102,13 @@ export function SearchBox({
             clear();
           }
         }}
-        // `p-0` replaces the kit's `--udc-field-padding` (O4): 32 px at the end for the
-        // clear button, `--udc-search-inset` at the start, none above and below.
+        // `p-0` replaces the kit's `--udc-field-padding` (O4): `--udc-search-inset` at the
+        // start, `--udc-search-inset-end` at the end (P11; 32 px unset, and never less than the
+        // clear button's 32 px while it shows), none above and below.
         className={cn(
-          "udc:p-0 udc:pr-8 udc:[&::-webkit-search-cancel-button]:hidden",
+          "udc:p-0 udc:[&::-webkit-search-cancel-button]:hidden",
           SEARCH_INPUT,
+          text ? SEARCH_INPUT_END_CLEAR : SEARCH_INPUT_END,
         )}
       />
       {text ? (

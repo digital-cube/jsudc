@@ -59,6 +59,7 @@ import {
   useRowActivation,
 } from "../rows/useRowActivation.js";
 import type {
+  RowSelectControl,
   RowSelection,
   RowSelectionLabels,
   RowSelectVisibility,
@@ -100,6 +101,7 @@ import {
   useColumnWidths,
 } from "./columnResize.js";
 import { fieldProblem } from "./editing.js";
+import { FooterRoom, footerPlacementOf, useFooterLayout } from "./footerRoom.js";
 import { InfiniteFooter } from "./InfiniteFooter.js";
 import { Pager } from "./Pager.js";
 import { SelectCheckbox } from "./SelectCheckbox.js";
@@ -113,6 +115,8 @@ import {
   resolveTableHeader,
   SORT_COLOR,
   type SortIndicatorMode,
+  sortedClass,
+  sortMarked,
   sortRestClass,
 } from "./tableHeader.js";
 import { datePatternOf } from "./transforms.js";
@@ -146,12 +150,29 @@ const BODY_LINE = "udc:border-b udc:border-border";
 const DEFAULT_ROW_HEIGHT = 40;
 /** The trailing `+` header cell that adds a column at the end. */
 const ADD_COLUMN_WIDTH = 44;
-/** The checkbox column pinned at the start while the view selects. */
+/** The checkbox column pinned at the start while the view selects, px while unset. */
 const SELECT_COLUMN_WIDTH = 40;
+/**
+ * P5: the checkbox column's width as drawn, `--udc-table-select-width` (unset 40 px). The columns
+ * pinned left after it stand at `calc(<this> + their offset)`, so they follow the drawn width.
+ */
+const SELECT_WIDTH_CSS = `var(--udc-table-select-width, ${SELECT_COLUMN_WIDTH}px)`;
+/** A left offset after the checkbox column: `px` past its drawn width. */
+const afterSelect = (px: number) => `calc(${SELECT_WIDTH_CSS} + ${px}px)`;
 
 export { fieldProblem };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The view's `default_sort`, read loosely (a core older than 0.6.0 sends none): `[]` when none. */
+function viewDefaultSortOf(view: object): readonly SortKey[] {
+  const raw = (view as { default_sort?: unknown }).default_sort;
+  return Array.isArray(raw)
+    ? raw.filter(
+        (k): k is SortKey => typeof k === "object" && k !== null && typeof k.field === "string",
+      )
+    : [];
+}
 
 export interface TableRendererProps extends RowActivationProps {
   collection: string;
@@ -180,6 +201,8 @@ export interface TableRendererProps extends RowActivationProps {
   selectVisibility?: RowSelectVisibility | undefined;
   /** M9: the checkboxes' accessible names: `all` the header's, `row(row)` a row's. */
   selectionLabels?: RowSelectionLabels | undefined;
+  /** P5: the browser's checkbox (default) or the kit's `Checkbox` (`RowSelectControl`). */
+  selectControl?: RowSelectControl | undefined;
   /** Row actions (0.5.0): a trailing column pinned at the end, inline buttons or a "more" menu. */
   rowActions?: RowActions | undefined;
   /**
@@ -207,7 +230,10 @@ export interface TableRendererProps extends RowActivationProps {
    * O2 (0.23.0): `"pinned"`: Infinite's last line ("All N rows loaded", "Loading more…", the
    * host's `renderCount`) is a bar under the scroller, where the pager stands, with the pager's
    * top line and ground: always in view, the rows scroll above it. Left out, or `"inline"`: the
-   * last thing inside the scroller, as before. `UdcDataView` passes `chrome.footerPlacement`.
+   * last thing inside the scroller, as before. P1 (0.24.0): `"after-rows"`: under `"fill"` the
+   * bar (or the pager) right under the last row while the rows leave room in the frame, the room
+   * under it empty; `"pinned"` once they fill it, and under `"fit"` / `"content"`. `UdcDataView`
+   * passes `chrome.footerPlacement`.
    */
   footerPlacement?: UdcDataViewFooterPlacement | undefined;
   /**
@@ -224,8 +250,16 @@ export interface TableRendererProps extends RowActivationProps {
   /**
    * The sort icon of a sortable column that is not sorted (J3), laid over the view's
    * `sort_indicator`: `always` keeps a dimmed ↕ at rest, `sorted` shows it on hover only.
+   * `user` (P10): as `sorted`, and the sorted column's ↑ / ↓ shows at rest only while `sort`
+   * is not `defaultSort`.
    */
   sortIndicator?: SortIndicatorMode | undefined;
+  /**
+   * The order the rows come in until the user picks one (P10): `UdcDataView`'s `defaultSort`
+   * prop, else the view's `default_sort`. Read by `sortIndicator: "user"` only; left out, the
+   * view's `default_sort`.
+   */
+  defaultSort?: readonly SortKey[] | undefined;
   /**
    * A short line at the right edge of each header cell but the last (J3), laid over the
    * view's `column_dividers`.
@@ -297,7 +331,27 @@ export function TableRenderer(props: TableRendererProps) {
   );
 
   const selection = props.selection;
-  const selectWidth = selection ? SELECT_COLUMN_WIDTH : 0;
+  // P5: the checkbox column's drawn width (`--udc-table-select-width`), measured from its header
+  // cell for the free width the fill columns share; the pinned offsets read the token directly.
+  const selectHeadRef = useRef<HTMLTableCellElement>(null);
+  const [selectDrawn, setSelectDrawn] = useState(SELECT_COLUMN_WIDTH);
+  const selectWidth = selection ? selectDrawn : 0;
+  const selectControl = props.selectControl ?? "native";
+  const selecting = !!selection;
+  useLayoutEffect(() => {
+    const el = selectHeadRef.current;
+    if (!selecting || !el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      // jsdom draws nothing: keep the 40 px there.
+      if (w > 0) setSelectDrawn((prev) => (Math.abs(prev - w) > 0.5 ? w : prev));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [selecting]);
   // Row actions (0.5.0): a column pinned at the end, after any column pinned right. `hover`
   // (0.8.1): a zero-width column whose bar lies over the trailing cells (`menu` on touch).
   const rowActions = props.rowActions;
@@ -359,6 +413,12 @@ export function TableRenderer(props: TableRendererProps) {
     columnDividers: props.columnDividers,
     requiredMarkers: props.requiredMarkers,
   });
+  // P10: under `user`, a sort that is the default one marks no column at rest.
+  const markSorted = sortMarked(
+    headerOptions.sortIndicator,
+    sort,
+    props.defaultSort ?? viewDefaultSortOf(view),
+  );
   const [resizeDraft, setResizeDraft] = useState<{ id: string; width: number } | null>(null);
 
   // Long lists (0.5.0): infinite mode past the threshold mounts the rows near the viewport.
@@ -374,8 +434,9 @@ export function TableRenderer(props: TableRendererProps) {
   const fitMode = props.height === "fit";
   // N12: no footer (`chrome.footer: false`, `chrome="bare"`): no pager, no Infinite last line.
   const footer = props.footer !== false;
-  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it.
-  const footerPlacement = props.footerPlacement === "pinned" ? "pinned" : "inline";
+  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it;
+  // P1: `after-rows`, the bar (or the pager) right under the rows while they leave room in the frame.
+  const footerPlacement = footerPlacementOf(props.footerPlacement);
   const infiniteFooter = footer && mode === "infinite" && data.rows.length > 0;
   const virtual =
     !showSkeleton && !pageFlow && virtualizationApplies(props.virtualize, mode, data.rows.length);
@@ -735,13 +796,19 @@ export function TableRenderer(props: TableRendererProps) {
       // J5: a floor for the content, and the pinned offsets from the widths as drawn.
       const width = autoWidth(c);
       const sum = (cols: Column<Row, unknown>[]) => cols.reduce((n, x) => n + drawnWidth(x), 0);
-      if (pin === "left") return { width, left: sum(left.slice(0, left.indexOf(c))) + selectWidth };
+      if (pin === "left") {
+        const offset = sum(left.slice(0, left.indexOf(c)));
+        return { width, left: selection ? afterSelect(offset) : offset };
+      }
       if (pin === "right")
         return { width, right: sum(right.slice(right.indexOf(c) + 1)) + actionsWidth };
       return { width };
     }
     const width = c.getSize();
-    if (pin === "left") return { width, left: c.getStart("left") + selectWidth };
+    if (pin === "left") {
+      const offset = c.getStart("left");
+      return { width, left: selection ? afterSelect(offset) : offset };
+    }
     if (pin === "right") return { width, right: c.getAfter("right") + actionsWidth };
     return { width };
   };
@@ -773,6 +840,18 @@ export function TableRenderer(props: TableRendererProps) {
   };
 
   const showError = data.error !== null && data.rows.length === 0;
+  // P1: the pager of `pages` mode is drawn (N12: not with `footer: false`).
+  const pager =
+    footer &&
+    mode === "pages" &&
+    !showError &&
+    (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0);
+  const { afterRows, centerPager } = useFooterLayout({
+    placement: footerPlacement,
+    fill: !contentMode && !fitMode,
+    drawn: infiniteFooter || pager,
+    pages: mode === "pages",
+  });
   const showEmpty = !showSkeleton && !showError && data.rows.length === 0;
   // N11: under `"content"` no more skeleton rows than the page or `maxRows` will show.
   const skeletonRows = contentSkeletonRows(props.height, maxRows, props.limit, SKELETON_ROWS);
@@ -841,7 +920,7 @@ export function TableRenderer(props: TableRendererProps) {
               "udc:flex udc:h-full udc:w-full udc:items-center udc:gap-1 udc:outline-none udc:transition-colors udc:hover:text-foreground udc:focus-visible:ring-2 udc:focus-visible:ring-ring udc:focus-visible:ring-inset",
               CELL_PX,
               alignClass(c),
-              dir && "udc:text-foreground",
+              dir && markSorted && "udc:text-foreground",
             )}
           >
             {text}
@@ -851,7 +930,7 @@ export function TableRenderer(props: TableRendererProps) {
               className={cn(
                 "udc:size-3.5 udc:shrink-0 udc:transition-opacity",
                 dir
-                  ? cn(SORT_COLOR, "udc:opacity-100")
+                  ? cn(SORT_COLOR, sortedClass(markSorted))
                   : sortRestClass(headerOptions.sortIndicator),
               )}
             />
@@ -960,13 +1039,15 @@ export function TableRenderer(props: TableRendererProps) {
     <th
       key="__select"
       scope="col"
+      ref={selectHeadRef}
       data-testid="th-select"
-      style={{ width: SELECT_COLUMN_WIDTH }}
+      style={{ width: SELECT_WIDTH_CSS }}
       className={cn(selectClass, "udc:z-[15]", HEADER_CELL)}
     >
       <SelectCheckbox
         data-testid="select-page"
         label={props.selectionLabels?.all ?? t("APP", "SELECT_PAGE")}
+        control={selectControl}
         reveal
         checked={pageState === "all"}
         indeterminate={pageState === "some"}
@@ -980,13 +1061,14 @@ export function TableRenderer(props: TableRendererProps) {
       <td
         key="__select"
         data-testid="cell-select"
-        style={{ width: SELECT_COLUMN_WIDTH }}
+        style={{ width: SELECT_WIDTH_CSS }}
         className={cn(selectClass, BODY_LINE, className)}
       >
         <SelectCheckbox
           data-testid="select-row"
           label={props.selectionLabels?.row?.(row) ?? t("APP", "SELECT_ROW")}
           checked={selection.isSelected(row.__meta.id)}
+          control={selectControl}
           reveal
           onToggle={(range) => selection.toggle(row.__meta.id, { range })}
         />
@@ -1296,7 +1378,9 @@ export function TableRenderer(props: TableRendererProps) {
         className={cn(
           "udc-scroll-thin udc:relative",
           pageFlow ? "udc:overflow-x-auto udc:overflow-y-hidden" : "udc:overflow-auto",
-          !contentMode && (fitMode ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
+          // P1: `after-rows`: as tall as its rows, as under `"fit"`; the room under the footer fills.
+          !contentMode &&
+            (fitMode || afterRows ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
         )}
         {...(capPx === undefined ? {} : { style: { maxHeight: capPx } })}
       >
@@ -1327,7 +1411,7 @@ export function TableRenderer(props: TableRendererProps) {
           }
         >
           <colgroup>
-            {selection ? <col style={{ width: SELECT_COLUMN_WIDTH }} /> : null}
+            {selection ? <col style={{ width: SELECT_WIDTH_CSS }} /> : null}
             {[...left, ...center].map((c) => (
               <col key={c.id} style={{ width: contentLayout ? autoWidth(c) : c.getSize() }} />
             ))}
@@ -1375,7 +1459,7 @@ export function TableRenderer(props: TableRendererProps) {
                       {selection ? (
                         <td
                           aria-hidden
-                          style={{ width: SELECT_COLUMN_WIDTH }}
+                          style={{ width: SELECT_WIDTH_CSS }}
                           className={cn(selectClass, BODY_LINE, "udc:bg-surface")}
                         />
                       ) : null}
@@ -1462,24 +1546,23 @@ export function TableRenderer(props: TableRendererProps) {
         <div
           ref={sentinelRef}
           data-testid="infinite-sentinel"
-          className={cn("udc:h-px", (contentMode || fitMode) && "udc:-mt-px")}
+          className={cn("udc:h-px", (contentMode || fitMode || afterRows) && "udc:-mt-px")}
         />
       </div>
 
-      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands. */}
-      {infiniteFooter && footerPlacement === "pinned" ? (
+      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands
+          (P1: `after-rows` the same bar, the room left under it). */}
+      {infiniteFooter && footerPlacement !== "inline" ? (
         <InfiniteFooter
-          placement="pinned"
+          placement={footerPlacement}
           loading={isFetchingNextPage}
           more={hasNextPage}
           total={total}
         />
       ) : null}
 
-      {footer &&
-      mode === "pages" &&
-      !showError &&
-      (data.total === null ? data.rows.length > 0 || props.page > 1 : data.total > 0) ? (
+      {centerPager ? <FooterRoom edge="above" /> : null}
+      {pager ? (
         <Pager
           page={props.page}
           limit={props.limit}
@@ -1488,6 +1571,7 @@ export function TableRenderer(props: TableRendererProps) {
           onPage={props.onPage}
         />
       ) : null}
+      {afterRows ? <FooterRoom edge="below" /> : null}
     </div>
   );
 }

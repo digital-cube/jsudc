@@ -26,6 +26,14 @@ export type RowSelectionState =
 export type RowSelectVisibility = "always" | "hover";
 
 /**
+ * P5: what draws the selection checkboxes of the table and the cards. `"native"` (default):
+ * the browser's checkbox, as in 0.23.0. `"kit"`: the UI kit's `Checkbox` (`useUiKit()`, the
+ * host's own when it set one), told `indeterminate` for the page's mixed state; the shift-click
+ * range, the names, the hover reveal, `disabled` and the test ids are the same either way.
+ */
+export type RowSelectControl = "native" | "kit";
+
+/**
  * M9: the accessible names of the selection checkboxes. `all`: the header's ("Select every
  * device shown"), default `APP.SELECT_PAGE`; `row`: a row's (or a card's), default
  * `APP.SELECT_ROW`.

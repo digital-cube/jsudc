@@ -14,9 +14,12 @@ import { UdcI18nProvider } from "../src/i18n/i18n";
 import { createRendererRegistry } from "../src/renderers/registry";
 import type { RendererProps } from "../src/renderers/types";
 import { createUdcQueryClient, UdcProvider } from "../src/udc/provider";
+import { defaultUiKit } from "../src/ui-kit/default";
+import type { UiKit } from "../src/ui-kit/types";
 import { Toaster, TooltipProvider } from "../src/ui-kit/ui";
 import { describeMessages } from "./embedFixture";
 import { type Call, listOf, mockUdcFetch, row } from "./fetchMock";
+import { stubKit } from "./stubKit";
 
 const m = (id: string, subject: string, read = false) =>
   row(id, 1, { subject, from: "ana", folder: "inbox", read });
@@ -67,7 +70,7 @@ interface Server {
 function mount(
   props: Partial<UdcDataViewProps>,
   server: Server,
-  opts: { actions?: BulkActionHandlers; renderers?: typeof RENDERERS } = {},
+  opts: { actions?: BulkActionHandlers; renderers?: typeof RENDERERS; kit?: UiKit } = {},
 ) {
   const mock = mockUdcFetch({
     describe: () => ({ ok: server.describe }),
@@ -93,6 +96,7 @@ function mount(
         client={client}
         renderers={opts.renderers ?? RENDERERS}
         {...(opts.actions ? { actions: opts.actions } : {})}
+        {...(opts.kit ? { kit: opts.kit } : {})}
       >
         <QueryClientProvider client={qc}>
           <TooltipProvider>
@@ -644,5 +648,137 @@ describe("the bar's buttons", () => {
     fireEvent.click(screen.getByTestId("bulk-confirm-ok"));
     await screen.findByText("Report spam: done");
     expect(callsOf(calls, "spam")[0]?.body).toEqual({ collection: "messages", ids: ["m1"] });
+  });
+});
+
+describe("P5: the kit's Checkbox in the select column, its width token", () => {
+  const kitBox = (id: string) => within(rowEl(id)).getByTestId("select-row");
+  /** A press as the browser sends it: the button goes down, then the click. */
+  const press = (el: HTMLElement, shiftKey = false) => {
+    fireEvent.mouseDown(el, { shiftKey });
+    fireEvent.click(el, { shiftKey });
+  };
+
+  it("unset: the browser's checkbox, as in 0.23.0", async () => {
+    mount({}, { describe: describeWith({ bulk_actions: BULK }), rows: SEVEN });
+    await loaded();
+    expect(checkbox("m1").tagName).toBe("INPUT");
+    expect(pageBox().tagName).toBe("INPUT");
+    expect(screen.getByTestId("th-select").closest("label")).toBeNull();
+    expect(screen.getByTestId("select-page").closest("label")).not.toHaveAttribute(
+      "data-select-control",
+    );
+  });
+
+  it('`selectControl="kit"`: the kit\'s box, named, toggles, a shift-click a range, the mixed header', async () => {
+    mount(
+      { selectControl: "kit" },
+      { describe: describeWith({ bulk_actions: BULK }), rows: SEVEN },
+    );
+    await loaded();
+    const first = kitBox("m1");
+    expect(first.tagName).toBe("BUTTON");
+    expect(first).toHaveAttribute("role", "checkbox");
+    expect(first).toHaveAccessibleName("Select row");
+    expect(first.closest("label")).toHaveAttribute("data-select-control", "kit");
+    expect(first.closest("label")).toHaveClass("udc-select-reveal");
+    press(first);
+    expect(kitBox("m1")).toHaveAttribute("aria-checked", "true");
+    expect(kitBox("m1").closest("label")).toHaveAttribute("data-checked", "true");
+    expect(count()).toHaveTextContent("1 selected");
+    expect(pageBox()).toHaveAttribute("aria-checked", "mixed");
+    expect(pageBox()).toHaveAttribute("data-state", "indeterminate");
+    press(kitBox("m3"), true);
+    expect(kitBox("m2")).toHaveAttribute("aria-checked", "true");
+    expect(count()).toHaveTextContent("3 selected");
+    expect(pageBox()).toHaveAttribute("aria-checked", "true");
+    // The shift is the press's only: the next plain click toggles one row.
+    press(kitBox("m2"));
+    expect(count()).toHaveTextContent("2 selected");
+    press(pageBox());
+    expect(count()).toHaveTextContent("3 selected");
+    press(pageBox());
+    expect(screen.queryByTestId("bulk-bar")).toBeNull();
+  });
+
+  it("Space on the active row still toggles it; Shift+Space on the focused box is a range", async () => {
+    mount(
+      { selectControl: "kit", onRowActivate: () => {} },
+      { describe: describeWith({ bulk_actions: BULK }), rows: SEVEN },
+    );
+    await loaded();
+    fireEvent.click(within(rowEl("m2")).getByText("Bravo"));
+    fireEvent.keyDown(rowEl("m2"), { key: " " });
+    expect(rowEl("m2")).toHaveAttribute("aria-selected", "true");
+    expect(count()).toHaveTextContent("1 selected");
+    // The focused box owns Space (the button's own click); the row does not toggle it twice.
+    const box = kitBox("m3");
+    fireEvent.keyDown(box, { key: " ", shiftKey: true });
+    fireEvent.click(box);
+    expect(count()).toHaveTextContent("2 selected");
+    expect(rowEl("m3")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("disabled with no rows, and the header names itself", async () => {
+    mount({ selectControl: "kit" }, { describe: describeWith({ bulk_actions: BULK }), rows: [] });
+    await waitFor(() => expect(pageBox()).toBeDisabled());
+    expect(pageBox()).toHaveAttribute("aria-label", "Select all rows shown");
+  });
+
+  it("a host's own kit draws its Checkbox there, the mixed state on its input", async () => {
+    mount(
+      { selectControl: "kit" },
+      { describe: describeWith({ bulk_actions: BULK }), rows: SEVEN },
+      // The default kit with the host's own Checkbox (the stub's: a plain <input>).
+      { kit: { ...defaultUiKit, Checkbox: stubKit.Checkbox } },
+    );
+    await loaded();
+    const box = kitBox("m1") as HTMLInputElement;
+    expect(box).toHaveAttribute("data-stub", "Checkbox");
+    expect(box).toHaveAttribute("aria-label", "Select row");
+    fireEvent.click(box);
+    expect(count()).toHaveTextContent("1 selected");
+    expect((pageBox() as HTMLInputElement).indeterminate).toBe(true);
+    fireEvent.mouseDown(kitBox("m3"), { shiftKey: true });
+    fireEvent.click(kitBox("m3"), { shiftKey: true });
+    expect(count()).toHaveTextContent("3 selected");
+    expect((pageBox() as HTMLInputElement).indeterminate).toBe(false);
+  });
+
+  it("the cards draw the kit's box too", async () => {
+    mount(
+      { selectControl: "kit" },
+      { describe: describeWith({ bulk_actions: BULK, default_renderer: "cards" }), rows: SEVEN },
+    );
+    await loaded();
+    const box = screen.getAllByTestId("select-card")[0] as HTMLElement;
+    expect(box.tagName).toBe("BUTTON");
+    press(box);
+    expect(count()).toHaveTextContent("1 selected");
+  });
+
+  it("--udc-table-select-width: the column and the pinned columns after it read the token", async () => {
+    mount(
+      {},
+      {
+        describe: describeWith({
+          bulk_actions: BULK,
+          columns: [
+            { field: "subject", pin: "left", width: 200 },
+            { field: "from", pin: "left", width: 120 },
+            { field: "folder" },
+          ],
+        }),
+        rows: SEVEN,
+      },
+    );
+    await loaded();
+    const W = "var(--udc-table-select-width, 40px)";
+    expect(screen.getByTestId("th-select").style.width).toBe(W);
+    expect(screen.getAllByTestId("cell-select")[0]?.style.width).toBe(W);
+    expect(document.querySelector("colgroup col")?.getAttribute("style")).toContain(W);
+    const th = (f: string) => screen.getByTestId(`th-${f}`);
+    expect(th("subject").style.left).toBe(`calc(${W} + 0px)`);
+    expect(th("from").style.left).toBe(`calc(${W} + 200px)`);
   });
 });

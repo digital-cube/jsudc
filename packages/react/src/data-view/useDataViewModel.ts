@@ -36,6 +36,7 @@ import { useRendererRegistry } from "../renderers/context.js";
 import { rendererEntry, rendererTabs, resolveTab } from "../renderers/registry.js";
 import { rowActivationEnabled } from "../rows/useRowActivation.js";
 import {
+  type RowSelectControl,
   type RowSelectionLabels,
   type RowSelectionState,
   type RowSelectVisibility,
@@ -176,6 +177,12 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * (default) or `"hover"`. The web table only; the cards and React Native ignore it.
    */
   selectVisibility?: RowSelectVisibility | undefined;
+  /**
+   * P5: what draws the selection checkboxes (`RowSelectControl`): `"native"` (default), the
+   * browser's, or `"kit"`, the UI kit's `Checkbox`. The web table and cards; React Native
+   * ignores it.
+   */
+  selectControl?: RowSelectControl | undefined;
   /**
    * M9: the accessible names of the selection checkboxes (`RowSelectionLabels`): `all` the
    * table's header checkbox, `row(row)` a row's or a card's. Default `APP.SELECT_PAGE` /

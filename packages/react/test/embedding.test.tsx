@@ -177,6 +177,7 @@ describe("chrome", () => {
       status: true,
       window: { all: 0, radius: 1 },
       compactBelow: "40rem",
+      afterRows: "top",
     };
     expect(resolveChrome(undefined)).toEqual({
       preset: "full",
@@ -198,6 +199,7 @@ describe("chrome", () => {
       footerPlacement: "inline",
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
+      pagingToggleIcons: {},
       pager: PAGER_DEFAULTS,
     });
     // The toolbar is not part of the frame: "embedded" keeps it unless told otherwise.
@@ -221,6 +223,7 @@ describe("chrome", () => {
       footerPlacement: "inline",
       toolbarPlacement: "inside",
       pagingTogglePlacement: "above",
+      pagingToggleIcons: {},
       pager: PAGER_DEFAULTS,
     });
     expect(resolveChrome({ frame: false }).header).toBe(true);

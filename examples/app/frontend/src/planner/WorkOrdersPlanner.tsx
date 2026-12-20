@@ -93,6 +93,14 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * (`unplacedFoldButton`), an empty corner at rest (`cornerToday: false`, `cornerFold:
  * "on-hover"`), an 82px head (`--udc-planner-head-day-height`) and the Day's one column the
  * width of a phone (`--udc-planner-day-column-min: 0`). The stylesheet is `[data-design="o7"]`.
+ *
+ * `?design=p7` (TCKUYC2MJ5, P7 + P13): O7's page with the rest of the design — the "Unassigned"
+ * head's fold button out of the flow, 10px from the head's top (`unplacedFoldButton:
+ * "end-overlay"`, `--udc-planner-unplaced-fold-top`), so its sentence runs the head's width; a
+ * 290px column (272px cards: its 1px borders, the list's 8px padding) whose cards have the
+ * design's padding with the ⋯ on the title's line only (`cardMenuRoom: "title-line"`,
+ * `--udc-planner-card-padding`) and a second line of their own; the Day's cells with 8px padding and gap; a line under each team's band and a 16px
+ * chevron. The stylesheet is `[data-design="p7"]` (O7's tokens too).
  */
 
 type Writes = "jsudc" | "host";
@@ -178,8 +186,11 @@ const designDayHead: NonNullable<PlannerHostOptions["renderDayHead"]> = (day, ct
     </span>
   );
 
-/** The page's O7 design from a link (`?design=o7`). */
-const designFromUrl = () => new URLSearchParams(window.location.search).get("design") === "o7";
+/** The page's O7 design from a link (`?design=o7`), or with P7 + P13 over it (`?design=p7`). */
+const designFromUrl = (): "o7" | "p7" | null => {
+  const d = new URLSearchParams(window.location.search).get("design");
+  return d === "o7" || d === "p7" ? d : null;
+};
 
 /** The page's look from a link (`?look=priority`). */
 const lookFromUrl = () => new URLSearchParams(window.location.search).get("look") === "priority";
@@ -343,7 +354,9 @@ export function WorkOrdersPlanner() {
       ...(design
         ? {
             barEdge: "inside" as const,
-            unplacedFoldButton: "end-on-hover" as const,
+            unplacedFoldButton:
+              design === "p7" ? ("end-overlay" as const) : ("end-on-hover" as const),
+            ...(design === "p7" ? { cardMenuRoom: "title-line" as const } : {}),
             cornerToday: false,
             cornerFold: "on-hover" as const,
             renderUnplacedHead: (ctx) => (
@@ -377,27 +390,39 @@ export function WorkOrdersPlanner() {
         : {}),
       // A card (the Day, the unplaced column): the bar's content, and which of the order's
       // days the card is when it has several.
-      renderCard: (row, ctx) => (
-        <>
-          <span className="truncate">{ctx.title}</span>
-          {ctx.day && ctx.day.of > 1 ? (
+      renderCard: (row, ctx) =>
+        design === "p7" ? (
+          // P13: the title's line (the ⋯'s room) and a line under it at the card's full width.
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="udc-planner-card-title-line truncate font-semibold">{ctx.title}</span>
             <span
-              data-testid="card-day-of"
-              className="shrink-0 rounded bg-muted px-1 text-[10px] font-semibold tabular-nums"
+              data-testid="card-second-line"
+              className="truncate text-[11px] font-normal text-muted-foreground"
             >
-              {ctx.day.index}/{ctx.day.of}
+              {String(row.status ?? "")} · Bulevar kralja Aleksandra 73, Beograd, Srbija
             </span>
-          ) : null}
-          {row.status === "late" ? (
-            <span
-              data-testid="bar-late"
-              className="rounded bg-sem-danger px-1 text-[10px] font-semibold text-white uppercase"
-            >
-              late
-            </span>
-          ) : null}
-        </>
-      ),
+          </span>
+        ) : (
+          <>
+            <span className="truncate">{ctx.title}</span>
+            {ctx.day && ctx.day.of > 1 ? (
+              <span
+                data-testid="card-day-of"
+                className="shrink-0 rounded bg-muted px-1 text-[10px] font-semibold tabular-nums"
+              >
+                {ctx.day.index}/{ctx.day.of}
+              </span>
+            ) : null}
+            {row.status === "late" ? (
+              <span
+                data-testid="bar-late"
+                className="rounded bg-sem-danger px-1 text-[10px] font-semibold text-white uppercase"
+              >
+                late
+              </span>
+            ) : null}
+          </>
+        ),
       // Vivex's "Assign" across the bottom of an unplaced card, under a divider.
       renderCardActions: (row, ctx) =>
         ctx.placement === "unplaced" ? (
@@ -448,7 +473,7 @@ export function WorkOrdersPlanner() {
       data-testid="planner-page"
       data-look={priorityLook ? "priority" : undefined}
       data-heads={hostHeads ? "host" : undefined}
-      data-design={design ? "o7" : undefined}
+      data-design={design ?? undefined}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold tracking-tight">Work orders</h1>

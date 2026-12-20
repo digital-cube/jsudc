@@ -1,6 +1,6 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), colours by column, row and one cell (color, bg, row_color, cell_color; cell_color new in 0.22.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0; sort_indicator user, new in 0.24.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), colours by column, row and one cell (color, bg, row_color, cell_color; cell_color new in 0.22.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
@@ -327,13 +327,29 @@ column_dividers: true   # false (default): no lines between the header cells
 
 With **`sort_indicator: always`** every sortable column that is not sorted shows its ↕ beside the
 label at rest, dimmed (0.4); the sorted column shows its ↑ / ↓ either way. The icon is hidden from
-assistive technology, and the header keeps `aria-sort`. With **`column_dividers: true`** a 1 px ×
+assistive technology, and the header keeps `aria-sort`.
+
+**`sort_indicator: user`** (new in 0.24.0) marks only a sort the user chose. The unsorted columns
+behave as under `sorted` (their ↕ on hover). The sorted column shows its ↑ / ↓ at rest only while
+the sort is not the view's `default_sort`: after a click on another column, after a click that
+reverses the default, or when a sort comes back from the URL or the saved state. While the rows come
+in their default order no column is marked at rest, and the arrow shows on that header's hover. The
+header's `aria-sort` says the order in every mode. A host's `defaultSort` prop stands in for the
+view's `default_sort`; the `sortIndicator` prop wins over the view's key.
+
+```yaml
+default_sort: [{ field: created_at, dir: desc }]
+sort_indicator: user  # no arrow at rest for created_at ↓; one after the user sorts
+```
+
+With **`column_dividers: true`** a 1 px ×
 16 px line stands at the right edge of every column's header but the last. On a column that
 resizes, the line is the resize handle's at rest: on hover, focus and while dragging it becomes the
 full-height primary line. The checkbox and row-actions columns get none. A host passes
 `UdcDataView`'s `sortIndicator` and `columnDividers` to decide in code, over the view. The header's
 height, weight, ground, line, cell padding and colours are CSS tokens: see
-[Theming](/concepts/theming/#the-table-header). React Native's table ignores both keys.
+[Theming](/concepts/theming/#the-table-header). React Native's table ignores both keys
+(`user` included: a phone has no hover, its sorted column keeps its arrow).
 
 A column whose field is `required` shows a red `*` after its header label. In a read-only list it
 says nothing the reader can act on; `required_markers: false` (new in 0.21.0, `true` by default)

@@ -14,6 +14,7 @@ import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { Spinner, Toaster, TooltipProvider } from "@jsudc/react/ui";
 import { EXAMPLE_MESSAGES } from "@jsudc/shared/messages";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { InfinityIcon, Table } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { BareRecordPageRoute } from "./bareRecordPage";
@@ -31,6 +32,7 @@ import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
 import { RecordPageRoute } from "./recordPage";
 import { EXAMPLE_RENDERERS } from "./renderers";
+import { SelectControlRoute } from "./selectControl";
 import { AboutPage } from "./shell/AboutPage";
 import { AppShell } from "./shell/AppShell";
 import { ExamplesPage } from "./shell/ExamplesPage";
@@ -128,20 +130,34 @@ const PAGER_CHROME = {
   },
 } as const;
 
+/**
+ * P9 (0.24.0): `?icons=design` gives the paging toggle vivex-crm-app's icons (lucide's `Table`
+ * for Pages, `Infinity` for Infinite); `?icons=none` draws the two labels alone.
+ */
+const TOGGLE_ICONS = {
+  design: { pages: <Table data-testid="toggle-icon-pages" />, infinite: <InfinityIcon /> },
+  none: { pages: null, infinite: null },
+} as const;
+
 /*
  * N1 (0.22.0): `?pane=420` draws the view in a pane that many px wide (a list beside a detail
  * at a wide window: the pager measures its own box, so it is compact there too), and
  * `?pager=default` leaves `chrome.pager` out (0.21's pager: First / Last, "per page", status).
+ * P9: `?icons=design | none` (TOGGLE_ICONS).
  */
 function PagerRoute() {
   const { collection = "" } = useParams();
   const [search] = useSearchParams();
   const pane = Number(search.get("pane")) || 0;
+  const icons = search.get("icons");
+  const pagingToggleIcons =
+    icons === "design" || icons === "none" ? TOGGLE_ICONS[icons] : undefined;
+  const base = search.get("pager") === "default" ? {} : PAGER_CHROME;
   const view = (
     <UdcDataView
       key={collection}
       collection={collection}
-      chrome={search.get("pager") === "default" ? {} : PAGER_CHROME}
+      chrome={pagingToggleIcons ? { ...base, pagingToggleIcons } : base}
       pagingMode="pages"
       pageSize={20}
     />
@@ -191,6 +207,16 @@ function HeaderRoute() {
       <UdcDataView key={collection} collection={collection} sortIndicator="always" columnDividers />
     </div>
   );
+}
+
+/**
+ * `/sort-user/:collection` (P10, 0.24.0): the plain view with `sortIndicator="user"`. A view with
+ * a `default_sort` (faults: `week` descending, `?tab=table`) marks no column at rest while its
+ * rows come in that order; the arrow shows on hover and once the user sorts otherwise.
+ */
+function SortUserRoute() {
+  const { collection = "" } = useParams();
+  return <UdcDataView key={collection} collection={collection} sortIndicator="user" />;
 }
 
 /**
@@ -302,6 +328,7 @@ export function App() {
                             <Route path="pager/:collection" element={<PagerRoute />} />
                             <Route path="page-size/:collection" element={<PageSizeRoute />} />
                             <Route path="header/:collection" element={<HeaderRoute />} />
+                            <Route path="sort-user/:collection" element={<SortUserRoute />} />
                             <Route path="dates/:collection" element={<DatesRoute />} />
                             <Route path="activate/:collection" element={<ActivateRoute />} />
                             <Route path="host-toolbar/companies" element={<HostToolbarRoute />} />
@@ -312,6 +339,10 @@ export function App() {
                             <Route
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}
+                            />
+                            <Route
+                              path="select-control/:collection"
+                              element={<SelectControlRoute />}
                             />
                             <Route path="record/companies" element={<RecordPageRoute />} />
                             <Route path="record/bare" element={<BareRecordPageRoute />} />

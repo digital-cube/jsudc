@@ -49,6 +49,15 @@ export const PAGER_NAV = cn(
 export const PAGER_NAV_GAP = "udc:gap-[var(--udc-pager-nav-gap,0.25rem)]";
 
 /**
+ * Previous / Next with their word (P8): `--udc-pager-nav-px` is the padding on both sides. Unset,
+ * 0.23.0's asymmetric 6 px on the chevron's side and 10 px on the word's.
+ */
+export const PAGER_NAV_PREV_PX =
+  "udc:pl-[var(--udc-pager-nav-px,0.375rem)] udc:pr-[var(--udc-pager-nav-px,0.625rem)]";
+export const PAGER_NAV_NEXT_PX =
+  "udc:pl-[var(--udc-pager-nav-px,0.625rem)] udc:pr-[var(--udc-pager-nav-px,0.375rem)]";
+
+/**
  * The current page as `current: "outline"`: the outline button's line (`--border-strong` at
  * 80%) and shadow (`shadow-xs`). The shadow goes through Tailwind's shadow so the focus ring
  * still composes with it.

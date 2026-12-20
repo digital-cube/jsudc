@@ -15,12 +15,13 @@ const VIVEX = {
 
 /**
  * `/footer-fit/companies` (O2, TCK75MTN95): Vivex CRM's list in a box of a set height, for
- * `chrome.footerPlacement` and `height="fit"`. The query string picks what it shows:
+ * `chrome.footerPlacement` (P1: its `"after-rows"`) and `height="fit"`. The query string picks what it shows:
  *
  *   ?rows=N          the first N companies by PIB (left out: all 200)
  *   ?paging=pages|infinite   the mode it opens in (Pages 10 rows a page; default infinite)
  *   ?height=fit|fill|content the view's `height` (left out: none, `"fill"`)
- *   ?footer=pinned   `chrome.footerPlacement: "pinned"` (left out: none, `"inline"`)
+ *   ?footer=pinned|after-rows|inline   `chrome.footerPlacement` (left out: none, `"inline"`)
+ *   ?pagerAt=center  `chrome.pager.afterRows: "center"` (P1, TCK5TPFW2F; left out: none)
  *   ?box=<px>        the parent's height (default 734)
  *   ?pageSize=N      the rows of each Infinite load
  *   ?pagesSize=N     the rows of a page in Pages (default 10)
@@ -42,7 +43,12 @@ export function FooterFitRoute() {
     heightParam === "fit" || heightParam === "fill" || heightParam === "content"
       ? heightParam
       : undefined;
-  const pinned = search.get("footer") === "pinned";
+  const footerParam = search.get("footer");
+  const placement =
+    footerParam === "pinned" || footerParam === "after-rows" || footerParam === "inline"
+      ? footerParam
+      : undefined;
+  const pagerCenter = search.get("pagerAt") === "center";
   const box = Number(search.get("box")) || 734;
   const pageSize = Number(search.get("pageSize")) || undefined;
   const pagesSize = Number(search.get("pagesSize")) || 10;
@@ -77,14 +83,15 @@ export function FooterFitRoute() {
       >
         {ready ? (
           <UdcDataView
-            key={`${rows}-${paging}-${height}-${pinned}-${pageSize}-${pagesSize}-${tabs}`}
+            key={`${rows}-${paging}-${height}-${placement}-${pagerCenter}-${pageSize}-${pagesSize}-${tabs}`}
             collection={COMPANIES}
             urlState="memory"
             liveIndicator={false}
             chrome={{
               ...VIVEX,
               tabs,
-              ...(pinned ? { footerPlacement: "pinned" as const } : {}),
+              ...(placement ? { footerPlacement: placement } : {}),
+              ...(pagerCenter ? { pager: { afterRows: "center" as const } } : {}),
             }}
             pagingMode={paging}
             pagesPageSize={pagesSize}

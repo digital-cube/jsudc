@@ -462,7 +462,7 @@ host's word winning, as with `columnResize`:
 
 | View key           | Prop              | Values                                    | Unset                                       |
 | ------------------ | ----------------- | ----------------------------------------- | ------------------------------------------- |
-| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"`                  | `"sorted"`: the ↕ shows on hover only       |
+| `sort_indicator`   | `sortIndicator`   | `"always"` \| `"sorted"` \| `"user"`    | `"sorted"`: the ↕ shows on hover only       |
 | `column_dividers`  | `columnDividers`  | `boolean`                                 | `false`: no dividers                        |
 | `required_markers` | `requiredMarkers` | `boolean`                                 | `true`: a `*` after a required field's label |
 
@@ -475,6 +475,19 @@ host's word winning, as with `columnResize`:
   (0.4), 0.6 on hover. The icon is `aria-hidden`; the `<th>` keeps `aria-sort`
   and the header button sorts by click, Enter and Space as before. The sorted
   column's ↑ / ↓ is `--udc-table-sort-color` in either mode.
+- **`sortIndicator="user"`** (`sort_indicator: user`, P10, 0.24.0): the
+  unsorted columns as under `sorted` (their ↕ on hover). The sorted column's
+  ↑ / ↓ shows at rest only while the sort is not the default one: the host's
+  `defaultSort` prop, else the view's `default_sort`. So a list in its default
+  order marks no column at rest (the arrow shows on that header's hover, and the
+  label keeps its muted colour), and a sort the user chose (a click on another
+  column, a click that reverses the default, a sort restored from the URL or the
+  saved state) is marked as under `sorted`. `aria-sort` on the `<th>` says the
+  order in every mode. Not `"none"`: the arrow is not hidden for good, only while
+  it would repeat the default. The table gets the default as the renderer prop
+  `defaultSort` (web only); a table mounted without it reads the view's
+  `default_sort`. `@jsudc/react-native` accepts the view key and draws its
+  sorted column's arrow as before (a phone has no hover).
 - **`columnDividers`**: a 1 px × 16 px line, vertically centred, in
   `--udc-table-divider-color`, at the right edge of every view column's header
   but the last (`data-divider` on the `<th>`). On a resizable column it is the
@@ -685,6 +698,9 @@ same prop on React Native's `UdcDataView`):
   [Kanban card look](#kanban-card-look-coloured-tags-a-body-icon-rendercardbody).
 - `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, 0.21.0, web only): a
   menu on every card with the host's items — see
+  [The kanban card menu](#the-kanban-card-menu-cardmenu).
+- `cardMenuClassName` (P14, web only): a class on the card menu's panel, to
+  scope the menu tokens to it — see
   [The kanban card menu](#the-kanban-card-menu-cardmenu).
 - `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
   bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
@@ -1017,6 +1033,20 @@ function TicketMenu({ row, ctx }: { row: Row; ctx: KanbanCardMenuContext }) {
   By default it stands in the card's top right corner, a sibling of the
   card's `role="button"` (on the plain board, a card with a menu is wrapped
   in a `data-part="card-frame"` box that holds both).
+- **The panel** (P14): `data-testid="kanban-card-menu-content"` and the
+  class `udc-kanban-card-menu`, plus the host's **`cardMenuClassName`**. It is
+  the kit's `DropdownMenuContent`, portalled to `<body>`, so it reads the
+  [menu tokens](#floating-panel-tokens) `--udc-menu-min-width` and
+  `--udc-menu-radius` — but a value set on the board or on any other ancestor
+  of the trigger does not reach it. Scope them to the card menu on its class:
+
+  ```css
+  /* vivex-crm-app: a 128 px card menu with 8 px corners; every other menu keeps 12rem */
+  .udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+  ```
+
+  or, for one board of several, on the host's own class
+  (`kanban: { cardMenuClassName: "crm-card-menu" }`).
 - **Placed by the host**: `renderCardBody`'s context carries **`menu`**, the
   same trigger. Rendered in the body (say, at the end of the first row), it
   stands there and the kanban draws none in the corner (it notices the
@@ -1370,6 +1400,7 @@ no `!important`. Set them on the board or on an ancestor.
 | `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
 | `--udc-kanban-lane-head-bg` | the lane-names column's background (L2, 0.20.0) | `var(--background)` |
 | `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2, 0.20.0) | `none` |
+| `--udc-kanban-lane-count-indent` | an unfolded lane's count under its name, from the head's left edge (P14) | `2.125rem` |
 
 `--udc-kanban-head-h` is the board's own (its tallest column head), not a
 host's.
@@ -1786,6 +1817,28 @@ planner_options:
   these lengths their unit — `0px`, not `0`: a bare `0` is no length inside
   CSS `max()` / `calc()`, and the declaration is dropped. A Day
   range keeps `--udc-planner-day-column-width`.
+- **The rest of the design** (P7 + P13). Unset, the planner is drawn as in
+  0.23.0. `planner.unplacedFoldButton: "end-overlay"` is `"end-on-hover"` out
+  of the flow: the fold button stands at the head's end over its content and
+  takes no room, so `renderUnplacedHead`'s content runs the head's full width
+  (less its 0.625rem padding on either side) whether the button shows or not;
+  its top is `--udc-planner-unplaced-fold-top` (unset: centred). Without
+  `renderUnplacedHead` the label and the count keep its room. Folded (and
+  folded in the narrow layout) as `"end-on-hover"`; the column carries
+  `data-fold-overlay`. A new value, not a change of `"end-on-hover"`, which
+  would reflow a 0.23.0 host's head. A card: `--udc-planner-card-padding`
+  (`.25rem 1.75rem .25rem .5rem`, 1.75rem at the right for its ⋯), and
+  `planner.cardMenuRoom: "title-line"` (default `"full-height"`) puts the ⋯ at
+  the card's top end (`--udc-planner-card-menu-top`, 0.25rem) with its room
+  (`--udc-planner-card-menu-room`, 1.5rem) on the title's line only — the
+  library's title, or the element of `renderCard` with
+  `className="udc-planner-card-title-line"` — so the lines under it run the
+  card's full width; the padding then falls back to `.25rem .5rem` and the
+  root carries `data-card-menu="title-line"`. A Day cell:
+  `--udc-planner-day-cell-padding` (`0.375rem 0.5rem`) and
+  `--udc-planner-day-cell-gap` (0.375rem). A group head:
+  `--udc-planner-group-head-border` (the line under an open group's band;
+  `none`) and `--udc-planner-group-toggle-icon-size` (its chevron, 0.875rem).
 
 ```tsx
 <UdcDataView
@@ -1826,6 +1879,8 @@ planner_options:
     // O7:
     barEdge: "inside", // the priority edge a stripe inside the bar's border; default "border"
     unplacedFoldButton: "end-on-hover", // the column's fold button at its head's end; default "start"
+    // P7 + P13: "end-overlay", the same out of the flow, over the head's content
+    cardMenuRoom: "title-line", // a card's ⋯ on its title's line only; default "full-height"
     cornerToday: false, // no "Today" in the Week's corner; default true
     cornerFold: "on-hover", // the corner's fold-all on hover / focus; default "always"
   }}
@@ -1873,8 +1928,9 @@ the `focusRange` under each row),
 `planner-unplaced-list` (`unplaced.sections: false`), `planner-unplaced-head`
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
-carries `data-fold-button="end"`), `planner` carries `data-narrow` and
-`data-bar-edge` (`barEdge: "inside"`),
+carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
+`planner` carries `data-narrow`, `data-bar-edge` (`barEdge: "inside"`) and
+`data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
 `data-label-days`, a Day's `planner-day-cell` `data-weekend` / `data-off` /
@@ -1902,8 +1958,13 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 `--udc-planner-row-head-padding` (`0 0.75rem`), `--udc-planner-bar-inset`
 (0.125rem), `--udc-planner-unplaced-head-height` (2.5rem),
 `--udc-planner-unplaced-head-border` (`1px solid var(--border)`),
-`--udc-planner-head-day-height` and `--udc-planner-day-column-min` (16rem);
-the row heads' width is the frame's
+`--udc-planner-head-day-height` and `--udc-planner-day-column-min` (16rem),
+and from P7 + P13 `--udc-planner-unplaced-fold-top` (centred),
+`--udc-planner-card-padding`, `--udc-planner-card-menu-top` (0.25rem),
+`--udc-planner-card-menu-room` (1.5rem), `--udc-planner-day-cell-padding`
+(`0.375rem 0.5rem`), `--udc-planner-day-cell-gap` (0.375rem),
+`--udc-planner-group-head-border` (none) and
+`--udc-planner-group-toggle-icon-size` (0.875rem); the row heads' width is the frame's
 `--udc-frame-row-head-width` (12rem). Not in the planner: hours inside a day,
 links between bars, adding or renaming rows.
 
@@ -2526,7 +2587,7 @@ left out takes the preset's value:
 **The footer** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}`
 drops the pager and Infinite's last line in the table and the cards, in any
 preset, for a host that draws its own. Where Infinite's line stands is
-`footerPlacement` (O2, 0.23.0, see below): inside the list or pinned under it. Infinite still loads as the list
+`footerPlacement` (O2, 0.23.0, see below): inside the list, pinned under it, or (P1, 0.24.0) right under the last row. Infinite still loads as the list
 scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a
 pager of its own). `onCount` still hears `total` and `loaded`.
 
@@ -2568,7 +2629,8 @@ earlier releases:
 | ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `toolbarPlacement`      | `"inside"` (default) \| `"outside"`        | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border, background or bottom line; its side inset is the frame's (`mx-6` when framed, none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` (8 px) above the next row. The frame then holds only the renderer (header row, rows, footer / pager). The filter pills, the folder bar and the bulk bar become rows of their own between the toolbar and the frame, each a small bordered card. |
 | `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"`         | `toolbar`: the pages / infinite toggle is drawn in the toolbar, after the row count and before `toolbarEnd`. Nothing is drawn for it above: when that row then has no title and no tabs it is not rendered at all. `pagingToggle: false` still removes the toggle; with `toolbar: false` no toggle is drawn anywhere (it does not fall back to the row above).                                                                                  |
-| `footerPlacement`       | `"inline"` (default) \| `"pinned"`         | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned"`. `footer: false` still draws neither. |
+| `pagingToggleIcons`     | `{ pages?: ReactNode; infinite?: ReactNode }` | P9, 0.24.0. The toggle's icons, each before its label. A key left out keeps today's (`Rows3` for Pages, `Infinity` for Infinite); `null` draws the label alone. `chrome={{ pagingToggleIcons: { pages: <Table /> } }}` gives Pages lucide's `Table`. Wherever the toggle stands; the web view only (a native view accepts and ignores it). |
+| `footerPlacement`       | `"inline"` (default) \| `"pinned"` \| `"after-rows"` | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned" \| "after-rows"`. `footer: false` still draws neither. P1, 0.24.0: `after-rows`, the footer follows the rows (see below). |
 
 ```tsx
 // One toolbar row on the page, a bordered card under it with only the table:
@@ -2586,6 +2648,37 @@ under the toolbar), with `chrome="embedded"` plus `frame: true` in a split
 view, and on the Doc / Source page, where the toolbar is hidden as before.
 `@jsudc/react-native` resolves both through the shared `resolveChrome` and
 ignores them.
+
+**The footer that follows the rows** (P1, 0.24.0). `footerPlacement: "after-rows"`
+is for a list in a pane of a set height (`height="fill"`, the default) that keeps
+its card to the pane's foot whatever the row count: while the rows are fewer than
+the frame holds, the footer stands **right under the last row** and the frame
+keeps its full height, its border and ground running on to the bottom, empty
+under the bar. Once the rows fill the frame it is exactly `"pinned"`: the rows
+scroll above the bar at the frame's foot. It holds for Infinite's line (drawn as
+the pinned bar: top line, ground, 2.75 rem, `data-placement="after-rows"`) and for
+the pager of `pages` mode, in the table and the cards. Under `height="fit"` and
+`"content"` it is `"pinned"` (the card already ends under the rows there).
+
+For Pages, `chrome.pager.afterRows: "center"` stands the pager in the middle of
+the room left between the last row and the frame's foot, at its own height and
+with its own tokens; `"top"` (default) keeps it right under the rows. Under any
+other placement it changes nothing.
+
+```tsx
+<div className="flex h-[734px] flex-col">
+  <UdcDataView
+    collection="clients"
+    chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }}
+  />
+</div>
+```
+
+The room under the bar (and above the pager when centred) is an empty
+`[data-part="footer-room"]` element with `data-edge="below" | "above"`, no
+ground of its own; with no footer drawn (no rows yet, the empty state, an error,
+`footer: false`) there is none and the scroller fills the frame as under
+`"fill"`. React Native accepts and ignores both.
 
 ### A table in the page's flow (`chrome="bare"`)
 
@@ -2745,6 +2838,7 @@ either preset:
 | `status`    | `boolean` (default `true`)                   | `false`: no "Page N of M" (`pager-status`); the page numbers then stand at the right, the range at the left.                                                                                                                                                                   |
 | `window`    | `{ all?: number; radius?: number }`          | The page numbers shown. `all` (default 0): every page while there are at most that many. Otherwise the first and last page, `radius` (default 1) pages either side of the current one, and a gap of exactly one page shows that page rather than an ellipsis.                    |
 | `compactBelow` | `string \| number \| false` (default `"40rem"`) | Below this width of the pager's own box it is compact (see below). A number is px, a string `"<n>px"` or `"<n>rem"`; `false` or `0`: never compact. |
+| `afterRows` | `"top"` (default) \| `"center"` | P1, 0.24.0. Under `footerPlacement: "after-rows"` and `height="fill"`: the pager right under the last row, or in the middle of the room between it and the frame's foot. No room once the rows fill the frame; ignored under any other placement. |
 
 ```tsx
 // "31–40 of 78    ‹ Previous 1 2 3 4 5 … 8 Next ›"
@@ -3553,6 +3647,7 @@ M9 (`UdcDataView` props; on React Native `selection` and the two callbacks work 
 | `onSelectionStateChange` | `(state: RowSelectionState) => void`         | The whole state after each change, in either mode: `{ mode: "ids", ids }` or `{ mode: "matching", except }`, both with the shift-range `anchor`.                                                                                                                                                                         |
 | `selectVisibility`       | `"always"` (default) \| `"hover"`            | The table's checkboxes (`data-select-visibility` on `udc-table`). `hover`: a row's shows while the row is hovered, holds the focus or is selected, the header's while the head is hovered or focused, all of them while anything is selected, and always where the device cannot hover (`@media (hover: none)`).         |
 | `selectionLabels`        | `{ all?: string; row?: (row) => string }`    | The accessible names of the table's header checkbox (`all`, default `APP.SELECT_PAGE`) and of each row's or card's (`row`, default `APP.SELECT_ROW`).                                                                                                                                                                  |
+| `selectControl`          | `"native"` (default) \| `"kit"`              | P5: what draws the table's and the cards' checkboxes. `native`: the browser's, as in 0.23.0. `kit`: the UI kit's `Checkbox` (the host's own when it set a kit), told `indeterminate` for the header's mixed state; shift-click ranges, Space, the names, the hover reveal, `disabled` and the test ids are the same.     |
 | `chrome.bulkBar`         | `boolean` (default `true`)                   | `false`: no bulk bar, whatever is selected.                                                                                                                                                                                                                                                                          |
 
 **"Survives the filter" is controlled selection.** Pass `selection` and the
@@ -3576,6 +3671,23 @@ a bulk action leaves selected (the failed rows), each reported through
 as before, and tells the host each time, `[]` for the clearing. While the user
 has taken "all that match" there are no ids to report; `onSelectionStateChange`
 carries that state.
+
+**The kit's checkbox and the column's width (P5).** `selectControl="kit"` draws the UI kit's
+`Checkbox` (16 px, its corners `--udc-checkbox-radius`) where the browser's checkbox was. The
+kit's box reports no modifier keys, so the view reads the shift from the press that toggles it
+(the mouse button going down, or the key); a host kit's `Checkbox` gets two optional props for
+it, `indeterminate` (passed only while mixed) and `aria-label`. The column is
+`--udc-table-select-width` wide (unset `40px`); the columns pinned left after it stand at that
+width plus their own offset, so they follow it.
+
+```css
+/* A design's table: the kit's checkbox with 3 px corners in a 32 px column. */
+:root { --udc-table-select-width: 32px; --udc-checkbox-radius: 3px; }
+```
+
+```tsx
+<UdcDataView collection="devices" selectable selectControl="kit" />
+```
 
 **Hover checkboxes.** With `selectVisibility="hover"` a hidden checkbox is
 transparent, not removed: the column keeps its 40px in every state (nothing
@@ -4251,8 +4363,15 @@ import { DatePicker, DateRangePicker, type DateRange } from "@jsudc/react";
 | `clearable`, `disabled`     | a clear control on the trigger while there is a value; a trigger that does not open                 |
 | `defaultOpen`, `autoFocus`  | open on mount with the focus on the day (an inline editor); focus the trigger on mount              |
 | `aria-label`, `data-testid` | the trigger's name (the value is read after it); `<id>-calendar` is the popover, `<id>-clear`        |
+| `icon`                      | P6: the trigger's icon, drawn 16 px in the muted colour (`data-part="date-picker-icon"`); default `CalendarDays`, `null` none |
 
-The trigger is an outline button of the kit's control height (32 px) with a calendar icon. The
+The trigger is an outline button of the kit's control height (32 px) with a calendar icon. It
+reads the field tokens (P6): `--udc-field-height` (on the picker's box), `-font-size`, `-radius`,
+`-border`, `-shadow` and `-padding`, so a form that sets them for its inputs draws its pickers
+alike; unset it keeps 0.23.0's look (240 × 32, 13 px, `rounded-md`, `border-strong` at 80 %, the
+`xs` shadow, 10 px padding; the range picker 280 px wide). A `className` height on the picker
+still wins (the table's editor is `h-7`). The clear control keeps its 32 px of room whatever the
+padding. The
 popover holds one month (two side by side for a range, the span shaded), today and the selected
 day marked, and buttons for the month and the year. Keys in the grid: arrows by a day / a week,
 PageUp / PageDown by a month (Shift: a year), Home / End to the week's ends, Enter / Space pick,
@@ -4537,7 +4656,8 @@ const [partId, setPartId] = useState<string | null>(null);
 | `SheetFooter`                             | the fixed bottom: the button row, clear of a phone's home indicator (`safe-area-inset-bottom`)             |
 
 The panel is the window's height (`100dvh`) and `--udc-sheet-width` wide, `min(44rem, 100vw)`
-(704 px) by default; under 640 px it takes the whole width whatever the token says. It slides in
+(704 px) by default; under 640 px it is `--udc-sheet-width-narrow` wide, the whole width unless
+that is set, whatever `--udc-sheet-width` says. It slides in
 from its side in about 200 ms and out a little faster; under `prefers-reduced-motion: reduce` it
 does not move. Radix focuses the first focusable element in the panel; `onOpenAutoFocus` with
 `preventDefault()` lets the host choose. Under `styles.scoped.css` the panel and the overlay
@@ -4550,18 +4670,42 @@ Read with the dialog's look as the fallback, not set by the library: put them on
 
 | Token                   | Default                                                     |
 | ----------------------- | ----------------------------------------------------------- |
-| `--udc-sheet-width`     | `min(44rem, 100vw)`; the whole width under 640 px regardless |
+| `--udc-sheet-width`     | `min(44rem, 100vw)`, from 640 px up                          |
+| `--udc-sheet-width-narrow` | the width under 640 px, any width value (`75%`): `100%`, whatever `--udc-sheet-width` says |
 | `--udc-sheet-bg`        | `var(--surface-raised)`                                     |
 | `--udc-sheet-border`    | the inner edge, a `border` value: `1px solid var(--border)` |
 | `--udc-sheet-shadow`    | the dialog's: `0 25px 50px -12px` black at 15 %, 50 % in `.dark` |
 | `--udc-sheet-overlay`   | the dialog's: black at 35 %, 55 % in `.dark`                |
 | `--udc-sheet-duration`  | `200ms` (out: three quarters of it)                         |
+| `--udc-sheet-header-padding` | `SheetHeader`'s, a `padding` value: 16 px above and under, 20 px at the start, 48 px at the end (room for the ×), mirrored under `dir="rtl"` |
+| `--udc-sheet-header-border` | the line under the header, a `border-bottom` value: `1px solid var(--border)`; `none` for none |
+| `--udc-sheet-header-gap` | between the header's parts (title, description): `0.25rem`  |
+| `--udc-sheet-body-padding` | `SheetBody`'s, a `padding` value: `1rem 1.25rem`. The room between header and body is the header's bottom padding plus the body's top one |
+| `--udc-sheet-title-size` | `15px`                                                     |
+| `--udc-sheet-title-line-height` | a `line-height` value; unset, the inherited line (22.5 px at 15 px) |
+| `--udc-sheet-close-inset` | the × icon's distance from the panel's top and end edges: 18 px (the 24 px button 14 px from them) |
+
+The × reads the shared `--udc-close-size`, `--udc-close-padding`, `--udc-close-opacity` and
+`--udc-close-hover-bg` too ("Dialog and field tokens"); its focus ring stays.
 
 Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the panel,
-`sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`, `sheet-close`.
+`sheet-overlay`, `sheet-header`, `sheet-title`, `sheet-description`, `sheet-body`,
+`sheet-footer`, `sheet-close`.
 
 ```css
 :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
+
+/* A design's sheet (P12): 75 % of a phone, no header band, 24 px all round, 16 px between header
+   and body, an 18 px title on a tight line, a bare 16 px × 16 px from the corner at 70 %. */
+:root {
+  --udc-sheet-width-narrow: 75%;
+  --udc-sheet-header-border: none;
+  --udc-sheet-header-padding: 24px 24px 16px; --udc-sheet-body-padding: 0 24px 24px;
+  --udc-sheet-title-size: 18px; --udc-sheet-title-line-height: 1;
+  --udc-sheet-close-inset: 16px;
+  --udc-close-size: 16px; --udc-close-padding: 0px; --udc-close-opacity: 0.7;
+  --udc-close-hover-bg: transparent;
+}
 ```
 
 ### A form dialog: Dialog, fields, Button `lg` and Label
@@ -4607,6 +4751,7 @@ import {
 | `Label` `required`             | a `*` after the text in `--udc-required-color`, hidden from assistive technology: mark the field itself `required` |
 | `Label`                        | a `<label>`, 12 px on a 16 px line, weight `--udc-label-weight` (500), the colour inherited    |
 | `DialogContent` `overlayClassName` | classes for the overlay, a sibling of the panel in the portal (where a dialog's own `--udc-dialog-overlay` goes) |
+| `DialogFooter` `stack`         | `"narrow"` (under 640 px of the window) or `"always"`: the buttons in a column, the primary (the row's last child) on top, each the footer's width; `data-stack` on the footer. Unset: one row at the end, as before. The DOM order, and so the Tab order, stays |
 
 #### Dialog and field tokens
 
@@ -4619,23 +4764,34 @@ keeps its own `--udc-toolbar-*` / `--udc-search-*`.
 | -------------------------------- | ----------------------------------------------------------------------------- |
 | `--udc-dialog-width`             | the panel's max width, `28rem` (448 px); a `className` such as `max-w-lg` still wins |
 | `--udc-dialog-radius`            | `calc(var(--radius) * 1.5)` (12 px); the footer's bottom corners follow        |
+| `--udc-dialog-inset`             | the panel's distance from the window's sides, `1rem`: its width is `calc(100vw - 2 * inset)` up to `--udc-dialog-width`. Zero is `0px` (a bare `0` breaks the `calc()`) |
 | `--udc-dialog-padding`           | the panel's inset: the sides of header, body and footer (20 px), above the title (16 px), under the footer (12 px) or under a last body (16 px) |
 | `--udc-dialog-gap`               | under the header (12 px) and under the body (16 px)                           |
 | `--udc-dialog-shadow`            | `0 25px 50px -12px` black at 15 %, 50 % in `.dark`; `none` is valid           |
 | `--udc-dialog-overlay`           | black at 35 %, 55 % in `.dark`                                                |
 | `--udc-dialog-title-size` / `-title-weight` | `15px` / `600`                                                     |
+| `--udc-dialog-title-line-height` | a `line-height` value; unset, the inherited line (22.5 px at 15 px)          |
+| `--udc-dialog-header-gap`        | between the title and the description: `0.25rem`                             |
 | `--udc-dialog-description-size`  | `13px`, muted                                                                 |
 | `--udc-dialog-footer-bg`         | the band, `var(--muted)` at 50 %                                              |
 | `--udc-dialog-footer-border`     | the line above it, a `border-top` value: `1px solid var(--border)`            |
 | `--udc-dialog-footer-inset`      | above the footer's buttons, inside the band: `0.75rem`. A plain footer: `transparent`, `none`, `0` |
 | `--udc-dialog-close-inset`       | the close icon's (16 px) distance from the panel's top and end, inside the border: 20 px / 18 px |
-| `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger: `2rem`                          |
+| `--udc-close-size`               | the × icon of the dialog and the sheet: `1rem`                                 |
+| `--udc-close-padding`            | around the icon, inside its button: `0.25rem`; `0px` leaves the bare icon (zero as `0px`: it is read in a `calc()`) |
+| `--udc-close-opacity`            | the × at rest: `1`; it is 1 on hover and on keyboard focus                     |
+| `--udc-close-hover-bg`           | its ground on hover: `var(--hover)`; `transparent` for none. The focus ring stays |
+| `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger, and (P6) the `DatePicker` / `DateRangePicker` trigger: `2rem` |
 | `--udc-field-font-size`          | `13px`                                                                        |
 | `--udc-field-radius`             | `calc(var(--radius) * 0.75)` (`rounded-md`)                                    |
 | `--udc-field-border`             | the border's colour, `var(--input)`                                           |
 | `--udc-field-shadow`             | `0 1px 2px 0 #0000000d`; it shares `box-shadow` with the focus ring, so no shadow is `0 0 #0000`, not `none` |
 | `--udc-field-padding`            | any `padding` value, `0 0.625rem`; it counts inside the height                |
 | `--udc-button-font-size`         | every `Button` size with text: `sm` 12 px, `md` and `lg` 13 px; the weight stays 500 |
+| `--udc-button-radius`            | P4: every `Button` size's corners, `calc(var(--radius) * 0.75)` (`rounded-md`)  |
+| `--udc-button-border`            | P4: the `outline` Button's border colour, `var(--border-strong)` at 80 %        |
+| `--udc-button-border-hover`      | the same on hover, `var(--border-strong)`                                      |
+| `--udc-checkbox-radius`          | P5: the 16 px `Checkbox`'s corners, `calc(var(--radius) * 0.5)` (`rounded-sm`)  |
 | `--udc-label-weight`             | `500`                                                                          |
 | `--udc-required-color`           | `Label`'s `*`: `var(--sem-danger)`                                            |
 
@@ -4661,8 +4817,31 @@ Hooks: `data-part="dialog"` on the panel, `dialog-overlay`, `dialog-header`, `di
 }
 ```
 
+On a phone (P2) the design's dialog takes the screen's whole width with square corners and stacks
+its footer. Put the media query on the same selector as the other values: a rule on `:root` loses
+to a class on the panel.
+
+```css
+.crm-dialog { --udc-dialog-title-line-height: 1; --udc-dialog-header-gap: 6px; }
+@media (max-width: 40rem) {
+  .crm-dialog { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; }
+}
+/* With the values on :root instead: */
+@media (max-width: 40rem) {
+  :root { --udc-dialog-inset: 0px; --udc-dialog-radius: 0px; }
+}
+```
+
+```tsx
+<DialogFooter stack="narrow">
+  <DialogClose asChild><Button size="lg">Cancel</Button></DialogClose>
+  <Button size="lg" variant="primary" type="submit">Create user</Button>
+</DialogFooter>
+```
+
 The example app's `/ui-kit` has this dialog ("New user") in the kit's look and with these values;
-Cypress `dialog-tokens.cy.ts` measures both.
+Cypress `dialog-tokens.cy.ts` measures both, and `dialog-sheet-phone.cy.ts` the phone, the
+stacked footer, the title's line and the sheet's tokens at 390 × 844.
 
 ### Stepper and Progress
 
@@ -4699,6 +4878,7 @@ const [current, setCurrent] = useState("file");
 | `aria-label` / `aria-labelledby` | names the list                                                                          |
 | `doneLabel`, `errorLabel` | read after a done / failed step's label (visually hidden); default "completed" / "error" |
 | a step's `state: "error"` | a cross in its marker and the label in the danger colour, whatever its place; `data-state` keeps the place, `data-error` marks it |
+| a step's `content`  | what the step holds (text, buttons, a `FileDropzone`, a table), **vertical only**: see below      |
 
 The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
 `<li data-part="stepper-item" data-state="done" | "current" | "upcoming">` per step
@@ -4706,6 +4886,32 @@ The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
 inside it `stepper-trigger` (the `<button>`, or a `<div>`), `stepper-marker` (the number, or a
 check when done; `aria-hidden`), `stepper-text` with `stepper-label` and `stepper-description`,
 and `stepper-connector`, the line to the next step.
+
+**A step's content (vertical):** `content?: ReactNode` on a step (0.24.0) is drawn in its `<li>`,
+after the trigger, in `<div data-part="stepper-content">`: under the label and the description,
+its inline start the label's, as wide as the room beside the marker (a table or a drop zone in it
+may be `width: 100%`; the box has `min-width: 0`), `--udc-stepper-content-gap` (0.5rem) under
+the text's last line. The rail runs the whole step, past the content, to the next marker. The
+content is **not** inside the trigger: a done step that is a button (`onStepSelect`) stays a
+button of its label alone, and the content's own buttons and inputs stand beside it, reached by
+Tab after it. Any step may hold content — usually only the current one does, the host decides.
+**Horizontal, `content` is not drawn**: a row has no room beside its markers, so the host keeps
+drawing the step's content under the row, as before (and the narrow container is untouched).
+Without `content` the markup and the measures are 0.23.0's.
+
+```tsx
+<Stepper
+  orientation="vertical"
+  aria-label="Import of parts"
+  current={current}
+  onStepSelect={setCurrent}
+  steps={[
+    { id: "file", label: "Choose the file", content: current === "file" ? <FileDropzone … /> : null },
+    { id: "columns", label: "Match the columns" },
+    { id: "check", label: "Check and import" },
+  ]}
+/>
+```
 
 **Narrow:** a horizontal stepper is a size container (`container: udc-stepper / inline-size`).
 Narrower than **32rem (512 px)** — a phone, a 320 px side column — the labels and descriptions
@@ -4747,6 +4953,10 @@ Read with the defaults below as the fallback, not set by the library: put them o
 | `--udc-stepper-done-label`, `-current-label`, `-upcoming-label`, `-error-label` | `var(--foreground)`, `var(--foreground)`, `var(--muted-foreground)`, `var(--sem-danger)` |
 | `--udc-stepper-line` / `--udc-stepper-line-done` | the connector, after a done step: `var(--border-strong)` / `var(--primary)` |
 | `--udc-stepper-line-width`              | `1px`                                                       |
+| `--udc-stepper-label-font-size`         | `13px` — the label's size (the description stays 12px)     |
+| `--udc-stepper-done-label-weight`, `-current-label-weight`, `-upcoming-label-weight` | `500`, `600`, `500` |
+| `--udc-stepper-step-gap`                | `1.25rem` — the room under a vertical step, before the next marker |
+| `--udc-stepper-content-gap`             | `0.5rem` — a vertical step's `content` under its label (or description) |
 
 ```css
 :root {
@@ -4755,6 +4965,12 @@ Read with the defaults below as the fallback, not set by the library: put them o
   --udc-stepper-done-bg: var(--sem-success);
   --udc-stepper-done-border: var(--sem-success);
   --udc-stepper-line-done: var(--sem-success);
+}
+/* a vertical stepper of steps that hold their content: the label 14px, 600 once reached */
+.wizard [data-part="stepper"] {
+  --udc-stepper-label-font-size: 14px;
+  --udc-stepper-done-label-weight: 600;
+  --udc-stepper-step-gap: 1.5rem;
 }
 ```
 
@@ -4831,6 +5047,7 @@ Read with the defaults below as the fallback, not set by the library.
 | --------------------------------------- | ----------------------------------------------------------- |
 | `--udc-file-dropzone-border`            | `var(--border-strong)`                                      |
 | `--udc-file-dropzone-border-style`      | `dashed`                                                    |
+| `--udc-file-dropzone-border-width`      | `1.5px` (`1px` makes the zone 1 px lower on each side)      |
 | `--udc-file-dropzone-border-drag-over`  | `var(--primary)`                                            |
 | `--udc-file-dropzone-border-error`      | `var(--sem-danger)`                                         |
 | `--udc-file-dropzone-bg`                | `var(--surface)`                                            |
@@ -4839,6 +5056,8 @@ Read with the defaults below as the fallback, not set by the library.
 | `--udc-file-dropzone-radius`            | `var(--radius)`                                             |
 | `--udc-file-dropzone-file-radius`       | a listed file's corners: `calc(var(--radius) * 0.75)`       |
 | `--udc-file-dropzone-padding`           | `1.25rem 1rem`                                              |
+| `--udc-file-dropzone-gap`               | between the frame's icon, prompt and hint: `0.25rem`        |
+| `--udc-file-dropzone-font-size`         | the frame's text (the hint keeps `12px`): `13px`            |
 
 ```css
 :root {
@@ -5010,6 +5229,7 @@ the views inside it.
 | `--udc-search-shadow`          | its shadow: any `box-shadow`, or `none`                                                                        | `0 1px 2px 0 #0000000d` (`shadow-xs`)                                        |
 | `--udc-search-radius`          | its corners                                                                                                    | `calc(var(--radius) * 0.75)` (`rounded-md`)                                  |
 | `--udc-search-inset`           | where its text starts, after the magnifier icon                                                                | `2rem`                                                                       |
+| `--udc-search-inset-end`       | the room after its text, at the end (P11, 0.24.0); while the clear button shows, at least its `2rem`          | `2rem`                                                                       |
 | `--udc-search-icon-size`       | the magnifier icon's width and height                                                                          | `1rem`                                                                       |
 | `--udc-search-icon-inset`      | the icon's distance from the box's left edge                                                                   | `0.625rem`                                                                   |
 | `--udc-search-width`           | its width                                                                                                      | `18rem`                                                                      |
@@ -5165,6 +5385,8 @@ nothing changes until a host sets one:
 | `--udc-float-selected`   | a picked item's fill, wherever a panel draws one (a range in the date picker's calendar)              | `var(--selected)`                                                                               |
 | `--udc-menu-shadow`      | the dropdown menu's `box-shadow` and its sub menus', or `none`                                        | `shadow-lg` in black at 5 %, 40 % in `.dark`                                                    |
 | `--udc-popover-shadow`   | the popover's, the hover card's, the select's (a `Command` in a popover has the popover's), the lookup combobox's list | as the menu's; the lookup list `shadow-md`                                       |
+| `--udc-menu-min-width`   | the dropdown menu's least width, its sub menus' too (P14)                                             | `12rem` (`min-w-48`); a sub menu `10rem` (`min-w-40`)                                           |
+| `--udc-menu-radius`      | the dropdown menu's corners and its sub menus' (P14); an item's corners are three quarters of them   | `var(--radius)` (`rounded-lg`); an item `calc(var(--radius) * 0.75)` (`rounded-md`)             |
 
 vivex-crm-app's design: the panel a step above the page (gray-800 in dark),
 its lines and hover a step up with it (gray-700), and its own shadow:
@@ -5196,6 +5418,16 @@ keep the page's. No sheet of the library declares these variables,
 `styles.scoped.css` included, so the values a host puts on `:root` / `.dark`
 reach the portalled panel; there is no need for a rule on Radix's
 `[data-radix-popper-content-wrapper]`.
+
+The panel is portalled to `<body>`, so a token on the board, the table or any
+other ancestor of the trigger does **not** reach it. For one menu rather than
+all of them, set `--udc-menu-min-width` / `--udc-menu-radius` on the panel's
+own class: a `className` on `DropdownMenuContent` in the host's own menus, the
+kanban card menu's `udc-kanban-card-menu` (or `kanban.cardMenuClassName`):
+
+```css
+.udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+```
 
 ### Table tokens
 
@@ -5259,6 +5491,7 @@ kit (`UdcUiProvider`) follows them when its `Button` forwards `className`.
 | `--udc-pager-nav-fg`         | Previous / Next and First / Last, word and chevron (on hover `--foreground`, as before)    | `var(--muted-foreground)` (the ghost button's)                        |
 | `--udc-pager-icon-size`      | their chevrons                                                                             | `1rem`                                                                |
 | `--udc-pager-nav-gap`        | chevron ↔ word (`chrome.pager.navLabels`)                                                  | `0.25rem`                                                             |
+| `--udc-pager-nav-px`         | Previous / Next with their word: the padding on both sides (P8, 0.24.0)                    | unset: `0.375rem` on the chevron's side, `0.625rem` on the word's     |
 | `--udc-pager-gap`            | between the page buttons                                                                   | `0.125rem`                                                            |
 | `--udc-pager-radius`         | the corners of every button of the pager                                                   | `calc(var(--radius) * 0.75)` (`rounded-md`)                           |
 | `--udc-pager-current-border` | the current page's line, with `chrome.pager.current: "outline"`                            | `color-mix(in oklab, var(--border-strong) 80%, transparent)` (the outline button's) |

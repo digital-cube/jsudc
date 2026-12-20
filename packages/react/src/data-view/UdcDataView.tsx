@@ -125,7 +125,10 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   /**
    * The table's sort icon on a sortable column that is not sorted, laid over the view's
    * `sort_indicator`: `always` keeps a dimmed ↕ beside the label at rest, `sorted` shows it on
-   * hover of the header only (the default). See README "Table header".
+   * hover of the header only (the default). `user` (P10): as `sorted`, and the sorted column's
+   * ↑ / ↓ shows at rest only once the user chose a sort other than the default (`defaultSort`,
+   * else the view's `default_sort`); `aria-sort` is the same in every mode. See README "Table
+   * header".
    */
   sortIndicator?: SortIndicatorMode | undefined;
   /**
@@ -191,6 +194,7 @@ export {
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
   type UdcPagerOptions,
+  type UdcPagingToggleIcons,
 } from "./chrome.js";
 export type { DataViewHostCount } from "./useDataViewModel.js";
 
@@ -372,6 +376,8 @@ function DataViewBody(props: UdcDataViewProps) {
   // In the toolbar the toggle needs a toolbar: `toolbar: false` draws none.
   const toggleAbove = showToggle && !toggleInToolbar;
   const toggleInBar = showToggle && toggleInToolbar && chrome.toolbar;
+  // P9: a host's icons; a key left out keeps today's, `null` draws the label alone.
+  const toggleIcons = chrome.pagingToggleIcons;
   const pagingToggle = (
     <Segmented<PagingMode>
       aria-label={t("APP", "PAGING")}
@@ -385,7 +391,7 @@ function DataViewBody(props: UdcDataViewProps) {
           testId: "paging-pages",
           label: (
             <>
-              <Rows3 />
+              {toggleIcons.pages === undefined ? <Rows3 /> : toggleIcons.pages}
               {t("APP", "PAGING_PAGES")}
             </>
           ),
@@ -395,7 +401,7 @@ function DataViewBody(props: UdcDataViewProps) {
           testId: "paging-infinite",
           label: (
             <>
-              <InfinityIcon />
+              {toggleIcons.infinite === undefined ? <InfinityIcon /> : toggleIcons.infinite}
               {t("APP", "PAGING_INFINITE")}
             </>
           ),
@@ -768,10 +774,14 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(selecting && props.selectionLabels !== undefined
                     ? { selectionLabels: props.selectionLabels }
                     : {})}
+                  {...(selecting && props.selectControl !== undefined
+                    ? { selectControl: props.selectControl }
+                    : {})}
                   {...(rowActions ? { rowActions } : {})}
                   {...(virtualize === undefined ? {} : { virtualize })}
                   {...(columnResize === undefined ? {} : { columnResize })}
                   {...(sortIndicator === undefined ? {} : { sortIndicator })}
+                  {...(props.defaultSort === undefined ? {} : { defaultSort: props.defaultSort })}
                   {...(columnDividers === undefined ? {} : { columnDividers })}
                   {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
                   {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
@@ -781,9 +791,9 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
                   {...(chrome.footer ? {} : { footer: false })}
-                  {...(chrome.footerPlacement === "pinned"
-                    ? { footerPlacement: "pinned" as const }
-                    : {})}
+                  {...(chrome.footerPlacement === "inline"
+                    ? {}
+                    : { footerPlacement: chrome.footerPlacement })}
                   {...(contentMode && entry.contentHeight
                     ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
                     : fitMode

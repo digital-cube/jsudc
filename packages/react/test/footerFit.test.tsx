@@ -11,7 +11,8 @@ import type { ReactNode } from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { CardRenderer, type CardRendererProps } from "../src/cards/CardRenderer";
-import { resolveChrome } from "../src/data-view/chrome";
+import { resolveChrome, resolvePagerOptions } from "../src/data-view/chrome";
+import { DataViewPagerContext } from "../src/data-view/pagerContext";
 import { UdcDataView } from "../src/data-view/UdcDataView";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import type { RendererEntry, RendererProps } from "../src/renderers/types";
@@ -157,6 +158,31 @@ describe("resolveChrome: footerPlacement", () => {
     });
     // An unknown word is today's placement.
     expect(resolveChrome({ footerPlacement: "sticky" as never }).footerPlacement).toBe("inline");
+  });
+});
+
+describe("resolveChrome: footerPlacement after-rows and pager.afterRows (P1)", () => {
+  it("keeps after-rows in every preset; only an opt-in sets it", () => {
+    expect(resolveChrome({ footerPlacement: "after-rows" }).footerPlacement).toBe("after-rows");
+    expect(resolveChrome({ preset: "embedded", footerPlacement: "after-rows" })).toMatchObject({
+      footer: true,
+      footerPlacement: "after-rows",
+    });
+    expect(resolveChrome({ preset: "bare", footerPlacement: "after-rows" })).toMatchObject({
+      footer: false,
+      footerPlacement: "after-rows",
+    });
+    expect(resolveChrome({ footerPlacement: "afterRows" as never }).footerPlacement).toBe("inline");
+  });
+
+  it("pager.afterRows: top unless centre is asked for", () => {
+    expect(resolveChrome(undefined).pager.afterRows).toBe("top");
+    expect(resolveChrome({ pager: { afterRows: "center" } }).pager.afterRows).toBe("center");
+    expect(resolveChrome({ pager: { afterRows: "middle" as never } }).pager.afterRows).toBe("top");
+    expect(resolvePagerOptions({ afterRows: "center", ends: false })).toMatchObject({
+      afterRows: "center",
+      ends: false,
+    });
   });
 });
 
@@ -354,5 +380,147 @@ describe("UdcDataView: footerPlacement and height", () => {
     expect(screen.getByTestId("data-view")).toHaveAttribute("data-height", "fill");
     expect(tableRoot()).not.toHaveAttribute("data-height");
     expect(scroller()).toContainElement(footerBar());
+  });
+});
+
+describe('footerPlacement "after-rows" (P1)', () => {
+  const room = (edge: "above" | "below") => screen.queryByTestId(`footer-room-${edge}`);
+
+  it('under "fill": the scroller as tall as its rows, the bar under it, the room under the bar', () => {
+    render(<TableRenderer {...tableProps(rowsOf(4), { footerPlacement: "after-rows" })} />, {
+      wrapper: wrapperFor([]),
+    });
+    // The root still fills the frame.
+    expect(tableRoot().className).toMatch(/udc:min-h-0 udc:flex-1/);
+    expect(tableRoot()).not.toHaveAttribute("data-height");
+    expect(scroller().className).toMatch(/udc:min-h-0 udc:flex-initial/);
+    expect(scroller().className).not.toMatch(/flex-1/);
+    expect(screen.getByTestId("infinite-sentinel").className).toMatch(/-mt-px/);
+    const bar = footerBar();
+    expect(bar).toHaveAttribute("data-placement", "after-rows");
+    expect(bar.previousElementSibling).toBe(scroller());
+    // Drawn as the pinned bar: its line, its ground, the pager's height.
+    expect(bar.className).toMatch(/udc:shrink-0 udc:border-t udc:border-border udc:bg-surface/);
+    expect(bar.className).toContain("udc:min-h-[var(--udc-footer-height,2.75rem)]");
+    expect(bar).toHaveTextContent("All 4 rows loaded");
+    const below = room("below");
+    expect(below).not.toBeNull();
+    expect(below?.previousElementSibling).toBe(bar);
+    expect(below).toHaveAttribute("aria-hidden", "true");
+    expect(below?.className).toMatch(/udc:min-h-0 udc:flex-1/);
+    expect(below?.className).not.toMatch(/bg-/);
+    expect(room("above")).toBeNull();
+    expect(sentinelObserver()?.options?.root).toBe(scroller());
+  });
+
+  it('under "fit" and "content" it is "pinned": no room', () => {
+    const { rerender } = render(
+      <TableRenderer
+        {...tableProps(rowsOf(4), { footerPlacement: "after-rows", height: "fit" })}
+      />,
+      { wrapper: wrapperFor([]) },
+    );
+    expect(footerBar().previousElementSibling).toBe(scroller());
+    expect(footerBar().className).toMatch(/udc:border-t/);
+    expect(room("below")).toBeNull();
+    expect(scroller().className).toMatch(/udc:min-h-0 udc:flex-initial/);
+    rerender(
+      <TableRenderer
+        {...tableProps(rowsOf(4), { footerPlacement: "after-rows", height: "content" })}
+      />,
+    );
+    expect(footerBar().previousElementSibling).toBe(scroller());
+    expect(room("below")).toBeNull();
+    expect(scroller().className).not.toMatch(/flex-initial|flex-1/);
+  });
+
+  it("no footer drawn (no rows, footer: false): the scroller fills as under fill", () => {
+    const { rerender } = render(
+      <TableRenderer {...tableProps([], { footerPlacement: "after-rows" })} />,
+      { wrapper: wrapperFor([]) },
+    );
+    expect(room("below")).toBeNull();
+    expect(scroller().className).toMatch(/udc:min-h-0 udc:flex-1/);
+    rerender(
+      <TableRenderer
+        {...tableProps(rowsOf(4), { footerPlacement: "after-rows", footer: false })}
+      />,
+    );
+    expect(screen.queryByTestId("infinite-footer")).toBeNull();
+    expect(room("below")).toBeNull();
+    expect(scroller().className).toMatch(/udc:min-h-0 udc:flex-1/);
+  });
+
+  it("pages: the pager right under the rows; centred, a room on either side", () => {
+    const { rerender } = render(
+      <TableRenderer
+        {...tableProps(rowsOf(4), { footerPlacement: "after-rows", mode: "pages" })}
+      />,
+      { wrapper: wrapperFor([]) },
+    );
+    const pager = () => screen.getByTestId("pager");
+    expect(pager().previousElementSibling).toBe(scroller());
+    expect(room("below")?.previousElementSibling).toBe(pager());
+    expect(room("above")).toBeNull();
+    expect(screen.queryByTestId("infinite-footer")).toBeNull();
+    rerender(
+      <DataViewPagerContext.Provider value={resolvePagerOptions({ afterRows: "center" })}>
+        <TableRenderer
+          {...tableProps(rowsOf(4), { footerPlacement: "after-rows", mode: "pages" })}
+        />
+      </DataViewPagerContext.Provider>,
+    );
+    expect(room("above")?.previousElementSibling).toBe(scroller());
+    expect(pager().previousElementSibling).toBe(room("above"));
+    expect(room("below")?.previousElementSibling).toBe(pager());
+    expect(room("above")?.className).toBe(room("below")?.className);
+  });
+
+  it('pager.afterRows "center" does nothing under another placement', () => {
+    render(
+      <DataViewPagerContext.Provider value={resolvePagerOptions({ afterRows: "center" })}>
+        <TableRenderer {...tableProps(rowsOf(4), { footerPlacement: "pinned", mode: "pages" })} />
+      </DataViewPagerContext.Provider>,
+      { wrapper: wrapperFor([]) },
+    );
+    expect(screen.getByTestId("pager").previousElementSibling).toBe(scroller());
+    expect(screen.getByTestId("pager").nextElementSibling).toBeNull();
+    expect(room("above")).toBeNull();
+    expect(scroller().className).toMatch(/udc:min-h-0 udc:flex-1/);
+  });
+
+  it("the cards follow, Infinite and Pages", () => {
+    const { rerender } = render(
+      <CardRenderer {...cardProps(rowsOf(3), { footerPlacement: "after-rows" })} />,
+      { wrapper: wrapperFor([]) },
+    );
+    const scroll = () => screen.getByTestId("cards-scroll");
+    expect(scroll().className).toMatch(/udc:min-h-0 udc:flex-initial/);
+    expect(footerBar().previousElementSibling).toBe(scroll());
+    expect(footerBar()).toHaveAttribute("data-placement", "after-rows");
+    expect(room("below")?.previousElementSibling).toBe(footerBar());
+    rerender(
+      <DataViewPagerContext.Provider value={resolvePagerOptions({ afterRows: "center" })}>
+        <CardRenderer {...cardProps(rowsOf(3), { footerPlacement: "after-rows", mode: "pages" })} />
+      </DataViewPagerContext.Provider>,
+    );
+    expect(room("above")?.previousElementSibling).toBe(scroll());
+    expect(screen.getByTestId("pager").previousElementSibling).toBe(room("above"));
+    expect(room("below")?.previousElementSibling).toBe(screen.getByTestId("pager"));
+  });
+
+  it("UdcDataView passes chrome.footerPlacement and chrome.pager.afterRows", async () => {
+    render(
+      <UdcDataView
+        collection="messages"
+        pagingMode="pages"
+        chrome={{ footerPlacement: "after-rows", pager: { afterRows: "center" } }}
+      />,
+      { wrapper: wrapperFor(rowsOf(3)) },
+    );
+    await waitFor(() => expect(mounted()).toBe(3));
+    const pager = await screen.findByTestId("pager");
+    expect(pager.previousElementSibling).toBe(room("above"));
+    expect(room("below")?.previousElementSibling).toBe(pager);
   });
 });

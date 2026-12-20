@@ -239,6 +239,7 @@ describe("Pager options (chrome.pager)", () => {
       status: true,
       window: { all: 0, radius: 1 },
       compactBelow: "40rem",
+      afterRows: "top",
     };
     expect(resolveChrome(undefined).pager).toEqual(pager);
     expect(resolveChrome("embedded").pager).toEqual(pager);

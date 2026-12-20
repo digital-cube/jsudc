@@ -43,8 +43,9 @@ export const CELL_PX = "udc:px-[var(--udc-table-cell-px,0.75rem)]";
 export const SORT_COLOR = "udc:text-[color:var(--udc-table-sort-color,var(--primary))]";
 
 /**
- * The ↕ of a sortable column that is not sorted. `sorted`: hidden until the header cell is
- * hovered. `always`: dimmed at rest (`--udc-table-sort-rest-opacity`, 0.4). Both 0.6 on hover.
+ * The ↕ of a sortable column that is not sorted. `sorted` and `user`: hidden until the header
+ * cell is hovered. `always`: dimmed at rest (`--udc-table-sort-rest-opacity`, 0.4). All 0.6 on
+ * hover.
  */
 export function sortRestClass(mode: SortIndicatorMode): string {
   return mode === "always"
@@ -52,8 +53,44 @@ export function sortRestClass(mode: SortIndicatorMode): string {
     : "udc:opacity-0 udc:group-hover/th:opacity-60";
 }
 
-/** `always`: a sortable column's ↕ shows at rest; `sorted` (the default): on hover only. */
-export type SortIndicatorMode = "always" | "sorted";
+/**
+ * The ↑ / ↓ of a sorted column. Marked (every mode but `user` on the default sort): shown at
+ * rest. Unmarked: hidden until the header cell is hovered, then shown in full.
+ */
+export function sortedClass(marked: boolean): string {
+  return marked ? "udc:opacity-100" : "udc:opacity-0 udc:group-hover/th:opacity-100";
+}
+
+/**
+ * `always`: a sortable column's ↕ shows at rest; `sorted` (the default): on hover only, the sorted
+ * column's ↑ / ↓ always. `user` (P10, 0.24.0): as `sorted`, but the sorted column is marked at
+ * rest only while the sort is not the default (`sortMarked`).
+ */
+export type SortIndicatorMode = "always" | "sorted" | "user";
+
+/** The same keys in the same order, a missing `dir` read as `asc`. */
+function sameSort(
+  a: readonly { field: string; dir?: string | undefined }[],
+  b: readonly { field: string; dir?: string | undefined }[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((k, i) => k.field === b[i]?.field && (k.dir ?? "asc") === (b[i]?.dir ?? "asc"))
+  );
+}
+
+/**
+ * P10: whether the sorted columns wear their ↑ / ↓ at rest. Always, but under `user` while the
+ * sort is the default one (the rows' order before the user picked one): then no column is marked
+ * at rest. `aria-sort` does not follow this; it says the order in every mode.
+ */
+export function sortMarked(
+  mode: SortIndicatorMode,
+  sort: readonly { field: string; dir?: string | undefined }[],
+  defaultSort: readonly { field: string; dir?: string | undefined }[],
+): boolean {
+  return mode !== "user" || !sameSort(sort, defaultSort);
+}
 
 /** The header's drawing options, every key filled. */
 export interface TableHeaderOptions {
@@ -71,7 +108,7 @@ export const DEFAULT_TABLE_HEADER: Readonly<TableHeaderOptions> = Object.freeze(
 });
 
 const mode = (v: unknown): SortIndicatorMode | undefined =>
-  v === "always" || v === "sorted" ? v : undefined;
+  v === "always" || v === "sorted" || v === "user" ? v : undefined;
 
 const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
 

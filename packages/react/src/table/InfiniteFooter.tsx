@@ -12,6 +12,7 @@ import { INFINITE_FOOTER_INLINE, INFINITE_FOOTER_PINNED } from "./pagerTokens.js
  * `renderCount`, L7). O2 (0.23.0): `inline` is the last thing inside the scrolling list, as
  * before; `pinned` is a bar under it, where the pager stands, with the pager's box (its top
  * line, ground and 2.75rem row), so it is always in view and keeps its height whatever it says.
+ * P1 (0.24.0): `after-rows` is drawn as `pinned` (the renderer places it right under the rows).
  */
 export function InfiniteFooter({
   placement,
@@ -35,7 +36,7 @@ export function InfiniteFooter({
   const { t, intlLocale } = useI18n();
   // L7: the host's `renderCount`, in place of the count text.
   const hostCount = useDataViewCountNode();
-  const pinned = placement === "pinned";
+  const pinned = placement !== "inline";
   return (
     <div
       data-testid="infinite-footer"

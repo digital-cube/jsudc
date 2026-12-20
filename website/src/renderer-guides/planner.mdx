@@ -485,6 +485,48 @@ The head's "UNASSIGNED", its count and a sentence below are the host's `renderUn
 
 <Code code={designMeasuresTsx} lang="tsx" title="WorkOrdersPlanner.tsx" />
 
+### The rest of the design: the unplaced head, the cards, the Day's cells, the group heads
+
+The fold button can stand over the unplaced head instead of beside its content, and the cards,
+the Day's cells and the group heads take a design's measures. Each is unset by default, and the
+planner is then drawn as in 0.23.0.
+
+| Option | Does | Default |
+| --- | --- | --- |
+| `unplacedFoldButton: "end-overlay"` | as `"end-on-hover"`, but out of the flow: the button stands at the head's end over its content and takes no room, so `renderUnplacedHead`'s content runs the head's full width (less its 0.625rem padding on either side), shown or not; its top is `--udc-planner-unplaced-fold-top`. Without `renderUnplacedHead` the label and the count keep the button's room, so it never covers the count | `"start"` |
+| `cardMenuRoom: "title-line"` | a card's ⋯ stands at its top end and takes room on the title's line only — the library's title, or the element of `renderCard` with `className="udc-planner-card-title-line"` — so the lines under it run the card's full width | `"full-height"`: 1.75rem kept at the right down the whole card, the ⋯ centred |
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-unplaced-fold-top` | the top of the unplaced head's fold button under `"end-overlay"` | centred in the head |
+| `--udc-planner-card-padding` | a card's padding (the Day's and the unplaced column's) | `.25rem 1.75rem .25rem .5rem`; under `"title-line"` `.25rem .5rem` |
+| `--udc-planner-card-menu-top` | the ⋯'s top under `"title-line"` | `0.25rem` |
+| `--udc-planner-card-menu-room` | the title line's room for the ⋯ under `"title-line"` | `1.5rem` |
+| `--udc-planner-day-cell-padding` | a Day cell's padding (a Day range's columns too) | `0.375rem 0.5rem` |
+| `--udc-planner-day-cell-gap` | the gap between a Day cell's cards | `0.375rem` |
+| `--udc-planner-group-head-border` | the line under an open group's head band, e.g. `1px solid var(--border)` | `none` |
+| `--udc-planner-group-toggle-icon-size` | a group head's chevron | `0.875rem` |
+
+`"end-overlay"` is a value of its own because it reflows the host's head: a 0.23.0 host on
+`"end-on-hover"` keeps its layout. Folded, and folded in the narrow layout, both draw the button
+first, as `"start"`. A card with `renderCardActions` keeps its controls under a divider; a Day
+column's cards fill their column as before.
+
+```css
+.work-orders {
+  --udc-planner-unplaced-fold-top: 10px;
+  --udc-planner-unplaced-width: 290px; /* 272px cards: 1px borders, the list's 8px padding */
+  --udc-planner-card-padding: 8px 12px 8px 10px; /* with the 3px edge and a 1px border: 246px lines */
+  --udc-planner-day-cell-padding: 8px;
+  --udc-planner-day-cell-gap: 8px;
+  --udc-planner-group-head-border: 1px solid var(--border);
+  --udc-planner-group-toggle-icon-size: 16px;
+}
+```
+
+The example app's `/planner?design=p7` draws it, with `unplacedFoldButton: "end-overlay"`,
+`cardMenuRoom: "title-line"` and a card whose `renderCard` has a title line and a second line.
+
 ### The keyboard and a host's focus
 
 The grid's roving focus is the DOM focus: the bar or card the arrows reach is focused, so

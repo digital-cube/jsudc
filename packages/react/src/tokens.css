@@ -30,6 +30,8 @@
  *                                 [0 1px 2px 0 #0000000d]
  *   --udc-search-radius           its corners [calc(var(--radius) * 0.75), rounded-md]
  *   --udc-search-inset            where its text starts, after the icon [2rem]
+ *   --udc-search-inset-end        the room after its text, at the end [2rem]; while the clear
+ *                                 button shows (the box has text) at least its 2rem
  *   --udc-search-icon-size        the magnifier's width and height [1rem]
  *   --udc-search-icon-inset       its distance from the box's left edge [0.625rem]; move
  *                                 --udc-search-inset with it and the icon's size
@@ -68,6 +70,8 @@
  *                                  sort_indicator: always [0.4]
  *   --udc-table-divider-color      the column dividers at rest, with column_dividers
  *                                  [var(--input)]
+ *   --udc-table-select-width       the selection checkbox column (P5); the columns pinned
+ *                                  left after it follow it [40px]
  *   --udc-cell-empty-color         the "—" of a blank cell, in every table cell (and a card's
  *                                  field, metric, sparkline or heading with no value)
  *                                  [var(--muted-foreground) at 50%]
@@ -99,6 +103,8 @@
  *                                they turn --foreground as before [var(--muted-foreground)]
  *   --udc-pager-icon-size        their chevrons' width and height [1rem]
  *   --udc-pager-nav-gap          chevron <-> word, with chrome.pager.navLabels [0.25rem]
+ *   --udc-pager-nav-px           Previous / Next with their word: the padding on both sides
+ *                                [unset: 0.375rem on the chevron's side, 0.625rem on the word's]
  *   --udc-pager-gap              between the page buttons [0.125rem]
  *   --udc-pager-radius           the corners of every button of the pager
  *                                [calc(var(--radius) * 0.75), rounded-md]
@@ -203,6 +209,11 @@
  *   --udc-menu-shadow      the dropdown menu's box-shadow and its sub menus', or none
  *                          [shadow-lg in black at 5%, 40% in .dark: 0 10px 15px -3px,
  *                          0 4px 6px -4px]
+ *   --udc-menu-min-width   the dropdown menu's least width, its sub menus' too (P14)
+ *                          [12rem, min-w-48; a sub menu 10rem, min-w-40]
+ *   --udc-menu-radius      the dropdown menu's corners and its sub menus' (P14); an item's
+ *                          are three quarters of them [var(--radius), rounded-lg; an item
+ *                          calc(var(--radius) * 0.75), rounded-md]
  *   --udc-popover-shadow   the popover's, the hover card's and the select's (a `Command` in a
  *                          popover has the popover's) [as the menu's]; the lookup combobox's
  *                          list [shadow-md: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a]
@@ -220,6 +231,28 @@
  *   .dark { --surface-raised: #1f2937; --udc-float-border: #374151; --udc-float-hover: #374151;
  *     --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
  *     --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%); }
+ *
+ * The menu's panel is portalled to <body>: `--udc-menu-min-width` / `-radius` on the board, the
+ * table or any ancestor of the trigger do NOT reach it. Set them on :root for every menu, or on
+ * the panel's own class for one: the kanban's card menu carries `udc-kanban-card-menu` and the
+ * host's `kanban.cardMenuClassName`, e.g. vivex-crm-app's 128px card menu with 8px corners while
+ * every other menu keeps 12rem:
+ *   .udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+ */
+
+/*
+ * Kanban tokens (L1, L2, P14). The kanban reads these with its own measures as the fallback;
+ * NOT set here. Set them on the board (`.udc-kanban`, `data-testid="kanban"`) or an ancestor.
+ *
+ *   --udc-kanban-bucket-width       the plain board's column width [width_px, else min_width_px]
+ *   --udc-kanban-bucket-grow        the plain board's columns' flex-grow [0]
+ *   --udc-kanban-bucket-track       a column's track in the lanes board's grid [width_px, else
+ *                                   minmax(14rem, 1fr)]
+ *   --udc-kanban-lane-head-w        the lanes board's lane-names column [8.5rem]
+ *   --udc-kanban-lane-head-bg       the lane-names column's background [var(--background)]
+ *   --udc-kanban-lane-head-backdrop its backdrop-filter [none]
+ *   --udc-kanban-lane-count-indent  a lane's count under its name, from the head's left edge
+ *                                   (an unfolded lane; a folded one has none) [2.125rem]
  */
 
 /*
@@ -265,11 +298,12 @@
  * Sheet tokens (M12). `SheetContent` from `@jsudc/react/ui` reads these with the dialog's look
  * as the fallback; NOT set here. Set them on :root / .dark, or on the panel through its
  * className / style. Hooks: `data-part="sheet"` with `data-side="right" | "left"` and Radix's
- * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-body`, `sheet-footer`,
- * `sheet-close`.
+ * `data-state` on the panel, `sheet-overlay`, `sheet-header`, `sheet-title`, `sheet-description`,
+ * `sheet-body`, `sheet-footer`, `sheet-close`.
  *
- *   --udc-sheet-width     the panel's width; the whole width under 640px regardless
- *                         [min(44rem, 100vw): 704px]
+ *   --udc-sheet-width     the panel's width from 640px up [min(44rem, 100vw): 704px]
+ *   --udc-sheet-width-narrow  its width under 640px, any width value (75%) [100%: the whole
+ *                         width, whatever --udc-sheet-width says]
  *   --udc-sheet-bg        its ground [var(--surface-raised)]
  *   --udc-sheet-border    the line on its inner edge, a border value [1px solid var(--border)]
  *   --udc-sheet-shadow    its box-shadow, or none [the dialog's: 0 25px 50px -12px at 15%
@@ -277,10 +311,29 @@
  *   --udc-sheet-overlay   the overlay's ground [the dialog's: black at 35%, 55% in .dark]
  *   --udc-sheet-duration  the slide in (out takes three quarters of it); none at all under
  *                         prefers-reduced-motion [200ms]
+ *   --udc-sheet-header-padding  SheetHeader's, a padding value [16px above and under, 20px at
+ *                         the start, 48px at the end for the ×; mirrored under dir="rtl"]
+ *   --udc-sheet-header-border   the line under it, a border-bottom value; none for none
+ *                         [1px solid var(--border)]
+ *   --udc-sheet-header-gap      between its parts (title, description) [0.25rem]
+ *   --udc-sheet-body-padding    SheetBody's, a padding value [1rem 1.25rem]; the room between
+ *                         header and body is the header's bottom padding and the body's top one
+ *   --udc-sheet-title-size      [15px]
+ *   --udc-sheet-title-line-height  a line-height value [unset: the inherited line, 22.5px]
+ *   --udc-sheet-close-inset     the × icon's distance from the panel's top and end edges
+ *                         [18px: the 24px button 14px from them]
+ * The × reads the shared --udc-close-* tokens too (see "Dialog tokens").
  *
  * e.g. a 560 px panel without a shadow over a lighter overlay:
  *   :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none;
  *           --udc-sheet-overlay: rgb(0 0 0 / 0.2); }
+ * e.g. vivex-crm-app's design (P12): 75% of a phone, no header band, 24px all round, 16px
+ * between header and body, an 18px title on a tight line, a bare 16px × 16px from the corner:
+ *   :root { --udc-sheet-width-narrow: 75%; --udc-sheet-header-border: none;
+ *     --udc-sheet-header-padding: 24px 24px 16px; --udc-sheet-body-padding: 0 24px 24px;
+ *     --udc-sheet-title-size: 18px; --udc-sheet-title-line-height: 1;
+ *     --udc-sheet-close-inset: 16px; --udc-close-padding: 0px; --udc-close-opacity: 0.7;
+ *     --udc-close-hover-bg: transparent; }
  */
 
 /*
@@ -298,6 +351,9 @@
  *                                   [28rem: 448px]
  *   --udc-dialog-radius             its corners, and the footer's bottom ones
  *                                   [calc(var(--radius) * 1.5): 12px]
+ *   --udc-dialog-inset              its distance from the window's sides: the width is
+ *                                   calc(100vw - 2 * inset) up to --udc-dialog-width [1rem];
+ *                                   write zero as 0px (a bare 0 breaks the calc)
  *   --udc-dialog-padding            its inset: the sides of the header, body and footer, the room
  *                                   above the title and under the last part
  *                                   [sides 1.25rem, top 1rem, under the footer 0.75rem, under a
@@ -309,6 +365,8 @@
  *   --udc-dialog-overlay            the overlay's ground [black at 35%, 55% in .dark]
  *   --udc-dialog-title-size         [15px]
  *   --udc-dialog-title-weight       [600]
+ *   --udc-dialog-title-line-height  a line-height value [unset: the inherited line, 22.5px]
+ *   --udc-dialog-header-gap         between the title and the description [0.25rem]
  *   --udc-dialog-description-size   the line under the title, muted [13px]
  *   --udc-dialog-footer-bg          the footer's band [var(--muted) at 50%]
  *   --udc-dialog-footer-border      the line above it, a border-top value [1px solid var(--border)]
@@ -316,7 +374,15 @@
  *                                   [0.75rem]; a plain footer: transparent, none and 0
  *   --udc-dialog-close-inset        the close icon's (16px) distance from the panel's top and
  *                                   end, inside the border [20px from the top, 18px from the end]
- *   --udc-field-height              Input, NativeSelect, the Select trigger [2rem]
+ *   --udc-close-size                the × icon of the dialog and the sheet [1rem]
+ *   --udc-close-padding             around it, inside its button; 0px leaves the bare icon
+ *                                   (zero as 0px: it is read in a calc) [0.25rem]
+ *   --udc-close-opacity             the × at rest; 1 on hover and keyboard focus [1]
+ *   --udc-close-hover-bg            its ground on hover; transparent for none [var(--hover)]
+ *   --udc-field-height              Input, NativeSelect, the Select trigger, and (P6) the
+ *                                   DatePicker / DateRangePicker trigger [2rem]; the pickers
+ *                                   read every field token below, their border's fallback
+ *                                   staying border-strong at 80%
  *   --udc-field-font-size           [13px]
  *   --udc-field-radius              [calc(var(--radius) * 0.75), rounded-md]
  *   --udc-field-border              the border's colour [var(--input)]
@@ -325,6 +391,13 @@
  *   --udc-field-padding             any padding value; it counts inside the height [0 0.625rem]
  *   --udc-button-font-size          every Button size with text; the weight stays 500
  *                                   [sm 0.75rem, md and lg 13px]
+ *   --udc-button-radius             every Button size's corners (P4)
+ *                                   [calc(var(--radius) * 0.75), rounded-md]
+ *   --udc-button-border             the outline Button's border colour
+ *                                   [var(--border-strong) at 80%]
+ *   --udc-button-border-hover       the same on hover [var(--border-strong)]
+ *   --udc-checkbox-radius           the 16 px Checkbox's corners (P5)
+ *                                   [calc(var(--radius) * 0.5), rounded-sm]
  *   --udc-label-weight              Label's weight; its size is 12px [500]
  *   --udc-required-color            Label's required * [var(--sem-danger)]
  *
@@ -341,6 +414,13 @@
  *     --udc-field-radius: 8px; --udc-field-border: #e5e7eb; --udc-field-padding: 8px 12px;
  *     --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
  *     --udc-button-font-size: 12px; }
+ *
+ * On a phone (P2): the whole width and square corners, by a media query on the same selector as
+ * the other values (on :root when they are on :root; a rule on :root loses to a class on the
+ * panel); and `DialogFooter stack="narrow"` stacks its buttons there, the primary on top:
+ *   @media (max-width: 40rem) { .design-dialog { --udc-dialog-inset: 0px;
+ *     --udc-dialog-radius: 0px; } }
+ *   .design-dialog { --udc-dialog-title-line-height: 1; --udc-dialog-header-gap: 6px; }
  */
 
 /*
@@ -362,7 +442,8 @@
  * `data-part="stepper"` (an <ol>, `data-orientation`), `stepper-item` (<li>, `data-state=
  * "done" | "current" | "upcoming"`, `data-error`, `data-disabled`), `stepper-trigger` (the
  * <button> of a step one can go back to, else a <div>), `stepper-marker`, `stepper-text`,
- * `stepper-label`, `stepper-description`, `stepper-connector`.
+ * `stepper-label`, `stepper-description`, `stepper-content` (a vertical step's `content`, in the
+ * <li> after the trigger), `stepper-connector`.
  *
  *   --udc-stepper-marker-size       the round marker's diameter [1.5rem]
  *   --udc-stepper-marker-font-size  its number [0.75rem]
@@ -380,6 +461,12 @@
  *   --udc-stepper-line              the connector after a step [var(--border-strong)]
  *   --udc-stepper-line-done         the connector after a done step [var(--primary)]
  *   --udc-stepper-line-width        its thickness [1px]
+ *   --udc-stepper-label-font-size   the label's size (the description stays 12px) [13px]
+ *   --udc-stepper-done-label-weight / -current-label-weight / -upcoming-label-weight
+ *                                   the label's weight [500 / 600 / 500]
+ *   --udc-stepper-step-gap          the room under a vertical step, before the next marker [1.25rem]
+ *   --udc-stepper-content-gap       a vertical step's content under its label (or description)
+ *                                   [0.5rem]
  *
  * A horizontal stepper is a size container (`udc-stepper`): narrower than 32rem (512px), the
  * labels of the steps that are not current are hidden but still read (visually hidden), the
@@ -395,6 +482,7 @@
  *
  *   --udc-file-dropzone-border            the dashed frame [var(--border-strong)]
  *   --udc-file-dropzone-border-style      its style [dashed]
+ *   --udc-file-dropzone-border-width      its width [1.5px]
  *   --udc-file-dropzone-border-drag-over  the frame while files are over it [var(--primary)]
  *   --udc-file-dropzone-border-error      the frame while an error shows [var(--sem-danger)]
  *   --udc-file-dropzone-bg                the ground [var(--surface)]
@@ -403,6 +491,9 @@
  *   --udc-file-dropzone-radius            the frame's corners [var(--radius)]
  *   --udc-file-dropzone-file-radius       a listed file's corners [calc(var(--radius) * 0.75)]
  *   --udc-file-dropzone-padding           inside the frame [1.25rem 1rem]
+ *   --udc-file-dropzone-gap               between the frame's icon, prompt and hint [0.25rem]
+ *   --udc-file-dropzone-font-size         the frame's text (the prompt; the hint keeps its
+ *                                         12px) [13px]
  */
 
 /*
@@ -1147,6 +1238,17 @@
    *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]
    *   --udc-planner-day-column-min       the Day's one column at least [16rem]; 0px: exactly the
    *                                      visible width less the row heads
+   * P7 + P13 (each unset by default, 0.23.0's look):
+   *   --udc-planner-unplaced-fold-top    the unplaced head's fold button's top under
+   *                                      `unplacedFoldButton: "end-overlay"` [centred]
+   *   --udc-planner-card-padding         a card's padding [.25rem 1.75rem .25rem .5rem; under
+   *                                      `cardMenuRoom: "title-line"` .25rem .5rem]
+   *   --udc-planner-card-menu-top        the ⋯'s top under `cardMenuRoom: "title-line"` [0.25rem]
+   *   --udc-planner-card-menu-room       the title line's room for the ⋯ there [1.5rem]
+   *   --udc-planner-day-cell-padding     a Day cell's padding [0.375rem 0.5rem]
+   *   --udc-planner-day-cell-gap         the gap between its cards [0.375rem]
+   *   --udc-planner-group-head-border    the line under an open group's head band [none]
+   *   --udc-planner-group-toggle-icon-size  a group head's chevron [0.875rem]
    */
   .udc-planner-bar {
     --udc-planner-tone-fg: var(--sem-accent);
@@ -1305,6 +1407,12 @@
     height: 0.875rem;
     color: var(--muted-foreground);
   }
+  /* P13: a group head's chevron, `--udc-planner-group-toggle-icon-size` [0.875rem] (the
+     unplaced column's arrow keeps 0.875rem). */
+  .udc-planner-group-head > .udc-planner-group-chevron {
+    width: var(--udc-planner-group-toggle-icon-size, 0.875rem);
+    height: var(--udc-planner-group-toggle-icon-size, 0.875rem);
+  }
   .udc-planner-group-count {
     font-size: 0.75rem;
     font-weight: 400;
@@ -1322,6 +1430,9 @@
     > .udc-scroll-frame-panel-label {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+    /* P13: the line under the band while the group is open, `--udc-planner-group-head-border`
+       [none], e.g. `1px solid var(--border)`; inside the band's height. */
+    border-bottom: var(--udc-planner-group-head-border, none);
   }
   /* `renderGroupHead`: the fold button holds the chevron alone, the host's content beside it. */
   .udc-planner-group-toggle {
@@ -1367,8 +1478,10 @@
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 0.375rem;
-    padding: 0.375rem 0.5rem;
+    /* P13: `--udc-planner-day-cell-gap` [0.375rem], `--udc-planner-day-cell-padding`
+       [0.375rem 0.5rem]; a day of the range's columns too. */
+    gap: var(--udc-planner-day-cell-gap, 0.375rem);
+    padding: var(--udc-planner-day-cell-padding, 0.375rem 0.5rem);
     min-height: var(--udc-frame-row-height, 2.25rem);
     background-color: var(--udc-planner-day-cell-bg, transparent);
   }
@@ -1400,11 +1513,13 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* P13: a card's padding, `--udc-planner-card-padding` [.25rem 1.75rem .25rem .5rem: 1.75rem at
+     the right for its ⋯; under `cardMenuRoom: "title-line"` .25rem .5rem]. */
   .udc-planner-card {
     height: auto;
     min-height: 1.75rem;
     max-width: 18rem;
-    padding: 0.25rem 1.75rem 0.25rem 0.5rem;
+    padding: var(--udc-planner-card-padding, 0.25rem 1.75rem 0.25rem 0.5rem);
     white-space: normal;
   }
   .udc-planner-card .udc-planner-bar-content {
@@ -1561,6 +1676,31 @@
   .udc-planner-day-column .udc-planner-card-frame {
     width: 100%;
     max-width: none;
+  }
+  /*
+   * P13: `planner.cardMenuRoom: "title-line"` (`data-card-menu` on the planner's root): a card's
+   * ⋯ at its top end, `--udc-planner-card-menu-top` [0.25rem] from the card's top, and its room
+   * (`--udc-planner-card-menu-room` [1.5rem]) taken on the title's line only — the library's
+   * title, or the host's `udc-planner-card-title-line` in `renderCard` —, so the lines under it
+   * run the card's full width less `--udc-planner-card-padding` [.25rem .5rem].
+   */
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card {
+    padding: var(--udc-planner-card-padding, 0.25rem 0.5rem);
+  }
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card > .udc-planner-bar-content {
+    flex: 1 1 auto;
+  }
+  .udc-planner[data-card-menu="title-line"] .udc-planner-card-wrap > .udc-planner-card-menu,
+  .udc-planner[data-card-menu="title-line"]
+    .udc-planner-card-wrap[data-card-actions]
+    > .udc-planner-card-menu {
+    top: var(--udc-planner-card-menu-top, 0.25rem);
+    translate: none;
+  }
+  .udc-planner[data-card-menu="title-line"]
+    .udc-planner-card
+    :is(.udc-planner-card-title, .udc-planner-card-title-line) {
+    padding-inline-end: var(--udc-planner-card-menu-room, 1.5rem);
   }
   .udc-planner-bar-cell:hover .udc-lanes-reveal,
   .udc-planner-bar-cell:focus-within .udc-lanes-reveal {
@@ -1786,6 +1926,49 @@
   .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
     flex-direction: column;
     padding: 0.25rem 0;
+  }
+  /*
+   * P7: `planner.unplacedFoldButton: "end-overlay"` (`data-fold-overlay` beside
+   * `data-fold-button="end"`, unfolded): the fold button out of the flow, at the head's end over
+   * its content — the host's content (`renderUnplacedHead`) runs the head's full width less its
+   * 0.625rem padding, the button shown or not. Its top, `--udc-planner-unplaced-fold-top`
+   * [centred in the head]. On the column's ground, so the content's end does not show through.
+   * Without the host's head the label and the count keep its room (it never covers the count).
+   */
+  .udc-planner-unplaced[data-fold-button="end"][data-fold-overlay] > .udc-planner-unplaced-toggle {
+    position: relative;
+    padding-inline-end: 2.25rem;
+  }
+  .udc-planner-unplaced[data-fold-button="end"][data-fold-overlay]
+    > .udc-planner-unplaced-toggle
+    > .udc-planner-unplaced-chevron-end {
+    position: absolute;
+    top: var(--udc-planner-unplaced-fold-top, calc(50% - 0.75rem));
+    inset-inline-end: 0.375rem;
+    margin: 0;
+  }
+  .udc-planner-unplaced[data-fold-overlay] .udc-planner-unplaced-head {
+    position: relative;
+  }
+  .udc-planner-unplaced[data-fold-overlay] .udc-planner-unplaced-head-content {
+    padding-inline: 0.625rem;
+  }
+  .udc-planner-unplaced[data-fold-overlay]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle {
+    position: absolute;
+    top: var(--udc-planner-unplaced-fold-top, calc(50% - 0.75rem));
+    inset-inline-end: 0.625rem;
+    margin: 0;
+    background: var(
+      --udc-planner-unplaced-bg,
+      var(--udc-frame-panel-bg, var(--surface, var(--background)))
+    );
+  }
+  .udc-planner-unplaced[data-fold-overlay]
+    .udc-planner-unplaced-head
+    > .udc-planner-unplaced-toggle:hover {
+    background: var(--muted);
   }
   /*
    * M10: the narrow layout (`data-narrow` on the planner's root, its own width under
@@ -2070,7 +2253,25 @@
     flex: 1 1 0;
   }
   .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:not(:last-child) {
-    padding-block-end: 1.25rem;
+    padding-block-end: var(--udc-stepper-step-gap, 1.25rem);
+  }
+  /*
+   * P16 (TCK3QQ6353): a vertical step with `content`. The item becomes a column — the trigger at
+   * its own width, the content under it as wide as the room beside the marker; the rail (the
+   * absolute connector) runs past the content to the next marker. The marker's foot is taken
+   * out of the trigger's height, so the trigger ends with the text's last line and the content
+   * stands --udc-stepper-content-gap under the label, not under the marker.
+   */
+  .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:has(> .udc-stepper-content) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--udc-stepper-content-gap, 0.5rem);
+  }
+  .udc-stepper-content {
+    align-self: stretch;
+    min-inline-size: 0;
+    /* the label's inline start: the marker and the trigger's gap */
+    margin-inline-start: calc(var(--udc-stepper-m) + 0.5rem);
   }
   .udc-stepper-trigger {
     display: flex;
@@ -2112,6 +2313,15 @@
     inline-size: 60%;
     block-size: 60%;
   }
+  /* P16: a step with content — the marker's foot out of the trigger's height (see above) */
+  .udc-stepper[data-orientation="vertical"]
+    > .udc-stepper-item:has(> .udc-stepper-content)
+    .udc-stepper-marker {
+    margin-block-end: min(
+      0px,
+      calc((1.25 * var(--udc-stepper-label-font-size, 13px) - var(--udc-stepper-m)) / 2)
+    );
+  }
   .udc-stepper-text {
     display: flex;
     min-inline-size: 0;
@@ -2119,14 +2329,17 @@
     gap: 0.125rem;
     /* the label's first line beside the marker's middle, so every marker stands on one line */
     padding-block-start: max(0px, calc((var(--udc-stepper-m) - 1.25em) / 2));
-    font-size: 13px;
+    font-size: var(--udc-stepper-label-font-size, 13px);
     line-height: 1.25;
   }
   .udc-stepper-label {
-    font-weight: 500;
+    font-weight: var(--udc-stepper-upcoming-label-weight, 500);
+  }
+  .udc-stepper-item[data-state="done"] .udc-stepper-label {
+    font-weight: var(--udc-stepper-done-label-weight, 500);
   }
   .udc-stepper-item[data-state="current"] .udc-stepper-label {
-    font-weight: 600;
+    font-weight: var(--udc-stepper-current-label-weight, 600);
   }
   button.udc-stepper-trigger:hover .udc-stepper-label {
     text-decoration: underline;
@@ -2190,16 +2403,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
+    gap: var(--udc-file-dropzone-gap, 0.25rem);
     inline-size: 100%;
     padding: var(--udc-file-dropzone-padding, 1.25rem 1rem);
-    border: 1.5px var(--udc-file-dropzone-border-style, dashed)
+    border: var(--udc-file-dropzone-border-width, 1.5px)
+      var(--udc-file-dropzone-border-style, dashed)
       var(--udc-file-dropzone-border, var(--border-strong));
     border-radius: var(--udc-file-dropzone-radius, var(--radius));
     background: var(--udc-file-dropzone-bg, var(--surface));
     color: var(--muted-foreground);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--udc-file-dropzone-font-size, 13px);
     line-height: 1.35;
     text-align: center;
     cursor: pointer;
