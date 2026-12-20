@@ -240,6 +240,7 @@ export const rendererContract: Equal<
     height?: DataViewHeight | undefined;
     maxRows?: number | undefined;
     footer?: boolean | undefined;
+    footerPlacement?: RendererProps["footerPlacement"];
   }
 > = true;
 
@@ -751,8 +752,8 @@ setUdcStorage({ get: () => null });
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
 // The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
 // columnDividers, requiredMarkers, selectVisibility and selectionLabels, the planner's host
-// channel, the chart tab's view (M15), the height under `height="content"` (N11) and the
-// footer flag (N12).
+// channel, the chart tab's view (M15), the height under `height="content"` (N11), the
+// footer flag (N12) and the footer's placement (O2).
 export const webProps: Equal<
   Omit<
     RendererProps,
@@ -770,6 +771,7 @@ export const webProps: Equal<
     | "height"
     | "maxRows"
     | "footer"
+    | "footerPlacement"
   >,
   RendererPropsBase
 > = true;
