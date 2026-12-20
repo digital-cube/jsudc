@@ -235,6 +235,66 @@
  */
 
 /*
+ * Dialog, field, button and label tokens (O4). The ui kit's default `DialogContent` /
+ * `DialogBody` / `DialogFooter`, its fields (`Input`, `NativeSelect`, `inputClass`, the `Select`
+ * trigger), `Button` and `Label` read these with 0.22.0's measures as the fallback; NOT set here.
+ * Set them on :root / .dark, or on one dialog through `className` (the panel) and
+ * `overlayClassName` (its overlay), e.g. a class holding a design's values. Every dialog the
+ * library draws with the default kit follows them (the confirm, the schema editor's forms, the
+ * kanban's and planner's Move to, the card detail, the file preview); a host kit is unaffected.
+ * Hooks: `data-part="dialog"` on the panel, `dialog-overlay`, `dialog-header`, `dialog-title`,
+ * `dialog-description`, `dialog-close`, `dialog-body`, `dialog-footer`; `label`, `label-required`.
+ *
+ *   --udc-dialog-width              the panel's max width; a className (max-w-lg) still wins
+ *                                   [28rem: 448px]
+ *   --udc-dialog-radius             its corners, and the footer's bottom ones
+ *                                   [calc(var(--radius) * 1.5): 12px]
+ *   --udc-dialog-padding            its inset: the sides of the header, body and footer, the room
+ *                                   above the title and under the last part
+ *                                   [sides 1.25rem, top 1rem, under the footer 0.75rem, under a
+ *                                   last body 1rem]
+ *   --udc-dialog-gap                the room under the header and under the body
+ *                                   [0.75rem under the header, 1rem under the body]
+ *   --udc-dialog-shadow             its box-shadow, or none
+ *                                   [0 25px 50px -12px black at 15%, 50% in .dark]
+ *   --udc-dialog-overlay            the overlay's ground [black at 35%, 55% in .dark]
+ *   --udc-dialog-title-size         [15px]
+ *   --udc-dialog-title-weight       [600]
+ *   --udc-dialog-description-size   the line under the title, muted [13px]
+ *   --udc-dialog-footer-bg          the footer's band [var(--muted) at 50%]
+ *   --udc-dialog-footer-border      the line above it, a border-top value [1px solid var(--border)]
+ *   --udc-dialog-footer-inset       the room above the footer's buttons, inside the band
+ *                                   [0.75rem]; a plain footer: transparent, none and 0
+ *   --udc-dialog-close-inset        the close icon's (16px) distance from the panel's top and
+ *                                   end, inside the border [20px from the top, 18px from the end]
+ *   --udc-field-height              Input, NativeSelect, the Select trigger [2rem]
+ *   --udc-field-font-size           [13px]
+ *   --udc-field-radius              [calc(var(--radius) * 0.75), rounded-md]
+ *   --udc-field-border              the border's colour [var(--input)]
+ *   --udc-field-shadow              its shadow, shared with the focus ring: write no shadow as
+ *                                   0 0 #0000, not none [0 1px 2px 0 #0000000d]
+ *   --udc-field-padding             any padding value; it counts inside the height [0 0.625rem]
+ *   --udc-button-font-size          every Button size with text; the weight stays 500
+ *                                   [sm 0.75rem, md and lg 13px]
+ *   --udc-label-weight              Label's weight; its size is 12px [500]
+ *   --udc-required-color            Label's required * [var(--sem-danger)]
+ *
+ * The toolbar's search keeps its own --udc-toolbar-* / --udc-search-* over the field tokens.
+ *
+ * e.g. a design's dialog.css / input.css, one dialog (`className` and `overlayClassName`):
+ *   .design-dialog { --udc-dialog-width: 512px; --udc-dialog-radius: 10px;
+ *     --udc-dialog-padding: 24px; --udc-dialog-gap: 16px;
+ *     --udc-dialog-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+ *     --udc-dialog-overlay: rgb(0 0 0 / 0.45); --udc-dialog-title-size: 18px;
+ *     --udc-dialog-description-size: 12px; --udc-dialog-footer-bg: transparent;
+ *     --udc-dialog-footer-border: none; --udc-dialog-footer-inset: 0;
+ *     --udc-dialog-close-inset: 16px; --udc-field-height: 36px; --udc-field-font-size: 12px;
+ *     --udc-field-radius: 8px; --udc-field-border: #e5e7eb; --udc-field-padding: 8px 12px;
+ *     --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+ *     --udc-button-font-size: 12px; }
+ */
+
+/*
  * Progress tokens (M13). `Progress` from `@jsudc/react/ui` reads these; NOT set here. Set them
  * on :root / .dark, or on one bar through its className / style. Hooks: `data-part="progress"`
  * with `data-state="loading" | "complete" | "indeterminate"`, `data-value`, `data-max`, and

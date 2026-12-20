@@ -96,7 +96,12 @@ export function SearchBox({
             clear();
           }
         }}
-        className={cn("udc:pr-8 udc:[&::-webkit-search-cancel-button]:hidden", SEARCH_INPUT)}
+        // `p-0` replaces the kit's `--udc-field-padding` (O4): 32 px at the end for the
+        // clear button, `--udc-search-inset` at the start, none above and below.
+        className={cn(
+          "udc:p-0 udc:pr-8 udc:[&::-webkit-search-cancel-button]:hidden",
+          SEARCH_INPUT,
+        )}
       />
       {text ? (
         <button

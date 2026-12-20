@@ -4,10 +4,11 @@ import { UDC_SCOPE_CLASS } from "../../lib/scope.js";
 import { cn } from "../../lib/utils.js";
 import type { SelectOption } from "../../ui-kit/types.js";
 import { FLOAT_CLASS, FLOAT_EDGE, POPOVER_SHADOW } from "./float.js";
+import { FIELD_TOKENS } from "./input.js";
 
 export type { SelectOption };
 
-/** A Radix select with the input look. `value` must not be "" (Radix reserves it). */
+/** A Radix select with the input look (the field tokens). `value` must not be "" (Radix reserves it). */
 export function Select({
   value,
   onValueChange,
@@ -31,7 +32,8 @@ export function Select({
         aria-label={ariaLabel}
         data-testid={testId}
         className={cn(
-          "udc:inline-flex udc:h-8 udc:w-full udc:min-w-0 udc:items-center udc:justify-between udc:gap-1 udc:rounded-md udc:border udc:border-input udc:bg-surface udc:px-2.5 udc:text-left udc:text-[13px] udc:shadow-xs",
+          "udc:inline-flex udc:w-full udc:min-w-0 udc:items-center udc:justify-between udc:gap-1 udc:bg-surface udc:text-left",
+          FIELD_TOKENS,
           "udc:focus-visible:border-ring udc:focus-visible:outline-none udc:focus-visible:ring-3 udc:focus-visible:ring-ring/20",
           "udc:data-[placeholder]:text-muted-foreground",
           className,

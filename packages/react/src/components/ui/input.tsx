@@ -1,8 +1,25 @@
 import { type ComponentProps, forwardRef } from "react";
 import { cn } from "../../lib/utils.js";
 
+/**
+ * The field tokens (O4), shared by `Input`, `NativeSelect`, `inputClass` and the `Select`
+ * trigger so a form's fields stay one height. Each falls back to 0.22.0's value: 32 px, 13 px,
+ * `rounded-md`, `--input`, 0 / 10 px, `shadow-xs`. The list is in tokens.css ("Field tokens").
+ * `--udc-field-shadow` shares `box-shadow` with the focus ring: write no shadow as
+ * `0 0 #0000`, not `none` (which would drop the ring too).
+ */
+export const FIELD_TOKENS = cn(
+  "udc:h-[var(--udc-field-height,2rem)]",
+  "udc:text-[length:var(--udc-field-font-size,13px)]",
+  "udc:rounded-[var(--udc-field-radius,calc(var(--radius)*0.75))]",
+  "udc:border udc:border-[color:var(--udc-field-border,var(--input))]",
+  "udc:p-[var(--udc-field-padding,0_0.625rem)]",
+  "udc:shadow-[shadow:var(--udc-field-shadow,0_1px_2px_0_#0000000d)]",
+);
+
 export const inputClass = cn(
-  "udc:h-8 udc:w-full udc:min-w-0 udc:rounded-md udc:border udc:border-input udc:bg-surface udc:px-2.5 udc:text-[13px] udc:text-foreground udc:shadow-xs",
+  "udc:w-full udc:min-w-0 udc:bg-surface udc:text-foreground",
+  FIELD_TOKENS,
   "udc:placeholder:text-muted-foreground/80 udc:transition-[border-color,box-shadow]",
   "udc:focus-visible:border-ring udc:focus-visible:outline-none udc:focus-visible:ring-3 udc:focus-visible:ring-ring/20",
   "udc:disabled:cursor-not-allowed udc:disabled:opacity-50",

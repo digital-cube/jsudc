@@ -2,6 +2,7 @@ import type { DateRange } from "@jsudc/react";
 import {
   Button,
   Calendar,
+  Checkbox,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -10,11 +11,19 @@ import {
   CommandList,
   CommandSeparator,
   CommandStatus,
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
   FileDropzone,
   type FileRejection,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  Input,
+  Label,
+  NativeSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -52,7 +61,8 @@ const FRUITS = {
  * `/ui-kit` (0.19.0, J14): `HoverCard` and `Command` from `@jsudc/react/ui` on a host page of
  * their own; `Calendar` (L10) inline in a filter chip's popover; `Sheet` (M12), a part's panel
  * at the side of the window; `Stepper` and `Progress` (M13), the parts import's step row and its
- * bar; `FileDropzone` (M14), the file the import starts from. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
+ * bar; `FileDropzone` (M14), the file the import starts from; `Dialog` (O4), a "New user" form
+ * in the kit's look and in a design's through the `--udc-dialog-*` / `--udc-field-*` tokens. Each part writes what it did (`data-testid="…-state"`), so a spec can read the
  * open state and the choice without looking at the portal.
  */
 export function UiKitPage() {
@@ -61,7 +71,7 @@ export function UiKitPage() {
       {/* Room under the last section: the filter chip's popover opens downwards. */}
       <div className="mx-auto max-w-3xl space-y-6 px-6 pt-6 pb-[70vh]">
         <h1 className="text-xl font-semibold tracking-tight">
-          HoverCard, Command, Calendar, Sheet, Stepper, Progress and FileDropzone
+          HoverCard, Command, Calendar, Sheet, Stepper, Progress, FileDropzone and Dialog
         </h1>
         <HoverCardDemo />
         <CommandDemo />
@@ -72,6 +82,7 @@ export function UiKitPage() {
         <StepperDemo />
         <ProgressDemo />
         <FileDropzoneDemo />
+        <NewUserDemo />
       </div>
     </div>
   );
@@ -760,6 +771,109 @@ function FileDropzoneDemo() {
           />
         </div>
       </div>
+    </Section>
+  );
+}
+
+const ROLES = ["Member", "Admin", "Viewer"];
+
+/*
+ * O4 (TCK3YK7KTE): a form dialog composed of the kit's parts — `DialogContent` with a
+ * `description`, `Label` (`required`), `Input`, `NativeSelect`, `Checkbox`, `DialogFooter` and two
+ * `lg` buttons. "Kit" opens it as the kit draws it; "Design" opens the same form with
+ * `.design-dialog` (index.css) on the panel and the overlay: a design's dialog.css / input.css
+ * through the tokens alone.
+ */
+function NewUserDemo() {
+  const [open, setOpen] = useState<"kit" | "design" | null>(null);
+  const [saved, setSaved] = useState("none");
+  const [invite, setInvite] = useState(true);
+  const look = open === "design" ? "design-dialog" : undefined;
+  return (
+    <Section title="Dialog: a form (New user)" id="new-user-section">
+      <div className="flex gap-2">
+        <Button data-testid="new-user-open-kit" onClick={() => setOpen("kit")}>
+          New user (kit)
+        </Button>
+        <Button data-testid="new-user-open-design" onClick={() => setOpen("design")}>
+          New user (design)
+        </Button>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Saved: <span data-testid="new-user-state">{saved}</span>
+      </p>
+      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+        {open ? (
+          <DialogContent
+            data-testid="new-user-dialog"
+            data-look={open}
+            className={look}
+            overlayClassName={look}
+            title="New user"
+            description="Invite a person to the workspace. They get an email with a link."
+          >
+            <form
+              className="flex min-h-0 flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                setSaved(
+                  `${data.get("name")} <${data.get("email")}> ${data.get("role")}${invite ? " invited" : ""}`,
+                );
+                setOpen(null);
+              }}
+            >
+              <DialogBody className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="new-user-name" required>
+                    Name
+                  </Label>
+                  <Input id="new-user-name" name="name" data-testid="new-user-name" required />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="new-user-email" required>
+                    Email
+                  </Label>
+                  <Input
+                    id="new-user-email"
+                    name="email"
+                    type="email"
+                    data-testid="new-user-email"
+                    required
+                  />
+                </div>
+                <div className="col-span-2 flex flex-col gap-1.5">
+                  <Label htmlFor="new-user-role">Role</Label>
+                  <NativeSelect id="new-user-role" name="role" data-testid="new-user-role">
+                    {ROLES.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <div className="col-span-2 flex items-center gap-2">
+                  <Checkbox
+                    id="new-user-invite"
+                    data-testid="new-user-invite"
+                    checked={invite}
+                    onCheckedChange={(v) => setInvite(v === true)}
+                  />
+                  <Label htmlFor="new-user-invite">Send an invitation email</Label>
+                </div>
+              </DialogBody>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button size="lg" data-testid="new-user-cancel">
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button size="lg" variant="primary" type="submit" data-testid="new-user-submit">
+                  Create user
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </Section>
   );
 }

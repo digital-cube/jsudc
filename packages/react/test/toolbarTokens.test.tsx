@@ -75,7 +75,8 @@ describe("the toolbar's tokens, default kit", () => {
     ]) {
       expect(classes(input)).not.toContain(gone);
     }
-    expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:pr-8", "udc:px-2.5");
+    // O4: the kit's padding is `--udc-field-padding` now; the search replaces it with `p-0`.
+    expect(input).toHaveClass("udc:border", "udc:shadow-none", "udc:pr-8", "udc:p-0");
     expect(classes(wrapper)).not.toContain("udc:w-72");
 
     // N9: the magnifier, 16 px at 10 px from the left edge; the clear button keeps its place.

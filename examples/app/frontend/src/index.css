@@ -150,6 +150,38 @@
  * through its tokens only — a 14px search row, groups inset 6px, 32px items, a stable gutter
  * for the thin bar on a mouse and none on touch, a roomier list on touch.
  */
+/*
+ * O4 (TCK3YK7KTE): a design's dialog.css / input.css through the kit's tokens alone, on the
+ * "New user" dialog of /ui-kit (its panel and its overlay). 512 px, radius 10, padding 24,
+ * gap 16, --shadow-lg, the scrim black at 45%; title 18 / 600, a 12 px description; 36 px
+ * fields, 12 px text, radius 8, #e5e7eb with --shadow-sm, padding 8 / 12; a plain footer;
+ * 36 px buttons at 12 / 500; the close icon 16 px inside the border (17 px from the corner).
+ */
+.design-dialog {
+  --udc-dialog-width: 512px;
+  --udc-dialog-radius: 10px;
+  --udc-dialog-padding: 24px;
+  --udc-dialog-gap: 16px;
+  --udc-dialog-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --udc-dialog-overlay: rgb(0 0 0 / 0.45);
+  --udc-dialog-title-size: 18px;
+  --udc-dialog-title-weight: 600;
+  --udc-dialog-description-size: 12px;
+  --udc-dialog-footer-bg: transparent;
+  --udc-dialog-footer-border: none;
+  --udc-dialog-footer-inset: 0;
+  --udc-dialog-close-inset: 16px;
+  --udc-field-height: 36px;
+  --udc-field-font-size: 12px;
+  --udc-field-radius: 8px;
+  --udc-field-border: #e5e7eb;
+  --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --udc-field-padding: 8px 12px;
+  --udc-button-font-size: 12px;
+  --udc-label-weight: 500;
+  --udc-required-color: var(--sem-danger);
+}
+
 .crm-command {
   --udc-command-input-px: 14px;
   --udc-command-group-padding: 4px 0 4px 6px;

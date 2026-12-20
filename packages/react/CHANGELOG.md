@@ -7,6 +7,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **O4: a design's form dialog through the kit's tokens** (TCK3YK7KTE). `DialogContent`,
+  `DialogBody` and `DialogFooter` of `@jsudc/react/ui` read `--udc-dialog-width`, `-radius`,
+  `-padding`, `-gap`, `-shadow`, `-overlay`, `-title-size`, `-title-weight`,
+  `-description-size`, `-footer-bg`, `-footer-border`, `-footer-inset` and `-close-inset`; the
+  fields (`Input`, `NativeSelect`, `inputClass`, the `Select` trigger) read `--udc-field-height`,
+  `-font-size`, `-radius`, `-border`, `-shadow` and `-padding`; every `Button` size with text
+  reads `--udc-button-font-size`. Each falls back to 0.22.0's value, so nothing changes until one
+  is set: the schema editor's field form measures as before to the pixel. New: `Button`
+  `size="lg"` (36 px, padding 8 / 16), a `Label` (12 px, `--udc-label-weight`, `required` draws a
+  `*` in `--udc-required-color`), `DialogContent`'s `overlayClassName`, and `data-part` hooks on
+  the dialog's parts. The schema editor's field labels are the kit's `Label` (same measures). The
+  toolbar's search keeps its own tokens over the field ones. Example app `/ui-kit` ("New user"),
+  Cypress `dialog-tokens.cy.ts`. Web only.
+
 ### Changed
 
 - **O1: the toolbar at narrow widths** (TCK35NTT3Q). The groups after the search share one

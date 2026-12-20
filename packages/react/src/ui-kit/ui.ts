@@ -68,6 +68,7 @@ export {
   type HoverCardTriggerProps,
 } from "../components/ui/hover-card.js";
 export { Input, inputClass, NativeSelect } from "../components/ui/input.js";
+export { Label, type LabelProps } from "../components/ui/label.js";
 export { Kbd, Skeleton, Spinner } from "../components/ui/misc.js";
 export {
   Popover,

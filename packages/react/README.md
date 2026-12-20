@@ -4496,6 +4496,106 @@ Hooks: `data-part="sheet"` with `data-side` and Radix's `data-state` on the pane
 :root { --udc-sheet-width: min(35rem, 100vw); --udc-sheet-shadow: none; }
 ```
 
+### A form dialog: Dialog, fields, Button `lg` and Label
+
+The kit's `Dialog` is what the library's own dialogs draw with (the confirm, the schema editor's
+field form, the kanban's and planner's Move to, the card detail, the file preview), and a host
+composes its own form dialogs of the same parts (O4, after 0.22.0): `DialogContent` (`title`, an
+optional `description` under it, `overlayClassName` for the overlay), `DialogBody`,
+`DialogFooter`, the fields `Input`, `NativeSelect`, `Select`, the 16 px `Checkbox`, `Button` and
+**`Label`**. `@jsudc/react` has no form dialog generated from a collection's schema; the form is
+the host's.
+
+```tsx
+import {
+  Button, Checkbox, Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, Input, Label,
+} from "@jsudc/react/ui";
+
+<Dialog open={open} onOpenChange={setOpen}>
+  <DialogContent title="New user" description="They get an email with a link." className="crm-dialog" overlayClassName="crm-dialog">
+    <form onSubmit={save} className="flex min-h-0 flex-col">
+      <DialogBody className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="name" required>Name</Label>
+          <Input id="name" name="name" required />
+        </div>
+        <div className="flex items-center gap-2">
+          <Checkbox id="invite" checked={invite} onCheckedChange={(v) => setInvite(v === true)} />
+          <Label htmlFor="invite">Send an invitation email</Label>
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose asChild><Button size="lg">Cancel</Button></DialogClose>
+        <Button size="lg" variant="primary" type="submit">Create user</Button>
+      </DialogFooter>
+    </form>
+  </DialogContent>
+</Dialog>;
+```
+
+| Part / prop                    | Meaning                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `Button` `size="lg"`           | 36 px, padding 8 / 16, 13 px / 500 (`sm` 28 px, `md` 32 px as before)                         |
+| `Label` `required`             | a `*` after the text in `--udc-required-color`, hidden from assistive technology: mark the field itself `required` |
+| `Label`                        | a `<label>`, 12 px on a 16 px line, weight `--udc-label-weight` (500), the colour inherited    |
+| `DialogContent` `overlayClassName` | classes for the overlay, a sibling of the panel in the portal (where a dialog's own `--udc-dialog-overlay` goes) |
+
+#### Dialog and field tokens
+
+Read with 0.22.0's measures as the fallback, not set by the library: put them on `:root` /
+`.dark`, or on one dialog through `className` and `overlayClassName`. Every dialog and field of the
+default kit follows them; a host kit (`UdcUiProvider`) is unaffected, and the toolbar's search
+keeps its own `--udc-toolbar-*` / `--udc-search-*`.
+
+| Token                            | Default                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `--udc-dialog-width`             | the panel's max width, `28rem` (448 px); a `className` such as `max-w-lg` still wins |
+| `--udc-dialog-radius`            | `calc(var(--radius) * 1.5)` (12 px); the footer's bottom corners follow        |
+| `--udc-dialog-padding`           | the panel's inset: the sides of header, body and footer (20 px), above the title (16 px), under the footer (12 px) or under a last body (16 px) |
+| `--udc-dialog-gap`               | under the header (12 px) and under the body (16 px)                           |
+| `--udc-dialog-shadow`            | `0 25px 50px -12px` black at 15 %, 50 % in `.dark`; `none` is valid           |
+| `--udc-dialog-overlay`           | black at 35 %, 55 % in `.dark`                                                |
+| `--udc-dialog-title-size` / `-title-weight` | `15px` / `600`                                                     |
+| `--udc-dialog-description-size`  | `13px`, muted                                                                 |
+| `--udc-dialog-footer-bg`         | the band, `var(--muted)` at 50 %                                              |
+| `--udc-dialog-footer-border`     | the line above it, a `border-top` value: `1px solid var(--border)`            |
+| `--udc-dialog-footer-inset`      | above the footer's buttons, inside the band: `0.75rem`. A plain footer: `transparent`, `none`, `0` |
+| `--udc-dialog-close-inset`       | the close icon's (16 px) distance from the panel's top and end, inside the border: 20 px / 18 px |
+| `--udc-field-height`             | `Input`, `NativeSelect`, the `Select` trigger: `2rem`                          |
+| `--udc-field-font-size`          | `13px`                                                                        |
+| `--udc-field-radius`             | `calc(var(--radius) * 0.75)` (`rounded-md`)                                    |
+| `--udc-field-border`             | the border's colour, `var(--input)`                                           |
+| `--udc-field-shadow`             | `0 1px 2px 0 #0000000d`; it shares `box-shadow` with the focus ring, so no shadow is `0 0 #0000`, not `none` |
+| `--udc-field-padding`            | any `padding` value, `0 0.625rem`; it counts inside the height                |
+| `--udc-button-font-size`         | every `Button` size with text: `sm` 12 px, `md` and `lg` 13 px; the weight stays 500 |
+| `--udc-label-weight`             | `500`                                                                          |
+| `--udc-required-color`           | `Label`'s `*`: `var(--sem-danger)`                                            |
+
+Hooks: `data-part="dialog"` on the panel, `dialog-overlay`, `dialog-header`, `dialog-title`,
+`dialog-description`, `dialog-close`, `dialog-body`, `dialog-footer`; `label` and
+`label-required`.
+
+```css
+/* A design's dialog.css / input.css: 512 px, radius 10, padding 24, gap 16, a plain footer,
+   36 px fields at 12 px, 36 px buttons at 12 / 500. */
+.crm-dialog {
+  --udc-dialog-width: 512px; --udc-dialog-radius: 10px;
+  --udc-dialog-padding: 24px; --udc-dialog-gap: 16px;
+  --udc-dialog-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --udc-dialog-overlay: rgb(0 0 0 / 0.45);
+  --udc-dialog-title-size: 18px; --udc-dialog-description-size: 12px;
+  --udc-dialog-footer-bg: transparent; --udc-dialog-footer-border: none;
+  --udc-dialog-footer-inset: 0; --udc-dialog-close-inset: 16px;
+  --udc-field-height: 36px; --udc-field-font-size: 12px; --udc-field-radius: 8px;
+  --udc-field-border: #e5e7eb; --udc-field-padding: 8px 12px;
+  --udc-field-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --udc-button-font-size: 12px;
+}
+```
+
+The example app's `/ui-kit` has this dialog ("New user") in the kit's look and with these values;
+Cypress `dialog-tokens.cy.ts` measures both.
+
 ### Stepper and Progress
 
 Two small parts of `@jsudc/react/ui` (0.21.0) for a host's multi-step page, an import of parts

@@ -13,9 +13,16 @@ const VARIANTS = {
     "udc:bg-sem-danger udc:text-white udc:shadow-sm udc:hover:bg-sem-danger/90 udc:disabled:bg-sem-danger/50 udc:dark:text-background",
 } as const;
 
+/*
+ * Every size with text reads `--udc-button-font-size` (O4), its own size as the fallback: 12 px
+ * (`sm`, its 16 px line kept), 13 px (`md`, `lg`). One token for all sizes, the weight stays 500:
+ * `[data-part="dialog"] { --udc-button-font-size: 12px }` gives a dialog's buttons 12 / 500.
+ */
 const SIZES = {
-  sm: "udc:h-7 udc:gap-1.5 udc:rounded-md udc:px-2.5 udc:text-xs",
-  md: "udc:h-8 udc:gap-2 udc:rounded-md udc:px-3 udc:text-[13px]",
+  sm: "udc:h-7 udc:gap-1.5 udc:rounded-md udc:px-2.5 udc:text-[length:var(--udc-button-font-size,0.75rem)] udc:leading-4",
+  md: "udc:h-8 udc:gap-2 udc:rounded-md udc:px-3 udc:text-[length:var(--udc-button-font-size,13px)]",
+  /** 36 px, padding 8 / 16 (O4): a form dialog's buttons beside 36 px fields. */
+  lg: "udc:h-9 udc:gap-2 udc:rounded-md udc:px-4 udc:py-2 udc:text-[length:var(--udc-button-font-size,13px)]",
   icon: "udc:size-8 udc:rounded-md",
   "icon-sm": "udc:size-7 udc:rounded-md",
 } as const;
