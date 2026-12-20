@@ -2,6 +2,7 @@ import { Code } from "@astrojs/starlight/components";
 import ExampleShot from "../../../../components/ExampleShot.astro";
 import cornerLabelTsx from "../../../../../snippets/kanban/corner-label.tsx?raw";
 import cardMenuTsx from "../../../../../snippets/kanban/card-menu.tsx?raw";
+import lanesNarrowTsx from "../../../../../snippets/kanban/lanes-narrow.tsx?raw";
 
 ## Lanes (swimlanes)
 
@@ -84,9 +85,7 @@ kanban_options:
     narrow: grid   # picker (not set) | grid
 ```
 
-```tsx
-<UdcDataView collection="tickets" kanbanLanes={{ lanesNarrow: "grid" }} />
-```
+<Code code={lanesNarrowTsx} lang="tsx" title="TicketsBoard.tsx" />
 
 - **`grid`**: every lane is on the page, as on a desktop: the board scrolls
   sideways and down inside its scroll box (`kanban-scroll`), the column heads

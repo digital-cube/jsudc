@@ -8,6 +8,7 @@ import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?
 import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
 import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw";
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
+import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 
 ## The Week planner
 
@@ -482,17 +483,7 @@ The head's "UNASSIGNED", its count and a sentence below are the host's `renderUn
 }
 ```
 
-```tsx
-<UdcDataView
-  collection="work_orders"
-  planner={{
-    barEdge: "inside",
-    unplacedFoldButton: "end-on-hover",
-    cornerToday: false,
-    cornerFold: "on-hover",
-  }}
-/>
-```
+<Code code={designMeasuresTsx} lang="tsx" title="WorkOrdersPlanner.tsx" />
 
 ### The keyboard and a host's focus
 
