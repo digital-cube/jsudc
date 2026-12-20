@@ -63,6 +63,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   group's band; `none`), `--udc-planner-group-toggle-icon-size` (0.875rem). Example app
   `/planner?design=p7`; Cypress `planner-p7.cy.ts`.
 
+- **P16: a vertical Stepper step that holds its content** (TCK3QQ6353). Additive: without
+  `content` a stepper's markup and measures are 0.23.0's, and every token falls back to 0.23.0's
+  value. `StepperStep.content?: ReactNode`: in a vertical stepper, drawn in the step's `<li>`
+  after the trigger (`data-part="stepper-content"`), under the label and the description, its
+  inline start the label's and as wide as the room beside the marker (`min-width: 0`), the rail
+  running past it to the next marker; outside the trigger, so a done step that is a button
+  (`onStepSelect`) does not wrap the content's own buttons and inputs. A horizontal stepper does
+  not draw it (the host holds the step's content under the row, as before; the narrow container
+  is unchanged). Tokens: `--udc-stepper-content-gap` (the content under the text, 0.5rem),
+  `--udc-stepper-label-font-size` (13px), `--udc-stepper-done-label-weight` /
+  `-current-label-weight` / `-upcoming-label-weight` (500 / 600 / 500), `--udc-stepper-step-gap`
+  (the room under a vertical step, 1.25rem). Example app `/ui-kit`'s "Stepper: a step that holds
+  its content"; Cypress `stepper-content.cy.ts`.
+
 ## [0.23.0] - 2026-12-20
 
 The O series for vivex-crm-app (O1–O8, its design prototype compared with the stage on 0.22.0),

@@ -12,6 +12,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - **P7 + P13** (TCKUYC2MJ5): the planner's `unplacedFoldButton: "end-overlay"`, `cardMenuRoom`
   and its card, Day cell and group head tokens are `@jsudc/react`'s (web only); a shared props
   object carrying them is accepted and ignored, and the native planner keeps the theme's look.
+- **P16** (TCK3QQ6353): `StepperStep.content` and the Stepper's label and content tokens are
+  `@jsudc/react/ui`'s, a web-only part; nothing native changes.
 
 ## [0.23.0] - 2026-12-20
 

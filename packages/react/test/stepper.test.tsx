@@ -177,4 +177,108 @@ describe("Stepper", () => {
     expect(list).toHaveAttribute("aria-labelledby", "t");
     expect(list).toHaveClass("udc-stepper", "mine");
   });
+
+  describe("a step's content (P16)", () => {
+    const WITH_CONTENT: StepperStep[] = [
+      { id: "file", label: "Choose the file" },
+      {
+        id: "columns",
+        label: "Match the columns",
+        description: "Excel → parts",
+        content: (
+          <>
+            <p>Pick a column for every field.</p>
+            <button type="button">Auto-match</button>
+          </>
+        ),
+      },
+      { id: "check", label: "Check the rows", content: <p>412 rows</p> },
+    ];
+    const contentOf = (li: HTMLElement) =>
+      li.querySelector('[data-part="stepper-content"]') as HTMLElement | null;
+
+    it("vertical: drawn in the step's <li>, after the trigger, not inside it", () => {
+      render(
+        <Stepper steps={WITH_CONTENT} current="columns" orientation="vertical" aria-label="I" />,
+      );
+      const [, b, c] = items() as [HTMLElement, HTMLElement, HTMLElement];
+      const content = contentOf(b);
+      expect(content).not.toBeNull();
+      expect(content?.parentElement).toBe(b);
+      expect(content).toHaveClass("udc-stepper-content");
+      expect(content).toHaveTextContent("Pick a column for every field.");
+      const trigger = b.querySelector('[data-part="stepper-trigger"]') as HTMLElement;
+      expect(trigger.contains(content)).toBe(false);
+      // after the label and the description, before the connector
+      expect(trigger.nextElementSibling).toBe(content);
+      expect(content?.nextElementSibling).toHaveAttribute("data-part", "stepper-connector");
+      // an upcoming step's content is drawn too; the last one has no connector after it
+      expect(contentOf(c)).toHaveTextContent("412 rows");
+      expect(contentOf(c)?.nextElementSibling).toBeNull();
+      // accessibility unchanged
+      expect(b).toHaveAttribute("aria-current", "step");
+      expect(screen.getByRole("button", { name: "Auto-match" })).toBeInTheDocument();
+    });
+
+    it("a done step that is a button: its content's own button stands outside the trigger", async () => {
+      const user = userEvent.setup();
+      const onStepSelect = vi.fn();
+      const onAuto = vi.fn();
+      const steps = WITH_CONTENT.map((s) =>
+        s.id === "columns"
+          ? {
+              ...s,
+              content: (
+                <button type="button" onClick={onAuto}>
+                  Auto-match
+                </button>
+              ),
+            }
+          : s,
+      );
+      render(
+        <Stepper
+          steps={steps}
+          current="check"
+          orientation="vertical"
+          aria-label="I"
+          onStepSelect={onStepSelect}
+        />,
+      );
+      const trigger = screen.getByRole("button", { name: /Match the columns/ });
+      expect(trigger).not.toHaveTextContent("Auto-match");
+      const auto = screen.getByRole("button", { name: "Auto-match" });
+      expect(trigger.contains(auto)).toBe(false);
+      await user.click(auto);
+      expect(onAuto).toHaveBeenCalledTimes(1);
+      expect(onStepSelect).not.toHaveBeenCalled();
+      await user.click(trigger);
+      expect(onStepSelect).toHaveBeenCalledWith("columns");
+    });
+
+    it("horizontal: the content is not drawn (the host holds it)", () => {
+      render(<Stepper steps={WITH_CONTENT} current="columns" aria-label="I" />);
+      expect(document.querySelector('[data-part="stepper-content"]')).toBeNull();
+      expect(screen.queryByText("Pick a column for every field.")).toBeNull();
+    });
+
+    it("without content nothing new in the DOM", () => {
+      const plain = WITH_CONTENT.map(({ content: _, ...s }) => s);
+      const a = render(
+        <Stepper steps={plain} current="columns" orientation="vertical" aria-label="I" />,
+      ).container.innerHTML;
+      expect(a).not.toContain("stepper-content");
+      // each <li>: the trigger and the connector, as 0.23.0 drew it
+      for (const li of items()) {
+        expect([...li.children].map((el) => el.getAttribute("data-part"))).toEqual(
+          li === items().at(-1) ? ["stepper-trigger"] : ["stepper-trigger", "stepper-connector"],
+        );
+      }
+      const nulls = WITH_CONTENT.map((s) => ({ ...s, content: null }));
+      const b = render(
+        <Stepper steps={nulls} current="columns" orientation="vertical" aria-label="I" />,
+      ).container.innerHTML;
+      expect(b).toBe(a);
+    });
+  });
 });

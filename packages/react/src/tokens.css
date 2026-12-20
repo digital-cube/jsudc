@@ -411,7 +411,8 @@
  * `data-part="stepper"` (an <ol>, `data-orientation`), `stepper-item` (<li>, `data-state=
  * "done" | "current" | "upcoming"`, `data-error`, `data-disabled`), `stepper-trigger` (the
  * <button> of a step one can go back to, else a <div>), `stepper-marker`, `stepper-text`,
- * `stepper-label`, `stepper-description`, `stepper-connector`.
+ * `stepper-label`, `stepper-description`, `stepper-content` (a vertical step's `content`, in the
+ * <li> after the trigger), `stepper-connector`.
  *
  *   --udc-stepper-marker-size       the round marker's diameter [1.5rem]
  *   --udc-stepper-marker-font-size  its number [0.75rem]
@@ -429,6 +430,12 @@
  *   --udc-stepper-line              the connector after a step [var(--border-strong)]
  *   --udc-stepper-line-done         the connector after a done step [var(--primary)]
  *   --udc-stepper-line-width        its thickness [1px]
+ *   --udc-stepper-label-font-size   the label's size (the description stays 12px) [13px]
+ *   --udc-stepper-done-label-weight / -current-label-weight / -upcoming-label-weight
+ *                                   the label's weight [500 / 600 / 500]
+ *   --udc-stepper-step-gap          the room under a vertical step, before the next marker [1.25rem]
+ *   --udc-stepper-content-gap       a vertical step's content under its label (or description)
+ *                                   [0.5rem]
  *
  * A horizontal stepper is a size container (`udc-stepper`): narrower than 32rem (512px), the
  * labels of the steps that are not current are hidden but still read (visually hidden), the
@@ -2211,7 +2218,25 @@
     flex: 1 1 0;
   }
   .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:not(:last-child) {
-    padding-block-end: 1.25rem;
+    padding-block-end: var(--udc-stepper-step-gap, 1.25rem);
+  }
+  /*
+   * P16 (TCK3QQ6353): a vertical step with `content`. The item becomes a column — the trigger at
+   * its own width, the content under it as wide as the room beside the marker; the rail (the
+   * absolute connector) runs past the content to the next marker. The marker's foot is taken
+   * out of the trigger's height, so the trigger ends with the text's last line and the content
+   * stands --udc-stepper-content-gap under the label, not under the marker.
+   */
+  .udc-stepper[data-orientation="vertical"] > .udc-stepper-item:has(> .udc-stepper-content) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--udc-stepper-content-gap, 0.5rem);
+  }
+  .udc-stepper-content {
+    align-self: stretch;
+    min-inline-size: 0;
+    /* the label's inline start: the marker and the trigger's gap */
+    margin-inline-start: calc(var(--udc-stepper-m) + 0.5rem);
   }
   .udc-stepper-trigger {
     display: flex;
@@ -2253,6 +2278,15 @@
     inline-size: 60%;
     block-size: 60%;
   }
+  /* P16: a step with content — the marker's foot out of the trigger's height (see above) */
+  .udc-stepper[data-orientation="vertical"]
+    > .udc-stepper-item:has(> .udc-stepper-content)
+    .udc-stepper-marker {
+    margin-block-end: min(
+      0px,
+      calc((1.25 * var(--udc-stepper-label-font-size, 13px) - var(--udc-stepper-m)) / 2)
+    );
+  }
   .udc-stepper-text {
     display: flex;
     min-inline-size: 0;
@@ -2260,14 +2294,17 @@
     gap: 0.125rem;
     /* the label's first line beside the marker's middle, so every marker stands on one line */
     padding-block-start: max(0px, calc((var(--udc-stepper-m) - 1.25em) / 2));
-    font-size: 13px;
+    font-size: var(--udc-stepper-label-font-size, 13px);
     line-height: 1.25;
   }
   .udc-stepper-label {
-    font-weight: 500;
+    font-weight: var(--udc-stepper-upcoming-label-weight, 500);
+  }
+  .udc-stepper-item[data-state="done"] .udc-stepper-label {
+    font-weight: var(--udc-stepper-done-label-weight, 500);
   }
   .udc-stepper-item[data-state="current"] .udc-stepper-label {
-    font-weight: 600;
+    font-weight: var(--udc-stepper-current-label-weight, 600);
   }
   button.udc-stepper-trigger:hover .udc-stepper-label {
     text-decoration: underline;

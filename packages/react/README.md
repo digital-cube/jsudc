@@ -4846,6 +4846,7 @@ const [current, setCurrent] = useState("file");
 | `aria-label` / `aria-labelledby` | names the list                                                                          |
 | `doneLabel`, `errorLabel` | read after a done / failed step's label (visually hidden); default "completed" / "error" |
 | a step's `state: "error"` | a cross in its marker and the label in the danger colour, whatever its place; `data-state` keeps the place, `data-error` marks it |
+| a step's `content`  | what the step holds (text, buttons, a `FileDropzone`, a table), **vertical only**: see below      |
 
 The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
 `<li data-part="stepper-item" data-state="done" | "current" | "upcoming">` per step
@@ -4853,6 +4854,32 @@ The markup is an ordered list: `<ol data-part="stepper" data-orientation>`, one
 inside it `stepper-trigger` (the `<button>`, or a `<div>`), `stepper-marker` (the number, or a
 check when done; `aria-hidden`), `stepper-text` with `stepper-label` and `stepper-description`,
 and `stepper-connector`, the line to the next step.
+
+**A step's content (vertical):** `content?: ReactNode` on a step (0.24.0) is drawn in its `<li>`,
+after the trigger, in `<div data-part="stepper-content">`: under the label and the description,
+its inline start the label's, as wide as the room beside the marker (a table or a drop zone in it
+may be `width: 100%`; the box has `min-width: 0`), `--udc-stepper-content-gap` (0.5rem) under
+the text's last line. The rail runs the whole step, past the content, to the next marker. The
+content is **not** inside the trigger: a done step that is a button (`onStepSelect`) stays a
+button of its label alone, and the content's own buttons and inputs stand beside it, reached by
+Tab after it. Any step may hold content — usually only the current one does, the host decides.
+**Horizontal, `content` is not drawn**: a row has no room beside its markers, so the host keeps
+drawing the step's content under the row, as before (and the narrow container is untouched).
+Without `content` the markup and the measures are 0.23.0's.
+
+```tsx
+<Stepper
+  orientation="vertical"
+  aria-label="Import of parts"
+  current={current}
+  onStepSelect={setCurrent}
+  steps={[
+    { id: "file", label: "Choose the file", content: current === "file" ? <FileDropzone … /> : null },
+    { id: "columns", label: "Match the columns" },
+    { id: "check", label: "Check and import" },
+  ]}
+/>
+```
 
 **Narrow:** a horizontal stepper is a size container (`container: udc-stepper / inline-size`).
 Narrower than **32rem (512 px)** — a phone, a 320 px side column — the labels and descriptions
@@ -4894,6 +4921,10 @@ Read with the defaults below as the fallback, not set by the library: put them o
 | `--udc-stepper-done-label`, `-current-label`, `-upcoming-label`, `-error-label` | `var(--foreground)`, `var(--foreground)`, `var(--muted-foreground)`, `var(--sem-danger)` |
 | `--udc-stepper-line` / `--udc-stepper-line-done` | the connector, after a done step: `var(--border-strong)` / `var(--primary)` |
 | `--udc-stepper-line-width`              | `1px`                                                       |
+| `--udc-stepper-label-font-size`         | `13px` — the label's size (the description stays 12px)     |
+| `--udc-stepper-done-label-weight`, `-current-label-weight`, `-upcoming-label-weight` | `500`, `600`, `500` |
+| `--udc-stepper-step-gap`                | `1.25rem` — the room under a vertical step, before the next marker |
+| `--udc-stepper-content-gap`             | `0.5rem` — a vertical step's `content` under its label (or description) |
 
 ```css
 :root {
@@ -4902,6 +4933,12 @@ Read with the defaults below as the fallback, not set by the library: put them o
   --udc-stepper-done-bg: var(--sem-success);
   --udc-stepper-done-border: var(--sem-success);
   --udc-stepper-line-done: var(--sem-success);
+}
+/* a vertical stepper of steps that hold their content: the label 14px, 600 once reached */
+.wizard [data-part="stepper"] {
+  --udc-stepper-label-font-size: 14px;
+  --udc-stepper-done-label-weight: 600;
+  --udc-stepper-step-gap: 1.5rem;
 }
 ```
 

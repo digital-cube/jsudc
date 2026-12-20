@@ -520,13 +520,20 @@ stands it in a column. `Progress` takes a `value` from 0 to `max` (100 by defaul
 `progressbar` with its value range; without a value it is indeterminate, a stripe running along
 the track that stands still under `prefers-reduced-motion`. Both follow a right-to-left document.
 
+A vertical stepper can hold each step's content (0.24.0): a step's `content` — text, buttons, a
+`FileDropzone`, a table — is drawn in its `<li>` under the label, beside the marker, and the rail
+runs past it to the next marker. It stands outside the step's button, so a done step still goes
+back by its label while the content's own buttons work. A horizontal stepper does not draw
+`content`; there the host keeps the step's content under the row.
+
 <Code code={region(stepperTsx, "stepper")} lang="tsx" />
 
 A horizontal stepper narrower than 32rem (512 px), on a phone or in a side column, keeps only the
 current step's label on the screen; the other labels are still read, and the numbers stay.
 `[data-part="stepper"] { container-type: normal; }` keeps every label. Every step is an `<li>`
 with `data-state="done" | "current" | "upcoming"` and `data-part`s for its marker, label,
-description and connector, so a host restyles it in CSS; the colours are tokens:
+description, content and connector, so a host restyles it in CSS; the colours, the label's size
+and weight and the room under a step and its content are tokens:
 
 ```css
 :root {
@@ -536,6 +543,9 @@ description and connector, so a host restyles it in CSS; the colours are tokens:
   --udc-stepper-done-bg: var(--sem-success);
   --udc-stepper-done-border: var(--sem-success);
   --udc-stepper-line-done: var(--sem-success);
+  --udc-stepper-label-font-size: 14px;
+  --udc-stepper-done-label-weight: 600;
+  --udc-stepper-content-gap: 0.5rem;
 }
 ```
 

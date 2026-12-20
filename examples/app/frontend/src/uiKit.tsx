@@ -43,7 +43,7 @@ import {
   type StepperStep,
 } from "@jsudc/react/ui";
 import { Calendar as CalendarIcon, CalendarRange, ChevronsUpDown } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 
 const PEOPLE = [
   { id: "ada", name: "Ada Lovelace", role: "Analyst", team: "Engines" },
@@ -83,6 +83,7 @@ export function UiKitPage() {
         <CalendarDemo />
         <SheetDemo />
         <StepperDemo />
+        <StepperContentDemo />
         <ProgressDemo />
         <FileDropzoneDemo />
         <NewUserDemo />
@@ -654,6 +655,83 @@ function StepperDemo() {
         aria-label="Diagnostic"
         data-testid="stepper-diagnostic"
       />
+    </Section>
+  );
+}
+
+/**
+ * P16 (TCK3QQ6353): a vertical `Stepper` whose current step holds its content
+ * (`StepperStep.content`) — a paragraph, a button and a `FileDropzone` — beside the marker, under
+ * the label, the rail running past it. The labels in the design's measure (14px, 600 once
+ * reached) through the tokens. A done step is a way back (`onStepSelect`); the content's own
+ * button stands outside it.
+ */
+function StepperContentDemo() {
+  const [current, setCurrent] = useState("columns");
+  const [files, setFiles] = useState<readonly File[]>([]);
+  const [matched, setMatched] = useState(0);
+  const body = (id: string) =>
+    id !== current ? null : id === "columns" ? (
+      <div className="space-y-2" data-testid="stepper-content-columns">
+        <p className="text-[13px] text-muted-foreground">
+          Pick the sheet's column for every field of a part, or let the import match them.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="stepper-content-auto"
+          onClick={() => setMatched((n) => n + 1)}
+        >
+          Auto-match
+        </Button>
+        <FileDropzone
+          value={files}
+          onChange={setFiles}
+          accept=".xlsx,.xls"
+          data-testid="stepper-content-dropzone"
+        />
+      </div>
+    ) : (
+      <p className="text-[13px] text-muted-foreground">
+        {id === "file" ? "parts.xlsx, 412 rows." : "412 rows to import."}
+      </p>
+    );
+  const steps: StepperStep[] = [
+    { id: "file", label: "Choose the file", content: body("file") },
+    { id: "columns", label: "Match the columns", content: body("columns") },
+    { id: "check", label: "Check and import", content: body("check") },
+  ];
+  return (
+    <Section title="Stepper: a step that holds its content" id="stepper-content-section">
+      <Stepper
+        steps={steps}
+        current={current}
+        orientation="vertical"
+        onStepSelect={setCurrent}
+        aria-label="Import of parts, with the steps' content"
+        data-testid="stepper-content"
+        style={
+          {
+            "--udc-stepper-label-font-size": "14px",
+            "--udc-stepper-done-label-weight": "600",
+          } as CSSProperties
+        }
+      />
+      <div className="mt-4 flex items-center gap-2">
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="stepper-content-next"
+          disabled={current === "check"}
+          onClick={() => setCurrent(current === "file" ? "columns" : "check")}
+        >
+          Next
+        </Button>
+        <p className="ms-auto text-xs text-muted-foreground">
+          Step: <span data-testid="stepper-content-state">{current}</span> · Auto-matched:{" "}
+          <span data-testid="stepper-content-matched">{matched}</span>
+        </p>
+      </div>
     </Section>
   );
 }
