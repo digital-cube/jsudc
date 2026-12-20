@@ -536,7 +536,8 @@ export function LaneHead({
         className={cn(
           "udc:shrink-0 udc:text-xs udc:text-muted-foreground udc:tabular-nums",
           countLabel && "udc:whitespace-nowrap",
-          !folded && "udc:pl-[2.125rem]",
+          // P14: `--udc-kanban-lane-count-indent`, else 0.23.0's 2.125rem.
+          !folded && "udc:pl-[var(--udc-kanban-lane-count-indent,2.125rem)]",
         )}
       >
         {shown}

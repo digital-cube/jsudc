@@ -699,6 +699,9 @@ same prop on React Native's `UdcDataView`):
 - `cardMenu(row, ctx)`, `cardMenuMoveTo`, `cardMenuIcon` (M1, 0.21.0, web only): a
   menu on every card with the host's items — see
   [The kanban card menu](#the-kanban-card-menu-cardmenu).
+- `cardMenuClassName` (P14, web only): a class on the card menu's panel, to
+  scope the menu tokens to it — see
+  [The kanban card menu](#the-kanban-card-menu-cardmenu).
 - `bucketActions(bucket)` (K2) is asked as a column's head draws, with the
   bucket's row: `{ rename?, move?, delete? }`, where `false` switches that
   action off for that bucket — its menu item is drawn disabled, `rename:
@@ -1030,6 +1033,20 @@ function TicketMenu({ row, ctx }: { row: Row; ctx: KanbanCardMenuContext }) {
   By default it stands in the card's top right corner, a sibling of the
   card's `role="button"` (on the plain board, a card with a menu is wrapped
   in a `data-part="card-frame"` box that holds both).
+- **The panel** (P14): `data-testid="kanban-card-menu-content"` and the
+  class `udc-kanban-card-menu`, plus the host's **`cardMenuClassName`**. It is
+  the kit's `DropdownMenuContent`, portalled to `<body>`, so it reads the
+  [menu tokens](#floating-panel-tokens) `--udc-menu-min-width` and
+  `--udc-menu-radius` — but a value set on the board or on any other ancestor
+  of the trigger does not reach it. Scope them to the card menu on its class:
+
+  ```css
+  /* vivex-crm-app: a 128 px card menu with 8 px corners; every other menu keeps 12rem */
+  .udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+  ```
+
+  or, for one board of several, on the host's own class
+  (`kanban: { cardMenuClassName: "crm-card-menu" }`).
 - **Placed by the host**: `renderCardBody`'s context carries **`menu`**, the
   same trigger. Rendered in the body (say, at the end of the first row), it
   stands there and the kanban draws none in the corner (it notices the
@@ -1383,6 +1400,7 @@ no `!important`. Set them on the board or on an ancestor.
 | `--udc-kanban-lane-head-w` | the lanes board's lane-names column (a track) | `8.5rem` |
 | `--udc-kanban-lane-head-bg` | the lane-names column's background (L2, 0.20.0) | `var(--background)` |
 | `--udc-kanban-lane-head-backdrop` | the lane-names column's `backdrop-filter` (L2, 0.20.0) | `none` |
+| `--udc-kanban-lane-count-indent` | an unfolded lane's count under its name, from the head's left edge (P14) | `2.125rem` |
 
 `--udc-kanban-head-h` is the board's own (its tallest column head), not a
 host's.
@@ -5029,6 +5047,7 @@ Read with the defaults below as the fallback, not set by the library.
 | --------------------------------------- | ----------------------------------------------------------- |
 | `--udc-file-dropzone-border`            | `var(--border-strong)`                                      |
 | `--udc-file-dropzone-border-style`      | `dashed`                                                    |
+| `--udc-file-dropzone-border-width`      | `1.5px` (`1px` makes the zone 1 px lower on each side)      |
 | `--udc-file-dropzone-border-drag-over`  | `var(--primary)`                                            |
 | `--udc-file-dropzone-border-error`      | `var(--sem-danger)`                                         |
 | `--udc-file-dropzone-bg`                | `var(--surface)`                                            |
@@ -5037,6 +5056,8 @@ Read with the defaults below as the fallback, not set by the library.
 | `--udc-file-dropzone-radius`            | `var(--radius)`                                             |
 | `--udc-file-dropzone-file-radius`       | a listed file's corners: `calc(var(--radius) * 0.75)`       |
 | `--udc-file-dropzone-padding`           | `1.25rem 1rem`                                              |
+| `--udc-file-dropzone-gap`               | between the frame's icon, prompt and hint: `0.25rem`        |
+| `--udc-file-dropzone-font-size`         | the frame's text (the hint keeps `12px`): `13px`            |
 
 ```css
 :root {
@@ -5364,6 +5385,8 @@ nothing changes until a host sets one:
 | `--udc-float-selected`   | a picked item's fill, wherever a panel draws one (a range in the date picker's calendar)              | `var(--selected)`                                                                               |
 | `--udc-menu-shadow`      | the dropdown menu's `box-shadow` and its sub menus', or `none`                                        | `shadow-lg` in black at 5 %, 40 % in `.dark`                                                    |
 | `--udc-popover-shadow`   | the popover's, the hover card's, the select's (a `Command` in a popover has the popover's), the lookup combobox's list | as the menu's; the lookup list `shadow-md`                                       |
+| `--udc-menu-min-width`   | the dropdown menu's least width, its sub menus' too (P14)                                             | `12rem` (`min-w-48`); a sub menu `10rem` (`min-w-40`)                                           |
+| `--udc-menu-radius`      | the dropdown menu's corners and its sub menus' (P14); an item's corners are three quarters of them   | `var(--radius)` (`rounded-lg`); an item `calc(var(--radius) * 0.75)` (`rounded-md`)             |
 
 vivex-crm-app's design: the panel a step above the page (gray-800 in dark),
 its lines and hover a step up with it (gray-700), and its own shadow:
@@ -5395,6 +5418,16 @@ keep the page's. No sheet of the library declares these variables,
 `styles.scoped.css` included, so the values a host puts on `:root` / `.dark`
 reach the portalled panel; there is no need for a rule on Radix's
 `[data-radix-popper-content-wrapper]`.
+
+The panel is portalled to `<body>`, so a token on the board, the table or any
+other ancestor of the trigger does **not** reach it. For one menu rather than
+all of them, set `--udc-menu-min-width` / `--udc-menu-radius` on the panel's
+own class: a `className` on `DropdownMenuContent` in the host's own menus, the
+kanban card menu's `udc-kanban-card-menu` (or `kanban.cardMenuClassName`):
+
+```css
+.udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+```
 
 ### Table tokens
 

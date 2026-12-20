@@ -205,6 +205,14 @@ export interface KanbanHostOptions {
   /** M1. The card menu trigger's icon; default the horizontal dots. */
   cardMenuIcon?: ReactNode | undefined;
   /**
+   * P14, web only. A class on the card menu's content (the panel, beside its fixed hook class
+   * `udc-kanban-card-menu`). The panel is portalled to `<body>`, so a token set on the board or on
+   * any ancestor of the trigger does not reach it; scope the menu tokens to the card menu here —
+   * e.g. `.crm-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }` — and every
+   * other menu of the page keeps its own. React Native ignores it.
+   */
+  cardMenuClassName?: string | undefined;
+  /**
    * K2. Asked as a column's head draws, with the bucket's row as the board has it: an action
    * answered `false` is off for that bucket — its column-menu item is drawn disabled, and
    * `rename: false` also takes the double click on the name, `move: false` the head's drag (on

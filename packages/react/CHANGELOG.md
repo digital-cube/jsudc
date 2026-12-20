@@ -9,6 +9,19 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ### Added
 
+- **P14 + P15: the kanban lane count's indent, the menus' width and corners, the FileDropzone's
+  border width, gap and font size** (TCKXU2XXFQ). Additive: with nothing set every measure is
+  0.23.0's. **P14:** `--udc-kanban-lane-count-indent`, an unfolded lane's count under its name
+  (unset: 2.125rem). The kit's `DropdownMenuContent` and `DropdownMenuSubContent` read
+  `--udc-menu-min-width` (unset: 12rem, a sub menu 10rem) and `--udc-menu-radius` (unset:
+  `var(--radius)`, `rounded-lg`); its items' and sub triggers' corners are three quarters of the menu's
+  (unset: `rounded-md`), so every menu of the library — the card, row, column-header, planner
+  and tree menus — follows. The panel is portalled to `<body>`, so a token on an ancestor of the
+  trigger does not reach it: the kanban card menu's panel carries the class
+  `udc-kanban-card-menu` and the new web-only host option `kanban.cardMenuClassName`, to scope
+  the tokens to it. **P15:** `--udc-file-dropzone-border-width` (unset: 1.5px),
+  `--udc-file-dropzone-gap` (0.25rem) and `--udc-file-dropzone-font-size` (13px). Example app:
+  `/p14-p15`; Cypress `p14-p15.cy.ts`.
 - **P8 + P9 + P10 + P11: the pager's Previous / Next padding, the paging toggle's icons, a third
   `sortIndicator` mode, the search box's end inset** (TCKDFPFFP5). Additive: with nothing set the
   view draws 0.23.0's. **P8:** `--udc-pager-nav-px`, the padding on both sides of the worded

@@ -8,6 +8,18 @@ import { FLOAT_CLASS, FLOAT_EDGE, MENU_SHADOW } from "./float.js";
 export const DropdownMenu = M.Root;
 export const DropdownMenuTrigger = M.Trigger;
 
+/**
+ * P14: the menu's least width and its corners — `--udc-menu-min-width` (else 12rem, the
+ * submenu's 10rem) and `--udc-menu-radius` (else `rounded-lg`, `var(--radius)`). Set on the
+ * content element (its className) or on :root: the content is portalled to `<body>`, so a value
+ * on an ancestor of the trigger does not reach it.
+ */
+const MENU_MIN_W = "udc:min-w-[var(--udc-menu-min-width,12rem)]";
+const SUB_MENU_MIN_W = "udc:min-w-[var(--udc-menu-min-width,10rem)]";
+const MENU_RADIUS = "udc:rounded-[var(--udc-menu-radius,var(--radius))]";
+/** An item's corners follow the menu's: three quarters of them (unset: `rounded-md`). */
+const ITEM_RADIUS = "udc:rounded-[calc(var(--udc-menu-radius,var(--radius))*0.75)]";
+
 export const DropdownMenuContent = forwardRef<HTMLDivElement, ComponentProps<typeof M.Content>>(
   function DropdownMenuContent({ className, align = "end", sideOffset = 4, ...props }, ref) {
     return (
@@ -19,7 +31,9 @@ export const DropdownMenuContent = forwardRef<HTMLDivElement, ComponentProps<typ
           className={cn(
             UDC_SCOPE_CLASS,
             FLOAT_CLASS,
-            "udc:z-50 udc:min-w-48 udc:rounded-lg udc:border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:outline-none",
+            MENU_MIN_W,
+            MENU_RADIUS,
+            "udc:z-50 udc:border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:outline-none",
             FLOAT_EDGE,
             MENU_SHADOW,
             "udc:data-[state=open]:animate-in",
@@ -40,7 +54,8 @@ export const DropdownMenuItem = forwardRef<
     <M.Item
       ref={ref}
       className={cn(
-        "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:rounded-md udc:px-2 udc:text-[13px] udc:outline-none udc:[&_svg]:size-4 udc:[&_svg]:shrink-0",
+        "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:px-2 udc:text-[13px] udc:outline-none udc:[&_svg]:size-4 udc:[&_svg]:shrink-0",
+        ITEM_RADIUS,
         tone === "danger"
           ? "udc:text-sem-danger udc:data-[highlighted]:bg-sem-danger-bg"
           : "udc:data-[highlighted]:bg-hover udc:[&_svg]:text-muted-foreground",
@@ -70,7 +85,7 @@ export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof
 
 /** The look every row of the menu shares: an item, a sub trigger, a radio item. */
 const ROW =
-  "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:rounded-md udc:px-2 udc:text-[13px] udc:outline-none udc:[&_svg]:size-4 udc:[&_svg]:shrink-0 udc:data-[highlighted]:bg-hover udc:[&_svg]:text-muted-foreground udc:data-[disabled]:pointer-events-none udc:data-[disabled]:opacity-50";
+  "udc:flex udc:h-8 udc:cursor-default udc:select-none udc:items-center udc:gap-2 udc:px-2 udc:text-[13px] udc:outline-none udc:[&_svg]:size-4 udc:[&_svg]:shrink-0 udc:data-[highlighted]:bg-hover udc:[&_svg]:text-muted-foreground udc:data-[disabled]:pointer-events-none udc:data-[disabled]:opacity-50 udc:rounded-[calc(var(--udc-menu-radius,var(--radius))*0.75)]";
 
 /** A submenu: a `DropdownMenuSubTrigger` and its `DropdownMenuSubContent` (M1, 0.21.0). */
 export const DropdownMenuSub = M.Sub;
@@ -105,7 +120,9 @@ export const DropdownMenuSubContent = forwardRef<
         className={cn(
           UDC_SCOPE_CLASS,
           FLOAT_CLASS,
-          "udc:z-50 udc:min-w-40 udc:rounded-lg udc:border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:outline-none",
+          SUB_MENU_MIN_W,
+          MENU_RADIUS,
+          "udc:z-50 udc:border udc:bg-surface-raised udc:p-1 udc:text-foreground udc:outline-none",
           FLOAT_EDGE,
           MENU_SHADOW,
           "udc:data-[state=open]:animate-in",

@@ -209,6 +209,11 @@
  *   --udc-menu-shadow      the dropdown menu's box-shadow and its sub menus', or none
  *                          [shadow-lg in black at 5%, 40% in .dark: 0 10px 15px -3px,
  *                          0 4px 6px -4px]
+ *   --udc-menu-min-width   the dropdown menu's least width, its sub menus' too (P14)
+ *                          [12rem, min-w-48; a sub menu 10rem, min-w-40]
+ *   --udc-menu-radius      the dropdown menu's corners and its sub menus' (P14); an item's
+ *                          are three quarters of them [var(--radius), rounded-lg; an item
+ *                          calc(var(--radius) * 0.75), rounded-md]
  *   --udc-popover-shadow   the popover's, the hover card's and the select's (a `Command` in a
  *                          popover has the popover's) [as the menu's]; the lookup combobox's
  *                          list [shadow-md: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a]
@@ -226,6 +231,28 @@
  *   .dark { --surface-raised: #1f2937; --udc-float-border: #374151; --udc-float-hover: #374151;
  *     --udc-menu-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%);
  *     --udc-popover-shadow: 0 8px 20px -6px rgb(0 0 0 / 48%), 0 0 16px -4px rgb(0 0 0 / 32%); }
+ *
+ * The menu's panel is portalled to <body>: `--udc-menu-min-width` / `-radius` on the board, the
+ * table or any ancestor of the trigger do NOT reach it. Set them on :root for every menu, or on
+ * the panel's own class for one: the kanban's card menu carries `udc-kanban-card-menu` and the
+ * host's `kanban.cardMenuClassName`, e.g. vivex-crm-app's 128px card menu with 8px corners while
+ * every other menu keeps 12rem:
+ *   .udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+ */
+
+/*
+ * Kanban tokens (L1, L2, P14). The kanban reads these with its own measures as the fallback;
+ * NOT set here. Set them on the board (`.udc-kanban`, `data-testid="kanban"`) or an ancestor.
+ *
+ *   --udc-kanban-bucket-width       the plain board's column width [width_px, else min_width_px]
+ *   --udc-kanban-bucket-grow        the plain board's columns' flex-grow [0]
+ *   --udc-kanban-bucket-track       a column's track in the lanes board's grid [width_px, else
+ *                                   minmax(14rem, 1fr)]
+ *   --udc-kanban-lane-head-w        the lanes board's lane-names column [8.5rem]
+ *   --udc-kanban-lane-head-bg       the lane-names column's background [var(--background)]
+ *   --udc-kanban-lane-head-backdrop its backdrop-filter [none]
+ *   --udc-kanban-lane-count-indent  a lane's count under its name, from the head's left edge
+ *                                   (an unfolded lane; a folded one has none) [2.125rem]
  */
 
 /*
@@ -455,6 +482,7 @@
  *
  *   --udc-file-dropzone-border            the dashed frame [var(--border-strong)]
  *   --udc-file-dropzone-border-style      its style [dashed]
+ *   --udc-file-dropzone-border-width      its width [1.5px]
  *   --udc-file-dropzone-border-drag-over  the frame while files are over it [var(--primary)]
  *   --udc-file-dropzone-border-error      the frame while an error shows [var(--sem-danger)]
  *   --udc-file-dropzone-bg                the ground [var(--surface)]
@@ -463,6 +491,9 @@
  *   --udc-file-dropzone-radius            the frame's corners [var(--radius)]
  *   --udc-file-dropzone-file-radius       a listed file's corners [calc(var(--radius) * 0.75)]
  *   --udc-file-dropzone-padding           inside the frame [1.25rem 1rem]
+ *   --udc-file-dropzone-gap               between the frame's icon, prompt and hint [0.25rem]
+ *   --udc-file-dropzone-font-size         the frame's text (the prompt; the hint keeps its
+ *                                         12px) [13px]
  */
 
 /*
@@ -2372,16 +2403,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
+    gap: var(--udc-file-dropzone-gap, 0.25rem);
     inline-size: 100%;
     padding: var(--udc-file-dropzone-padding, 1.25rem 1rem);
-    border: 1.5px var(--udc-file-dropzone-border-style, dashed)
+    border: var(--udc-file-dropzone-border-width, 1.5px)
+      var(--udc-file-dropzone-border-style, dashed)
       var(--udc-file-dropzone-border, var(--border-strong));
     border-radius: var(--udc-file-dropzone-radius, var(--radius));
     background: var(--udc-file-dropzone-bg, var(--surface));
     color: var(--muted-foreground);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--udc-file-dropzone-font-size, 13px);
     line-height: 1.35;
     text-align: center;
     cursor: pointer;

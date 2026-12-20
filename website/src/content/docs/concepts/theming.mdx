@@ -236,6 +236,17 @@ keep the page's. The panels are portalled with `udc-scope`, which does not redec
 tokens, so `:root` / `.dark` reach them with either stylesheet. The full table is in the
 `@jsudc/react` README, "Floating panel tokens".
 
+The dropdown menu's width and corners are two more (P14): `--udc-menu-min-width` (unset 12rem, a
+sub menu 10rem) and `--udc-menu-radius` (unset `var(--radius)`; an item's corners are three
+quarters of it). On `:root` they reach every menu. A value on the board, the table or any other
+ancestor of a menu's trigger does not: the panel is portalled to `<body>`. To give one menu its
+own, set them on the panel's class — a `className` on your `DropdownMenuContent`, or the kanban
+card menu's `udc-kanban-card-menu` (its `kanban.cardMenuClassName` for one board of several):
+
+```css
+.udc-kanban-card-menu { --udc-menu-min-width: 8rem; --udc-menu-radius: 8px; }
+```
+
 ### The chart: category labels and the inks inside a bar
 
 Horizontal bars (`chart_options.orientation: horizontal`, new in 0.21.0) put the category names in
@@ -580,6 +591,9 @@ that to the host. The zone is `data-part="file-dropzone"` with `data-state="idle
   --udc-file-dropzone-bg: var(--muted);
   --udc-file-dropzone-border-drag-over: var(--sem-success);
   --udc-file-dropzone-radius: calc(var(--radius) * 1.5);
+  --udc-file-dropzone-border-width: 1px; /* unset 1.5px */
+  --udc-file-dropzone-gap: 0.25rem;      /* icon, prompt and hint; unset 0.25rem */
+  --udc-file-dropzone-font-size: 13px;   /* the prompt; the hint keeps 12px; unset 13px */
 }
 ```
 

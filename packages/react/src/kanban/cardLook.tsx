@@ -6,7 +6,7 @@ import type { KanbanHostOptions } from "./host.js";
 
 /**
  * The view's columns (a tag's `render_options.map`), the host's `renderCardBody` and its card
- * menu (`cardMenu`, `cardMenuMoveTo`, `cardMenuIcon`).
+ * menu (`cardMenu`, `cardMenuMoveTo`, `cardMenuIcon`, `cardMenuClassName`).
  */
 export interface KanbanCardLook {
   columns?: readonly ColumnConfig[] | undefined;
@@ -14,6 +14,7 @@ export interface KanbanCardLook {
   cardMenu?: KanbanHostOptions["cardMenu"];
   cardMenuMoveTo?: KanbanHostOptions["cardMenuMoveTo"];
   cardMenuIcon?: KanbanHostOptions["cardMenuIcon"];
+  cardMenuClassName?: KanbanHostOptions["cardMenuClassName"];
 }
 
 const CardLookContext = createContext<KanbanCardLook>({});
@@ -24,11 +25,12 @@ export function KanbanCardLookProvider({
   cardMenu,
   cardMenuMoveTo,
   cardMenuIcon,
+  cardMenuClassName,
   children,
 }: KanbanCardLook & { children: ReactNode }) {
   const value = useMemo(
-    () => ({ columns, renderCardBody, cardMenu, cardMenuMoveTo, cardMenuIcon }),
-    [columns, renderCardBody, cardMenu, cardMenuMoveTo, cardMenuIcon],
+    () => ({ columns, renderCardBody, cardMenu, cardMenuMoveTo, cardMenuIcon, cardMenuClassName }),
+    [columns, renderCardBody, cardMenu, cardMenuMoveTo, cardMenuIcon, cardMenuClassName],
   );
   return <CardLookContext.Provider value={value}>{children}</CardLookContext.Provider>;
 }
