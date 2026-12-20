@@ -175,6 +175,7 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "height"
       | "maxRows"
       | "footer"
+      | "footerPlacement"
     >();
     expectTypeOf<RendererProps>().toMatchTypeOf<RendererPropsBase>();
   });

@@ -61,6 +61,15 @@ describe("UdcDataView: frame and tabs", () => {
     expect(cardsShown()).toBeGreaterThan(0);
   });
 
+  it('accepts and ignores height="fit" and chrome.footerPlacement (O2, web only)', async () => {
+    await renderWith(
+      <UdcDataView collection="companies" height="fit" chrome={{ footerPlacement: "pinned" }} />,
+    );
+    await ready();
+    expect(screen.getByTestId("data-view-title")).toBeTruthy();
+    expect(cardsShown()).toBe(50);
+  });
+
   it("defaultRenderer opens a view whose default is another tab on it; initialParams seed the state", async () => {
     const reg = createRendererRegistry(cardsRenderer, {
       ...cardsRenderer,

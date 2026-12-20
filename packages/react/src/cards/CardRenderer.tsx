@@ -8,7 +8,7 @@ import {
 } from "../actions/RowActionsMenu.js";
 import type { RowActions } from "../actions/row.js";
 import { useCellRegistry } from "../cells/registry.js";
-import { useDataViewCountNode } from "../data-view/countContext.js";
+import type { UdcDataViewFooterPlacement } from "../data-view/chrome.js";
 import { FolderEntry } from "../data-view/FolderEntry.js";
 import type { DataViewHeight } from "../data-view/height.js";
 import { tableSection, useI18n } from "../i18n/i18n.js";
@@ -22,6 +22,7 @@ import {
 import type { RowSelection, RowSelectionLabels } from "../rows/useRowSelection.js";
 import { CellValue } from "../table/cells.js";
 import { displayText, isBlank, renderKind } from "../table/format.js";
+import { InfiniteFooter } from "../table/InfiniteFooter.js";
 import { Pager } from "../table/Pager.js";
 import { SelectCheckbox } from "../table/SelectCheckbox.js";
 import { Sparkline } from "../table/sparkline.js";
@@ -87,6 +88,7 @@ export interface CardRendererProps extends RowActivationProps {
   /**
    * N11 (0.22.0): `"content"`: the grid takes no height from its parent and flows at its
    * natural height (no inner scroll); Infinite loads as the page scrolls. Left out: it fills.
+   * O2 (0.23.0): `"fit"`: its natural height, at most what `"fill"` gives; past it, it scrolls.
    */
   height?: DataViewHeight | undefined;
   /**
@@ -95,6 +97,11 @@ export interface CardRendererProps extends RowActivationProps {
    * `true`. `UdcDataView` passes `chrome.footer`.
    */
   footer?: boolean | undefined;
+  /**
+   * O2 (0.23.0): `"pinned"`: Infinite's last line is a bar under the scrolling grid, where the
+   * pager stands, always in view. Left out, or `"inline"`: the last thing inside the grid.
+   */
+  footerPlacement?: UdcDataViewFooterPlacement | undefined;
 }
 
 /**
@@ -102,12 +109,8 @@ export interface CardRendererProps extends RowActivationProps {
  * data, paging and states as the table; read-only in phase 1.
  */
 export function CardRenderer(props: CardRendererProps) {
-  const { Spinner } = useUiKit();
   const { collection, describe, data, mode, selection } = props;
   const { view } = describe;
-  const { t, intlLocale } = useI18n();
-  // L7: the host's `renderCount`, in place of the footer's count text.
-  const hostCount = useDataViewCountNode();
   const slots = useMemo(() => cardSlots(view), [view]);
   const section = tableSection(collection);
 
@@ -115,6 +118,8 @@ export function CardRenderer(props: CardRendererProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   // N11: under `height="content"` the cards flow in the page: the viewport is the sentinel's root.
   const contentMode = props.height === "content";
+  // O2: `height="fit"`: the grid's height as its basis, shrinking to what the parent gives.
+  const fitMode = props.height === "fit";
   useInfiniteSentinel(mode === "infinite", contentMode ? null : scrollRef, sentinelRef, data);
   // Row activation: the cards in reading order, one tab stop, the same keys as the table.
   const activation = useRowActivation({
@@ -142,16 +147,23 @@ export function CardRenderer(props: CardRendererProps) {
   const showError = data.error !== null && data.rows.length === 0;
   const showEmpty = !showSkeleton && !showError && data.rows.length === 0;
   const total = data.total ?? data.rows.length;
+  // O2: `chrome.footerPlacement`: Infinite's last line in the scroller, or a bar pinned under it.
+  const footerPlacement = props.footerPlacement === "pinned" ? "pinned" : "inline";
+  const infiniteFooter = props.footer !== false && mode === "infinite" && data.rows.length > 0;
   const grid = {
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${CARD_MIN_WIDTH[slots.size]}px), 1fr))`,
   };
 
   return (
     <div
-      data-height={contentMode ? "content" : undefined}
+      data-height={contentMode ? "content" : fitMode ? "fit" : undefined}
       className={cn(
         "udc:flex udc:flex-col",
-        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+        contentMode
+          ? "udc:flex-none"
+          : fitMode
+            ? "udc:min-h-0 udc:flex-initial"
+            : "udc:min-h-0 udc:flex-1",
       )}
     >
       <div
@@ -159,7 +171,7 @@ export function CardRenderer(props: CardRendererProps) {
         data-testid="cards-scroll"
         className={cn(
           "udc-scroll-thin udc:relative udc:overflow-auto udc:bg-background/60",
-          !contentMode && "udc:min-h-0 udc:flex-1",
+          !contentMode && (fitMode ? "udc:min-h-0 udc:flex-initial" : "udc:min-h-0 udc:flex-1"),
         )}
       >
         {data.isFetching && !data.isLoading && !data.isFetchingNextPage ? (
@@ -214,25 +226,30 @@ export function CardRenderer(props: CardRendererProps) {
           />
         ) : null}
 
-        {props.footer !== false && mode === "infinite" && data.rows.length > 0 ? (
-          <div
-            data-testid="infinite-footer"
-            className="udc:flex udc:h-12 udc:items-center udc:justify-center udc:gap-2 udc:text-xs udc:text-muted-foreground"
-          >
-            {data.isFetchingNextPage ? (
-              <>
-                <Spinner />
-                {t("APP", "LOADING_MORE")}
-              </>
-            ) : data.hasNextPage ? null : hostCount !== undefined ? (
-              hostCount
-            ) : (
-              t("APP", "ALL_LOADED", { total: new Intl.NumberFormat(intlLocale).format(total) })
-            )}
-          </div>
+        {infiniteFooter && footerPlacement === "inline" ? (
+          <InfiniteFooter
+            placement="inline"
+            loading={data.isFetchingNextPage}
+            more={data.hasNextPage}
+            total={total}
+          />
         ) : null}
-        <div ref={sentinelRef} data-testid="infinite-sentinel" className="udc:h-px" />
+        <div
+          ref={sentinelRef}
+          data-testid="infinite-sentinel"
+          className={cn("udc:h-px", fitMode && "udc:-mt-px")}
+        />
       </div>
+
+      {/* O2: pinned, Infinite's last line is a bar under the scroller, where the pager stands. */}
+      {infiniteFooter && footerPlacement === "pinned" ? (
+        <InfiniteFooter
+          placement="pinned"
+          loading={data.isFetchingNextPage}
+          more={data.hasNextPage}
+          total={total}
+        />
+      ) : null}
 
       {props.footer !== false &&
       mode === "pages" &&

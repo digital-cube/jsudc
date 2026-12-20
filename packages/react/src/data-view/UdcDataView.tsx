@@ -187,6 +187,7 @@ export {
   resolvePagerOptions,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewFooterPlacement,
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewToolbarPlacement,
   type UdcPagerOptions,
@@ -352,6 +353,10 @@ function DataViewBody(props: UdcDataViewProps) {
   );
   const naturalTab = !onDoc && !onSource && (entry === undefined || entry.contentHeight === true);
   const fillBox = contentMode && live !== undefined && !naturalTab;
+  // O2: `height="fit"`: the view as tall as what it shows, at most what `"fill"` gives it. The
+  // view, its frame and the renderer take their content's height as their basis and shrink to
+  // the parent's; a tab whose renderer needs a height (kanban, calendar, …) keeps `"fill"`.
+  const fitMode = !contentMode && props.height === "fit" && naturalTab;
 
   if (describe.error) {
     return (
@@ -630,10 +635,14 @@ function DataViewBody(props: UdcDataViewProps) {
     <div
       className={cn(
         "udc-data-view udc:flex udc:flex-col",
-        contentMode ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+        contentMode
+          ? "udc:flex-none"
+          : fitMode
+            ? "udc:max-h-full udc:min-h-0 udc:flex-initial"
+            : "udc:min-h-0 udc:flex-1",
       )}
       data-testid="data-view"
-      data-height={contentMode ? "content" : "fill"}
+      data-height={contentMode ? "content" : fitMode ? "fit" : "fill"}
       data-collection={collection}
     >
       {chrome.header || toggleAbove || showTabs ? (
@@ -709,7 +718,9 @@ function DataViewBody(props: UdcDataViewProps) {
             "udc:mx-6 udc:mb-6 udc:rounded-xl udc:border udc:border-border udc:bg-surface udc:shadow-sm udc:shadow-black/[0.03]",
           // `"content"`: no height from the parent; a tab that needs one gets a box of its own.
           !contentMode
-            ? "udc:min-h-0 udc:flex-1"
+            ? fitMode
+              ? "udc:min-h-0 udc:flex-initial"
+              : "udc:min-h-0 udc:flex-1"
             : fillBox
               ? "udc:h-[var(--udc-data-view-fill-height,30rem)] udc:flex-none"
               : "udc:flex-none",
@@ -770,9 +781,14 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(props.kanbanColumns ? { kanbanColumns: props.kanbanColumns } : {})}
                   {...(props.planner ? { planner: props.planner } : {})}
                   {...(chrome.footer ? {} : { footer: false })}
+                  {...(chrome.footerPlacement === "pinned"
+                    ? { footerPlacement: "pinned" as const }
+                    : {})}
                   {...(contentMode && entry.contentHeight
                     ? { height: "content" as const, ...(maxRows === undefined ? {} : { maxRows }) }
-                    : {})}
+                    : fitMode
+                      ? { height: "fit" as const }
+                      : {})}
                   {...(props.chartView ? { chartView: props.chartView } : {})}
                   {...(props.onChartViewChange
                     ? { onChartViewChange: props.onChartViewChange }

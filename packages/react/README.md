@@ -2371,7 +2371,7 @@ Every prop below is optional; without them the view is what it always was.
 | `pagingMode`                 | the paging mode to open in, instead of the view's `pagination`                                                                                                                                  |
 | `pageSize`                   | the rows per page (`pages`) and per load (`infinite`), instead of the view's `page_size_default`; see [Page size](#embedding-a-view)                                                            |
 | `pagesPageSize`              | the rows per page in `pages` mode only, over the view's `page_size_pages` and `pageSize`; infinite mode keeps `pageSize` / `page_size_default` (N6, 0.22.0); see [Page size](#embedding-a-view) |
-| `height`, `maxRows`          | `"content"`: the view as tall as what it shows, for a list inside a page that scrolls as a whole; `maxRows` caps the table at that many rows, scrolling inside past them (N11, 0.22.0); see [Height](#height-a-list-as-tall-as-its-rows-heightcontent-maxrows) |
+| `height`, `maxRows`          | `"content"`: the view as tall as what it shows, for a list inside a page that scrolls as a whole; `maxRows` caps the table at that many rows, scrolling inside past them (N11, 0.22.0); see [Height](#height-a-list-as-tall-as-its-rows-heightcontent-maxrows). `"fit"`: as tall as what it shows, at most as tall as `"fill"` (O2, 0.23.0); see [`height="fit"`](#height-as-tall-as-its-rows-at-most-its-parent-heightfit) |
 | `defaultSort`                | the order the rows come in until the user picks one, instead of the view's `default_sort` (`[]`: none); see [Default sort](#default-sort)                                                       |
 | `toolbarStart`, `toolbarEnd` | the host's own controls at the start (before the search) and at the end (after the count) of the toolbar                                                                                        |
 | `toolbarAfterSearch`         | the host's own controls right after the search box, before the chips and the Filter button (0.19.0); see [The toolbar for a host](#the-toolbar-for-a-host-oncount-a-slot-after-the-search-stable-parts) |
@@ -2461,7 +2461,8 @@ left out takes the preset's value:
 
 **The footer** (N12, 0.22.0) is a flag of its own: `chrome={{ footer: false }}`
 drops the pager and Infinite's last line in the table and the cards, in any
-preset, for a host that draws its own. Infinite still loads as the list
+preset, for a host that draws its own. Where Infinite's line stands is
+`footerPlacement` (O2, 0.23.0, see below): inside the list or pinned under it. Infinite still loads as the list
 scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a
 pager of its own). `onCount` still hears `total` and `loaded`.
 
@@ -2495,7 +2496,7 @@ in the renderer's `data` (`rows.length`, `total`, `isFetching`, `fetchedAt`),
 for a renderer of the host's to lift into the host's own toolbar. A filter,
 search or chip in the URL still applies with its control off.
 
-**Where the toolbar and the paging toggle stand.** Two more flags move a part
+**Where the toolbar, the paging toggle and the footer stand.** Three more flags move a part
 rather than draw it. Left out, either preset keeps the markup and classes of
 earlier releases:
 
@@ -2503,6 +2504,7 @@ earlier releases:
 | ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `toolbarPlacement`      | `"inside"` (default) \| `"outside"`        | `outside`: the toolbar is a row of its own on the page, the sibling before `data-view-frame`, with no border, background or bottom line; its side inset is the frame's (`mx-6` when framed, none with `frame: false`) and it stands `var(--udc-data-view-toolbar-gap, 0.5rem)` (8 px) above the next row. The frame then holds only the renderer (header row, rows, footer / pager). The filter pills, the folder bar and the bulk bar become rows of their own between the toolbar and the frame, each a small bordered card. |
 | `pagingTogglePlacement` | `"above"` (default) \| `"toolbar"`         | `toolbar`: the pages / infinite toggle is drawn in the toolbar, after the row count and before `toolbarEnd`. Nothing is drawn for it above: when that row then has no title and no tabs it is not rendered at all. `pagingToggle: false` still removes the toggle; with `toolbar: false` no toggle is drawn anywhere (it does not fall back to the row above).                                                                                  |
+| `footerPlacement`       | `"inline"` (default) \| `"pinned"`         | O2, 0.23.0. `pinned`: Infinite's last line ("All N rows loaded", "Loading more…", the host's `renderCount`) is a bar under the scroller, where the pager of `pages` mode stands, with the pager's box: its top line, its ground (`bg-surface`) and its 2.75 rem row. The rows scroll above it and it is in view without scrolling. While a next page is still to come and none is loading the bar is **empty at its height**, so it never jumps. The table and the cards; the sentinel that loads the next page stays in the scroller. `inline`: the last thing inside the scroller, seen at the end of the list, as in 0.22. Either way the line is `[data-testid="infinite-footer"][data-part="infinite-footer"]` with `data-placement="inline" \| "pinned"`. `footer: false` still draws neither. |
 
 ```tsx
 // One toolbar row on the page, a bordered card under it with only the table:
@@ -2625,10 +2627,43 @@ receives `height: "content"` and `maxRows` in its props (see [the
 contract](#writing-a-renderer-the-rendererprops-contract)).
 
 `height` left out draws exactly the 0.21 layout. The root carries
-`data-height="fill" | "content"`; the table's scroller `data-max-rows`.
+`data-height="fill" | "content" | "fit"`; the table's scroller `data-max-rows`.
 `@jsudc/react-native` accepts both props and ignores them (a native list
 scrolls itself). The arithmetic is in headless: `resolveMaxRows`,
 `contentMaxHeight`, `contentSkeletonRows`.
+
+### Height: as tall as its rows, at most its parent (`height="fit"`)
+
+`"fill"` gives a short list its parent's whole height: ten rows in a 734 px
+pane leave the card empty between the last row and the pager. `"content"`
+takes no height from the parent at all, so a long list grows the page.
+`height="fit"` (O2, 0.23.0) is in between: the view is as tall as what it shows
+and **at most** as tall as `"fill"` would make it.
+
+```tsx
+<div className="flex h-[734px] flex-col">
+  <UdcDataView
+    collection="clients"
+    chrome={{ header: false, footerPlacement: "pinned" }}
+    height="fit"
+  />
+</div>
+```
+
+| | `height="fit"` |
+| --- | --- |
+| few rows | the card ends under its footer (the pager, Infinite's line or its pinned bar): no blank space inside it; the parent's rest is the parent's |
+| many rows | as `"fill"`: the frame fills the parent, the rows scroll inside, the pager (or the pinned bar) at the bottom |
+| the row window, Infinite | as `"fill"`: the scroller scrolls, the row window and the sentinel work inside it |
+| `maxRows` | ignored (it is `"content"`'s) |
+| other tabs | the table and the cards fit; the kanban, calendar, planner, map, chart, tree and the Doc / Source pages keep `"fill"` |
+
+The parent is the one `"fill"` needs: a flex column or a box of a set height.
+The view, its frame, the renderer and its scroller take their content's height
+as their basis and shrink to the parent's (`flex: 0 1 auto; min-height: 0`; the
+view also `max-height: 100%`). The root carries `data-height="fit"`, as does the
+table's and the cards' root; a renderer of your own with `contentHeight: true`
+receives `height: "fit"`. React Native accepts it and ignores it.
 
 ### The pager: `chrome.pager`
 

@@ -29,6 +29,16 @@ export type UdcDataViewToolbarPlacement = "inside" | "outside";
 export type UdcDataViewPagingTogglePlacement = "above" | "toolbar";
 
 /**
+ * O2 (0.23.0): where Infinite's last line stands. `inline` (default, as in 0.22): the last thing
+ * inside the scrolling list, seen once the list is scrolled to its end. `pinned`: a bar under
+ * the list, where the pager of `pages` mode stands and with its top line and ground: the rows
+ * scroll above it and it is always in view. While a next page is still to come and none is
+ * loading the bar stays empty at its height (it does not jump when "Loading more…" or
+ * "All N rows loaded" comes). The pager of `pages` mode is a bar under the list either way.
+ */
+export type UdcDataViewFooterPlacement = "inline" | "pinned";
+
+/**
  * The pager of `pages` mode (0.22.0, N2–N5). Every option left out keeps the 0.21 pager.
  */
 export interface UdcPagerOptions {
@@ -164,6 +174,12 @@ export interface UdcDataViewChrome {
    */
   footer?: boolean;
   /**
+   * O2 (0.23.0): `inline` (default) or `pinned`: see `UdcDataViewFooterPlacement`. Either preset
+   * defaults to `inline`; `footer: false` still draws no footer wherever it would stand. The
+   * table and the cards; the web view only (a native view accepts and ignores it).
+   */
+  footerPlacement?: UdcDataViewFooterPlacement;
+  /**
    * `inside` (default) or `outside` the frame: see `UdcDataViewToolbarPlacement`. Either preset
    * defaults to `inside`. The web view only; a native view accepts and ignores it.
    */
@@ -219,6 +235,7 @@ export function resolveChrome(
     columnsMenu: toolbar && (flags.columnsMenu ?? true),
     bulkBar: flags.bulkBar ?? !bare,
     footer: flags.footer ?? !bare,
+    footerPlacement: flags.footerPlacement === "pinned" ? "pinned" : "inline",
     toolbarPlacement: flags.toolbarPlacement === "outside" ? "outside" : "inside",
     pagingTogglePlacement: flags.pagingTogglePlacement === "toolbar" ? "toolbar" : "above",
     pager: resolvePagerOptions(flags.pager),

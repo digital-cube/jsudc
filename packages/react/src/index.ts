@@ -130,6 +130,7 @@ export {
   UdcDataView,
   type UdcDataViewChrome,
   type UdcDataViewChromePreset,
+  type UdcDataViewFooterPlacement,
   type UdcDataViewPagingTogglePlacement,
   type UdcDataViewProps,
   type UdcDataViewToolbarPlacement,

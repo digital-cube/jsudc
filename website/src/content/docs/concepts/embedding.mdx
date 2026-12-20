@@ -1,6 +1,6 @@
 ---
 title: Embedding a view
-description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) and a table in the page's flow (chrome="bare") in 0.22.0.
+description: UdcDataView as one pane of a host's screen — the host's filter, chrome switches down to no toolbar at all, toolbar slots, an empty state per collection, URL state under a prefix or in memory, RendererProps and the scoped stylesheet. New in 0.4.0; toolbar flags and per-collection empty states in 0.6.0; onCount, a slot after the search, stable toolbar parts and the host's empty state in 0.19.0; a list as tall as its rows (height="content", maxRows) and a table in the page's flow (chrome="bare") in 0.22.0; height="fit" and a pinned Infinite footer in 0.23.0.
 sidebar:
   order: 12
 ---
@@ -15,6 +15,7 @@ import rowsOnlyTsx from "../../../../snippets/embedding/rows-only.tsx?raw";
 import toolbarOutsideTsx from "../../../../snippets/embedding/toolbar-outside.tsx?raw";
 import recordListTsx from "../../../../snippets/embedding/record-list.tsx?raw";
 import bareTablesTsx from "../../../../snippets/embedding/bare-tables.tsx?raw";
+import fitListTsx from "../../../../snippets/embedding/fit-list.tsx?raw";
 
 Until 0.3 a `UdcDataView` was a page: a title, tabs, a toolbar, the rows in a card, and the query
 string to itself. From `@jsudc/react` 0.4.0 it can be one pane of a host's screen: the message
@@ -99,6 +100,24 @@ your own that draws at its own height says `contentHeight: true` on its entry an
 `height` and `maxRows` in its props. `height` left out draws exactly the 0.21 layout;
 `@jsudc/react-native` accepts both props and ignores them.
 
+## As tall as its rows, at most its parent: `height="fit"`
+
+`"fill"` gives a short list its parent's whole height: ten rows in a 734 px pane leave the card
+empty between the last row and the pager. `"content"` takes no height from the parent, so a long
+list grows the page instead of scrolling. From 0.23.0 `height="fit"` is in between: the view is as
+tall as what it shows and at most as tall as `"fill"` would make it.
+
+<Code code={fitListTsx} lang="tsx" title="ClientsPane.tsx" />
+
+With few rows the card ends under its footer (the pager, Infinite's line or its pinned bar) and
+nothing blank stands inside it. With many it is `"fill"`: the frame fills the parent, the rows
+scroll inside and the pager stands at the bottom; the row window and Infinite loading work in that
+scroller as with `"fill"`. `maxRows` is ignored. The table and the cards fit; the kanban, calendar,
+planner, map, chart and tree, and the Doc and Source pages, keep `"fill"`. The parent is the one
+`"fill"` needs, a flex column or a box of a set height. The root carries `data-height="fit"`, a
+renderer of your own with `contentHeight: true` receives `height: "fit"`, and
+`@jsudc/react-native` accepts it and ignores it.
+
 ## Chrome switches and toolbar slots
 
 `chrome` is a preset or flags, `true` drawing the part; a flag left out takes the preset's value:
@@ -131,6 +150,14 @@ button after the count.
 Infinite's last line in any preset, for a host that draws its own. Infinite still loads as the list
 scrolls; in `pages` mode the page is then the host's to change (`?p=`, or a pager of its own).
 `onCount` still hears `total` and `loaded`.
+
+**`footerPlacement`** (O2, 0.23.0): where Infinite's last line stands. `"inline"` (default) is the
+last thing inside the list, seen once it is scrolled to the end. `"pinned"` draws it as a bar under
+the list, where the pager of `pages` mode stands, with the pager's top line, ground and 2.75 rem
+row: the rows scroll above it and it is in view without scrolling. While a next page is still to
+come and none is loading the bar is empty at its height, so it never jumps when "Loading more…" or
+"All N rows loaded" comes. The table and the cards; `footer: false` still draws neither, and React
+Native accepts and ignores it.
 
 **The toolbar outside the frame.** Two flags move a part rather than draw it, and keep the earlier
 markup when left out:

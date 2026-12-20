@@ -83,14 +83,19 @@ export interface DataViewModelProps<E extends ModelEntry = RendererEntryBase> {
    * row. The table's rows scroll inside only past `maxRows`; the cards flow at their natural
    * height. Renderers that need a height (kanban, calendar, planner, map, chart, tree, the
    * Docs / Source tabs) keep their fill layout in a box `--udc-data-view-fill-height` tall
-   * (30rem by default). Web only: React Native accepts it and ignores it. See README "Height".
+   * (30rem by default). O2 (0.23.0): `"fit"`: as tall as what it shows, as under `"content"`,
+   * but at most as tall as `"fill"` would make it: a short list ends under its footer with no
+   * blank space in the frame, a long one fills its parent and its rows scroll inside, the row
+   * window and Infinite loading as under `"fill"` (`maxRows` is ignored). The table and the cards;
+   * any other tab keeps `"fill"`. The parent is the one `"fill"` needs (a flex column, or a box
+   * of a set height). Web only: React Native accepts it and ignores it. See README "Height".
    */
   height?: DataViewHeight | undefined;
   /**
    * N11 (0.22.0): with `height="content"`, the table's rows show at most this many rows (a whole
    * number, at least 1); past it they scroll inside a box `maxRows` rows tall, and the row window
    * and Infinite loading keep working in it. Left out, every loaded row is in the page's flow
-   * (the row window is then off). Ignored with `height="fill"`.
+   * (the row window is then off). Ignored with `height="fill"` and `height="fit"`.
    */
   maxRows?: number | undefined;
   /** The paging mode to open in, instead of the view's `pagination`. */
