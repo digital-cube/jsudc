@@ -34,6 +34,8 @@ tree_options:
 # columns menu shows it), so it comes back at its own width after a freeze.
 column_resize: {layout: auto}
 column_visibility: {enabled: true}
+# Q1: the order of the unpinned columns, until a reload (`/column-order/comments`).
+column_order: {enabled: true, persist: none}
 
 columns:
   - {field: author, pin: left}

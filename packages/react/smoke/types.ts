@@ -15,7 +15,9 @@ import {
   type CalendarHostOptions,
   type CellProps,
   type CellRegistry,
+  type ColumnOrderingProp,
   type ColumnResizeProp,
+  type ColumnsMenuListProps,
   type ColumnVisibilityProp,
   createCellRegistry,
   createMemoryUrlStateAdapter,
@@ -64,6 +66,7 @@ import {
 } from "@jsudc/react";
 import { RENDERERS } from "@jsudc/react/all";
 import { cardsRenderer } from "@jsudc/react/cards";
+import { ColumnsMenuDndList } from "@jsudc/react/columns-menu-dnd";
 import {
   type ActionConfirm,
   type ActionNotify,
@@ -230,6 +233,7 @@ export const rendererContract: Equal<
     virtualize?: TableVirtualizeProp | undefined;
     columnResize?: ColumnResizeProp | undefined;
     hiddenColumns?: readonly string[] | undefined;
+    columnOrder?: readonly string[] | undefined;
     sortIndicator?: SortIndicatorMode | undefined;
     defaultSort?: readonly SortKey[] | undefined;
     columnDividers?: boolean | undefined;
@@ -469,10 +473,14 @@ export const tableColumnsShape: Equal<
   UdcTableColumns,
   {
     enabled: boolean;
+    hidingEnabled: boolean;
+    orderEnabled: boolean;
     columns: UdcTableColumnItem[];
     hidden: string[];
     setHidden: (id: string, hidden: boolean) => void;
     showAll: () => void;
+    move: (id: string, toIndex: number) => void;
+    setOrder: (ids: readonly string[]) => void;
     reset: () => void;
     isDefault: boolean;
   }
@@ -486,6 +494,8 @@ export const tableColumnItemShape: Equal<
     hidden: boolean;
     hideable: boolean;
     hiddenByDefault: boolean;
+    pin: "left" | "right" | null;
+    movable: boolean;
   }
 > = true;
 export const hostHides: UdcDataViewProps = {
@@ -499,12 +509,47 @@ export const hostHides: UdcDataViewProps = {
 export const outsideMenu = (columns: UdcTableColumns | null) =>
   createElement(UdcColumnsMenu, { columns });
 export const readColumns: () => UdcTableColumns | null = useUdcTableColumns;
+// Q4: the columns menu's sortable list, on the table's entry of the registry.
+export const columnsMenuListShape: Equal<
+  ColumnsMenuListProps,
+  { state: UdcTableColumns; renderItem: (column: UdcTableColumnItem) => ReactNode }
+> = true;
+export const sortableTable: RendererDefinition = {
+  ...oldRenderer,
+  name: "table",
+  columnsMenuList: ColumnsMenuDndList,
+};
+export const sortableRegistry = createRendererRegistry(sortableTable);
 // @ts-expect-error hiddenColumns is a list of column ids
 export const badHidden: UdcDataViewProps = { collection: "x", hiddenColumns: "legal_form" };
 export const badVisibility: UdcDataViewProps = {
   collection: "x",
   // @ts-expect-error persist is "local" or "none"
   columnVisibility: { persist: "server" },
+};
+// Ordering the table's columns (Q1-Q3): the settings prop, the controlled pair.
+export const columnOrderProps: Equal<
+  Pick<UdcDataViewProps, "columnOrdering" | "columnOrder" | "onColumnOrderChange">,
+  {
+    columnOrdering?: ColumnOrderingProp | undefined;
+    columnOrder?: readonly string[] | undefined;
+    onColumnOrderChange?: ((ids: string[]) => void) | undefined;
+  }
+> = true;
+export const columnOrderingShape: Equal<
+  ColumnOrderingProp,
+  boolean | Partial<{ enabled: boolean; persist: "local" | "none" }>
+> = true;
+export const hostOrders: UdcDataViewProps = {
+  collection: "companies",
+  columnOrdering: { persist: "none" },
+  columnOrder: ["industry", "city"],
+  onColumnOrderChange: (ids: string[]) => ids.length,
+};
+export const badOrdering: UdcDataViewProps = {
+  collection: "x",
+  // @ts-expect-error `columnOrdering` holds the settings; the ids go to `columnOrder`
+  columnOrdering: ["industry", "city"],
 };
 // @ts-expect-error a chrome preset is "full", "embedded" or "bare"
 export const badChrome: UdcDataViewProps = { collection: "x", chrome: "minimal" };
@@ -753,7 +798,7 @@ setUdcCanHover(false);
 setUdcStorage({ get: () => null });
 // The web's renderer entry keeps lucide-react's icon; a native one takes any icon type.
 export const webIcon: Equal<RendererDefinition["icon"], LucideIcon> = true;
-// The web-only props: the table's virtualize, columnResize, hiddenColumns, sortIndicator,
+// The web-only props: the table's virtualize, columnResize, hiddenColumns, columnOrder (Q1), sortIndicator,
 // defaultSort (P10),
 // columnDividers, requiredMarkers, selectVisibility, selectControl (P5) and selectionLabels, the planner's host
 // channel, the chart tab's view (M15), the height under `height="content"` (N11), the
@@ -764,6 +809,7 @@ export const webProps: Equal<
     | "virtualize"
     | "columnResize"
     | "hiddenColumns"
+    | "columnOrder"
     | "sortIndicator"
     | "defaultSort"
     | "columnDividers"

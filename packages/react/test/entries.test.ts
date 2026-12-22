@@ -28,6 +28,10 @@ const ENTRIES: Record<string, { src: string; peers: string[] }> = {
   "./chart": { src: "chart/index.ts", peers: ["recharts"] },
   "./planner": { src: "planner/index.ts", peers: [] },
   "./schema-editor": { src: "schema-editor/index.ts", peers: [] },
+  "./columns-menu-dnd": {
+    src: "columns-menu-dnd.ts",
+    peers: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
+  },
   "./all": { src: "all.ts", peers: RENDERER_PEERS },
 };
 

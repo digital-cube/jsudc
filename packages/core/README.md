@@ -436,6 +436,17 @@ columns:
   - { field: date, width: 84, align: right }
 ```
 
+`pin: left` / `pin: right` holds a column at the table's edge while the rest
+scrolls sideways. With **`pin_above: N`** (Q5, 0.25.0) it is held only while the
+pane is at least N px wide; under that it stands in the same place and scrolls
+with the rest. Without `pin` it does nothing:
+
+```yaml
+columns:
+  - { field: model, pin: left, pin_above: 640, width: 235 }
+  - { field: serial_number, pin: left, pin_above: 640, width: 124 }
+```
+
 A person can **resize a column by hand** (0.16.0): `@jsudc/react` puts a handle
 on the right edge of each column's header. It is on without a word in the view;
 `column_resize` sets it for the whole table, every key with a default
@@ -496,6 +507,21 @@ columns:
 Unlike `hidden: true`, a hidden-by-default column is still a column: it stays in
 `view.columns`, and the menu lists it. React Native's table has no menu; it
 leaves a `hidden_by_default` column out while `column_visibility` is on.
+
+A person can **arrange the unpinned columns** in an order of their own (Q1,
+0.25.0) when the view says `column_order` (absent: off, and a parsed view
+carries no new key; `true` / `false` are short for `{ enabled }`). A column with
+a `pin` keeps its place and is never moved. `resolveColumnOrder(view)` fills in
+`COLUMN_ORDER_DEFAULTS`:
+
+```yaml
+column_order:           # or column_order: true
+  enabled: true         # default false: the view's order
+  persist: local        # local (default): kept in the browser per collection; none: until a reload
+```
+
+The web table only: React Native's table does not read it and keeps the view's
+order.
 
 A column may **raise the table's row height** (J7, 0.19.0) with `row_height`
 (px, > 0): every row is as high as the largest of the view's `row_height` (or

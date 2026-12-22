@@ -9,9 +9,12 @@ import { schemaLabelTerms, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
+import { rendererEntry } from "../renderers/web.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
 import { UdcColumnsMenu } from "../table/ColumnsMenu.js";
+import type { ColumnOrderingProp } from "../table/columnOrder.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
+import { ColumnsMenuListContext } from "../table/columnsMenuList.js";
 import {
   type ColumnVisibilityProp,
   type UdcTableColumns,
@@ -158,11 +161,33 @@ export interface UdcDataViewProps extends DataViewModelProps<RendererEntry> {
   /** J4 (0.19.0): the person hid or showed a column: the new hidden ids, in table order (controlled or not). */
   onHiddenColumnsChange?: ((ids: string[]) => void) | undefined;
   /**
+   * Q1 (0.25.0): a person's own order of the table's columns, laid over the view's
+   * `column_order`: the host's word wins. `true` / `false` turn it on or off;
+   * `{ persist: "none" }` sets single keys. The order itself is changed through
+   * `useUdcTableColumns()` / `onTableColumns` (`move`, `setOrder`, `reset`). See README
+   * "Ordering columns".
+   */
+  columnOrdering?: ColumnOrderingProp | undefined;
+  /**
+   * Q2 (0.25.0): the order of the table's unpinned columns (column ids), controlled. Given, the
+   * table draws them in it (a pinned column keeps its place, an id the table does not have is
+   * ignored, a column it does not name stands after its nearest named neighbour before it in the
+   * view), the stored order is neither read nor written, and a change only calls
+   * `onColumnOrderChange`. It turns ordering on where the view has no `column_order`.
+   */
+  columnOrder?: readonly string[] | undefined;
+  /**
+   * Q2 (0.25.0): the person moved a column, or reset the order: the ids of every unpinned column
+   * in the new order, the hidden ones included (controlled or not).
+   */
+  onColumnOrderChange?: ((ids: string[]) => void) | undefined;
+  /**
    * J4 (0.19.0): for a host whose toolbar stands outside the view: hears the columns menu's
-   * state (`UdcTableColumns`: the columns in order with their label, `hidden` and `hideable`,
-   * `setHidden`, `showAll`) whenever it changes, `null` while hiding is off or another tab is
-   * shown. Hand it to `<UdcColumnsMenu columns={…} />` or draw a menu of your own. Inside the
-   * view's toolbar slots `<UdcColumnsMenu />` and `useUdcTableColumns()` need nothing.
+   * state (`UdcTableColumns`: the columns in order with their label, `hidden`, `hideable` and
+   * `movable`, `setHidden`, `showAll`, `move`, `setOrder`, `reset`) whenever it changes, `null`
+   * while hiding and ordering are both off or another tab is shown. Hand it to
+   * `<UdcColumnsMenu columns={…} />` or draw a menu of your own. Inside the view's toolbar slots
+   * `<UdcColumnsMenu />` and `useUdcTableColumns()` need nothing.
    */
   onTableColumns?: ((columns: UdcTableColumns | null) => void) | undefined;
   /**
@@ -332,7 +357,7 @@ function DataViewBody(props: UdcDataViewProps) {
   }, [schema, section, setSectionTerms]);
 
   const editor = useSchemaEditor({ collection, schema, fieldLabel });
-  // J4: the hidden table columns, for the toolbar's menu and the table.
+  // J4, Q1: the hidden table columns and their order, for the toolbar's menu and the table.
   const tableColumns = useDataViewTableColumns({
     collection,
     live,
@@ -341,6 +366,9 @@ function DataViewBody(props: UdcDataViewProps) {
     columnVisibility: props.columnVisibility,
     hiddenColumns: props.hiddenColumns,
     onHiddenColumnsChange: props.onHiddenColumnsChange,
+    columnOrdering: props.columnOrdering,
+    columnOrder: props.columnOrder,
+    onColumnOrderChange: props.onColumnOrderChange,
     onTableColumns: props.onTableColumns,
   });
   const columnsMenu = tableColumns.menu;
@@ -785,6 +813,7 @@ function DataViewBody(props: UdcDataViewProps) {
                   {...(columnDividers === undefined ? {} : { columnDividers })}
                   {...(requiredMarkers === undefined ? {} : { requiredMarkers })}
                   {...(tableColumns.hidden.on ? { hiddenColumns: tableColumns.hidden.hidden } : {})}
+                  {...(tableColumns.order.on ? { columnOrder: tableColumns.order.order } : {})}
                   {...(props.calendar ? { calendar: props.calendar } : {})}
                   {...(props.kanban ? { kanban: props.kanban } : {})}
                   {...(props.kanbanLanes ? { kanbanLanes: props.kanbanLanes } : {})}
@@ -834,6 +863,17 @@ function DataViewBody(props: UdcDataViewProps) {
     </div>
   );
   return (
-    <UdcTableColumnsContext.Provider value={columnsMenu}>{drawn}</UdcTableColumnsContext.Provider>
+    <UdcTableColumnsContext.Provider value={columnsMenu}>
+      {/* Q4: the menu's sortable list, from this view's own registry when it has one. */}
+      <ColumnsMenuListContext.Provider
+        value={
+          props.renderers
+            ? (rendererEntry(props.renderers, "table")?.columnsMenuList ?? null)
+            : undefined
+        }
+      >
+        {drawn}
+      </ColumnsMenuListContext.Provider>
+    </UdcTableColumnsContext.Provider>
   );
 }

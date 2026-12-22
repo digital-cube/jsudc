@@ -7,6 +7,31 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-22
+
+The Q series for vivex-crm-app (Q1–Q6): the view config of Q1 and Q5. Q2, Q3, Q4 and Q6 are in
+`@jsudc/react` only (what React Native does for each is in its CHANGELOG; the answer to each
+request is in `@jsudc/react`'s). **Additive: both new keys are optional, with no default written,
+and a 0.24.0 view parses to the same object and means what it meant.**
+
+### Added
+
+- **Q1: `column_order: { enabled, persist }`** (TCKXH2XP9E), a block of the view beside
+  `column_visibility`: the person may arrange the table's unpinned columns, and `@jsudc/react`
+  keeps the order per collection (`persist: local`, the default, or `none`). `true` / `false`
+  stand for `{ enabled }`. Absent: off, the columns in the view's order. New exports:
+  `ColumnOrderConfigSchema` (`ColumnOrderConfig`, `ColumnOrderConfigInput`),
+  `COLUMN_ORDER_PERSIST_MODES`, `ColumnOrderPersistSchema` (`ColumnOrderPersist`),
+  `COLUMN_ORDER_DEFAULTS`, `resolveColumnOrder(view)` (`ColumnOrderSettings`). The web table only.
+  Schema only; no server change.
+  Usage: `column_order: { enabled: true, persist: local }` at the view's top level.
+- **Q5: a column's `pin_above`** (TCKT3Y7XF6), px (a positive number): the column is pinned on its
+  `pin` side only while the table's own pane is at least that wide; under it the column stands in
+  the same place and scrolls with the rest. Without `pin` it does nothing; absent, `pin` holds at
+  every width, as before. Read by `@jsudc/react` and `@jsudc/react-native`. Schema only; no server
+  change.
+  Usage: `columns: [{ field: model, pin: left, pin_above: 640, width: 235 }]`.
+
 ## [0.24.0] - 2026-12-20
 
 The P series for vivex-crm-app (P1–P16): the view config of P10. The other items are in
@@ -689,7 +714,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0

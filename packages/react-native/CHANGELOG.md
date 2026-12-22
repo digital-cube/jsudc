@@ -7,6 +7,28 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-22
+
+The Q series of `@jsudc/core` / `@jsudc/react` 0.25.0 (vivex-crm-app, Q1–Q6), item by item.
+**Additive: a 0.24.0 app needs no change, and a view without `pin_above` draws as before.**
+
+### Added
+
+- **Q5: `pin_above`** (TCKT3Y7XF6). `tableLayout` reads the column key against the table's measured
+  pane, px read as dp: under it (and before the first measure) the column is not pinned and scrolls
+  with the rest at its own width, first among them for a `pin: left`, last for a `pin: right`; from
+  it on it is pinned, and the 60 % rule (`PIN_SHARE`) applies to it as to any pinned column. One
+  difference from the web: a column still pinned on that side is held at the edge, so it is drawn
+  before one that let go, also where the view lists it after. Columns that share one threshold are
+  not affected.
+  Usage: `columns: [{ field: model, pin: left, pin_above: 640, width: 235 }]` in the view.
+- **Q1, Q2, Q3** (TCKXH2XP9E): a person's column order is the web's: there is no columns menu here
+  to arrange them in. The view's `column_order` parses (core) and is not read, the native table
+  keeps the view's order, `UdcDataView` takes no `columnOrdering` / `columnOrder` /
+  `onColumnOrderChange`, and the web's stored order is not read.
+- **Q4** (TCKHM9RY6K) and **Q6** (TCK23EY97D): the menu's drag handles and the content-sized
+  table's pinned offsets are `@jsudc/react`'s (web only); nothing native changes.
+
 ## [0.24.0] - 2026-12-20
 
 The P series of `@jsudc/core` / `@jsudc/react` 0.24.0 (vivex-crm-app, P1–P16), item by item.
@@ -886,7 +908,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0

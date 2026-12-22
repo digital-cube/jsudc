@@ -187,8 +187,26 @@ export {
   type LayoutInput,
   type LayoutOptions,
   layoutColumnWidths,
+  pinFollowsPane,
+  pinnedAtWidth,
   visibleColumns,
 } from "./table/columnLayout.js";
+// Q1: a person's column order: the settings, the rule for a kept order, the order kept.
+export {
+  arrangeColumnIds,
+  type ColumnOrderingOptions,
+  type ColumnOrderingProp,
+  type ColumnOrderState,
+  clearColumnOrder,
+  columnMovable,
+  columnOrderStorageKey,
+  DEFAULT_COLUMN_ORDERING,
+  loadColumnOrder,
+  resolveTableColumnOrdering,
+  saveColumnOrder,
+  type UseColumnOrderArgs,
+  useColumnOrder,
+} from "./table/columnOrder.js";
 // Resizing columns by hand: the settings, the bounds, the kept widths (the handle is the table's).
 export {
   appliedColumnWidths,

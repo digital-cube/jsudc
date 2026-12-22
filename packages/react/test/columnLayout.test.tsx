@@ -4,13 +4,18 @@
 import { type ColumnConfig, type DescribeResponse, type Row, ViewConfigSchema } from "@jsudc/core";
 import { UdcClient } from "@jsudc/core/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RENDERERS } from "../src/all";
 import { useRowSelection } from "../src/headless";
 import { UdcI18nProvider } from "../src/i18n/i18n";
 import { TableRenderer, type TableRendererProps } from "../src/table";
-import { hiddenAtWidth, isFillWidth, layoutColumnWidths } from "../src/table/columnLayout";
+import {
+  hiddenAtWidth,
+  isFillWidth,
+  layoutColumnWidths,
+  pinnedAtWidth,
+} from "../src/table/columnLayout";
 import type { UdcCollectionResult } from "../src/udc/hooks";
 import { createUdcQueryClient, UdcProvider } from "../src/udc/provider";
 import { Toaster, TooltipProvider } from "../src/ui-kit/ui";
@@ -91,6 +96,32 @@ describe("hiddenAtWidth and isFillWidth", () => {
     expect(isFillWidth({ width: "fill" })).toBe(true);
     expect(isFillWidth({ width: 100 })).toBe(false);
     expect(isFillWidth({})).toBe(false);
+  });
+});
+
+describe("pinnedAtWidth", () => {
+  it("a pin without pin_above holds at every width, measured or not", () => {
+    for (const w of [null, 0, 100, 2000]) {
+      expect(pinnedAtWidth({ pin: "left" }, w)).toBe("left");
+      expect(pinnedAtWidth({ pin: "right" }, w)).toBe("right");
+      expect(pinnedAtWidth({ pin: null }, w)).toBeNull();
+      expect(pinnedAtWidth({}, w)).toBeNull();
+    }
+  });
+
+  it("pin_above pins only a measured pane at least that wide", () => {
+    const c = { pin: "left", pin_above: 640 };
+    expect(pinnedAtWidth(c, 639)).toBeNull();
+    expect(pinnedAtWidth(c, 640)).toBe("left");
+    expect(pinnedAtWidth(c, null)).toBeNull();
+    expect(pinnedAtWidth(c, 0)).toBeNull();
+    expect(pinnedAtWidth({ pin: "right", pin_above: 640 }, 900)).toBe("right");
+  });
+
+  it("does nothing without a pin, and an ill-formed value is no threshold", () => {
+    expect(pinnedAtWidth({ pin_above: 640 }, 900)).toBeNull();
+    expect(pinnedAtWidth({ pin: "left", pin_above: "640" }, 100)).toBe("left");
+    expect(pinnedAtWidth({ pin: "left", pin_above: -1 }, 100)).toBe("left");
   });
 });
 
@@ -245,5 +276,129 @@ describe("the table lays its columns out to its pane", () => {
     mount(MAIL_COLUMNS);
     expect(screen.getByTestId("th-from")).toBeInTheDocument();
     expect(widthOf("subject")).toBe("240px");
+  });
+});
+
+/** The columns of a devices table: two pinned left and one right, each only from 640 px. */
+const DEVICE_COLUMNS = [
+  { field: "folder", pin: "right", pin_above: 640, width: 60, editable: true },
+  { field: "subject", pin: "left", pin_above: 640, width: 235, editable: true },
+  { field: "from", pin: "left", pin_above: 640, width: 124 },
+  { field: "lat", width: 400 },
+  { field: "lng", width: 400 },
+] as unknown as ColumnConfig[];
+
+const th = (field: string) => screen.getByTestId(`th-${field}`);
+const isStuck = (el: HTMLElement) => el.classList.contains("udc:sticky");
+const hasShadow = (el: HTMLElement, side: "after" | "before") =>
+  el.classList.contains(`udc:${side}:absolute`);
+const headerOrder = () =>
+  [...document.querySelectorAll("th[data-col-id]")].map((el) => el.getAttribute("data-col-id"));
+
+describe("pin_above (Q5): pinned only while the pane is at least that wide", () => {
+  const ORDER = ["subject", "from", "lat", "lng", "folder"];
+
+  it("a wide pane pins them at their offsets, the shadow at the group's edge", () => {
+    paneWidth = 1200;
+    mount(DEVICE_COLUMNS);
+    expect(headerOrder()).toEqual(ORDER);
+    expect(ORDER.filter((f) => isStuck(th(f)))).toEqual(["subject", "from", "folder"]);
+    expect(th("subject").style.left).toBe("0px");
+    expect(th("from").style.left).toBe("235px");
+    expect(th("folder").style.right).toBe("0px");
+    expect(hasShadow(th("subject"), "after")).toBe(false);
+    expect(hasShadow(th("from"), "after")).toBe(true);
+    expect(hasShadow(th("folder"), "before")).toBe(true);
+    expect(isStuck(screen.getByTestId("cell-from"))).toBe(true);
+  });
+
+  it("a narrow pane pins none, in the same places", () => {
+    paneWidth = 390;
+    mount(DEVICE_COLUMNS);
+    expect(headerOrder()).toEqual(ORDER);
+    for (const f of ORDER) {
+      for (const el of [th(f), screen.getByTestId(`cell-${f}`)]) {
+        expect(isStuck(el)).toBe(false);
+        expect(el.style.left + el.style.right).toBe("");
+        expect(hasShadow(el, "after") || hasShadow(el, "before")).toBe(false);
+      }
+    }
+  });
+
+  it("with no layout (clientWidth 0) they are not pinned, a plain pin is", () => {
+    mount([
+      { field: "subject", pin: "left" },
+      { field: "from", pin: "left", pin_above: 640 },
+    ] as unknown as ColumnConfig[]);
+    expect(isStuck(th("subject"))).toBe(true);
+    expect(isStuck(th("from"))).toBe(false);
+  });
+
+  it("crossing it keeps every element, and the open editor with what was typed", () => {
+    paneWidth = 1200;
+    const wide = describeWith(DEVICE_COLUMNS);
+    mount(DEVICE_COLUMNS, {
+      describe: { ...wide, capabilities: { ...wide.capabilities, mutate: true } },
+    });
+    for (const field of ["subject", "folder"]) {
+      resizeTo(1200);
+      const kept = () => [
+        screen.getByTestId("udc-table"),
+        ...document.querySelectorAll("th, td, col"),
+      ];
+      fireEvent.doubleClick(screen.getByTestId(`cell-${field}`));
+      const input = screen.getByTestId(`cell-${field}`).querySelector("input");
+      expect(input).not.toBeNull();
+      fireEvent.change(input as HTMLInputElement, { target: { value: "typed" } });
+      const before = kept();
+      resizeTo(390);
+      expect(isStuck(th(field))).toBe(false);
+      const after = kept();
+      expect(after).toHaveLength(before.length);
+      expect(after.every((el, i) => el === before[i])).toBe(true);
+      expect(input).toBeInTheDocument();
+      expect(input).toHaveValue("typed");
+      resizeTo(1200);
+      expect(isStuck(th(field))).toBe(true);
+      expect(input).toBeInTheDocument();
+      fireEvent.keyDown(input as HTMLInputElement, { key: "Escape" });
+    }
+  });
+
+  it("a column still pinned skips the ones that are not: its offset and the shadow", () => {
+    paneWidth = 390;
+    const { result } = renderHook(() => useRowSelection({ rows: ROWS, total: 1, resetKey: "" }));
+    mount(
+      [
+        { field: "subject", pin: "left", pin_above: 640, width: 235 },
+        { field: "from", pin: "left", width: 124 },
+        { field: "folder", pin: "left", pin_above: 640, width: 100 },
+        { field: "lng", width: 400 },
+      ] as unknown as ColumnConfig[],
+      { selection: result.current },
+    );
+    expect(isStuck(th("from"))).toBe(true);
+    expect(hasShadow(th("from"), "after")).toBe(true);
+    expect(hasShadow(th("folder"), "after")).toBe(false);
+    // Right after the checkbox column, not after the unpinned subject.
+    expect(th("from").style.left).not.toContain("235");
+    // The shadow waits until `from` has reached the edge, past the 235 px subject.
+    const pane = screen.getByTestId("table-scroll");
+    const shown = () => th("from").classList.contains("udc:after:opacity-100");
+    pane.scrollLeft = 200;
+    fireEvent.scroll(pane);
+    expect(shown()).toBe(false);
+    pane.scrollLeft = 240;
+    fireEvent.scroll(pane);
+    expect(shown()).toBe(true);
+  });
+
+  it("the checkbox column is the shadow's edge while nothing else is pinned", () => {
+    paneWidth = 390;
+    const { result } = renderHook(() => useRowSelection({ rows: ROWS, total: 1, resetKey: "" }));
+    mount(DEVICE_COLUMNS, { selection: result.current });
+    expect(hasShadow(th("select"), "after")).toBe(true);
+    resizeTo(1200);
+    expect(hasShadow(th("select"), "after")).toBe(false);
   });
 });

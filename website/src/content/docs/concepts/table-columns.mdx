@@ -1,12 +1,14 @@
 ---
 title: Table columns and order
-description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0; sort_indicator user, new in 0.24.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), colours by column, row and one cell (color, bg, row_color, cell_color; cell_color new in 0.22.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
+description: A view's default order, columns kept out of the table, headers that sort only what the source sorts, and column widths that follow the pane — default_sort, hidden, columns_mode, sortable, width fill, grow, min_width and hide_below (new in 0.6.0), columns pinned only on a wide enough pane (pin_above; new in 0.25.0), widths a person drags (column_resize, resizable; new in 0.16.0), columns sized by their content until the first drag and a column's cap (column_resize.layout, max_width; new in 0.19.0), columns a person hides (column_visibility, hideable, hidden_by_default; new in 0.19.0), columns a person arranges in their own order (column_order; new in 0.25.0), a row height that follows the columns shown (a column's row_height; new in 0.19.0), the header's sort icon at rest and column dividers (sort_indicator, column_dividers; new in 0.16.0; sort_indicator user, new in 0.24.0), no required marker in the header (required_markers; new in 0.21.0), rows for a two-line cell (row_height), colours by column, row and one cell (color, bg, row_color, cell_color; cell_color new in 0.22.0), a header click that never clears the sort (sort_cycle; new in 0.19.0), and the offset after an ambiguous time, datetime_offset.
 sidebar:
   order: 8
 ---
 
 import { Code } from "@astrojs/starlight/components";
+import sortableMenuTs from "../../../../snippets/table-columns/sortable-menu.ts?raw";
 import columnsMenuTsx from "../../../../snippets/table-columns/columns-menu.tsx?raw";
+import arrangeMenuTsx from "../../../../snippets/table-columns/arrange-menu.tsx?raw";
 import mailListTsx from "../../../../snippets/table-columns/mail-list.tsx?raw";
 import viewYaml from "../../../../snippets/table-columns/messages/view.yaml?raw";
 import sourceTs from "../../../../snippets/table-columns/source.ts?raw";
@@ -110,6 +112,38 @@ A renderer of your own uses the same pieces: `layoutColumnWidths`, `hiddenAtWidt
 and `usePaneWidth` from `@jsudc/react/table`, `isFillColumn` and `COLUMN_WIDTH_FILL` from
 `@jsudc/core`.
 
+## Columns pinned only on a wide pane: `pin_above`
+
+A column's `pin: left` or `pin: right` draws it among the table's first or last columns and holds
+it there while the rest scrolls sideways, at every width. Two such columns can take a whole phone.
+New in 0.25.0, **`pin_above: N`** pins the column only while the pane is at least N px wide:
+
+```yaml
+columns:
+  - { field: model, pin: left, pin_above: 640, width: 235 }
+  - { field: serial_number, pin: left, pin_above: 640, width: 124 }
+  - { field: customer, width: 220 }
+  - { field: status, width: 120 }
+```
+
+On a wide pane the model and the serial number stay while the rest scrolls, with the pin's shadow
+after the serial number. On a phone the whole table scrolls, and they are still its first two
+columns.
+
+- The width is the pane's, as for `hide_below`, not the window's. Until the pane is measured the
+  column is not pinned, so a phone never shows it pinned first.
+- Crossing the threshold keeps the scroll position on both axes, the selection and an open inline
+  editor: the same cells only stop, or start, sticking.
+- A `pin` without `pin_above` holds at every width, as before. `pin_above` without `pin` does
+  nothing.
+- A column with `pin` is never movable in [a person's own order](#columns-a-person-arranges-column_order),
+  whatever the pane's width, and `useUdcTableColumns()` reports the view's `pin`.
+
+React Native's table reads `pin_above` too, against its own pane, with px read as dp. Above the
+threshold its rule that the pinned columns together take at most 60 % of the pane still applies.
+
+A renderer of your own asks `pinnedAtWidth(column, paneWidth)` from `@jsudc/react/table`.
+
 ## Widths a person drags: `column_resize`, `resizable`
 
 Each header has a handle on its right edge (new in 0.16.0, on by default): drag it and the column
@@ -178,6 +212,12 @@ How the details are settled:
   to the empty column at the end, not to the columns. The header, the checkbox column and the
   row actions are cells of the same table, so they line up with the content-sized columns; the
   pinned columns' offsets come from the widths as drawn.
+- **Pinned columns** keep three guarantees, before and after the freeze. A pinned column stays put
+  and its shadow shows as soon as the table is scrolled sideways. Of adjacent pinned columns each
+  stands at the drawn right edge of the one before it (the checkbox column included); from 0.25.0
+  also when a width changes without the table rendering again, as when a web font arrives after the
+  rows. A pinned column's header cell is over the pinned body cells and over the other header cells
+  while the table scrolls both ways, long lists included.
 - **Long lists (the row window).** With the rows windowed only some of them are in the page, so
   sizing by content would change the widths as the person scrolls. Instead the table measures
   once, after the first rows are drawn, and holds those widths, without keeping them, until the
@@ -231,6 +271,58 @@ A toolbar outside the view gets the same data through `onTableColumns`:
 
 React Native's table has no menu: while `column_visibility` is on it leaves a `hidden_by_default`
 column out.
+
+## Columns a person arranges: `column_order`
+
+New in 0.25.0, off by default: with `column_order` a person's own order of the columns becomes a
+state of the table, kept in the browser per collection (`udc:table:order:<collection>`) beside
+the hidden ones.
+
+```yaml
+column_order: { enabled: true, persist: local } # persist: none keeps it until a reload
+columns:
+  - { field: name, pin: left }   # pinned: keeps its place, never moved
+  - { field: city }
+  - { field: industry }
+```
+
+- **Pinned columns stay**, also while a `pin_above` leaves them unpinned. The table draws those pinned left, then the unpinned ones in the
+  person's order, then those pinned right. The header, the cells, the widths and Tab in the inline
+  editor follow the same list.
+- **A hidden column keeps its position**, so it comes back where it was.
+- **When the view changes later**, a stored id the table no longer has is ignored, and a column
+  the stored order does not name stands right after its nearest neighbour before it in the view
+  that the order does name (first among the unpinned ones when there is none).
+
+With `column_visibility` on too, the "Table columns" menu is the control: each column that is not
+pinned has a drag handle right of its label, for mouse and touch, and on a focused handle Arrow Up
+and Arrow Down move the column one place. The handles need dnd-kit, an optional peer, so a registry
+of your own asks for them; `RENDERERS` from `@jsudc/react/all` has them already:
+
+<Code code={sortableMenuTs} lang="tsx" title="renderers.ts" />
+
+Without `columnsMenuList` nothing imports dnd-kit, and the menu ticks and resets columns with no
+handles.
+
+For a control of your own, a menu in one of the view's toolbar slots reads `useUdcTableColumns()`: the `columns` come in the person's
+order, each with `pin` and `movable`; `move` takes a column's id and its new index among the
+movable ones, and `setOrder` a whole list. `reset` puts back the first-visit hidden set and
+the view's order, and `isDefault` is true when both are the view's:
+
+<Code code={arrangeMenuTsx} lang="tsx" title="ArrangeColumns.tsx" />
+
+`orderEnabled` says ordering is on and `hidingEnabled` that hiding is. With `column_order` alone
+the hook still answers, `enabled` stays `false` (it speaks for the built-in "Table columns" menu)
+and `<UdcColumnsMenu />` draws nothing. With both on, the built-in menu lists the columns in the
+person's order and its **Reset to default** resets both.
+
+A host that keeps the order itself, say per account on its server, passes `columnOrder` with
+`onColumnOrderChange`: the browser's storage is then neither read nor written, each change calls
+the handler once with every unpinned column's id, hidden ones included, and the table follows the
+prop. That works without `column_order` in the view. The settings have a prop of their own,
+`columnOrdering`, laid over the view's block.
+
+React Native's table does not read `column_order`: its columns stay in the view's order.
 
 ## A row height that follows the columns: a column's `row_height`
 

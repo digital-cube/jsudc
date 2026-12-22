@@ -47,7 +47,8 @@ The differences follow from the screen and the finger: no hover, no keys, no rig
 double-click, less width.
 
 - **Seven renderers**, one subpath each, as on the web: `table` (pinned columns over a recycling
-  list), `cards` (one column under 600 dp), `kanban` (columns that snap sideways), `calendar`
+  list, held to 60 % of the pane; a column's [`pin_above`](/concepts/table-columns/#columns-pinned-only-on-a-wide-pane-pin_above)
+  leaves it unpinned on a narrower one), `cards` (one column under 600 dp), `kanban` (columns that snap sideways), `calendar`
   (day columns that scroll sideways, a month with an agenda), `tree`, `map` (on MapLibre, its
   markers drawn as layers) and `chart` (drawn with react-native-svg). `UdcDataView
   defaultRenderer` opens a table-first view on its cards on a phone.

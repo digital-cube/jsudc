@@ -164,6 +164,7 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "virtualize"
       | "columnResize"
       | "hiddenColumns"
+      | "columnOrder"
       | "sortIndicator"
       | "defaultSort"
       | "columnDividers"
@@ -183,7 +184,11 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
   });
 
   it("the web's types are the base types with the web's props and icon filled in", () => {
-    expectTypeOf<RendererEntry>().toEqualTypeOf<
+    // Q4: `columnsMenuList` (the table's) is the web's own; everything else is the base's.
+    expectTypeOf<Omit<RendererEntry, "columnsMenuList">>().toEqualTypeOf<
+      Omit<RendererEntryBase<RendererProps, RendererEntry["icon"]>, never>
+    >();
+    expectTypeOf<RendererEntry>().toMatchTypeOf<
       RendererEntryBase<RendererProps, RendererEntry["icon"]>
     >();
     expectTypeOf<RendererDefinition>().toMatchTypeOf<RendererDefinitionBase<RendererProps>>();

@@ -7,6 +7,132 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-22
+
+The Q series for vivex-crm-app (Q1–Q6): a person's own order of a table's columns, and pinned
+columns that let go on a narrow pane, ordered by Q number. **Additive: a view without
+`column_order` and a column without `pin_above` draw as in 0.24.0.** The one drawing that changes
+without opting in is Q6's fix, for two adjacent pinned columns in a table sized by its content;
+that and what TypeScript can notice are under "Upgrading from 0.24.0". What React Native does for
+each item is in its CHANGELOG.
+
+### Added
+
+- **Q1: a person's column order, kept per collection — the view's `column_order`, the host's
+  `columnOrdering`** (TCKXH2XP9E). With core's `column_order: { enabled, persist }` (or `true`) the
+  table draws its unpinned columns in the person's order, between those pinned left and right,
+  which keep their place and the view's order and are never moved. The header, the cells, the
+  widths, the windowed rows, Tab in the inline editor and the "Table columns" menu follow one list.
+  `persist: "local"` (the default) keeps the order through `UdcStorage` under
+  `udc:table:order:<collection>`, a JSON array of every unpinned column's id, the hidden ones
+  included, so a hidden column comes back where it was; `"none"` keeps it until the view unmounts.
+  **When the view's columns change:** a stored id the table no longer has is ignored, and a column
+  the order does not name stands right after the nearest column before it in the view's order that
+  the order does name, or first among the unpinned columns when there is none.
+  `UdcDataView` `columnOrdering` (`boolean | { enabled?, persist? }`, type `ColumnOrderingProp`)
+  lays the settings over the view's block. The parts, in `/headless` and `/table`:
+  `resolveTableColumnOrdering`, `arrangeColumnIds` (the rule), `useColumnOrder`,
+  `loadColumnOrder` / `saveColumnOrder` / `clearColumnOrder`, `columnOrderStorageKey`,
+  `columnMovable`, and `tableColumnOrder`'s third argument. README "Ordering columns"; example app
+  `/column-order/companies`, Cypress `column-order.cy.ts`. Web only.
+  Usage: `column_order: { enabled: true, persist: local }` in the view, or `<UdcDataView columnOrdering />`.
+- **Q2: the order controlled by the host — `columnOrder` / `onColumnOrderChange`** (TCKXH2XP9E).
+  Given `columnOrder` (ids of the unpinned columns), `UdcStorage` is neither read nor written: a
+  move calls `onColumnOrderChange` once with every unpinned id in the new order, the hidden ones
+  included, and the table waits for the next `columnOrder`. It turns ordering on where the view has
+  no `column_order`, and Q1's rule for unknown and unnamed ids applies to it, so a list saved before
+  the view changed is safe to pass. Without `columnOrder`, `onColumnOrderChange` still hears each
+  change. `TableRenderer` takes `columnOrder` (the web-only renderer prop, passed while ordering is
+  on) and no handler: nothing inside the table moves a column. Example app
+  `/column-order/companies?control=industry,city`. Web only.
+  Usage: `<UdcDataView collection="companies" columnOrder={order} onColumnOrderChange={(ids) => save(ids)} />`.
+- **Q3: ordering on the columns hook** (TCKXH2XP9E). `useUdcTableColumns()` and `onTableColumns`
+  give `columns` in the person's order (pinned left, the unpinned ones, pinned right), each with
+  `pin: "left" | "right" | null` and `movable`; `move(id, toIndex)`, the index among the movable
+  columns, hidden ones counted (a pinned or unknown id and an index out of range are ignored);
+  `setOrder(ids)`; `orderEnabled`, and `hidingEnabled` beside it. `reset()` puts back the
+  first-visit hidden set and the view's order (the stored entries removed, or the host's handlers
+  called with the defaults), not the dragged widths; `isDefault` is true when both are the view's.
+  The object is there while hiding or ordering is on. `enabled` still says only that the built-in
+  "Table columns" menu is on, so with `column_order` alone it is `false`, `hidingEnabled` is
+  `false`, every `hideable` is `false` and `<UdcColumnsMenu />` draws nothing. Web only.
+  Usage: `const table = useUdcTableColumns(); table?.move("city", 0); table?.reset();`.
+- **Q4: drag in the "Table columns" menu — `@jsudc/react/columns-menu-dnd`** (TCKHM9RY6K). With
+  `column_visibility` and `column_order` both on, each movable row of `<UdcColumnsMenu>` has a grip
+  right of its label: drag it by mouse, pen or touch, or press Arrow Up / Arrow Down on it to move
+  the row one place, announced in an `aria-live` line. The row still ticks its column, the menu
+  stays open, Escape during a drag puts the row back, the list scrolls near its edge. Pinned rows
+  have no handle and stay first and last. With a controlled `columnOrder` a drop calls the host
+  once and the row waits up to 0.8 s where it was dropped. The handles need the optional
+  `@dnd-kit/*` peers, so the list is a subpath of its own that the host registers on its table, as
+  it registers the kanban: `columnsMenuList` on `RendererEntry` / `RendererDefinition` (type
+  `ColumnsMenuListProps`). `RENDERERS` of `@jsudc/react/all` has it already. Without it nothing asks
+  for dnd-kit, and the menu lists the person's order, ticks and resets, with no handles. New words
+  in every catalog: `APP.COLUMNS_MENU_MOVE`, `COLUMNS_MENU_MOVE_HINT`, `COLUMNS_MENU_MOVED`; test
+  ids `columns-menu-row-<id>`, `columns-menu-handle-<id>`, `columns-menu-live`. Example app
+  `/udc/companies`, Cypress `columns-menu-order.cy.ts`. Web only.
+  Usage: `createRendererRegistry({ ...tableRenderer, columnsMenuList: ColumnsMenuDndList })`, `ColumnsMenuDndList` from `@jsudc/react/columns-menu-dnd`.
+- **Q5: `pin_above`, a column pinned only on a wide enough pane** (TCKT3Y7XF6), core's column key.
+  The column is pinned on its `pin` side while the table's pane (not the window) is at least that
+  many px wide; under it, and before the pane is measured, it is an ordinary column with no pin
+  shadow, still in the place its `pin` gives it. Crossing the threshold changes styles only: no cell
+  is mounted again, and the scroll position on both axes, the selection and an open inline editor
+  stay. Per column: a `pin` without it holds at every width. For a person's order the column is
+  pinned at any width (`movable: false`, `pin` the view's), so an order does not depend on the
+  device. New in `/table` and `/headless`: `pinnedAtWidth(column, paneWidth)`,
+  `pinFollowsPane(column)`. Example app `/udc/work_orders?tab=table`, Cypress `pin-above.cy.ts`.
+  Usage: `columns: [{ field: model, pin: left, pin_above: 640, width: 235 }, { field: serial_number, pin: left, pin_above: 640, width: 124 }]` in the view.
+
+### Fixed
+
+- **Q6: in a table sized by its content, the second of two adjacent pinned columns follows the
+  first one's width when it changes without a render** (TCK23EY97D). Under
+  `column_resize: { layout: auto }` the pinned offsets were measured only after a render of the
+  table, so when the first column's width changed without one (seen with a token set at run time;
+  a web font that arrives after the rows or a cell with a state of its own changes it the same way)
+  the next pinned column kept its old offset and covered part of the first. The table now watches
+  its header cells until the widths freeze and corrects the offsets before the next paint. The rest
+  of Q6 held in 0.24.0 and is now proven by specs at 1440 and 390 px, light and dark: one pinned
+  column and its shadow before and after the freeze; two adjacent ones as sized by content, dragged
+  wider, reloaded with kept widths and with a page of wider rows, with and without the checkbox
+  column; the pinned header cell over the pinned body cells and the other header cells, scrolled
+  both ways, with the row window too. Example app `/pinned-columns/companies` and
+  `/pinned-columns/repos?tab=table`; Cypress `pinned-one`, `pinned-pair` and `pinned-header.cy.ts`.
+  Usage: nothing to set; `column_resize: { layout: auto }` with two adjacent `pin: left` columns.
+
+### Upgrading from 0.24.0
+
+Nothing to change. A view without `column_order` and a column without `pin_above` draw as in
+0.24.0, and a view that only hides columns has 0.24.0's menu. What a 0.24.0 host can still notice:
+
+- **Drawn, Q6's fix only**: under `column_resize: { layout: auto }` with two or more adjacent
+  pinned columns, the later ones now follow a width that changes without a render of the table.
+- **`UdcTableColumns` has more members** (Q3): `hidingEnabled`, `orderEnabled`, `move` and
+  `setOrder`, and each `UdcTableColumnItem` has `pin` and `movable`. Reading the object needs no
+  change; TypeScript that builds one by hand (a test's fake, a menu of the host's own fed without the
+  hook) adds them, and a test that compares it whole sees them.
+- **A new optional renderer prop and registry key**: `RendererProps.columnOrder`, passed only while
+  ordering is on (a host's own table renderer may ignore it), and `columnsMenuList` on
+  `RendererEntry` / `RendererDefinition`, set in `RENDERERS` of `@jsudc/react/all`. Both types are
+  interfaces now, with the same members otherwise.
+
+### The answer to vivex-crm-app (Q1–Q6)
+
+Each request, what it became and where. "RN" is `@jsudc/react-native` 0.25.0.
+
+| Q | Answer | Version | Name as shipped |
+|---|---|---|---|
+| Q1 | accepted, the block as proposed; the name you left open, the host's settings prop, is `columnOrdering`, because `columnOrder` is Q2's list of ids. **A column the stored order does not name** stands right after the nearest column before it in the view's order that the order does name, or first among the unpinned columns when there is none; an id the table no longer has is ignored | 0.25.0 | view `column_order: { enabled, persist: "local" \| "none" }` (or `true`; off when absent); `UdcDataView` `columnOrdering: boolean \| { enabled?, persist? }`; stored under `udc:table:order:<collection>`, hidden columns included. RN: not read, the view's order |
+| Q2 | accepted; on `TableRenderer` only the list, no handler, since nothing inside the table moves a column. A given `columnOrder` turns ordering on without the view's block | 0.25.0 | `UdcDataView` `columnOrder?: readonly string[]`, `onColumnOrderChange?: (ids: string[]) => void` (every unpinned id, hidden ones included); `TableRenderer` `columnOrder`. Web only |
+| Q3 | accepted, with one addition: `enabled` keeps its 0.24.0 meaning (the built-in menu is on), so it is `false` with ordering alone; `hidingEnabled` says whether hiding works, beside `orderEnabled` | 0.25.0 | `useUdcTableColumns()` / `onTableColumns`: `columns` in the person's order with `pin` and `movable`, `move(id, toIndex)`, `setOrder(ids)`, `orderEnabled`, `hidingEnabled`; `reset()` and `isDefault` cover the hidden set and the order. Web only |
+| Q4 | accepted, as a list the host registers: the handles need dnd-kit, an optional peer, so a host with a registry of its own adds one line; `RENDERERS` of `/all` has it. Shown while `column_visibility` and `column_order` are both on; a menu of your own does not need it | 0.25.0 | `ColumnsMenuDndList` from `@jsudc/react/columns-menu-dnd`, registered as `columnsMenuList` on the table; `columns-menu-row-<id>`, `columns-menu-handle-<id>`, `columns-menu-live`. Web only |
+| Q5 | accepted, under the proposed name; measured on the table's pane, not the window. The column keeps its place under the threshold and is never movable, at any width | 0.25.0 | column key `pin_above: <px>` beside `pin`; `pinnedAtWidth`, `pinFollowsPane`. RN: read against its own pane (px as dp) |
+| Q6 (a) | **confirmed as in 0.24.0**: one pinned column in a content-sized table stays put, its shadow shows once the table is scrolled sideways, before and after the widths freeze | 0.24.0 | `column_resize: { layout: auto }` with `pin: left`; nothing to set. Web only |
+| Q6 (b) | **fixed in 0.25.0**, one situation: when the first pinned column's width changed without a render of the table (a token set at run time, a late web font, a cell with its own state), the second kept its old offset and covered part of the first. Confirmed as in 0.24.0: sized by content, dragged wider, reloaded with kept widths, a page of wider rows, with and without the checkbox column | 0.25.0 | nothing to set. Web only |
+| Q6 (c) | **confirmed as in 0.24.0**: the pinned column's header cell is over the pinned body cells and the other header cells while both scrolls are in play, with the row window too | 0.24.0 | nothing to set. Web only |
+
+Not planned: none.
+
 ## [0.24.0] - 2026-12-20
 
 The P series for vivex-crm-app (P1–P16, its design compared with the stage on 0.23.0), ordered by
@@ -3113,7 +3239,8 @@ First tagged version, installed from the GitHub tag.
   Serbian), theme and time-zone providers, the UI primitives.
 - `styles.css`, compiled at build time, and `tokens.css`, its raw source.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/digital-cube/jsudc/compare/v0.21.0...v0.22.0

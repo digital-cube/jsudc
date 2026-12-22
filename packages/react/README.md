@@ -182,8 +182,9 @@ table.
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
 | `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
 | `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
+| `@jsudc/react/columns-menu-dnd` | `ColumnsMenuDndList`, the columns menu's [drag handles](#ordering-columns-a-persons-own-order) | `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
-| `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
+| `@jsudc/react/all`           | `RENDERERS`, every `…Renderer` definition, `ColumnsMenuDndList` | all of the above                                           |
 | `@jsudc/react/headless`      | hooks and models, no markup (below)                           | none: `react`, `@tanstack/react-query`, `@jsudc/core` only |
 | `@jsudc/react/i18n`          | `UdcI18nProvider`, `useI18n`, `makeT`, the dictionary         | none: `react` only                                         |
 
@@ -217,8 +218,38 @@ columns:
 At 1000 px the subject is 706 px wide; at 420 px the sender is gone and the
 subject takes 336 px, the date still on screen. The keys are read loosely, so
 the table honours them even in a view parsed by an older core.
-`layoutColumnWidths`, `hiddenAtWidth` and `usePaneWidth`
+`layoutColumnWidths`, `hiddenAtWidth`, `pinnedAtWidth` and `usePaneWidth`
 (`@jsudc/react/table`) are the pieces, for a renderer of your own.
+
+### Pinned columns, and a pane too narrow for them: `pin_above`
+
+`pin: left` or `pin: right` draws a column among the table's first or last and
+keeps it there while the rest scrolls sideways, at every width. On a phone two
+pinned columns can fill the pane and leave nothing to scroll. `pin_above: N`
+(Q5, 0.25.0) pins the column only while the pane is at least N px wide:
+
+```yaml
+columns:
+  - { field: model, pin: left, pin_above: 640, width: 235 }
+  - { field: serial_number, pin: left, pin_above: 640, width: 124 }
+  - { field: customer, width: 220 }
+```
+
+- **The same place on both sides.** Under N px the column is an ordinary one,
+  with no pin shadow, and still where its `pin` puts it: model and serial number
+  stay the first two columns and scroll away with the rest.
+- **The pane, not the window**, as for `hide_below`; the pane is measured for a
+  view that has such a column. Before it is measured the column is not pinned,
+  so a phone never shows it pinned first.
+- **Crossing N** (a resize, a turned tablet, a sidebar) changes styles only: no
+  cell is mounted again, and the scroll position on both axes, the selection and
+  an open inline editor stay.
+- **Per column.** A `pin` without `pin_above` holds at every width, as before;
+  beside columns that let go it sticks to the edge once it gets there. Without
+  `pin`, `pin_above` does nothing.
+- **It is still a pinned column to the person's order** (`column_order`): never
+  movable, at any width, and `useUdcTableColumns()` reports the view's `pin`, so
+  an order does not depend on the device it was made on.
 
 ### Resizing columns by hand
 
@@ -275,6 +306,13 @@ drag puts the dragged column back, the others stay frozen.
 - The room the columns do not need goes to the empty last column. The header, the checkbox and
   the actions columns are cells of the same table and stay aligned; the pinned columns' offsets
   come from the widths as drawn.
+- Pinned columns keep three guarantees here, before and after the freeze (Q6, 0.25.0). A pinned
+  column stays put and its shadow shows as soon as the table is scrolled sideways. Of adjacent
+  pinned columns each stands at the drawn right edge of the one before it, the checkbox column
+  included, also when a width changes with no render of the table (a web font that arrives after
+  the rows, a cell with a state of its own, a token set at run time). A pinned column's header
+  cell is over the pinned body cells and over the other header cells while the table scrolls both
+  ways, with the row window on too.
 - With the row window on (`virtualize`), the widths are measured once after the first rows are
   drawn and held, not kept, until the data set changes (`resetKey`: filter, sort, search,
   collection).
@@ -354,11 +392,12 @@ The host's props, all optional:
 slots included; `chrome={{ columnsMenu: false }}` drops the built-in one so it
 does not show twice. `useUdcTableColumns()` returns the data instead, for a menu
 of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable,
-hiddenByDefault }], hidden, setHidden(id, hidden), showAll(), reset(), isDefault }`,
-`null` outside a view or while hiding is off. `hiddenByDefault` is the column's
+hiddenByDefault, pin, movable }], hidden, setHidden(id, hidden), showAll(), reset(),
+isDefault, … }`, `null` outside a view or while hiding and
+[ordering](#ordering-columns-a-persons-own-order) are both off. `hiddenByDefault` is the column's
 `hidden_by_default` (on a column that may be hidden); `reset()` goes back to the
-first-visit set and `isDefault` says the hidden set already is it, so a menu can
-disable its reset item. A host whose toolbar stands **outside** the view (say
+first-visit set (and the view's column order) and `isDefault` says the table already
+is there, so a menu can disable its reset item. A host whose toolbar stands **outside** the view (say
 `chrome={{ toolbar: false }}`) hears the same object through `onTableColumns`
 and hands it to the menu:
 
@@ -377,9 +416,137 @@ The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL
 `columns-menu-item-<id>` (with `data-hidden`, and `data-hideable="false"` on a
 column that may not be hidden), "Show every column" `columns-menu-show-all`, "Reset to default"
 `columns-menu-reset`; the
-wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
+wrapper is `data-part="columns-menu"`. While a person may also order the columns, the same menu
+has a [drag handle](#dragging-in-the-table-columns-menu) on each movable row. `@jsudc/react-native` has no menu: its
 table leaves a `hidden_by_default` column out while `column_visibility` is on and
 accepts the rest without acting on it.
+
+### Ordering columns: a person's own order
+
+A person can arrange a table's columns in an order of their own (Q1–Q3, 0.25.0) when
+the view turns it on with `column_order`. Off by default: a view without it draws its
+columns as before. The library keeps the order and draws the table in it. A person changes it
+by [dragging in the "Table columns" menu](#dragging-in-the-table-columns-menu), or in a menu
+of the host's own, built from `useUdcTableColumns()` (below).
+
+```yaml
+column_order: { enabled: true, persist: local } # persist: local (default) | none
+columns:
+  - { field: name, pin: left } # pinned: keeps its place, never moved
+  - { field: city }
+  - { field: industry }
+```
+
+- **Only the unpinned columns are ordered.** The table draws the columns pinned left,
+  the unpinned ones in the person's order, then those pinned right; each pinned group
+  keeps the view's order. The header, the cells, the widths, the windowed rows, Tab in
+  the inline editor and the "Table columns" menu all follow the one list.
+- **`persist: local`** keeps the order through `UdcStorage` under
+  `udc:table:order:<collection>`: a JSON array of the ids of **every** unpinned column,
+  the hidden ones included. `none`: until the view unmounts; nothing is read or written.
+- **A hidden column keeps its position**, so it comes back where it was.
+- **When the view's columns change.** A stored id the table no longer has is ignored. A
+  column the order does not name (the view added it later) stands right after the
+  nearest column before it in the view's order that the order does name, or first among
+  the unpinned ones when there is none.
+
+The host's props, all optional:
+
+```tsx
+<UdcDataView collection="companies" columnOrdering />              // on in code, whatever the view says
+<UdcDataView collection="companies" columnOrdering={{ persist: "none" }} />
+<UdcDataView
+  collection="companies"
+  columnOrder={order}                          // controlled: the unpinned columns in this order
+  onColumnOrderChange={(ids) => save(ids)}     // every unpinned id in the new order
+/>
+```
+
+- `columnOrdering` holds the **settings**, laid over the view's `column_order` as
+  `columnVisibility` is over `column_visibility`; `columnOrder` is the **list of ids**.
+- Given `columnOrder`, `UdcStorage` is neither read nor written: a change only calls
+  `onColumnOrderChange`, once, and the table waits for the new `columnOrder`. It turns
+  ordering on where the view has no `column_order`. The rule for unknown and unnamed ids
+  applies to it too, so a list saved before the view changed is safe to pass.
+- Left out, `onColumnOrderChange` still hears each change.
+
+**The hook.** `useUdcTableColumns()` (and `onTableColumns`) gives the order beside the
+hidden set:
+
+| | |
+|---|---|
+| `columns` | in the person's order: pinned left, the unpinned ones, pinned right, the hidden ones too |
+| `columns[].pin` | `"left"`, `"right"` or `null`, the view's, also while a `pin_above` leaves the column unpinned |
+| `columns[].movable` | `false` for a pinned column, and for every column while ordering is off; it does not depend on the pane's width |
+| `move(id, toIndex)` | the index is among the movable columns, hidden ones counted; a pinned or unknown id and an index out of range are ignored |
+| `setOrder(ids)` | a whole order at once; pinned and unknown ids are dropped |
+| `reset()` | the first-visit hidden set **and** the view's order: the stored entries removed, or the host's handlers called with the defaults. Dragged widths stay |
+| `isDefault` | the hidden set and the order are both the view's |
+| `orderEnabled` | ordering is on: `move` and `setOrder` work |
+| `hidingEnabled` | hiding is on (`column_visibility`, or a host's `hiddenColumns`): `setHidden` and `showAll` work |
+| `enabled` | the built-in "Table columns" menu is on (`column_visibility`), as before |
+
+The object is there while **either** is on. With ordering alone `enabled` and
+`hidingEnabled` are `false`, every `hideable` is `false`, and `<UdcColumnsMenu />` draws
+nothing. With both on, its list follows the person's order and its "Reset to default"
+resets both.
+
+```tsx
+function ArrangeColumns() {
+  const table = useUdcTableColumns();
+  if (!table?.orderEnabled) return null;
+  const movable = table.columns.filter((c) => c.movable);
+  return movable.map((c, i) => (
+    <button key={c.id} type="button" disabled={i === 0} onClick={() => table.move(c.id, i - 1)}>
+      ◀ {c.label}
+    </button>
+  ));
+}
+<UdcDataView collection="companies" toolbarEnd={<ArrangeColumns />} />
+```
+
+#### Dragging in the "Table columns" menu
+
+With `column_visibility` and `column_order` both on, each movable row of the menu has a
+handle (a grip) right of its label (Q4, 0.25.0). Dropping the row moves the column in the
+table at once and leaves the menu open; the row itself still ticks the column. The handles
+use dnd-kit, an optional peer, so the list that draws them is a subpath of its own and the
+host registers it on its table, as it registers the kanban:
+
+```tsx
+import { createRendererRegistry } from "@jsudc/react";
+import { ColumnsMenuDndList } from "@jsudc/react/columns-menu-dnd"; // npm i @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities
+import { tableRenderer } from "@jsudc/react/table";
+
+const RENDERERS = createRendererRegistry({ ...tableRenderer, columnsMenuList: ColumnsMenuDndList });
+```
+
+`RENDERERS` from `@jsudc/react/all` has it already. Without it nothing asks for dnd-kit: the
+menu lists the columns in the person's order, ticks them and resets both, with no handles.
+A `<UdcColumnsMenu columns={…} />` outside the view reads the provider's registry
+(`UdcProvider renderers`).
+
+- **Pinned rows have no handle** and stay first and last: a row dropped over them lands
+  beside them.
+- **Keyboard:** on a focused handle, Arrow Up / Arrow Down move the row one place, and an
+  `aria-live` line says where it went. Escape during a drag puts the row back and leaves
+  the menu open.
+- **Touch:** a finger on the handle drags at once; it does not scroll the list. Held near
+  the list's edge, the drag scrolls it.
+- **Controlled** (`columnOrder`): a drop calls `onColumnOrderChange` once. The row waits
+  where it was dropped for up to 0.8 s for the next `columnOrder`, then follows the host's
+  order.
+- The words are `APP.COLUMNS_MENU_MOVE` (the handle's name, `{label}`),
+  `COLUMNS_MENU_MOVE_HINT` and `COLUMNS_MENU_MOVED` (`{label}`, `{position}`, `{total}`).
+  Test ids: `columns-menu-row-<id>` (`data-dragging` during its drag),
+  `columns-menu-handle-<id>` and `columns-menu-live`.
+
+`TableRenderer` takes `columnOrder` directly; nothing in the table itself moves a column,
+so it has no change handler. The settings, the rule and the storage
+(`resolveTableColumnOrdering`, `arrangeColumnIds`, `useColumnOrder`, `loadColumnOrder`,
+`saveColumnOrder`, `clearColumnOrder`, `tableColumnOrder(columns, fields, order)`, …) are
+in `@jsudc/react/headless` and `@jsudc/react/table`. `@jsudc/react-native` does not read
+`column_order`: its table keeps the view's order.
 
 ### Row height that follows the columns: a column's `row_height`
 
@@ -5085,8 +5252,8 @@ so there is one copy of it in the bundle:
   it and `lucide-react` are marked optional for the same reason, but the root
   entry, the renderers and `/ui` import them;
 - **optional**, each needed only by its subpath (see [Renderers](#renderers)):
-  `@tanstack/react-table` (table), `@dnd-kit/core` (kanban, tree),
-  `@dnd-kit/sortable` and `@dnd-kit/utilities` (kanban), `leaflet` (map),
+  `@tanstack/react-table` (table), `@dnd-kit/core` (kanban, tree, columns-menu-dnd),
+  `@dnd-kit/sortable` and `@dnd-kit/utilities` (kanban, columns-menu-dnd), `leaflet` (map),
   `recharts` (chart), `react-router` (`@jsudc/react/react-router`, see
   [URL state](#url-state)). The package root imports none of them.
 

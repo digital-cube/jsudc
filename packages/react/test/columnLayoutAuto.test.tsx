@@ -341,6 +341,49 @@ describe("layout: auto in the table", () => {
     expect(th("name").style.width).toBe("200px");
   });
 
+  it("the second pinned column follows the first one's width when it changes without a render (Q6)", () => {
+    const observers: { run: () => void; seen: Set<Element> }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        seen = new Set<Element>();
+        constructor(cb: () => void) {
+          observers.push({ run: cb, seen: this.seen });
+        }
+        observe(el: Element) {
+          this.seen.add(el);
+        }
+        unobserve(el: Element) {
+          this.seen.delete(el);
+        }
+        disconnect() {
+          this.seen.clear();
+        }
+      },
+    );
+    const resized = (el: Element) =>
+      act(() => {
+        for (const o of observers) if (o.seen.has(el)) o.run();
+      });
+    const pinned = [
+      { field: "name", pin: "left" },
+      { field: "key", pin: "left" },
+      { field: "owner" },
+    ] as unknown as ColumnConfig[];
+    mount(describeWith({ layout: "auto", keyboard_step: 10 }, pinned));
+    expect(th("key").style.left).toBe("212.4px");
+    // A late font, a token, a host's cell: the header cell is wider, the table did not render.
+    drawn = { ...drawn, name: 260 };
+    resized(th("name"));
+    expect(th("key").style.left).toBe("260px");
+    expect(screen.getByTestId("cell-key").style.left).toBe("260px");
+    // Frozen, the widths are the kept ones: the header cells are not watched any more.
+    fireEvent.keyDown(handle("name"), { key: "ArrowRight" });
+    expect(th("key").style.left).toBe("270px");
+    expect(observers.some((o) => o.seen.has(th("name")))).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it("max_width keeps the content to the ceiling while the table is sized by content", () => {
     mount(describeWith({ layout: "auto" }));
     const cap = th("owner").querySelector<HTMLElement>("button, div");

@@ -531,6 +531,34 @@ describe("a column's row_height", () => {
     expect(mountedIds()).toContain("m2000");
   });
 
+  it("windowed, a new columnOrder re-orders the header and every mounted row in place (Q2)", () => {
+    const fields = ["read", "subject", "from"];
+    const describe = describeWith({
+      columns: [{ field: "subject" }, { field: "from" }, { field: "read", pin: "left" }],
+    });
+    const drawn = (root: Element, prefix: string) =>
+      [...root.querySelectorAll(`[data-testid^="${prefix}"]`)].map((el) =>
+        el.getAttribute("data-testid")?.slice(prefix.length),
+      );
+    const expectDrawn = (order: string[]) => {
+      expect(
+        drawn(screen.getByTestId("udc-table").querySelector("thead") as Element, "th-"),
+      ).toEqual(order);
+      for (const tr of screen.getAllByTestId("row")) expect(drawn(tr, "cell-")).toEqual(order);
+    };
+    const { rerender } = mountTable(FIVE_K, { describe });
+    scrollTo(2000 * ROW_HEIGHT + 10);
+    expectDrawn(fields);
+    const ids = mountedIds();
+    // A partial list, a pinned and an unknown id among it.
+    rerender({ describe, columnOrder: ["from", "read", "gone"] });
+    expectDrawn(["read", "subject", "from"]);
+    rerender({ describe, columnOrder: ["from", "subject"] });
+    expectDrawn(["read", "from", "subject"]);
+    expect(mountedIds()).toEqual(ids);
+    expect(scroller().scrollTop).toBe(2000 * ROW_HEIGHT + 10);
+  });
+
   it("windowed, a scroll after the change windows by the new height", () => {
     mountTable(FIVE_K, { describe: tallView() });
     scrollTo(3000 * TALL);

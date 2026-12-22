@@ -197,6 +197,12 @@ export interface RendererProps extends RendererPropsBase {
    */
   hiddenColumns?: readonly string[] | undefined;
   /**
+   * Q1 (0.25.0): the order of the table's unpinned columns (ids), passed while `UdcDataView`'s
+   * column ordering is on (the view's `column_order`, or the host's `columnOrder`). The table
+   * draws them in it; other renderers ignore it.
+   */
+  columnOrder?: readonly string[] | undefined;
+  /**
    * The table's sort icon at rest: `UdcDataView`'s `sortIndicator`, passed only when the host
    * set it. The table lays it over the view's `sort_indicator`; other renderers ignore it.
    */

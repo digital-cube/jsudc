@@ -18,6 +18,7 @@ import { InfinityIcon, Table } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { BareRecordPageRoute } from "./bareRecordPage";
+import { ColumnOrderRoute } from "./columnOrder";
 import { FooterFitRoute } from "./footerFit";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
@@ -28,6 +29,7 @@ import { EXAMPLE_CELLS } from "./mail/cells";
 import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser";
 import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
+import { PinnedColumnsRoute } from "./pinnedColumns";
 import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
 import { RecordPageRoute } from "./recordPage";
@@ -336,6 +338,11 @@ export function App() {
                             <Route path="footer-fit/companies" element={<FooterFitRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
                             <Route path="host-columns/companies" element={<HostColumnsRoute />} />
+                            <Route path="column-order/:collection" element={<ColumnOrderRoute />} />
+                            <Route
+                              path="pinned-columns/:collection"
+                              element={<PinnedColumnsRoute />}
+                            />
                             <Route
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}

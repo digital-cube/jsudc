@@ -170,6 +170,70 @@ describe("tableLayout", () => {
   });
 });
 
+describe("tableLayout with pin_above (Q5)", () => {
+  const ids = (cs: { id: string }[]) => cs.map((c) => c.id);
+  const drawn = (l: ReturnType<typeof tableLayout>) => ids([...l.left, ...l.center, ...l.right]);
+  const devices = describeOf([
+    { field: "model", pin: "left", pin_above: 640, width: 235 },
+    { field: "serial", pin: "left", pin_above: 640, width: 124 },
+    { field: "customer", width: 200 },
+    { field: "status", width: 200 },
+    { field: "more", pin: "right", pin_above: 640, width: 60 },
+  ]);
+
+  it("under it nothing is pinned: the same places, at the columns' own widths", () => {
+    const l = tableLayout(devices, 390);
+    expect([l.left, l.right]).toEqual([[], []]);
+    expect(ids(l.center)).toEqual(["model", "serial", "customer", "status", "more"]);
+    // No PIN_SHARE fitting of columns that are not pinned.
+    expect(widths(l)).toMatchObject({ model: 235, serial: 124 });
+    expect([l.leftWidth, l.rightWidth]).toEqual([0, 0]);
+  });
+
+  it("from it on they are pinned, the threshold itself included", () => {
+    expect(ids(tableLayout(devices, 639).left)).toEqual([]);
+    const l = tableLayout(devices, 640);
+    expect(ids(l.left)).toEqual(["model", "serial"]);
+    expect(ids(l.right)).toEqual(["more"]);
+    expect(drawn(l)).toEqual(drawn(tableLayout(devices, 390)));
+  });
+
+  it("above it the pinned columns are still held to PIN_SHARE", () => {
+    const d = describeOf([
+      { field: "model", pin: "left", pin_above: 300, width: 235 },
+      { field: "serial", pin: "left", pin_above: 300, width: 124 },
+      { field: "customer", width: 200 },
+    ]);
+    const l = tableLayout(d, 390);
+    expect(ids(l.left)).toEqual(["model", "serial"]);
+    expect(l.leftWidth).toBeLessThanOrEqual(Math.floor(390 * 0.6));
+  });
+
+  it("a column the view lists later still comes first when it is not pinned", () => {
+    const d = describeOf([
+      { field: "more", pin: "right", pin_above: 640 },
+      { field: "customer" },
+      { field: "model", pin: "left", pin_above: 640 },
+    ]);
+    expect(ids(tableLayout(d, 390).center)).toEqual(["model", "customer", "more"]);
+  });
+
+  it("only that column gives way: a plain pin stays, and pin_above without pin does nothing", () => {
+    const d = describeOf([
+      { field: "model", pin: "left", width: 90 },
+      { field: "customer", pin_above: 200 },
+      { field: "serial", pin: "left", pin_above: 640, width: 90 },
+    ]);
+    const l = tableLayout(d, 390);
+    expect(ids(l.left)).toEqual(["model"]);
+    expect(ids(l.center)).toEqual(["serial", "customer"]);
+  });
+
+  it("before a measure it is not pinned", () => {
+    expect(tableLayout(devices, null).left).toEqual([]);
+  });
+});
+
 describe("fitPinned", () => {
   it("changes nothing when the group fits, or before a measure", () => {
     const cols = [

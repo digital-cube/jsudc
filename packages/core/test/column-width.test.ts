@@ -52,6 +52,19 @@ describe("ColumnConfig width: fill, grow, min_width, hide_below", () => {
     expect(none.error?.issues[0]?.message).toMatch(/column from has no width/);
   });
 
+  it("takes pin_above beside pin, and alone (it then does nothing)", () => {
+    const c = ColumnConfigSchema.parse({ field: "model", pin: "left", pin_above: 640 });
+    expect(c).toEqual({ field: "model", pin: "left", pin_above: 640 });
+    expect(ColumnConfigSchema.parse({ field: "model", pin_above: 640 }).pin).toBeUndefined();
+  });
+
+  it("refuses a pin_above that is not a positive number", () => {
+    for (const pin_above of [0, -640, "640", null])
+      expect(ColumnConfigSchema.safeParse({ field: "model", pin: "left", pin_above }).success).toBe(
+        false,
+      );
+  });
+
   it("parses inside a view: the webmail list of the ticket", () => {
     const view = ViewConfigSchema.parse({
       columns: [
