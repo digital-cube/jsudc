@@ -211,6 +211,12 @@ How the details are settled:
   to the empty column at the end, not to the columns. The header, the checkbox column and the
   row actions are cells of the same table, so they line up with the content-sized columns; the
   pinned columns' offsets come from the widths as drawn.
+- **Pinned columns** keep three guarantees, before and after the freeze. A pinned column stays put
+  and its shadow shows as soon as the table is scrolled sideways. Of adjacent pinned columns each
+  stands at the drawn right edge of the one before it (the checkbox column included); from 0.25.0
+  also when a width changes without the table rendering again, as when a web font arrives after the
+  rows. A pinned column's header cell is over the pinned body cells and over the other header cells
+  while the table scrolls both ways, long lists included.
 - **Long lists (the row window).** With the rows windowed only some of them are in the page, so
   sizing by content would change the widths as the person scrolls. Instead the table measures
   once, after the first rows are drawn, and holds those widths, without keeping them, until the

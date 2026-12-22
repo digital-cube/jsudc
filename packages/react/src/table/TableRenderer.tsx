@@ -29,6 +29,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   RowActionsControls,
   rowActionsColumnWidth,
@@ -579,6 +580,21 @@ export function TableRenderer(props: TableRendererProps) {
     const next = measureDrawn();
     setDrawnWidths((prev) => (sameWidths(prev, next) ? prev : next));
   });
+  // Q6 (0.25.0): the content can change its width with no render of this component: a web font
+  // that arrives after the rows, a host's cell with a state of its own, a token set at run time.
+  // The header cells' sizes say so, and the pinned offsets follow before the next paint.
+  const drawnIds = ordered.map((c) => c.id).join("\u001f");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `drawnIds` is the header cells' set
+  useLayoutEffect(() => {
+    const head = headerRef.current;
+    if (!contentLayout || !head || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const next = measureDrawn();
+      flushSync(() => setDrawnWidths((prev) => (sameWidths(prev, next) ? prev : next)));
+    });
+    for (const th of head.querySelectorAll("th[data-col-id]")) ro.observe(th);
+    return () => ro.disconnect();
+  }, [contentLayout, drawnIds]);
   // The row window on: measure once the first rows are drawn, then hold.
   useLayoutEffect(() => {
     if (!inAuto || !virtual || heldWidths !== null || data.rows.length === 0) return;

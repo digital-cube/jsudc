@@ -305,6 +305,13 @@ drag puts the dragged column back, the others stay frozen.
 - The room the columns do not need goes to the empty last column. The header, the checkbox and
   the actions columns are cells of the same table and stay aligned; the pinned columns' offsets
   come from the widths as drawn.
+- Pinned columns keep three guarantees here, before and after the freeze (Q6, 0.25.0). A pinned
+  column stays put and its shadow shows as soon as the table is scrolled sideways. Of adjacent
+  pinned columns each stands at the drawn right edge of the one before it, the checkbox column
+  included, also when a width changes with no render of the table (a web font that arrives after
+  the rows, a cell with a state of its own, a token set at run time). A pinned column's header
+  cell is over the pinned body cells and over the other header cells while the table scrolls both
+  ways, with the row window on too.
 - With the row window on (`virtualize`), the widths are measured once after the first rows are
   drawn and held, not kept, until the data set changes (`resetKey`: filter, sort, search,
   collection).
