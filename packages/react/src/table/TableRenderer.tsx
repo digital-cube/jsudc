@@ -87,6 +87,8 @@ import {
   type ColumnSizing,
   isFillWidth,
   layoutColumnWidths,
+  pinFollowsPane,
+  pinnedAtWidth,
   usePaneWidth,
   visibleColumns,
 } from "./columnLayout.js";
@@ -334,6 +336,8 @@ export function TableRenderer(props: TableRendererProps) {
     [live, schema.fields],
   );
 
+  // The groups the columns are drawn in: the view's `pin`, at every width. Whether a column of a
+  // group is held at the pane's edge now is `pinnedAtWidth` (Q5), below.
   const columnPinning = useMemo(
     () => ({
       left: view.columns.filter((c) => c.pin === "left").map((c) => c.id ?? c.field),
@@ -376,10 +380,11 @@ export function TableRenderer(props: TableRendererProps) {
   const schemaEdit = capabilities.schema_edit && props.onSchemaAction !== undefined;
 
   // Column sizing (0.6.0): `width: fill` shares the pane's free width, `hide_below` drops a
-  // column on a narrow pane. The pane is measured only when a column asks for either.
+  // column on a narrow pane, `pin_above` (Q5) pins one on a wide pane only. The pane is measured
+  // only when a column asks for one of them.
   const responsive = live.some((c) => {
     const s = c as ColumnSizing;
-    return isFillWidth(s) || s.hide_below !== undefined;
+    return isFillWidth(s) || s.hide_below !== undefined || pinFollowsPane(s);
   });
   const paneWidth = usePaneWidth(scrollRef, responsive);
   // J4: the columns a person hid leave as a narrow pane's do; the layout below then shares
@@ -581,6 +586,34 @@ export function TableRenderer(props: TableRendererProps) {
   });
   const drawnWidth = (c: Column<Row, unknown>) =>
     contentLayout ? (drawnWidths[c.id] ?? autoWidth(c)) : c.getSize();
+  const drawnSum = (cols: Column<Row, unknown>[]) => cols.reduce((n, c) => n + drawnWidth(c), 0);
+
+  // Q5: the columns held at the pane's edges at this width. One whose `pin_above` is over it
+  // stays in its group, so crossing the threshold changes styles only: no cell is mounted again,
+  // and the scroll position, the selection and an open editor stay.
+  const isHeld = (c: Column<Row, unknown>) =>
+    pinnedAtWidth(meta(c).config as ColumnSizing, paneWidth) !== null;
+  const heldLeft = left.filter(isHeld);
+  const heldRight = right.filter(isHeld);
+  const pinOffsets = new Map<string, { side: "left" | "right"; offset: number; edge: boolean }>();
+  heldLeft.forEach((c, i) => {
+    const offset = drawnSum(heldLeft.slice(0, i));
+    pinOffsets.set(c.id, { side: "left", offset, edge: i === heldLeft.length - 1 });
+  });
+  heldRight.forEach((c, i) => {
+    const offset = drawnSum(heldRight.slice(i + 1));
+    pinOffsets.set(c.id, { side: "right", offset, edge: i === 0 });
+  });
+  // The columns that scroll away before the innermost held one reaches its edge: until then
+  // nothing is under it, so its shadow waits that long. 0 while a group is held whole.
+  const innerLeft = heldLeft.at(-1);
+  const innerRight = heldRight[0];
+  const leftLead = innerLeft
+    ? drawnSum(left.slice(0, left.indexOf(innerLeft)).filter((c) => !isHeld(c)))
+    : 0;
+  const rightLead = innerRight
+    ? drawnSum(right.slice(right.indexOf(innerRight)).filter((c) => !isHeld(c)))
+    : 0;
   // J7 (0.19.0): one height for every row, the largest of the view's and that of every column
   // drawn now; hiding a column with a `row_height` (hide_below, the person's menu) gives it back.
   const rowHeight = useMemo(
@@ -652,8 +685,8 @@ export function TableRenderer(props: TableRendererProps) {
     const el = scrollRef.current;
     if (!el) return;
     const next = {
-      left: el.scrollLeft > 0,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      left: el.scrollLeft > leftLead,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 - rightLead,
     };
     setEdges((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
   };
@@ -803,32 +836,18 @@ export function TableRenderer(props: TableRendererProps) {
   };
 
   const pinStyle = (c: Column<Row, unknown>): CSSProperties => {
-    const pin = c.getIsPinned();
-    if (contentLayout) {
-      // J5: a floor for the content, and the pinned offsets from the widths as drawn.
-      const width = autoWidth(c);
-      const sum = (cols: Column<Row, unknown>[]) => cols.reduce((n, x) => n + drawnWidth(x), 0);
-      if (pin === "left") {
-        const offset = sum(left.slice(0, left.indexOf(c)));
-        return { width, left: selection ? afterSelect(offset) : offset };
-      }
-      if (pin === "right")
-        return { width, right: sum(right.slice(right.indexOf(c) + 1)) + actionsWidth };
-      return { width };
-    }
-    const width = c.getSize();
-    if (pin === "left") {
-      const offset = c.getStart("left");
-      return { width, left: selection ? afterSelect(offset) : offset };
-    }
-    if (pin === "right") return { width, right: c.getAfter("right") + actionsWidth };
-    return { width };
+    // J5: sized by its content, a column gets a floor, and the offsets are the widths as drawn.
+    const width = contentLayout ? autoWidth(c) : c.getSize();
+    const pin = pinOffsets.get(c.id);
+    if (!pin) return { width };
+    if (pin.side === "right") return { width, right: pin.offset + actionsWidth };
+    return { width, left: selection ? afterSelect(pin.offset) : pin.offset };
   };
 
   const pinClass = (c: Column<Row, unknown>) => {
-    const pin = c.getIsPinned();
-    if (!pin) return "";
-    const edge = pin === "left" ? c.getIsLastColumn("left") : c.getIsFirstColumn("right");
+    const held = pinOffsets.get(c.id);
+    if (!held) return "";
+    const { side: pin, edge } = held;
     return cn(
       "udc:sticky udc:z-[5]",
       edge &&
@@ -918,7 +937,7 @@ export function TableRenderer(props: TableRendererProps) {
           HEADER_CELL,
           HEADER_TEXT,
           pinClass(c),
-          c.getIsPinned() ? "udc:z-[15]" : "",
+          pinOffsets.has(c.id) ? "udc:z-[15]" : "",
         )}
       >
         {sortable ? (
@@ -1042,9 +1061,9 @@ export function TableRenderer(props: TableRendererProps) {
   // The checkbox column: pinned at the start, before any column pinned left.
   const selectClass = cn(
     "udc:sticky udc:left-0 udc:z-[5] udc:p-0",
-    left.length === 0 &&
+    heldLeft.length === 0 &&
       "udc:after:pointer-events-none udc:after:absolute udc:after:inset-y-0 udc:after:-right-3 udc:after:w-3 udc:after:bg-gradient-to-r udc:after:from-[var(--shadow-pin)] udc:after:to-transparent udc:after:opacity-0 udc:after:transition-opacity",
-    left.length === 0 && edges.left && "udc:after:opacity-100",
+    heldLeft.length === 0 && edges.left && "udc:after:opacity-100",
   );
   const pageState = selection?.pageState ?? "none";
   const selectHeader = selection ? (
@@ -1090,9 +1109,9 @@ export function TableRenderer(props: TableRendererProps) {
   // The row actions column: pinned at the end, its shadow when rows scroll under it.
   const actionsClass = cn(
     "udc:sticky udc:right-0 udc:z-[5] udc:p-0",
-    right.length === 0 &&
+    heldRight.length === 0 &&
       "udc:before:pointer-events-none udc:before:absolute udc:before:inset-y-0 udc:before:-left-3 udc:before:w-3 udc:before:bg-gradient-to-l udc:before:from-[var(--shadow-pin)] udc:before:to-transparent udc:before:opacity-0 udc:before:transition-opacity",
-    right.length === 0 && edges.right && "udc:before:opacity-100",
+    heldRight.length === 0 && edges.right && "udc:before:opacity-100",
   );
   const actionsHeader = hoverBar ? (
     <th key="__actions" aria-hidden style={{ width: 0 }} className="udc:p-0" />

@@ -187,6 +187,8 @@ export {
   type LayoutInput,
   type LayoutOptions,
   layoutColumnWidths,
+  pinFollowsPane,
+  pinnedAtWidth,
   visibleColumns,
 } from "./table/columnLayout.js";
 // Q1: a person's column order: the settings, the rule for a kept order, the order kept.

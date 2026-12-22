@@ -1,8 +1,9 @@
 // Column sizing against the table's pane (0.6.0): a column's `width` is pixels or `fill`, a
 // `fill` column takes what the pane has left after the fixed columns (never less than its
 // `min_width`, several sharing it by `grow`), and `hide_below` drops a column while the pane is
-// narrower than that. The keys are read loosely, so this works with `@jsudc/core` ^0.5.0, whose
-// schema types `width` as a number and does not know the other three.
+// narrower than that. `pin_above` (Q5, 0.25.0) pins a column only while the pane is at least that
+// wide. The keys are read loosely, so this works with `@jsudc/core` ^0.5.0, whose schema types
+// `width` as a number and does not know the others.
 import { type RefObject, useLayoutEffect, useState } from "react";
 
 /** The sizing keys of a column config, as they may arrive from any server. */
@@ -11,6 +12,10 @@ export interface ColumnSizing {
   grow?: unknown;
   min_width?: unknown;
   hide_below?: unknown;
+  /** The side the column is pinned on, `left` or `right`. */
+  pin?: unknown;
+  /** Q5 (0.25.0): pinned only while the pane is at least this wide, in px. */
+  pin_above?: unknown;
   /** J5 (0.19.0): the widest the column gets, in px, in either layout; longer content ellipses. */
   max_width?: unknown;
 }
@@ -47,6 +52,23 @@ export function isFillWidth(c: ColumnSizing): boolean {
 export function hiddenAtWidth(c: ColumnSizing, paneWidth: number | null): boolean {
   const below = positive(c.hide_below);
   return below !== undefined && paneWidth !== null && paneWidth > 0 && paneWidth < below;
+}
+
+/** Whether the column's being pinned depends on the pane's width (`pin` with a `pin_above`, Q5). */
+export function pinFollowsPane(c: ColumnSizing): boolean {
+  return (c.pin === "left" || c.pin === "right") && positive(c.pin_above) !== undefined;
+}
+
+/**
+ * The side the column is pinned on at this pane width, `null` when it scrolls with the rest (Q5).
+ * A `pin` alone holds at every width; with `pin_above` it holds only on a measured pane at least
+ * that wide, so before a first measure such a column is not pinned. Its place among the columns
+ * is the view's `pin` either way (`tableColumnOrder`).
+ */
+export function pinnedAtWidth(c: ColumnSizing, paneWidth: number | null): "left" | "right" | null {
+  if (c.pin !== "left" && c.pin !== "right") return null;
+  const above = positive(c.pin_above);
+  return above === undefined || (paneWidth !== null && paneWidth >= above) ? c.pin : null;
 }
 
 /**

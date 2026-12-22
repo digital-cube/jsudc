@@ -22,7 +22,7 @@ day. `SEED_TODAY=2026-10-27 npm run seed` pins the day (the Cypress run does).
   badge map (`planner_options.color_field: status`).
 - **Views.** `planner` (16 weeks, 5 before today's, today two days in; a
   Day preset; the unplaced column) and
-  `table`. `/planner` adds the host's rows and groups, `canDrag` / `canDrop`,
+  `table` (the first two columns pinned from 640 px on, `pin_above`). `/planner` adds the host's rows and groups, `canDrag` / `canDrop`,
   `onDayOpen`, a non-working day and a bar mark; `/udc/work_orders` draws
   rows from the field.
 

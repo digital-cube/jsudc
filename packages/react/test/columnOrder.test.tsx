@@ -379,6 +379,22 @@ describe("the person's order in the data view", () => {
     expect(screen.queryByTestId("columns-menu")).toBeNull();
   });
 
+  it("Q5: a column with pin_above is not movable and reports the view's pin, pinned now or not", async () => {
+    const wide = [
+      { field: "subject", pin: "left", pin_above: 640 },
+      { field: "from" },
+      { field: "read", pin_above: 640 },
+    ];
+    // jsdom lays nothing out: the pane is unmeasured, so the table does not pin `subject` now.
+    const { now } = await mountView({}, describeWith({ column_order: true, columns: wide }));
+    expect(screen.getByTestId("th-subject")).not.toHaveClass("udc:sticky");
+    expect(now().columns.map((c) => [c.id, c.pin, c.movable])).toEqual([
+      ["subject", "left", false],
+      ["from", null, true],
+      ["read", null, true],
+    ]);
+  });
+
   it("hiding only: as before, no column movable", async () => {
     const { now } = await mountView({}, describeWith({ column_visibility: true }));
     expect(now()).toMatchObject({ enabled: true, hidingEnabled: true, orderEnabled: false });

@@ -361,7 +361,11 @@ edge shadow once something is under them. The widths are the web's (`width`, `fi
 `min_width`, `hide_below`, `default_column_width`, `hidden`) against the measured pane, with
 `tableLayout` (headless' `layoutColumnWidths` and `hiddenAtWidth`). On a narrow pane the pinned
 columns together take at most 60 % of it (`PIN_SHARE`): the widest gives way first, down to 88 dp
-(`PIN_FLOOR`), and a pinned column that still does not fit scrolls with the rest. A tap on a
+(`PIN_FLOOR`), and a pinned column that still does not fit scrolls with the rest. A column with
+`pin_above: N` (Q5, 0.25.0; px read as dp) is pinned only on a pane at least N dp wide: under it
+the column scrolls with the rest at its own width, first among them for a `pin: left` and last for
+a `pin: right` (after any column still pinned on that side, which is held at the edge); from N on
+the 60 % rule applies to it as to any pinned column. A tap on a
 sortable header cycles asc → desc → none (the arrow and, with several keys, the key's position),
 or asc → desc → asc with the view's `sort_cycle: toggle` (0.19.0; the sort sheet's taps follow it
 too); the second key comes from the sort sheet. A phone usually opens a table-first view on its cards
@@ -923,6 +927,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Actions | `row_link` | differs: a tap on the row or the card drills down (tap rule 4, `rowLinkCondition`); the "⋮" button (a narrow pinned-right column, the card's corner) and a long-press open the row menu, whose "Details" opens the record sheet; without `links` the tap opens the record sheet (no `window.history` to fall back on); no middle-click |
 | Lookups | Drill-down between collections | done (`UdcProvider links`, the web's `UdcLinks`; a lookup value opens its target filtered by the key, `?f=`) |
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
+| Renderers | Table: `pin_above` (Q5) | done (against the measured pane; px read as dp; under it the column keeps its place and scrolls; above it the 60 % rule still applies) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
 | Renderers | Table: `column_order` (Q1) | web only: not read; the columns stay in the view's order |

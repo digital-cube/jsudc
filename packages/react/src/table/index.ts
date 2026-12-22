@@ -19,6 +19,8 @@ export {
   type LayoutInput,
   type LayoutOptions,
   layoutColumnWidths,
+  pinFollowsPane,
+  pinnedAtWidth,
   usePaneWidth,
   visibleColumns,
 } from "./columnLayout.js";

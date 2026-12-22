@@ -217,8 +217,38 @@ columns:
 At 1000 px the subject is 706 px wide; at 420 px the sender is gone and the
 subject takes 336 px, the date still on screen. The keys are read loosely, so
 the table honours them even in a view parsed by an older core.
-`layoutColumnWidths`, `hiddenAtWidth` and `usePaneWidth`
+`layoutColumnWidths`, `hiddenAtWidth`, `pinnedAtWidth` and `usePaneWidth`
 (`@jsudc/react/table`) are the pieces, for a renderer of your own.
+
+### Pinned columns, and a pane too narrow for them: `pin_above`
+
+`pin: left` or `pin: right` draws a column among the table's first or last and
+keeps it there while the rest scrolls sideways, at every width. On a phone two
+pinned columns can fill the pane and leave nothing to scroll. `pin_above: N`
+(Q5, 0.25.0) pins the column only while the pane is at least N px wide:
+
+```yaml
+columns:
+  - { field: model, pin: left, pin_above: 640, width: 235 }
+  - { field: serial_number, pin: left, pin_above: 640, width: 124 }
+  - { field: customer, width: 220 }
+```
+
+- **The same place on both sides.** Under N px the column is an ordinary one,
+  with no pin shadow, and still where its `pin` puts it: model and serial number
+  stay the first two columns and scroll away with the rest.
+- **The pane, not the window**, as for `hide_below`; the pane is measured for a
+  view that has such a column. Before it is measured the column is not pinned,
+  so a phone never shows it pinned first.
+- **Crossing N** (a resize, a turned tablet, a sidebar) changes styles only: no
+  cell is mounted again, and the scroll position on both axes, the selection and
+  an open inline editor stay.
+- **Per column.** A `pin` without `pin_above` holds at every width, as before;
+  beside columns that let go it sticks to the edge once it gets there. Without
+  `pin`, `pin_above` does nothing.
+- **It is still a pinned column to the person's order** (`column_order`): never
+  movable, at any width, and `useUdcTableColumns()` reports the view's `pin`, so
+  an order does not depend on the device it was made on.
 
 ### Resizing columns by hand
 
@@ -436,7 +466,7 @@ hidden set:
 | | |
 |---|---|
 | `columns` | in the person's order: pinned left, the unpinned ones, pinned right, the hidden ones too |
-| `columns[].pin` | `"left"`, `"right"` or `null`, the view's |
+| `columns[].pin` | `"left"`, `"right"` or `null`, the view's, also while a `pin_above` leaves the column unpinned |
 | `columns[].movable` | `false` for a pinned column, and for every column while ordering is off; it does not depend on the pane's width |
 | `move(id, toIndex)` | the index is among the movable columns, hidden ones counted; a pinned or unknown id and an index out of range are ignored |
 | `setOrder(ids)` | a whole order at once; pinned and unknown ids are dropped |

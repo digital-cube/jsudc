@@ -40,9 +40,11 @@ planner_options:
     side: end
 
 columns:
-  - {field: scheduled_for, pin: left, width: 130}
+  # Q5: 330 of a phone's 390 px together, so the two are pinned only while the table's pane is at
+  # least 640 px wide; under that they are still the first two columns and scroll with the rest.
+  - {field: scheduled_for, pin: left, pin_above: 640, width: 130}
+  - {field: customer_name, pin: left, pin_above: 640, editable: true, width: 200}
   - {field: scheduled_to, width: 130}
-  - {field: customer_name, pin: left, editable: true, width: 200}
   - {field: title, editable: true, width: 260}
   - {field: technicians, width: 260}
   - field: status

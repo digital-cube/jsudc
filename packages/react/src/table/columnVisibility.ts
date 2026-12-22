@@ -280,7 +280,10 @@ export interface UdcTableColumnItem {
   hideable: boolean;
   /** The column starts hidden (`hidden_by_default: true` on a column that may be hidden). */
   hiddenByDefault: boolean;
-  /** The column's `pin`: a pinned column keeps its place at the table's edge. */
+  /**
+   * The view's `pin`: such a column keeps its place at the table's edge. With `pin_above` (Q5)
+   * it says so at every width, also while the pane is too narrow for the column to be pinned.
+   */
   pin: "left" | "right" | null;
   /**
    * Whether `move` moves it: `false` for a pinned column, and for every column while ordering is

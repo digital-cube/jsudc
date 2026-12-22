@@ -87,6 +87,13 @@ export const ColumnConfigSchema = z
     /** Column identity when one field backs two columns; defaults to `field`. */
     id: z.string().min(1).optional(),
     pin: z.enum(["left", "right"]).nullable().optional(),
+    /**
+     * The column is pinned (on its `pin` side) only while the table's own width
+     * (its pane, not the window) is at least this many pixels (Q5, 0.25.0);
+     * under it the column stands in the same place and scrolls with the rest.
+     * Without `pin` it does nothing. Absent: pinned at every width.
+     */
+    pin_above: z.number().positive().optional(),
     editable: z.boolean().optional(),
     /**
      * Pixels, or `fill` (0.6.0): the column takes what the table's pane has left

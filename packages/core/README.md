@@ -436,6 +436,17 @@ columns:
   - { field: date, width: 84, align: right }
 ```
 
+`pin: left` / `pin: right` holds a column at the table's edge while the rest
+scrolls sideways. With **`pin_above: N`** (Q5, 0.25.0) it is held only while the
+pane is at least N px wide; under that it stands in the same place and scrolls
+with the rest. Without `pin` it does nothing:
+
+```yaml
+columns:
+  - { field: model, pin: left, pin_above: 640, width: 235 }
+  - { field: serial_number, pin: left, pin_above: 640, width: 124 }
+```
+
 A person can **resize a column by hand** (0.16.0): `@jsudc/react` puts a handle
 on the right edge of each column's header. It is on without a word in the view;
 `column_resize` sets it for the whole table, every key with a default
