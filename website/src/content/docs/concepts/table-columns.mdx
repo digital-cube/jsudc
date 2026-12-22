@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import { Code } from "@astrojs/starlight/components";
+import sortableMenuTs from "../../../../snippets/table-columns/sortable-menu.ts?raw";
 import columnsMenuTsx from "../../../../snippets/table-columns/columns-menu.tsx?raw";
 import arrangeMenuTsx from "../../../../snippets/table-columns/arrange-menu.tsx?raw";
 import mailListTsx from "../../../../snippets/table-columns/mail-list.tsx?raw";
@@ -293,8 +294,17 @@ columns:
   the stored order does not name stands right after its nearest neighbour before it in the view
   that the order does name (first among the unpinned ones when there is none).
 
-The library keeps and draws the order; the control that changes it is yours for now. A menu in one
-of the view's toolbar slots reads `useUdcTableColumns()`: the `columns` come in the person's
+With `column_visibility` on too, the "Table columns" menu is the control: each column that is not
+pinned has a drag handle right of its label, for mouse and touch, and on a focused handle Arrow Up
+and Arrow Down move the column one place. The handles need dnd-kit, an optional peer, so a registry
+of your own asks for them; `RENDERERS` from `@jsudc/react/all` has them already:
+
+<Code code={sortableMenuTs} lang="tsx" title="renderers.ts" />
+
+Without `columnsMenuList` nothing imports dnd-kit, and the menu ticks and resets columns with no
+handles.
+
+For a control of your own, a menu in one of the view's toolbar slots reads `useUdcTableColumns()`: the `columns` come in the person's
 order, each with `pin` and `movable`; `move` takes a column's id and its new index among the
 movable ones, and `setOrder` a whole list. `reset` puts back the first-visit hidden set and
 the view's order, and `isDefault` is true when both are the view's:

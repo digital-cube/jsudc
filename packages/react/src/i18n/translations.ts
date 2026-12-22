@@ -1838,6 +1838,25 @@ export const TRANSLATIONS: Translations = {
       de: "Auf Standard zurücksetzen",
       it: "Ripristina predefinite",
     },
+    // Q4: a row's drag handle, its hint, and the live line after a move.
+    COLUMNS_MENU_MOVE: {
+      en: "Move column {label}",
+      sr: "Pomeri kolonu {label}",
+      de: "Spalte {label} verschieben",
+      it: "Sposta la colonna {label}",
+    },
+    COLUMNS_MENU_MOVE_HINT: {
+      en: "Drag, or press Arrow Up / Arrow Down",
+      sr: "Prevuci ili pritisni strelicu gore / dole",
+      de: "Ziehen oder Pfeil auf / Pfeil ab drücken",
+      it: "Trascina o premi Freccia su / Freccia giù",
+    },
+    COLUMNS_MENU_MOVED: {
+      en: "{label}: position {position} of {total}",
+      sr: "{label}: mesto {position} od {total}",
+      de: "{label}: Position {position} von {total}",
+      it: "{label}: posizione {position} di {total}",
+    },
     COLUMNS_NOT_HIDEABLE: {
       en: "This column cannot be hidden",
       sr: "Ova kolona ne može da se sakrije",

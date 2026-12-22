@@ -9,10 +9,12 @@ import { schemaLabelTerms, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import type { PlannerHostOptions } from "../planner/host.js";
 import type { RendererEntry, RendererRegistry } from "../renderers/types.js";
+import { rendererEntry } from "../renderers/web.js";
 import { useSchemaEditor } from "../schema-editor/useSchemaEditor.js";
 import { UdcColumnsMenu } from "../table/ColumnsMenu.js";
 import type { ColumnOrderingProp } from "../table/columnOrder.js";
 import type { ColumnResizeProp } from "../table/columnResize.js";
+import { ColumnsMenuListContext } from "../table/columnsMenuList.js";
 import {
   type ColumnVisibilityProp,
   type UdcTableColumns,
@@ -861,6 +863,17 @@ function DataViewBody(props: UdcDataViewProps) {
     </div>
   );
   return (
-    <UdcTableColumnsContext.Provider value={columnsMenu}>{drawn}</UdcTableColumnsContext.Provider>
+    <UdcTableColumnsContext.Provider value={columnsMenu}>
+      {/* Q4: the menu's sortable list, from this view's own registry when it has one. */}
+      <ColumnsMenuListContext.Provider
+        value={
+          props.renderers
+            ? (rendererEntry(props.renderers, "table")?.columnsMenuList ?? null)
+            : undefined
+        }
+      >
+        {drawn}
+      </ColumnsMenuListContext.Provider>
+    </UdcTableColumnsContext.Provider>
   );
 }

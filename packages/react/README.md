@@ -182,8 +182,9 @@ table.
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
 | `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
 | `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
+| `@jsudc/react/columns-menu-dnd` | `ColumnsMenuDndList`, the columns menu's [drag handles](#ordering-columns-a-persons-own-order) | `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
-| `@jsudc/react/all`           | `RENDERERS` and every `…Renderer` definition                  | all of the above                                           |
+| `@jsudc/react/all`           | `RENDERERS`, every `…Renderer` definition, `ColumnsMenuDndList` | all of the above                                           |
 | `@jsudc/react/headless`      | hooks and models, no markup (below)                           | none: `react`, `@tanstack/react-query`, `@jsudc/core` only |
 | `@jsudc/react/i18n`          | `UdcI18nProvider`, `useI18n`, `makeT`, the dictionary         | none: `react` only                                         |
 
@@ -415,7 +416,8 @@ The menu's words are `APP.COLUMNS_MENU`, `COLUMNS_MENU_TITLE`, `COLUMNS_SHOW_ALL
 `columns-menu-item-<id>` (with `data-hidden`, and `data-hideable="false"` on a
 column that may not be hidden), "Show every column" `columns-menu-show-all`, "Reset to default"
 `columns-menu-reset`; the
-wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
+wrapper is `data-part="columns-menu"`. While a person may also order the columns, the same menu
+has a [drag handle](#dragging-in-the-table-columns-menu) on each movable row. `@jsudc/react-native` has no menu: its
 table leaves a `hidden_by_default` column out while `column_visibility` is on and
 accepts the rest without acting on it.
 
@@ -423,8 +425,9 @@ accepts the rest without acting on it.
 
 A person can arrange a table's columns in an order of their own (Q1–Q3, 0.25.0) when
 the view turns it on with `column_order`. Off by default: a view without it draws its
-columns as before. The library keeps the order and draws the table in it; it has no
-control for changing it yet, so a host offers one from `useUdcTableColumns()` (below).
+columns as before. The library keeps the order and draws the table in it. A person changes it
+by [dragging in the "Table columns" menu](#dragging-in-the-table-columns-menu), or in a menu
+of the host's own, built from `useUdcTableColumns()` (below).
 
 ```yaml
 column_order: { enabled: true, persist: local } # persist: local (default) | none
@@ -485,8 +488,8 @@ hidden set:
 
 The object is there while **either** is on. With ordering alone `enabled` and
 `hidingEnabled` are `false`, every `hideable` is `false`, and `<UdcColumnsMenu />` draws
-nothing: it only ticks columns. With both on, its list follows the person's order and its
-"Reset to default" resets both.
+nothing. With both on, its list follows the person's order and its "Reset to default"
+resets both.
 
 ```tsx
 function ArrangeColumns() {
@@ -501,6 +504,42 @@ function ArrangeColumns() {
 }
 <UdcDataView collection="companies" toolbarEnd={<ArrangeColumns />} />
 ```
+
+#### Dragging in the "Table columns" menu
+
+With `column_visibility` and `column_order` both on, each movable row of the menu has a
+handle (a grip) right of its label (Q4, 0.25.0). Dropping the row moves the column in the
+table at once and leaves the menu open; the row itself still ticks the column. The handles
+use dnd-kit, an optional peer, so the list that draws them is a subpath of its own and the
+host registers it on its table, as it registers the kanban:
+
+```tsx
+import { createRendererRegistry } from "@jsudc/react";
+import { ColumnsMenuDndList } from "@jsudc/react/columns-menu-dnd"; // npm i @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities
+import { tableRenderer } from "@jsudc/react/table";
+
+const RENDERERS = createRendererRegistry({ ...tableRenderer, columnsMenuList: ColumnsMenuDndList });
+```
+
+`RENDERERS` from `@jsudc/react/all` has it already. Without it nothing asks for dnd-kit: the
+menu lists the columns in the person's order, ticks them and resets both, with no handles.
+A `<UdcColumnsMenu columns={…} />` outside the view reads the provider's registry
+(`UdcProvider renderers`).
+
+- **Pinned rows have no handle** and stay first and last: a row dropped over them lands
+  beside them.
+- **Keyboard:** on a focused handle, Arrow Up / Arrow Down move the row one place, and an
+  `aria-live` line says where it went. Escape during a drag puts the row back and leaves
+  the menu open.
+- **Touch:** a finger on the handle drags at once; it does not scroll the list. Held near
+  the list's edge, the drag scrolls it.
+- **Controlled** (`columnOrder`): a drop calls `onColumnOrderChange` once. The row waits
+  where it was dropped for up to 0.8 s for the next `columnOrder`, then follows the host's
+  order.
+- The words are `APP.COLUMNS_MENU_MOVE` (the handle's name, `{label}`),
+  `COLUMNS_MENU_MOVE_HINT` and `COLUMNS_MENU_MOVED` (`{label}`, `{position}`, `{total}`).
+  Test ids: `columns-menu-row-<id>` (`data-dragging` during its drag),
+  `columns-menu-handle-<id>` and `columns-menu-live`.
 
 `TableRenderer` takes `columnOrder` directly; nothing in the table itself moves a column,
 so it has no change handler. The settings, the rule and the storage
@@ -5213,8 +5252,8 @@ so there is one copy of it in the bundle:
   it and `lucide-react` are marked optional for the same reason, but the root
   entry, the renderers and `/ui` import them;
 - **optional**, each needed only by its subpath (see [Renderers](#renderers)):
-  `@tanstack/react-table` (table), `@dnd-kit/core` (kanban, tree),
-  `@dnd-kit/sortable` and `@dnd-kit/utilities` (kanban), `leaflet` (map),
+  `@tanstack/react-table` (table), `@dnd-kit/core` (kanban, tree, columns-menu-dnd),
+  `@dnd-kit/sortable` and `@dnd-kit/utilities` (kanban, columns-menu-dnd), `leaflet` (map),
   `recharts` (chart), `react-router` (`@jsudc/react/react-router`, see
   [URL state](#url-state)). The package root imports none of them.
 

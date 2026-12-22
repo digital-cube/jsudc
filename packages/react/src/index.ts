@@ -319,6 +319,7 @@ export {
   DEFAULT_COLUMN_RESIZE,
   resolveTableResize,
 } from "./table/columnResize.js";
+export type { ColumnsMenuListProps } from "./table/columnsMenuList.js";
 export {
   type ColumnVisibilityOptions,
   type ColumnVisibilityProp,

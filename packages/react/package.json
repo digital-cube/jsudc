@@ -85,6 +85,10 @@
       "types": "./dist/planner.d.ts",
       "default": "./dist/planner.js"
     },
+    "./columns-menu-dnd": {
+      "types": "./dist/columns-menu-dnd.d.ts",
+      "default": "./dist/columns-menu-dnd.js"
+    },
     "./schema-editor": {
       "types": "./dist/schema-editor.d.ts",
       "default": "./dist/schema-editor.js"

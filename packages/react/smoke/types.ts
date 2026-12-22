@@ -17,6 +17,7 @@ import {
   type CellRegistry,
   type ColumnOrderingProp,
   type ColumnResizeProp,
+  type ColumnsMenuListProps,
   type ColumnVisibilityProp,
   createCellRegistry,
   createMemoryUrlStateAdapter,
@@ -65,6 +66,7 @@ import {
 } from "@jsudc/react";
 import { RENDERERS } from "@jsudc/react/all";
 import { cardsRenderer } from "@jsudc/react/cards";
+import { ColumnsMenuDndList } from "@jsudc/react/columns-menu-dnd";
 import {
   type ActionConfirm,
   type ActionNotify,
@@ -507,6 +509,17 @@ export const hostHides: UdcDataViewProps = {
 export const outsideMenu = (columns: UdcTableColumns | null) =>
   createElement(UdcColumnsMenu, { columns });
 export const readColumns: () => UdcTableColumns | null = useUdcTableColumns;
+// Q4: the columns menu's sortable list, on the table's entry of the registry.
+export const columnsMenuListShape: Equal<
+  ColumnsMenuListProps,
+  { state: UdcTableColumns; renderItem: (column: UdcTableColumnItem) => ReactNode }
+> = true;
+export const sortableTable: RendererDefinition = {
+  ...oldRenderer,
+  name: "table",
+  columnsMenuList: ColumnsMenuDndList,
+};
+export const sortableRegistry = createRendererRegistry(sortableTable);
 // @ts-expect-error hiddenColumns is a list of column ids
 export const badHidden: UdcDataViewProps = { collection: "x", hiddenColumns: "legal_form" };
 export const badVisibility: UdcDataViewProps = {
