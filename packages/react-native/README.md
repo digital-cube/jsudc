@@ -374,6 +374,11 @@ only matters against `hidden_by_default`. With `column_visibility` off both keys
 ignored. `UdcDataView` takes no `hiddenColumns` / `onHiddenColumnsChange` / `columnVisibility`
 on native, and the web's stored choice (`udc:table:hidden:<collection>`) is not read.
 
+A person's own column order (Q1, 0.25.0) is web only: with no columns menu there is nothing here
+to arrange, so the native table does not read the view's `column_order` and draws its columns in
+the view's order. `UdcDataView` takes no `columnOrdering` / `columnOrder` / `onColumnOrderChange`
+on native, and the web's stored order (`udc:table:order:<collection>`) is not read.
+
 Content-sized columns (J5, 0.19.0) are web only: the view's `column_resize.layout` and a column's
 `max_width` are accepted and ignored here, and the native table keeps the widths the view gives
 it (`tableLayout` drops `max_width` before laying out).
@@ -920,6 +925,7 @@ No feature is missing. Audited for the first release (2026-12-02) section by sec
 | Renderers | Table: pinned columns, edge shadow | differs: one sideways scroll for header and body, the pinned groups held in place; on a narrow pane the pinned columns take at most 60 % of it (the widest shrinks first, down to 88 dp; a pinned column that still does not fit scrolls) |
 | Renderers | Table: `width`, `fill`, `grow`, `min_width`, `hide_below`, `default_column_width`, `hidden`, `row_height` (the view's and a column's) | done (against the measured pane; px read as dp; 44 dp rows by default) |
 | Renderers | Table: `column_visibility`, `hideable`, `hidden_by_default` (J4) | differs: no columns menu; a `hidden_by_default` column is left out while `column_visibility` is on, `hideable: false` keeps it in |
+| Renderers | Table: `column_order` (Q1) | web only: not read; the columns stay in the view's order |
 | Renderers | Table: every cell kind, transform, `color` / `bg` / `align`, `row_color`, a column's `cell_color` (N10) | done (`CellValue`; a `bg` fills the cell as on the web; `cell_color` over the column's `color` / `bg` over `row_color`, through `resolveCellTone`) |
 | Renderers | Table: sortable headers | differs: a tap cycles asc → desc → none on that field alone; the second key comes from the sort sheet (the web's shift-click); `describe.sortable` and a column's `sortable: false` are honoured in the headers and the sort sheet; the required marker as on the web |
 | Renderers | Table: both paging modes, skeleton rows, empty and error states | done (infinite loads near the end and refreshes on a pull) |

@@ -23,6 +23,21 @@ export {
   visibleColumns,
 } from "./columnLayout.js";
 export {
+  arrangeColumnIds,
+  type ColumnOrderingOptions,
+  type ColumnOrderingProp,
+  type ColumnOrderState,
+  clearColumnOrder,
+  columnMovable,
+  columnOrderStorageKey,
+  DEFAULT_COLUMN_ORDERING,
+  loadColumnOrder,
+  resolveTableColumnOrdering,
+  saveColumnOrder,
+  type UseColumnOrderArgs,
+  useColumnOrder,
+} from "./columnOrder.js";
+export {
   appliedColumnWidths,
   type ColumnResizeBounds,
   type ColumnResizeKeys,

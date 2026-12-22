@@ -497,6 +497,21 @@ Unlike `hidden: true`, a hidden-by-default column is still a column: it stays in
 `view.columns`, and the menu lists it. React Native's table has no menu; it
 leaves a `hidden_by_default` column out while `column_visibility` is on.
 
+A person can **arrange the unpinned columns** in an order of their own (Q1,
+0.25.0) when the view says `column_order` (absent: off, and a parsed view
+carries no new key; `true` / `false` are short for `{ enabled }`). A column with
+a `pin` keeps its place and is never moved. `resolveColumnOrder(view)` fills in
+`COLUMN_ORDER_DEFAULTS`:
+
+```yaml
+column_order:           # or column_order: true
+  enabled: true         # default false: the view's order
+  persist: local        # local (default): kept in the browser per collection; none: until a reload
+```
+
+The web table only: React Native's table does not read it and keeps the view's
+order.
+
 A column may **raise the table's row height** (J7, 0.19.0) with `row_height`
 (px, > 0): every row is as high as the largest of the view's `row_height` (or
 the renderer's default) and the `row_height` of each column drawn now. A column

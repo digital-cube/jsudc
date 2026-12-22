@@ -164,6 +164,7 @@ describe("the platform-neutral renderer contract (§6.1.4)", () => {
       | "virtualize"
       | "columnResize"
       | "hiddenColumns"
+      | "columnOrder"
       | "sortIndicator"
       | "defaultSort"
       | "columnDividers"

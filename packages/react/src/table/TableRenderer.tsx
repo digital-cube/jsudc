@@ -100,6 +100,7 @@ import {
   resolveTableResize,
   useColumnWidths,
 } from "./columnResize.js";
+import { tableColumnOrder } from "./columnVisibility.js";
 import { fieldProblem } from "./editing.js";
 import { FooterRoom, footerPlacementOf, useFooterLayout } from "./footerRoom.js";
 import { InfiniteFooter } from "./InfiniteFooter.js";
@@ -276,6 +277,13 @@ export interface TableRendererProps extends RowActivationProps {
    * out. `UdcDataView` passes it while its column hiding is on.
    */
   hiddenColumns?: readonly string[] | undefined;
+  /**
+   * Q1 (0.25.0): the unpinned columns' order (ids), the hidden ones included. Pinned columns keep
+   * their place; an unknown id is ignored and a column left out stands after its nearest named
+   * neighbour before it in the view (`arrangeColumnIds`). Left out: the view's order.
+   * `UdcDataView` passes it while its column ordering is on.
+   */
+  columnOrder?: readonly string[] | undefined;
 }
 
 type EditTarget = { rowId: string; colId: string };
@@ -307,9 +315,13 @@ export function TableRenderer(props: TableRendererProps) {
   const [editError, setEditError] = useState<{ message: string; seq: number } | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // The columns in the order they are drawn, the person's order (Q1) laid over the view's: the
+  // one list the header, the cells, the widths and the editor's Tab order come from.
+  const orderKey = props.columnOrder && JSON.stringify(props.columnOrder);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ids by value (`orderKey`)
   const live = useMemo(
-    () => view.columns.filter((c) => schema.fields[c.field]?.deleted !== true),
-    [view.columns, schema.fields],
+    () => tableColumnOrder(view.columns, schema.fields, props.columnOrder).map((c) => c.config),
+    [view.columns, schema.fields, orderKey],
   );
 
   const columns = useMemo<ColumnDef<Row>[]>(

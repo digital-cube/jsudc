@@ -354,11 +354,12 @@ The host's props, all optional:
 slots included; `chrome={{ columnsMenu: false }}` drops the built-in one so it
 does not show twice. `useUdcTableColumns()` returns the data instead, for a menu
 of your own: `{ enabled, columns: [{ id, field, label, hidden, hideable,
-hiddenByDefault }], hidden, setHidden(id, hidden), showAll(), reset(), isDefault }`,
-`null` outside a view or while hiding is off. `hiddenByDefault` is the column's
+hiddenByDefault, pin, movable }], hidden, setHidden(id, hidden), showAll(), reset(),
+isDefault, … }`, `null` outside a view or while hiding and
+[ordering](#ordering-columns-a-persons-own-order) are both off. `hiddenByDefault` is the column's
 `hidden_by_default` (on a column that may be hidden); `reset()` goes back to the
-first-visit set and `isDefault` says the hidden set already is it, so a menu can
-disable its reset item. A host whose toolbar stands **outside** the view (say
+first-visit set (and the view's column order) and `isDefault` says the table already
+is there, so a menu can disable its reset item. A host whose toolbar stands **outside** the view (say
 `chrome={{ toolbar: false }}`) hears the same object through `onTableColumns`
 and hands it to the menu:
 
@@ -380,6 +381,96 @@ column that may not be hidden), "Show every column" `columns-menu-show-all`, "Re
 wrapper is `data-part="columns-menu"`. `@jsudc/react-native` has no menu: its
 table leaves a `hidden_by_default` column out while `column_visibility` is on and
 accepts the rest without acting on it.
+
+### Ordering columns: a person's own order
+
+A person can arrange a table's columns in an order of their own (Q1–Q3, 0.25.0) when
+the view turns it on with `column_order`. Off by default: a view without it draws its
+columns as before. The library keeps the order and draws the table in it; it has no
+control for changing it yet, so a host offers one from `useUdcTableColumns()` (below).
+
+```yaml
+column_order: { enabled: true, persist: local } # persist: local (default) | none
+columns:
+  - { field: name, pin: left } # pinned: keeps its place, never moved
+  - { field: city }
+  - { field: industry }
+```
+
+- **Only the unpinned columns are ordered.** The table draws the columns pinned left,
+  the unpinned ones in the person's order, then those pinned right; each pinned group
+  keeps the view's order. The header, the cells, the widths, the windowed rows, Tab in
+  the inline editor and the "Table columns" menu all follow the one list.
+- **`persist: local`** keeps the order through `UdcStorage` under
+  `udc:table:order:<collection>`: a JSON array of the ids of **every** unpinned column,
+  the hidden ones included. `none`: until the view unmounts; nothing is read or written.
+- **A hidden column keeps its position**, so it comes back where it was.
+- **When the view's columns change.** A stored id the table no longer has is ignored. A
+  column the order does not name (the view added it later) stands right after the
+  nearest column before it in the view's order that the order does name, or first among
+  the unpinned ones when there is none.
+
+The host's props, all optional:
+
+```tsx
+<UdcDataView collection="companies" columnOrdering />              // on in code, whatever the view says
+<UdcDataView collection="companies" columnOrdering={{ persist: "none" }} />
+<UdcDataView
+  collection="companies"
+  columnOrder={order}                          // controlled: the unpinned columns in this order
+  onColumnOrderChange={(ids) => save(ids)}     // every unpinned id in the new order
+/>
+```
+
+- `columnOrdering` holds the **settings**, laid over the view's `column_order` as
+  `columnVisibility` is over `column_visibility`; `columnOrder` is the **list of ids**.
+- Given `columnOrder`, `UdcStorage` is neither read nor written: a change only calls
+  `onColumnOrderChange`, once, and the table waits for the new `columnOrder`. It turns
+  ordering on where the view has no `column_order`. The rule for unknown and unnamed ids
+  applies to it too, so a list saved before the view changed is safe to pass.
+- Left out, `onColumnOrderChange` still hears each change.
+
+**The hook.** `useUdcTableColumns()` (and `onTableColumns`) gives the order beside the
+hidden set:
+
+| | |
+|---|---|
+| `columns` | in the person's order: pinned left, the unpinned ones, pinned right, the hidden ones too |
+| `columns[].pin` | `"left"`, `"right"` or `null`, the view's |
+| `columns[].movable` | `false` for a pinned column, and for every column while ordering is off; it does not depend on the pane's width |
+| `move(id, toIndex)` | the index is among the movable columns, hidden ones counted; a pinned or unknown id and an index out of range are ignored |
+| `setOrder(ids)` | a whole order at once; pinned and unknown ids are dropped |
+| `reset()` | the first-visit hidden set **and** the view's order: the stored entries removed, or the host's handlers called with the defaults. Dragged widths stay |
+| `isDefault` | the hidden set and the order are both the view's |
+| `orderEnabled` | ordering is on: `move` and `setOrder` work |
+| `hidingEnabled` | hiding is on (`column_visibility`, or a host's `hiddenColumns`): `setHidden` and `showAll` work |
+| `enabled` | the built-in "Table columns" menu is on (`column_visibility`), as before |
+
+The object is there while **either** is on. With ordering alone `enabled` and
+`hidingEnabled` are `false`, every `hideable` is `false`, and `<UdcColumnsMenu />` draws
+nothing: it only ticks columns. With both on, its list follows the person's order and its
+"Reset to default" resets both.
+
+```tsx
+function ArrangeColumns() {
+  const table = useUdcTableColumns();
+  if (!table?.orderEnabled) return null;
+  const movable = table.columns.filter((c) => c.movable);
+  return movable.map((c, i) => (
+    <button key={c.id} type="button" disabled={i === 0} onClick={() => table.move(c.id, i - 1)}>
+      ◀ {c.label}
+    </button>
+  ));
+}
+<UdcDataView collection="companies" toolbarEnd={<ArrangeColumns />} />
+```
+
+`TableRenderer` takes `columnOrder` directly; nothing in the table itself moves a column,
+so it has no change handler. The settings, the rule and the storage
+(`resolveTableColumnOrdering`, `arrangeColumnIds`, `useColumnOrder`, `loadColumnOrder`,
+`saveColumnOrder`, `clearColumnOrder`, `tableColumnOrder(columns, fields, order)`, …) are
+in `@jsudc/react/headless` and `@jsudc/react/table`. `@jsudc/react-native` does not read
+`column_order`: its table keeps the view's order.
 
 ### Row height that follows the columns: a column's `row_height`
 

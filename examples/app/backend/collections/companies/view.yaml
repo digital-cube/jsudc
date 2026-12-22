@@ -10,6 +10,9 @@ row_height: 48
 # kept in the browser per collection. `name` cannot be hidden (`hideable: false`),
 # `legal_form` starts hidden until someone ticks it (`hidden_by_default`).
 column_visibility: {enabled: true, persist: local}
+# Q1: a person's own order of the unpinned columns, kept in the browser per collection. The
+# library draws no control for it yet: `/column-order/companies` has a menu of the host's.
+column_order: {enabled: true, persist: local}
 
 columns:
   - {field: pib, pin: left, editable: false, width: 110}

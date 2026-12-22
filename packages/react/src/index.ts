@@ -305,6 +305,13 @@ export {
 } from "./rows/useRowSelection.js";
 // J4: hiding the table's columns at run time: the menu, its state, `UdcDataView`'s `columnVisibility`.
 export { UdcColumnsMenu, type UdcColumnsMenuProps } from "./table/ColumnsMenu.js";
+// Q1: a person's order of the table's columns: `UdcDataView`'s `columnOrdering`.
+export {
+  type ColumnOrderingOptions,
+  type ColumnOrderingProp,
+  DEFAULT_COLUMN_ORDERING,
+  resolveTableColumnOrdering,
+} from "./table/columnOrder.js";
 // Resizing columns by hand: the options of `UdcDataView`'s `columnResize` (also in headless).
 export {
   type ColumnResizeOptions,

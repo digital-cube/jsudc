@@ -432,6 +432,55 @@ export function resolveColumnVisibility(view: {
   return { enabled: r.enabled, persist: r.persist };
 }
 
+/** Where a table keeps the column order a person arranged (Q1, 0.25.0). */
+export const COLUMN_ORDER_PERSIST_MODES = ["local", "none"] as const;
+export const ColumnOrderPersistSchema = z.enum(COLUMN_ORDER_PERSIST_MODES);
+export type ColumnOrderPersist = z.infer<typeof ColumnOrderPersistSchema>;
+
+/** Every key of `column_order` with its value when the view leaves it out (Q1, 0.25.0). */
+export const COLUMN_ORDER_DEFAULTS = {
+  enabled: false,
+  persist: "local",
+} as const satisfies { enabled: boolean; persist: ColumnOrderPersist };
+
+const ColumnOrderBlockSchema = z.looseObject({
+  /** `true`: the person may arrange the table's unpinned columns in an order of their own. */
+  enabled: z.boolean().default(COLUMN_ORDER_DEFAULTS.enabled),
+  /**
+   * `local`: the order is kept in the browser per collection (`udc:table:order:<collection>`);
+   * `none`: until a reload.
+   */
+  persist: ColumnOrderPersistSchema.default(COLUMN_ORDER_DEFAULTS.persist),
+});
+
+/**
+ * A person's own order of the table's columns (Q1, 0.25.0), kept per collection. The block, with
+ * a default for every key, or a boolean for `{ enabled }`. Absent from the view: off, the
+ * columns in the view's order. A pinned column (`pin`) keeps its place and is never moved.
+ */
+export const ColumnOrderConfigSchema = z.union([
+  z.boolean().transform((enabled) => ColumnOrderBlockSchema.parse({ enabled })),
+  ColumnOrderBlockSchema,
+]);
+export type ColumnOrderConfigInput = z.input<typeof ColumnOrderConfigSchema>;
+export type ColumnOrderConfig = z.output<typeof ColumnOrderConfigSchema>;
+
+/** A table's `column_order`, every key filled: `resolveColumnOrder`. */
+export interface ColumnOrderSettings {
+  enabled: boolean;
+  persist: ColumnOrderPersist;
+}
+
+/** The view's `column_order` over `COLUMN_ORDER_DEFAULTS` (Q1, 0.25.0). */
+export function resolveColumnOrder(view: {
+  column_order?: ColumnOrderConfigInput | undefined;
+}): ColumnOrderSettings {
+  const raw = view.column_order;
+  if (raw === undefined) return { ...COLUMN_ORDER_DEFAULTS };
+  const r = ColumnOrderConfigSchema.parse(raw);
+  return { enabled: r.enabled, persist: r.persist };
+}
+
 /**
  * The height of a table's rows (J7, 0.19.0): the largest of `base` (the view's `row_height`, or
  * the renderer's default when the view sets none) and the `row_height` of every column in
@@ -735,6 +784,12 @@ export const ViewConfigSchema = z
      * `hidden_by_default` refine it. See `resolveColumnVisibility`.
      */
     column_visibility: ColumnVisibilityConfigSchema.optional(),
+    /**
+     * A person's own order of the unpinned columns (Q1, 0.25.0), kept per collection. Absent:
+     * off, the columns in the view's order. Pinned columns are never moved. The web table
+     * only. See `resolveColumnOrder`.
+     */
+    column_order: ColumnOrderConfigSchema.optional(),
     /**
      * The sort icon of a sortable column that is not sorted (J3, 0.16.0):
      * `sorted` (absent) shows it on hover of the header only, `always` keeps

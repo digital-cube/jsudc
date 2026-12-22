@@ -9,7 +9,7 @@ export interface UdcColumnsMenuProps {
   /**
    * The state to draw. Left out: the state of the `UdcDataView` the menu is drawn in (any of its
    * toolbar slots). A host whose toolbar stands outside the view passes what `UdcDataView`'s
-   * `onTableColumns` handed it. `null` (or no state): nothing is drawn.
+   * `onTableColumns` handed it. `null` (or no state), or hiding off: nothing is drawn.
    */
   columns?: UdcTableColumns | null | undefined;
   className?: string | undefined;
@@ -27,7 +27,8 @@ export function UdcColumnsMenu(props: UdcColumnsMenuProps) {
   const state = props.columns === undefined ? fromView : props.columns;
   const { Button, Checkbox, Popover, PopoverContent, PopoverTrigger } = useUiKit();
   const { t } = useI18n();
-  if (!state) return null;
+  // Ordering alone (`column_order` without hiding): nothing here to tick.
+  if (!state || state.hidingEnabled === false) return null;
   const hiddenCount = state.hidden.length;
   const title = t("APP", "COLUMNS_MENU_TITLE");
   return (

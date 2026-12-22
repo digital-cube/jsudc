@@ -5,6 +5,7 @@
 // the table as before.
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { storage } from "../lib/storage.js";
+import { arrangeColumnIds, columnMovable } from "./columnOrder.js";
 
 /** The table-level settings: the view's `column_visibility` block, every key filled. */
 export interface ColumnVisibilityOptions {
@@ -272,30 +273,63 @@ export interface UdcTableColumnItem {
   /** The column's translated label, as its header shows it. */
   label: string;
   hidden: boolean;
-  /** `false`: the column may not be hidden (`hideable: false`); the menu draws it disabled. */
+  /**
+   * `false`: the column may not be hidden (`hideable: false`), and every column while hiding is
+   * off (`hidingEnabled: false`); the menu draws it disabled.
+   */
   hideable: boolean;
   /** The column starts hidden (`hidden_by_default: true` on a column that may be hidden). */
   hiddenByDefault: boolean;
+  /** The column's `pin`: a pinned column keeps its place at the table's edge. */
+  pin: "left" | "right" | null;
+  /**
+   * Whether `move` moves it: `false` for a pinned column, and for every column while ordering is
+   * off (`orderEnabled: false`). It follows the view's `pin`, never the pane's width.
+   */
+  movable: boolean;
 }
 
 /**
- * What the columns menu draws and does (J4): the table's columns in order with their state, and
- * the setters. `enabled`: the view (or the host's `columnVisibility`) turned the menu on; a
- * host controlling `hiddenColumns` gets the list with `enabled: false` when the view did not.
+ * What a columns menu draws and does: the table's columns in the order it draws them with their
+ * state, and the setters. It exists while hiding (J4) or ordering (Q3) applies; each half's
+ * setters do nothing while that half is off.
  */
 export interface UdcTableColumns {
+  /**
+   * The built-in "Table columns" menu is on: the view's `column_visibility` (or the host's
+   * `columnVisibility`) says so. `false` for a host that only controls `hiddenColumns`, and for
+   * a view with `column_order` alone.
+   */
   enabled: boolean;
+  /** Hiding applies (`enabled`, or the host's `hiddenColumns`): `setHidden` and `showAll` work. */
+  hidingEnabled: boolean;
+  /**
+   * Ordering applies (the view's `column_order`, the host's `columnOrdering` or `columnOrder`):
+   * `move` and `setOrder` work.
+   */
+  orderEnabled: boolean;
+  /** In the person's order: pinned left, the unpinned ones, pinned right; the hidden ones too. */
   columns: UdcTableColumnItem[];
   /** The ids hidden now, in table order. */
   hidden: string[];
   setHidden: (id: string, hidden: boolean) => void;
   showAll: () => void;
   /**
-   * Back to the first-visit set: the stored choices removed, or (controlled) the host's handler
-   * called with the default set. Column widths are not reset.
+   * Move one column to `toIndex` among the movable columns (the hidden ones count). A pinned or
+   * unknown id and an index out of range are ignored.
+   */
+  move: (id: string, toIndex: number) => void;
+  /**
+   * Set the whole order of the movable columns. Pinned and unknown ids are dropped; a column the
+   * list does not name stands after its nearest named neighbour before it in the view.
+   */
+  setOrder: (ids: readonly string[]) => void;
+  /**
+   * Back to the first-visit hidden set and the view's order: the stored entries removed, or
+   * (controlled) the host's handlers called with the defaults. Column widths are not reset.
    */
   reset: () => void;
-  /** The hidden set is the default one: nothing to reset. */
+  /** The hidden set and the order are both the view's: nothing to reset. */
   isDefault: boolean;
 }
 
@@ -304,7 +338,7 @@ export const UdcTableColumnsContext = createContext<UdcTableColumns | null>(null
 
 /**
  * The columns state of the `UdcDataView` this is drawn in (its toolbar slots included), `null`
- * outside one or while hiding is off. Draw a menu of your own from it, or place
+ * outside one or while hiding and ordering are both off. Draw a menu of your own from it, or place
  * `<UdcColumnsMenu />`.
  */
 export function useUdcTableColumns(): UdcTableColumns | null {
@@ -321,16 +355,29 @@ export interface OrderColumn extends ColumnVisibilityKeys {
 /**
  * The table's columns in the order it draws them: pinned left, unpinned, pinned right, each in
  * the view's order; a column of a soft-deleted field is left out, as the table leaves it out.
+ * `order` (Q1): the person's order of the unpinned ones, laid over the view's as
+ * `arrangeColumnIds` says; pinned columns never move.
  */
 export function tableColumnOrder<C extends OrderColumn>(
   columns: readonly C[],
   fields: Readonly<Record<string, { deleted?: boolean | undefined } | undefined>>,
+  order?: readonly string[] | undefined,
 ): { id: string; field: string; config: C }[] {
-  const live = columns.filter((c) => fields[c.field]?.deleted !== true);
-  const at = (c: C) => (c.pin === "left" ? 0 : c.pin === "right" ? 2 : 1);
-  return [0, 1, 2].flatMap((group) =>
-    live
-      .filter((c) => at(c) === group)
-      .map((c) => ({ id: c.id ?? c.field, field: c.field, config: c })),
-  );
+  const live = columns
+    .filter((c) => fields[c.field]?.deleted !== true)
+    .map((c) => ({ id: c.id ?? c.field, field: c.field, config: c }));
+  const unpinned = live.filter((c) => columnMovable(c.config));
+  if (order) {
+    const ids = arrangeColumnIds(
+      unpinned.map((c) => c.id),
+      order,
+    );
+    const place = new Map(ids.map((id, i) => [id, i]));
+    unpinned.sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
+  }
+  return [
+    ...live.filter((c) => c.config.pin === "left"),
+    ...unpinned,
+    ...live.filter((c) => c.config.pin === "right"),
+  ];
 }

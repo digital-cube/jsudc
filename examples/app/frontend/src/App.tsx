@@ -18,6 +18,7 @@ import { InfinityIcon, Table } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { BareRecordPageRoute } from "./bareRecordPage";
+import { ColumnOrderRoute } from "./columnOrder";
 import { FooterFitRoute } from "./footerFit";
 import { HostColumnsRoute } from "./hostColumns";
 import { HostEmptyRoute } from "./hostEmpty";
@@ -336,6 +337,7 @@ export function App() {
                             <Route path="footer-fit/companies" element={<FooterFitRoute />} />
                             <Route path="host-empty/companies" element={<HostEmptyRoute />} />
                             <Route path="host-columns/companies" element={<HostColumnsRoute />} />
+                            <Route path="column-order/:collection" element={<ColumnOrderRoute />} />
                             <Route
                               path="host-selection/companies"
                               element={<HostSelectionRoute />}
