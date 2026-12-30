@@ -72,6 +72,7 @@ import {
   setPlannerDragSnapshot,
 } from "./dnd.js";
 import { usePlannerFolds, usePlannerUnplacedFold } from "./fold.js";
+import { LINKED_ROW_HEAD_VAR } from "./frameNames.js";
 import {
   PLANNER_NARROW_BELOW,
   type PlannerCardDay,
@@ -81,6 +82,14 @@ import {
   type PlannerView,
   usePlannerHost,
 } from "./host.js";
+import {
+  type PlannerLinkInput,
+  type PlannerLinkMember,
+  type PlannerLinkPort,
+  type PlannerStrip,
+  usePlannerLink,
+  usePlannerLinkView,
+} from "./link.js";
 import {
   columnAt,
   dayAt,
@@ -155,7 +164,7 @@ import {
 } from "./PlannerParts.js";
 import { PlannerUnplacedColumn } from "./PlannerUnplaced.js";
 import { ScrollFrame, type ScrollFrameHandle, ScrollFramePanel } from "./ScrollFrame.js";
-import { usePlannerUrl } from "./usePlannerUrl.js";
+import { type PlannerUrlDays, usePlannerUrl } from "./usePlannerUrl.js";
 
 /** The most weeks loading more may grow the strip to. */
 const MAX_WEEKS = 156;
@@ -178,14 +187,17 @@ const TOUCH_SLOP = 8;
  * `--udc-planner-day-column-min` (16rem; `0px`: exactly that width, so a phone scrolls nothing
  * sideways — a bare `0` is no length in `max()`).
  */
-const DAY_COLUMN =
-  "max(var(--udc-planner-day-column-min, 16rem), calc(var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)))";
+const dayColumn = (rowHead: string) =>
+  `max(var(--udc-planner-day-column-min, 16rem), calc(var(--udc-frame-visible-width, 52rem) - ${rowHead}))`;
 /**
  * A day column of a Day range: `--udc-planner-day-column-width` (10rem) at least, wider when the
  * range's days fit the visible width (they share it); more of them scroll sideways.
  */
-const dayRangeColumn = (days: number) =>
-  `max(var(--udc-planner-day-column-width, 10rem), calc((var(--udc-frame-visible-width, 52rem) - var(--udc-frame-row-head-width, 12rem)) / ${Math.max(1, days)}))`;
+const dayRangeColumn = (days: number, rowHead: string) =>
+  `max(var(--udc-planner-day-column-width, 10rem), calc((var(--udc-frame-visible-width, 52rem) - ${rowHead}) / ${Math.max(1, days)}))`;
+/** The row heads' width: the planner's own, and (linked) the group's once it is known. */
+const ROW_HEAD = "var(--udc-frame-row-head-width, 12rem)";
+const LINKED_ROW_HEAD = `var(${LINKED_ROW_HEAD_VAR}, ${ROW_HEAD})`;
 
 /** The `planner` tab. */
 export function PlannerRenderer(props: RendererProps) {
@@ -268,36 +280,83 @@ function Planner({
     planner?.narrowBelow === false ? 0 : (planner?.narrowBelow ?? PLANNER_NARROW_BELOW);
   const narrow = usePlannerNarrow(rootRef, narrowBelow);
   const now = useUdcNow();
-  const today = dayOf(now, timeZone);
+  const ownToday = dayOf(now, timeZone);
+
+  // --- linked planners (`<UdcPlannerLink>`, R7) ----------------------------------------------
+  // What holds for all of them (`shared`) takes the place of what is this planner's own: the
+  // strip's options and its extent, today, the preset, the Day's days, the focus range. Without a
+  // link `shared` is `null` and each is its own.
+  const link = usePlannerLink();
+  const shared = usePlannerLinkView(link);
+  const [member, setMember] = useState<PlannerLinkMember | null>(null);
+  /** Drawn from what the group shares (at once without a link, else before the first paint). */
+  const joined = link === null || (member !== null && shared !== null);
+  const strip: PlannerStrip = shared?.strip ?? opts;
+  const today = shared?.today ?? ownToday;
   const todayKey = dayKey(today);
 
   // --- the preset and the window -------------------------------------------------------------
-  const url = usePlannerUrl(opts, today);
+  const ownUrl = usePlannerUrl(opts, ownToday);
+  /** The URL state the navigation writes: linked, the leader's. */
+  const url = () => link?.leaderUrl() ?? ownUrl;
+  /** Tell the host what was asked for: linked, the host of every planner. */
+  const tell = (say: (host: PlannerHostOptions | undefined) => void) => {
+    for (const h of link ? link.hosts() : [host.get()]) say(h);
+  };
   // The host's preset (controlled) wins over the URL's, which is then neither read nor written.
-  const hostPreset = planner?.preset;
-  const presetControlled = hostPreset !== undefined && url.presets.includes(hostPreset);
-  const preset: PlannerPreset = presetControlled ? hostPreset : url.preset;
+  const hostPreset =
+    planner?.preset !== undefined && ownUrl.presets.includes(planner.preset)
+      ? planner.preset
+      : null;
+  const presetControlled = shared ? shared.presetControlled : hostPreset !== null;
+  const wantedPreset = shared ? shared.preset : (hostPreset ?? ownUrl.preset);
+  // A linked view without that preset stays on one it has.
+  const preset: PlannerPreset = ownUrl.presets.includes(wantedPreset)
+    ? wantedPreset
+    : opts.default_preset;
+  // The presets to switch between: linked, those the leader's view has as well.
+  const commonPresets = shared
+    ? ownUrl.presets.filter((p) => shared.presets.includes(p))
+    : ownUrl.presets;
+  const presets = commonPresets.includes(preset) ? commonPresets : [preset];
   /** The presets' switch, a day opened from the Week's head, `handle.setPreset`. */
   const setPreset = (p: PlannerPreset) => {
-    if (!url.presets.includes(p)) return;
-    if (!presetControlled) url.setPreset(p);
-    host.get()?.onPresetChange?.(p);
+    if (!presets.includes(p)) return;
+    if (!presetControlled) url().setPreset(p);
+    tell((h) => h?.onPresetChange?.(p));
   };
   const isDay = preset === "day";
   // The Day's days: the host's range (its own filter) wins over the URL's.
-  const hostRange = planner?.dayRange;
-  const hostFirst = hostRange ? parseDayKey(hostRange.from) : null;
-  const hostControlled = hostFirst !== null;
-  const shownDay = hostFirst ?? url.range.first;
+  const hostFirst = planner?.dayRange ? parseDayKey(planner.dayRange.from) : null;
+  const hostRange: PlannerUrlDays | null = hostFirst && {
+    first: hostFirst,
+    days: plannerDayRangeDays(hostFirst, parseDayKey(planner?.dayRange?.to ?? null)),
+  };
+  const hostControlled = shared ? shared.rangeControlled : hostRange !== null;
+  const shownRange = shared?.range ?? hostRange ?? ownUrl.range;
+  const shownDay = shownRange.first;
   const shownKey = dayKey(shownDay);
-  const shownDays = hostFirst
-    ? plannerDayRangeDays(hostFirst, parseDayKey(hostRange?.to ?? null))
-    : url.range.days;
-  const [extent, setExtent] = useState<PlannerExtent>({ before: 0, after: 0 });
+  const shownDays = shownRange.days;
+  const [ownExtent, setOwnExtent] = useState<PlannerExtent>({ before: 0, after: 0 });
+  const extent = shared?.extent ?? ownExtent;
+  /**
+   * Weeks at the ends, at least these many each. Absolute, so two linked planners that ask for
+   * the same weeks in the same frame load them once.
+   */
+  const growTo = (before: number, after: number) => {
+    const grow = (e: PlannerExtent) =>
+      before <= e.before && after <= e.after
+        ? e
+        : { before: Math.max(e.before, before), after: Math.max(e.after, after) };
+    if (link) link.setExtent(grow);
+    else setOwnExtent(grow);
+  };
+  const growRef = useRef(growTo);
+  growRef.current = growTo;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `today` is read through its key
   const weekWin = useMemo(
-    () => plannerWindow(today, opts, extent),
-    [todayKey, opts.weeks, opts.weeks_before, opts.week_starts_on, extent],
+    () => plannerWindow(today, strip, extent),
+    [todayKey, strip.weeks, strip.weeks_before, strip.week_starts_on, extent],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: the days are read through their keys
   const dayWin = useMemo(
@@ -310,8 +369,9 @@ function Planner({
   const weekFirstKey = dayKey(weekWin.first);
   // The Week's focus range (the host's own day filter): its days, marked and scrolled to. Its
   // key is what "a change" is: an inline object with the same days is none.
-  const focusFrom = planner?.focusRange?.from;
-  const focusTo = planner?.focusRange?.to;
+  const focusRange = shared ? shared.focusRange : planner?.focusRange;
+  const focusFrom = focusRange?.from;
+  const focusTo = focusRange?.to;
   const focus = useMemo(
     () =>
       isDay ? null : plannerFocusDays(focusFrom ? { from: focusFrom, to: focusTo ?? "" } : null),
@@ -327,6 +387,8 @@ function Planner({
     capabilities,
     refetchInterval: describe.view.refresh_interval_ms,
     search: listSearch,
+    // A linked planner lists the shared window, not first its own.
+    enabled: joined,
   });
 
   // --- the Day's navigation: ‹ ›, "Today", a day of the Week's head -------------------------
@@ -335,19 +397,20 @@ function Planner({
     to: dayKey(addDays(first, Math.max(1, days) - 1)),
   });
   // The host's range and no handler: nothing could move it, so the controls are off.
-  const dayNavLocked = hostControlled && !planner?.onDayRangeChange;
-  const tellRange = (range: PlannerDayRange) => host.get()?.onDayRangeChange?.(range);
+  const dayNavLocked =
+    hostControlled && !(shared ? shared.rangeHandled : planner?.onDayRangeChange !== undefined);
+  const tellRange = (range: PlannerDayRange) => tell((h) => h?.onDayRangeChange?.(range));
   /** On (back) by the range's length: a day, or (5 days shown) 5 days. */
   const stepDays = (dir: 1 | -1) => {
     if (dayNavLocked) return;
     const next = rangeOf(addDays(shownDay, dir * dayWin.days), dayWin.days);
-    if (!hostControlled) url.step(dir);
+    if (!hostControlled) url().step(dir);
     tellRange(next);
   };
   /** Back to one day, today. */
   const goToday = () => {
     if (dayNavLocked) return;
-    if (!hostControlled) url.setDay(today);
+    if (!hostControlled) url().setDay(today);
     tellRange(rangeOf(today, 1));
   };
 
@@ -588,7 +651,10 @@ function Planner({
     [shadeKey, win.days, win.todayIndex],
   );
   const months = useMemo(() => monthRuns(win.first, win.days), [win]);
-  const weeks = useMemo(() => weekRuns(win.first, win.days, opts.week_starts_on), [win, opts]);
+  const weeks = useMemo(
+    () => weekRuns(win.first, win.days, strip.week_starts_on),
+    [win, strip.week_starts_on],
+  );
 
   // --- the frame: where it opens, loading more at the ends -----------------------------------
   const frame = useRef<ScrollFrameHandle>(null);
@@ -605,7 +671,7 @@ function Planner({
     ? 0
     : focusShown
       ? Math.max(0, focusColumn - FOCUS_LEAD)
-      : openingColumn(weekWin, opts.today_offset_days);
+      : openingColumn(weekWin, strip.today_offset_days);
   // Weeks added at the left: the strip moves right by as many columns, so what was on screen
   // stays there (before the paint).
   const lastFirst = useRef(weekWin.first);
@@ -617,22 +683,87 @@ function Planner({
     // The keyboard's cursor stays on its day.
     setCursor((c) => (c && c.column >= 0 ? { ...c, column: c.column + added } : c));
     const el = frame.current?.element;
-    if (!el) return;
+    // Linked: the link keeps every planner on the group's day (below).
+    if (!el || link) return;
     el.scrollLeft += added * (frame.current?.controller.columnWidthPx() ?? 0);
   }, [weekFirstKey]);
+
+  // The link: joined on mount, told on every commit what this planner has and which strip it
+  // drew. The first commit draws the planner's own; joining draws the shared one before the paint.
+  const linkInput: PlannerLinkInput = {
+    collection,
+    strip: {
+      weeks: opts.weeks,
+      weeks_before: opts.weeks_before,
+      week_starts_on: opts.week_starts_on,
+      today_offset_days: opts.today_offset_days,
+      load_weeks: opts.load_weeks,
+      day_width: opts.day_width,
+    },
+    presets: ownUrl.presets,
+    today: ownToday,
+    timeZone,
+    url: { preset: ownUrl.preset, ...ownUrl.range },
+    preset: hostPreset,
+    dayRange: hostRange,
+    dayRangeHandled: planner?.onDayRangeChange !== undefined,
+    focusRange: planner?.focusRange ?? null,
+  };
+  const linkNow = useRef({ input: linkInput, url: ownUrl });
+  linkNow.current = { input: linkInput, url: ownUrl };
+  useLayoutEffect(() => {
+    if (!link) return;
+    const port: PlannerLinkPort = {
+      root: () => rootRef.current,
+      controller: () => frame.current?.controller ?? null,
+      host: host.get,
+      url: () => linkNow.current.url,
+    };
+    const own = link.join(port, linkNow.current.input);
+    setMember(own);
+    return () => {
+      link.leave(own);
+      setMember(null);
+    };
+  }, [link, host.get]);
+  useLayoutEffect(() => {
+    if (!link || !member) return;
+    link.update(
+      member,
+      linkInput,
+      shared && {
+        strip: isDay ? `day ${shownKey} ${win.days}` : "weeks",
+        first: win.first,
+        open: initialColumn,
+        openSeq: shared.openSeq,
+      },
+    );
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told after what it shares changed
+  useEffect(() => {
+    if (member) link?.settled();
+  }, [link, member, shared]);
+  /** The frame a command scrolls: this planner's, or (in a hidden tab) a linked one's. */
+  const scroller = () => (link ? link.scroller(member) : (frame.current?.controller ?? null));
 
   // The focus range: on a change of its days (not on every render), the weeks that hold it are
   // loaded — the same `extent` scrolling to an end grows, so the listing stays one query per
   // window — and then the strip scrolls to it. After that the strip is the person's.
-  const focusSeen = useRef<string | null>(null);
-  /** The focus range waiting to be scrolled to (its key), once the window holds it. */
-  const focusWanted = useRef<string | null>(null);
+  // `seen`: the range last scrolled to (its key); `wanted`: the one waiting for the window to hold
+  // it. Linked, one for the group.
+  const ownFocus = useRef<{ seen: string | null; wanted: string | null }>({
+    seen: null,
+    wanted: null,
+  });
+  const focusState = link ? link.focus : ownFocus.current;
   const focusWarned = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on a change of the range's days
   useLayoutEffect(() => {
-    if (focusKey === focusSeen.current) return;
-    focusSeen.current = focusKey;
-    focusWanted.current = null;
+    if (!joined || focusKey === focusState.seen) return;
+    // Linked, "none" is also a range whose planner left: the link forgets one its host took away.
+    if (link && !focus) return;
+    focusState.seen = focusKey;
+    focusState.wanted = null;
     if (!focus) return;
     const need = plannerFocusExtent(weekWin, focus);
     if (need === "far") {
@@ -644,28 +775,28 @@ function Planner({
       }
       return;
     }
-    focusWanted.current = focusKey;
+    focusState.wanted = focusKey;
     if (need.before > 0 || need.after > 0) {
-      setExtent((e) => ({ before: e.before + need.before, after: e.after + need.after }));
+      growTo(extent.before + need.before, extent.after + need.after);
     }
-  }, [focusKey]);
+  }, [focusKey, joined]);
   // Declared after the left end's shift above, so the scroll to the range comes last.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the window or the range changes
   useLayoutEffect(() => {
-    if (focusKey === null || focusWanted.current !== focusKey || !focusShown) return;
-    focusWanted.current = null;
+    if (!joined || focusKey === null || focusState.wanted !== focusKey || !focusShown) return;
+    focusState.wanted = null;
     // Kept pending while the content is too narrow to put it at the start, until the person
     // scrolls (the controller's rule for where the strip opens).
-    frame.current?.controller.reset(Math.max(0, focusColumn - FOCUS_LEAD));
-  }, [focusKey, weekFirstKey, weekWin.days]);
+    scroller()?.reset(Math.max(0, focusColumn - FOCUS_LEAD));
+  }, [focusKey, weekFirstKey, weekWin.days, joined]);
 
   const growing = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the strip has its new days
   useEffect(() => {
     growing.current = false;
   }, [win.days]);
-  const loadWeeks = opts.load_weeks;
-  const totalWeeks = opts.weeks + extent.before + extent.after;
+  const loadWeeks = strip.load_weeks;
+  const totalWeeks = strip.weeks + extent.before + extent.after;
   const onPositionChange = useCallback(
     (p: { column: number; left: number }) => {
       if (loadWeeks <= 0 || isDay) return;
@@ -678,13 +809,13 @@ function Planner({
       if (grow <= 0 || growing.current) return;
       if (p.column <= NEAR_END) {
         growing.current = true;
-        setExtent((e) => ({ ...e, before: e.before + grow }));
+        growRef.current(extent.before + grow, extent.after);
       } else if (p.column + visible >= win.days - NEAR_END) {
         growing.current = true;
-        setExtent((e) => ({ ...e, after: e.after + grow }));
+        growRef.current(extent.before, extent.after + grow);
       }
     },
-    [loadWeeks, totalWeeks, win.days, isDay],
+    [loadWeeks, totalWeeks, extent, win.days, isDay],
   );
 
   // --- writes --------------------------------------------------------------------------------
@@ -1368,15 +1499,16 @@ function Planner({
   );
 
   // --- the keyboard: one tab stop the arrows move --------------------------------------------
+  const headOff = planner?.head === false;
   const navLines = useMemo<PlannerNavLine[]>(() => {
-    const out: PlannerNavLine[] = [{ kind: "head", key: "head" }];
+    const out: PlannerNavLine[] = headOff ? [] : [{ kind: "head", key: "head" }];
     for (const p of panels) {
       if (p.group) out.push({ kind: "group", key: `group:${p.group.key}`, group: p.group.key });
       if (p.group && folds.folded.has(p.group.key)) continue;
       for (const r of p.rows) out.push({ kind: "row", key: `row:${r.key}`, row: r.key });
     }
     return out;
-  }, [panels, folds.folded]);
+  }, [panels, folds.folded, headOff]);
   const layout = useMemo<PlannerNavLayout>(() => {
     const cache = new Map<string, PlannerNavBar[]>();
     const barsOf = (line: PlannerNavLine): PlannerNavBar[] => {
@@ -1648,7 +1780,7 @@ function Planner({
   // --- a host's own toolbar: what it shows, and the controls (`handle`) -----------------------
   /** The Week's "Today" (the corner's button): the strip to today, smoothly. */
   const scrollToToday = () =>
-    frame.current?.scrollToColumn(openingColumn(weekWin, opts.today_offset_days), {
+    scroller()?.scrollToColumn(openingColumn(weekWin, strip.today_offset_days), {
       behavior: "smooth",
     });
   const dayLabel = isDay
@@ -1658,18 +1790,18 @@ function Planner({
     : null;
   const view: PlannerView = {
     preset,
-    presets: url.presets,
+    presets,
     days: isDay ? rangeOf(win.first, win.days) : null,
     label: dayLabel,
     navLocked: isDay && dayNavLocked,
   };
   const viewRef = useRef(view);
   viewRef.current = view;
-  const viewKey = `${preset}\u0000${url.presets.join(",")}\u0000${view.days ? `${view.days.from}/${view.days.to}` : ""}\u0000${dayLabel ?? ""}\u0000${view.navLocked}`;
+  const viewKey = `${preset}\u0000${presets.join(",")}\u0000${view.days ? `${view.days.from}/${view.days.to}` : ""}\u0000${dayLabel ?? ""}\u0000${view.navLocked}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: told on a change of what it shows
   useEffect(() => {
-    host.get()?.onViewChange?.(viewRef.current);
-  }, [viewKey]);
+    if (joined) host.get()?.onViewChange?.(viewRef.current);
+  }, [viewKey, joined]);
   const controls = {
     setPreset,
     today: () => (isDay ? goToday() : scrollToToday()),
@@ -1678,7 +1810,7 @@ function Planner({
         stepDays(dir);
         return;
       }
-      const f = frame.current;
+      const f = scroller();
       if (!f) return;
       f.scrollToColumn(Math.max(0, f.position().column + dir * 7), { behavior: "smooth" });
     },
@@ -1707,7 +1839,7 @@ function Planner({
 
   const onDayOpen = hostOpts?.onDayOpen
     ? (day: string) => host.get()?.onDayOpen?.(day)
-    : url.presets.includes("day") && !dayNavLocked
+    : presets.includes("day") && !dayNavLocked
       ? (day: string) => {
           const d = parseDayKey(day);
           if (!d) return;
@@ -1715,11 +1847,11 @@ function Planner({
           // preset (controlled) is asked for through `onPresetChange`.
           if (hostControlled) setPreset("day");
           else if (presetControlled) {
-            url.setDay(d);
+            url().setDay(d);
             setPreset("day");
           } else {
-            url.openDay(d);
-            host.get()?.onPresetChange?.("day");
+            url().openDay(d);
+            tell((h) => h?.onPresetChange?.("day"));
           }
           tellRange(rangeOf(d, 1));
         }
@@ -1761,7 +1893,7 @@ function Planner({
   );
 
   const toolbar =
-    (url.presets.length > 1 || isDay) && hostOpts?.toolbar !== false ? (
+    (presets.length > 1 || isDay) && hostOpts?.toolbar !== false ? (
       <div data-testid="planner-toolbar" className="udc-planner-toolbar">
         {isDay ? (
           <>
@@ -1808,14 +1940,14 @@ function Planner({
             </h2>
           </>
         ) : null}
-        {url.presets.length > 1 ? (
+        {presets.length > 1 ? (
           <Segmented<PlannerPreset>
             className="udc:ml-auto"
             aria-label={t("APP", "PLANNER_PRESETS")}
             data-testid="planner-presets"
             value={preset}
             onChange={setPreset}
-            options={url.presets.map((p) => ({
+            options={presets.map((p) => ({
               value: p,
               testId: `planner-preset-${p}`,
               label: t("APP", p === "day" ? "PLANNER_PRESET_DAY" : "PLANNER_PRESET_WEEKS"),
@@ -1828,12 +1960,20 @@ function Planner({
   const navRowKey = effCursor.line.startsWith("row:") ? effCursor.line.slice(4) : null;
   const renderGroupHead = hostOpts?.renderGroupHead;
   const dayInfo = dayInfos[0];
+  const rowHeadWidth = link ? LINKED_ROW_HEAD : ROW_HEAD;
 
   const grid = (
     <ScrollFrame
       ref={frame}
       columns={win.days}
-      columnWidth={isDay ? (isRange ? dayRangeColumn(win.days) : DAY_COLUMN) : opts.day_width}
+      linked={link !== null}
+      columnWidth={
+        isDay
+          ? isRange
+            ? dayRangeColumn(win.days, rowHeadWidth)
+            : dayColumn(rowHeadWidth)
+          : strip.day_width
+      }
       initialColumn={initialColumn}
       // A Day range opens at its first day each time it moves (a single day has one column).
       resetKey={
@@ -1842,7 +1982,7 @@ function Planner({
           : `${collection}\u0000${preset}`
       }
       aria-label={t("APP", "TAB_PLANNER")}
-      aria-rowcount={shownRows.length + (isDay ? 1 : 3)}
+      aria-rowcount={shownRows.length + (headOff ? 0 : isDay ? 1 : 3)}
       data-testid="planner-frame"
       data-preset={preset}
       data-label-days={opts.label_days}
@@ -1853,9 +1993,9 @@ function Planner({
       onKeyDown={onGridKeyDown}
       onFocus={onGridFocus}
       onPositionChange={onPositionChange}
-      corner={corner}
+      corner={headOff ? undefined : corner}
       head={
-        isRange ? (
+        headOff ? undefined : isRange ? (
           <PlannerDayRangeHead
             days={dayInfos}
             tabColumn={effCursor.line === "head" ? effCursor.column : null}
@@ -2052,6 +2192,7 @@ function Planner({
         data-testid="planner"
         data-narrow={narrow || undefined}
         data-dock={dock ? "" : undefined}
+        data-linked={link ? "" : undefined}
         data-bar-edge={hostOpts?.barEdge === "inside" ? "inside" : undefined}
         data-card-menu={hostOpts?.cardMenuRoom === "title-line" ? "title-line" : undefined}
         data-preset={preset}

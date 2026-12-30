@@ -13,6 +13,7 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - **R2–R4** (TCKKFEXYXE): the planner's carried card, `openMoveTo`, `moveToUnplaced` and the
   disabled drop target are `@jsudc/react`'s, for the same reason.
 - **R5** (TCK62R6X99): so is the planner's `rowHeadDrop`.
+- **R7** (TCKXCHNXQX): and `<UdcPlannerLink>` with `planner.head`.
 
 ## [0.25.0] - 2026-12-22
 

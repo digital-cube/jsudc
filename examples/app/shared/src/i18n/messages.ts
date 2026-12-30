@@ -212,6 +212,7 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
     },
     PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
     PLANNER_DOCK_LINK: { en: "Open the planner with a dock", sr: "Otvori planer sa panelom" },
+    PLANNER_LINKED_LINK: { en: "Open two linked planners", sr: "Otvori dva povezana planera" },
     UI_KIT_TITLE: {
       en: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress and FileDropzone",
       sr: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress i FileDropzone",

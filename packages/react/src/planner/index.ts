@@ -18,11 +18,14 @@ export {
 // The host channel and the pure model, also in `@jsudc/react/headless`.
 export * from "./host.js";
 export * from "./model.js";
+// R7: planners of different collections on the same days.
+export { UdcPlannerLink, type UdcPlannerLinkProps } from "./PlannerLink.js";
 export { PlannerRenderer } from "./PlannerRenderer.js";
 export {
   PLANNER_DATE_PARAM,
   PLANNER_PRESET_PARAM,
   PLANNER_TO_PARAM,
+  type PlannerUrl,
   type PlannerUrlDays,
   usePlannerUrl,
 } from "./usePlannerUrl.js";

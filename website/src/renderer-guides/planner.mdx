@@ -10,6 +10,7 @@ import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
+import linkedTsx from "../../../../../snippets/planner/linked.tsx?raw";
 import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
 import rowHeadDropTsx from "../../../../../snippets/planner/row-head-drop.tsx?raw";
 
@@ -428,6 +429,57 @@ keyboard hears nothing from the dock.
 
 The handle's name is the i18n key `PLANNER_DOCK_RESIZE`. The example app's `/planner/dock` draws
 it, with a table and a second planner on the page's own tabs.
+
+### Linked planners
+
+`<UdcPlannerLink>` keeps the planners under it on the same days: two collections, one above the
+other or one in the other's [dock](#a-panel-under-the-grid), and a day always stands under the
+same day.
+
+<Code code={linkedTsx} lang="tsx" title="PlanningPage.tsx" />
+
+Every planner mounted under the provider is linked; there is no key. A provider inside a provider
+starts a group of its own. Without one nothing changes.
+
+**The first planner in the document leads.** Its view's `planner_options` set the strip for all:
+`weeks`, `weeks_before`, `week_starts_on`, `today_offset_days`, `load_weeks` and `day_width`. A
+planner whose own options differ follows, and a development build says so once.
+
+| | Linked planners |
+| --- | --- |
+| The strip of days | one: the same first day and length; weeks loaded at an end by one are loaded in all, each listing its own collection |
+| The scroll sideways | one: wheel, trackpad, panning, keyboard, "Today", ‹ › and `focusRange` in any move all |
+| The scroll up and down, the rows, the folds, the dock | each its own |
+| The preset and the Day's days | one: the leader's `?preset=&date=&to=`, also when another data view has a `urlState` of its own |
+| `planner.preset`, `planner.dayRange` | given to any, they hold for all; given to several, the leader's (then the first in the document) |
+| `onPresetChange`, `onDayRangeChange` | every planner's handler hears what is asked for in any |
+| `focusRange` | given to one, marked in all |
+| `handle` | `today()`, `step()` and `setPreset()` of any move all; `onViewChange` fires on each |
+| The row heads' width | the widest, for all; it stays when that planner unmounts |
+| The narrow layout | each by its own width |
+
+A planner whose view lacks the preset shown stays on one it has, on its own until the others come
+back to it; its switch offers only the presets the leader has too.
+
+**Unmount one** (a tab of the dock switched away) and the others stay exactly where they are, the
+leader gone too. Mounted again, it joins them there.
+
+**What you keep:**
+
+- **The same width and the same left edge** for every grid: no unplaced column in only one of them
+  (`unplaced: false`), no frame round only one data view (`chrome.frame: false` for the one in the
+  dock), the same `--udc-planner-padding`.
+- **One time zone**: no `TimezoneProvider` round only one of them.
+
+A development build warns about both. A vertical scrollbar that takes room is always there in a
+linked grid, needed or not, so it shifts no day.
+
+**One head for both.** `planner.head: false` draws no head — the months, weeks and days, and the
+corner with "Collapse all" and "Today" — for a planner that stands right under another. Its cells
+keep their names (the row and the full date), and the arrows stop at its first row.
+
+A drag stays in its own planner. The example app's `/planner/linked` draws work orders over
+appointments.
 
 ### Drag from and to your own elements
 

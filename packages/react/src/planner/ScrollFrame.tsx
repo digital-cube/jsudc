@@ -26,6 +26,7 @@ import {
   useMemo,
 } from "react";
 import { cn } from "../lib/utils.js";
+import { LINKED_ROW_HEAD_VAR } from "./frameNames.js";
 import type {
   EdgeAutoScroll,
   EdgeAutoScrollOptions,
@@ -39,6 +40,8 @@ import { useScrollFrame } from "./useScrollFrame.js";
 /** The frame's CSS variables, each with its default. A host sets them in CSS or by the props. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
 const ROW_HEAD = "var(--udc-frame-row-head-width, 12rem)";
+/** A linked planner's: the width shared by all of them, once it is known. */
+const LINKED_ROW_HEAD = `var(${LINKED_ROW_HEAD_VAR}, ${ROW_HEAD})`;
 const GAP = "var(--udc-frame-gap, 0.5rem)";
 const RADIUS = "var(--udc-frame-radius, calc(var(--radius, 0.5rem) * 1.5))";
 const LINE = "var(--udc-frame-row-height, 2.5rem)";
@@ -52,6 +55,8 @@ const Z = { rowHead: 2, border: 4, head: 10 } as const;
 
 interface FrameContext {
   columns: number;
+  /** The row heads' width, a CSS length. */
+  rowHead: string;
 }
 const Ctx = createContext<FrameContext | null>(null);
 function useFrame(part: string): FrameContext {
@@ -137,6 +142,13 @@ export interface ScrollFrameProps
   children?: ReactNode;
   /** Mouse panning on an empty part of the grid. Default `true`. */
   pan?: boolean | undefined;
+  /**
+   * One of several frames kept on the same days (`<UdcPlannerLink>` sets it): the row heads take
+   * the group's shared width, and a vertical scrollbar that takes room is always there, so one
+   * that only one frame needs does not make its columns differ from the others'. (Not
+   * `scrollbar-gutter`: the columns beyond the visible ones would show in the empty gutter.)
+   */
+  linked?: boolean | undefined;
   /** Told when the position changes, at most once a frame. */
   onPositionChange?: ((position: ScrollFramePosition) => void) | undefined;
   /** The scroll controller's handle. */
@@ -160,6 +172,7 @@ export function ScrollFrame({
   corner,
   children,
   pan,
+  linked = false,
   onPositionChange,
   ref,
   className,
@@ -175,6 +188,7 @@ export function ScrollFrame({
     pan,
   });
   const { controller } = api;
+  const rowHead = linked ? LINKED_ROW_HEAD : ROW_HEAD;
 
   useImperativeHandle(
     ref,
@@ -187,11 +201,12 @@ export function ScrollFrame({
       position: api.position,
       edgeAutoScroll: (options) =>
         api.edgeAutoScroll({
-          insetLeft: () => resolveLength(controller.element, rowHeadWidth ?? ROW_HEAD),
+          insetLeft: () =>
+            resolveLength(controller.element, linked ? rowHead : (rowHeadWidth ?? rowHead)),
           ...options,
         }),
     }),
-    [api, controller, rowHeadWidth],
+    [api, controller, rowHeadWidth, linked, rowHead],
   );
 
   useEffect(
@@ -199,7 +214,7 @@ export function ScrollFrame({
     [controller, onPositionChange],
   );
 
-  const ctx = useMemo(() => ({ columns }), [columns]);
+  const ctx = useMemo(() => ({ columns, rowHead }), [columns, rowHead]);
   const vars = {
     ...(columnWidth !== undefined ? { "--udc-frame-col-width": css(columnWidth) } : {}),
     ...(rowHeadWidth !== undefined ? { "--udc-frame-row-head-width": css(rowHeadWidth) } : {}),
@@ -224,7 +239,7 @@ export function ScrollFrame({
           ...vars,
           // THE scroll container: the head and every panel scroll with it, both ways.
           overflowX: "auto",
-          overflowY: "auto",
+          overflowY: linked ? "scroll" : "auto",
           position: "relative",
           height: css(height),
           maxWidth: "100%",
@@ -240,7 +255,7 @@ export function ScrollFrame({
             position: "relative",
             // Known from the props, not from the rows: an empty frame is already as wide as a
             // full one, so where it opens does not wait for the data.
-            width: `calc(${ROW_HEAD} + ${Math.max(columns, 0)} * ${COL})`,
+            width: `calc(${rowHead} + ${Math.max(columns, 0)} * ${COL})`,
             minWidth: "100%",
           }}
         >
@@ -256,7 +271,7 @@ export function ScrollFrame({
 
 /** The head: sticky at the top, a floating panel of its own; the corner stays at the left. */
 function ScrollFrameHead({ corner, children }: { corner: ReactNode; children: ReactNode }) {
-  const { columns } = useFrame("ScrollFrameHead");
+  const { columns, rowHead } = useFrame("ScrollFrameHead");
   return (
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row group, not a table's
     <div
@@ -284,7 +299,7 @@ function ScrollFrameHead({ corner, children }: { corner: ReactNode; children: Re
             left: 0,
             zIndex: Z.rowHead,
             flex: "none",
-            width: ROW_HEAD,
+            width: rowHead,
             display: "flex",
           }}
         >
@@ -365,7 +380,7 @@ export function ScrollFrameHeadCell({
   style,
   ...rest
 }: ScrollFrameHeadCellProps) {
-  useFrame("ScrollFrameHeadCell");
+  const { rowHead } = useFrame("ScrollFrameHeadCell");
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: J8c moves the focus
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
@@ -384,7 +399,7 @@ export function ScrollFrameHeadCell({
         <span
           data-testid="scroll-frame-sticky-label"
           className="udc-scroll-frame-sticky-label"
-          style={{ position: "sticky", left: ROW_HEAD, display: "inline-block", maxWidth: "100%" }}
+          style={{ position: "sticky", left: rowHead, display: "inline-block", maxWidth: "100%" }}
         >
           {children}
         </span>
@@ -482,7 +497,7 @@ export function ScrollFrameRow({
   style,
   ...rest
 }: ScrollFrameRowProps) {
-  const { columns } = useFrame("ScrollFrameRow");
+  const { columns, rowHead } = useFrame("ScrollFrameRow");
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: a grid row; J8c moves the focus
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row, not a table's
@@ -506,7 +521,7 @@ export function ScrollFrameRow({
           left: 0,
           zIndex: Z.rowHead,
           flex: "none",
-          width: ROW_HEAD,
+          width: rowHead,
           minWidth: 0,
           ...headProps?.style,
         }}

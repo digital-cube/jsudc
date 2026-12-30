@@ -21,6 +21,9 @@ pins the day (the Cypress run does).
   once with the row's version. Click one for the details: room, status and
   notes are editable there, and it can be deleted. Click an empty slot to add
   one (the doctor is the one picked in the chip, else the first).
+- **Planner.** The *Planner* tab puts the same appointments on a row per
+  doctor. `/planner/linked` draws it under the work orders' planner, on the
+  same days (`<UdcPlannerLink>`).
 
 ## Time zones
 

@@ -141,6 +141,8 @@ import {
   plannerFocusDays,
   plannerFocusExtent,
   plannerPanels,
+  UdcPlannerLink,
+  type UdcPlannerLinkProps,
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
@@ -993,6 +995,9 @@ export const moveToNobody: PlannerHostOptions = {
   unplaced: false,
   moveToUnplaced: { label: "Unassigned" },
 };
+// R7: planners linked to one strip, a follower without a head.
+export const linkedPlanners: (props: UdcPlannerLinkProps) => ReactNode = UdcPlannerLink;
+export const headless: PlannerHostOptions = { head: false, toolbar: false };
 // R5: a drop on a row's head. `day` stays a string (`""`: the item has none).
 export const rowHeadDrop: PlannerHostOptions = {
   rowHeadDrop: true,

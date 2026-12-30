@@ -5,6 +5,8 @@
 // auto-scroll of a drag. Nothing here touches `window` or `document` at import time: the module
 // is reachable from `@jsudc/react/headless`, which a host without a DOM imports too.
 
+import { PROBE_ATTR } from "./frameNames.js";
+
 /** A CSS length the frame resolves against its container: px as a number, or any CSS length. */
 export type ScrollFrameLength = number | string;
 
@@ -44,15 +46,25 @@ export const PAN_THRESHOLD = 4;
 
 type Listener = (p: ScrollFramePosition) => void;
 
+/**
+ * What a frame tells whoever keeps it on one position with others (`<UdcPlannerLink>`): at once,
+ * unlike `subscribe`, which is told at most once a frame and a frame later.
+ */
+export interface ScrollFrameSync {
+  /** The container's scroll event: before the frame it belongs to is painted. */
+  scrolled(): void;
+  /** The user's own gesture here, or a command (`scrollToColumn`, `reset`). */
+  intent(): void;
+  /** The container or its content has another size (also: it is laid out now, or no more). */
+  resized(): void;
+}
+
 const raf = (cb: () => void): number =>
   typeof requestAnimationFrame === "function"
     ? requestAnimationFrame(cb)
     : (setTimeout(cb, 16) as unknown as number);
 const caf = (id: number) =>
   typeof cancelAnimationFrame === "function" ? cancelAnimationFrame(id) : clearTimeout(id);
-
-/** The attribute of the element `resolveLength` measures with. */
-const PROBE_ATTR = "data-scroll-frame-probe";
 
 /** Whether a mutation only added or removed a measuring probe. */
 function probeOnly(record: MutationRecord): boolean {
@@ -105,6 +117,9 @@ export class ScrollFrameController {
     panning: boolean;
   } | null = null;
   private swallowClick = false;
+  private sync: ScrollFrameSync | null = null;
+  /** A smooth scroll was started here and may still run. */
+  private smooth = false;
 
   constructor(options: ScrollFrameControllerOptions) {
     this.opts = { ...options };
@@ -121,6 +136,37 @@ export class ScrollFrameController {
       this.colPx = null;
     }
     this.opts = { ...options };
+  }
+
+  /** Tell `sync` of every scroll, gesture and resize (one at a time; `null`: nobody). */
+  setSync(sync: ScrollFrameSync | null) {
+    this.sync = sync;
+  }
+
+  /**
+   * Put the content at `left` px at once, as its owner's own write (no pending `initialColumn`
+   * pulls it back). Returns where it is: the browser rounds, and stops at the content's end.
+   */
+  moveTo(left: number): number {
+    const el = this.el;
+    if (!el) return 0;
+    this.pending = null;
+    this.writeLeft(Math.round(left * 1000) / 1000);
+    return el.scrollLeft;
+  }
+
+  /** Stop a smooth scroll of `scrollToColumn` where it is. */
+  stop() {
+    const el = this.el;
+    if (!el || !this.smooth) return;
+    this.smooth = false;
+    el.scrollTo?.({ left: el.scrollLeft, top: el.scrollTop, behavior: "instant" });
+  }
+
+  /** The column's width may have changed with nothing resized: measure it again. */
+  remeasure() {
+    this.colPx = null;
+    this.applyPending();
   }
 
   /** A column's width in px (measured once per width and attach). */
@@ -153,6 +199,7 @@ export class ScrollFrameController {
   scrollToColumn(column: number, options: { behavior?: ScrollBehavior } = {}) {
     const el = this.el;
     if (!el) return;
+    this.sync?.intent();
     this.pending = null;
     this.writeLeft(this.leftOf(column), options.behavior);
   }
@@ -162,6 +209,7 @@ export class ScrollFrameController {
    * content is too narrow to reach it, whenever the content grows, until the user scrolls.
    */
   reset(initialColumn = this.opts.initialColumn) {
+    this.sync?.intent();
     this.pending = initialColumn ?? null;
     this.applyPending();
   }
@@ -220,6 +268,7 @@ export class ScrollFrameController {
           });
         }
         this.applyPending();
+        this.sync?.resized();
       });
       ro.observe(el);
       for (const child of Array.from(el.children)) ro.observe(child);
@@ -256,8 +305,10 @@ export class ScrollFrameController {
     const el = this.el;
     if (!el) return;
     if (behavior && behavior !== "instant" && typeof el.scrollTo === "function") {
+      this.smooth = true;
       el.scrollTo({ left, behavior });
     } else {
+      this.smooth = false;
       el.scrollLeft = left;
     }
     // Read back: the browser clamps to what the content allows, and that is what its scroll
@@ -285,6 +336,7 @@ export class ScrollFrameController {
 
   private onIntent = () => {
     this.pending = null;
+    this.sync?.intent();
   };
 
   private onScroll = () => {
@@ -293,6 +345,7 @@ export class ScrollFrameController {
     // A scroll this controller did not write (the scrollbar, a key, a wheel): the user's.
     if (this.written === null || Math.abs(el.scrollLeft - this.written) >= 1) this.pending = null;
     this.written = null;
+    this.sync?.scrolled();
     if (this.notifyFrame === null && this.listeners.size > 0) {
       this.notifyFrame = raf(() => {
         this.notifyFrame = null;
@@ -306,7 +359,7 @@ export class ScrollFrameController {
     const el = this.el;
     if (!el) return;
     // Any press (the scrollbar's too) is the user's: a pending `initialColumn` ends.
-    this.pending = null;
+    this.onIntent();
     if (this.opts.pan === false) return;
     // Touch and pen scroll natively; only the main mouse button pans.
     if (e.pointerType !== "mouse" || e.button !== 0) return;

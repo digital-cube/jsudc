@@ -19,6 +19,9 @@ export const PLANNER_DATE_PARAM = "date";
 /** The Day range's last day (`YYYY-MM-DD`, inclusive). */
 export const PLANNER_TO_PARAM = "to";
 
+/** What `usePlannerUrl` returns. */
+export type PlannerUrl = ReturnType<typeof usePlannerUrl>;
+
 /** The Day's days: its first, and how many (1 … `PLANNER_DAY_RANGE_MAX`). */
 export interface PlannerUrlDays {
   first: CivilDay;

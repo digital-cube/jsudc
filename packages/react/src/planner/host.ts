@@ -594,6 +594,13 @@ export interface PlannerHostOptions {
    */
   narrowBelow?: number | false | undefined;
   /**
+   * `false`: no head — the lines of months, weeks and days, and the corner with "Collapse all" and
+   * "Today" — for a planner linked to another (`<UdcPlannerLink>`) that stands right under it, so
+   * the days are named once. The day cells keep their names (the row and the full date), and the
+   * keyboard has no head line to go to. Default `true`.
+   */
+  head?: boolean | undefined;
+  /**
    * `false`: no built-in toolbar (the presets' switch, the Day's "Today", ‹ › and its label),
    * for a host that draws its own with `handle` / `preset` and `onViewChange`. The corner's
    * fold-all and "Today" stay. Default: drawn when the view has more than one preset or shows

@@ -207,6 +207,14 @@ export function ExamplesPage() {
               {t("EXAMPLES", "PLANNER_DOCK_LINK")}
               <ArrowRight className="size-3.5" aria-hidden />
             </Link>
+            <Link
+              to="/planner/linked"
+              data-testid="examples-link-planner-linked"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+            >
+              {t("EXAMPLES", "PLANNER_LINKED_LINK")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
           </div>
         </section>
         <section

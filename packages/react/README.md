@@ -181,7 +181,7 @@ table.
 | `@jsudc/react/tree`          | `treeRenderer`, `TreeRenderer`                                | `@dnd-kit/core`                                            |
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
 | `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
-| `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
+| `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, `UdcPlannerLink`, the scroll frame | —                                                          |
 | `@jsudc/react/columns-menu-dnd` | `ColumnsMenuDndList`, the columns menu's [drag handles](#ordering-columns-a-persons-own-order) | `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS`, every `…Renderer` definition, `ColumnsMenuDndList` | all of the above                                           |
@@ -1956,6 +1956,42 @@ planner_options:
   (`--border`), `--udc-planner-dock-grip` (`--border-strong`),
   `--udc-planner-dock-active` (hover, focus ring and drag; `--ring`),
   `--udc-planner-dock-bg` (transparent). Example app `/planner/dock`.
+- **Linked planners** (R7). `<UdcPlannerLink>` (from `@jsudc/react/planner`)
+  keeps every planner mounted under it on the same days, of whatever
+  collections — one above the other, or one in the other's `dock`:
+
+  ```tsx
+  <UdcPlannerLink>
+    <UdcDataView collection="work_orders" planner={{ unplaced: false, dock: { render: () => (
+      <UdcDataView collection="service_visits" urlState={state} chrome={{ frame: false }}
+        planner={{ unplaced: false, toolbar: false, head: false }} />
+    ) } }} />
+  </UdcPlannerLink>
+  ```
+
+  They share **the strip** (its first day and length, the weeks loaded at an end
+  by any — each lists its own collection), **the sideways scroll** (in the same
+  frame, whichever is scrolled), **the preset and the Day's days**, `focusRange`'s
+  marks, today and the row heads' width (the widest; kept when that planner
+  unmounts). `handle.today()`, `step()` and `setPreset()` of any move all;
+  `onViewChange` fires on each; `onPresetChange` and `onDayRangeChange` of each
+  hear what is asked for in any. Each keeps its rows, folds, scroll up and down,
+  toolbar, head and `narrowBelow`. **The first in the document leads**: its
+  view's `weeks`, `weeks_before`, `week_starts_on`, `today_offset_days`,
+  `load_weeks` and `day_width` hold for all, and its URL state is the one read
+  and written (`?preset=&date=&to=`), also when another data view has a
+  `urlState` of its own. A controlled `preset`, `dayRange` or `focusRange` on any
+  holds for all, the leader's first. A follower whose view lacks the preset stays
+  on one it has. Unmounting one, the leader too, leaves the others where they
+  were; mounting it joins them there. A provider in a provider is a group of its
+  own. **The host keeps** the same width and left edge for every grid (no
+  unplaced column or `chrome.frame` in only one, the same
+  `--udc-planner-padding`) and one time zone. A development build warns, once
+  each, about other strip options, conflicting values, a missing preset, another
+  zone and another width. A linked grid always has its vertical scrollbar, so one
+  that only one of them needs shifts no day. **`planner.head: false`** draws no
+  head and no corner, for a planner right under another; its cells keep their
+  names. No drag from one planner to another. Example app `/planner/linked`.
 - **Touch** (0.21.0). A finger held still on a bar or a card (300ms) picks it
   up — its drop preview shows at once — and the drag follows the finger; a
   swipe that starts on one scrolls the grid or the column, as before. While an

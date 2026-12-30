@@ -144,7 +144,9 @@ has what to click):
   table is at least 640 px wide (`pin_above`,
   `frontend/cypress/e2e/pin-above.cy.ts`). `frontend/cypress/e2e/planner.cy.ts` drags with a real
   pointer and walks the keyboard-only path. On `/planner/dock` a drop on a
-  technician's name gives them the order on its own day (`rowHeadDrop`).
+  technician's name gives them the order on its own day (`rowHeadDrop`). On `/planner/linked`
+  the clinic's appointments stand under the work orders, a row per doctor, on the same days
+  (`<UdcPlannerLink>`): scroll or switch either and the other goes with it.
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

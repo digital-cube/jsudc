@@ -137,7 +137,7 @@ describe("the demo collections in the registry", () => {
     const appointments = assets.find((a) => a.name === "appointments");
     expect(appointments?.view).toMatchObject({
       default_renderer: "calendar",
-      available_renderers: ["calendar", "table"],
+      available_renderers: ["calendar", "table", "planner"],
       calendar_options: {
         start_field: "start",
         end_field: "end",

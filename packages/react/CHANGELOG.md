@@ -57,6 +57,23 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `createEdgeAutoScroll`, `restOnInset` (default `false`). Without `rowHeadDrop` a head is its row at
   the pointer's day, as before. Example app `/planner/dock`, Cypress `planner-row-head-drop.cy.ts`.
   Usage: `planner={{ rowHeadDrop: true, canDrop: (row, { rowHead, day }) => !rowHead || day !== "" }}`.
+- **R7: planners of different collections on the same days — `<UdcPlannerLink>`** (TCKXCHNXQX), from
+  `@jsudc/react/planner`. Every planner mounted under it is linked (no key; a provider in a provider
+  is a group of its own): one strip of days, the weeks loaded at its ends included; one sideways
+  scroll, in the same frame; one preset and one Day range, `?preset=&date=&to=` read and written
+  once; `focusRange`'s marks and today in all; the row heads as wide as the widest. The handle of any
+  moves all, `onViewChange` fires on each, and `onPresetChange` / `onDayRangeChange` of each hear what
+  is asked for in any. The first planner in the document leads: its view's `weeks`, `weeks_before`,
+  `week_starts_on`, `today_offset_days`, `load_weeks` and `day_width` hold for all, as do its
+  controlled `preset`, `dayRange` and `focusRange` when several planners are given one. Unmounting any
+  leaves the others where they were. The host keeps the same width and left edge for each grid and
+  one time zone; a development build warns of what does not agree. A linked grid always has its
+  vertical scrollbar. No drag from one to another. Example app `/planner/linked`, Cypress
+  `planner-link.cy.ts`.
+- **R7: `planner.head: boolean`** (TCKXCHNXQX, default `true`). `false`: no head lines and no corner
+  (its "Collapse all" and "Today"), for a planner right under another; the day cells keep their names.
+- `ScrollFrame` has `linked`, and its controller `setSync` (`ScrollFrameSync`), `moveTo`, `stop` and
+  `remeasure` (TCKXCHNXQX): what `<UdcPlannerLink>` is built on.
 
 ### Changed
 
