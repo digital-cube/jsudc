@@ -7,6 +7,12 @@ All notable changes to `@jsudc/core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
+No change; released with react (the R series for vivex-crm-app, R1–R14: the planner's dock, drags
+from and to a host's own elements, linked planners), which is `@jsudc/react`'s alone. No view key is
+new. **No 0.25.0 host needs a change.**
+
 ## [0.25.0] - 2026-12-22
 
 The Q series for vivex-crm-app (Q1–Q6): the view config of Q1 and Q5. Q2, Q3, Q4 and Q6 are in
@@ -714,7 +720,8 @@ First tagged version, installed from the GitHub tag.
 - `@jsudc/core/client`: `UdcClient`, the envelope RPC over `fetch`, and
   `UdcError`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/digital-cube/jsudc/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0

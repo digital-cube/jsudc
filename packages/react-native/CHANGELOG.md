@@ -7,7 +7,12 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
-### Added
+## [0.26.0] - 2026-12-30
+
+The R series of `@jsudc/react` 0.26.0 (vivex-crm-app, R1–R14), item by item. All of it is the
+planner's, which is web only. **No change here: a 0.25.0 app draws as before.**
+
+### Not on React Native
 
 - **R1** (TCKKJ75MTF): `planner.dock` is `@jsudc/react`'s (web only); there is no native planner.
 - **R2–R4** (TCKKFEXYXE): the planner's carried card, `openMoveTo`, `moveToUnplaced` and the
@@ -20,6 +25,7 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - **R9** (TCKUY9FREC): and its `renderCorner` and `rowHeadScroll`.
 - **R10–R13** (TCKY77Q2DW): and its `cellProps`, `pan`, the view's `visible` and `atToday`, and the
   row tokens.
+- **R14** (TCKY77Q2DW): a confirmation about the web's planner; nothing changed.
 
 ## [0.25.0] - 2026-12-22
 
@@ -922,7 +928,8 @@ The package (React Native 3/19, TCKCTRTYHR): the foundation the native renderers
   check notes when a fallback answered (`SmokeCheck.detail` on a pass). All ten pass on the
   emulator (Android 35, Hermes).
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/digital-cube/jsudc/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0
