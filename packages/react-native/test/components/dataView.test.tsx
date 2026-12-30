@@ -53,12 +53,12 @@ describe("UdcDataView: frame and tabs", () => {
 
   it("chrome: bare (N12) is embedded with no toolbar: no header, no tabs, no search, the rows", async () => {
     await renderWith(<UdcDataView collection="companies" chrome="bare" />);
-    await screen.findByTestId("cards-scroll");
+    // The scroll box is there before the rows: wait for the rows (bare has no count to wait for).
+    await waitFor(() => expect(cardsShown()).toBeGreaterThan(0));
     expect(screen.queryByTestId("data-view-title")).toBeNull();
     expect(screen.queryByTestId("tab")).toBeNull();
     expect(screen.queryByTestId("search-input")).toBeNull();
     expect(screen.queryByTestId("row-count")).toBeNull();
-    expect(cardsShown()).toBeGreaterThan(0);
   });
 
   it('accepts and ignores height="fit" and chrome.footerPlacement (O2, web only)', async () => {
