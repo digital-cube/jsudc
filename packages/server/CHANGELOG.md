@@ -7,6 +7,12 @@ All notable changes to `@jsudc/server` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
+No change; released with core and react (the R series for vivex-crm-app, R1–R14), which is
+`@jsudc/react`'s alone. A drop of R6 that creates items is a server action of the host's, not of this
+package. **No 0.25.0 host needs a change.**
+
 ## [0.25.0] - 2026-12-22
 
 No change; released with core and react (the Q series for vivex-crm-app, Q1–Q6). The two new view
@@ -755,7 +761,8 @@ First tagged version, installed from the GitHub tag.
 - `migrations/`: the UDC-owned SQL (`udc_schema_revisions`, the `udc_date` /
   `udc_timestamptz` casts), also run by `ensureUdcSchema`.
 
-[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/digital-cube/jsudc/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/digital-cube/jsudc/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/digital-cube/jsudc/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/digital-cube/jsudc/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/digital-cube/jsudc/compare/v0.22.0...v0.23.0

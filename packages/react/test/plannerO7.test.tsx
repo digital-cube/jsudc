@@ -194,8 +194,15 @@ describe("without the options: 0.22.0's planner", () => {
     // The bar's days less the inset at either end (2px each by default).
     expect(bar.getAttribute("style")).toContain("- 2 * var(--udc-planner-bar-inset, 0.125rem)");
     const body = bar.closest('[data-testid="scroll-frame-row-body"]') as HTMLElement;
-    expect(body.style.paddingTop).toBe("var(--udc-planner-row-padding, 0px)");
+    // R13: either side on its own, else the one for both.
+    const top = "var(--udc-planner-row-padding-top, var(--udc-planner-row-padding, 0px))";
+    const bottom = "var(--udc-planner-row-padding-bottom, var(--udc-planner-row-padding, 0px))";
+    expect(body.style.paddingTop).toBe(top);
+    expect(body.style.paddingBottom).toContain(bottom);
+    expect(body.style.paddingBottom).toContain(top);
     expect(body.style.minHeight).toContain("var(--udc-frame-row-height, 2.5rem)");
+    expect(body.style.minHeight).toContain(top);
+    expect(body.style.minHeight).toContain(bottom);
   });
 });
 
@@ -208,7 +215,7 @@ describe("barEdge", () => {
     expect(bar.querySelector('[data-testid="planner-bar-start"]')).toBeTruthy();
     expect(bar.querySelector('[data-testid="planner-bar-end"]')).toBeTruthy();
     expect(css).toMatch(
-      /\[data-bar-edge="inside"\] \.udc-planner-bar-cell > \.udc-planner-bar::before \{[^}]*width: 3px;/,
+      /\[data-bar-edge="inside"\]\s+> :where\(\.udc-planner-layout\)\s+\.udc-planner-bar-cell\s+> \.udc-planner-bar::before \{[^}]*width: 3px;/,
     );
   });
 

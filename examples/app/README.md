@@ -143,7 +143,18 @@ has what to click):
   from the field; its Table tab pins the date and the customer only while the
   table is at least 640 px wide (`pin_above`,
   `frontend/cypress/e2e/pin-above.cy.ts`). `frontend/cypress/e2e/planner.cy.ts` drags with a real
-  pointer and walks the keyboard-only path.
+  pointer and walks the keyboard-only path. On `/planner/dock` a drop on a
+  technician's name gives them the order on its own day (`rowHeadDrop`). On `/planner/linked`
+  the clinic's appointments stand under the work orders, a row per doctor, on the same days
+  (`<UdcPlannerLink>`): scroll or switch either and the other goes with it, and so does a
+  drag of the line between the names and the days (`rowHeadResize`; also on
+  `/planner?rowheads=resize`). An appointment, or a doctor by the name, dropped on a technician's
+  day there makes a work order (`dragPayload`, `rowDragPayload`, `onOutsideDrop`;
+  `frontend/cypress/e2e/planner-outside.cy.ts`). On `/planner?rowheads=columns` the names are five columns with
+  their titles in the corner (`renderCorner`), scrolled sideways on their own (`rowHeadScroll`).
+  `/planner/rows` is a design's row heights by the tokens alone, over a second planner in lower rows;
+  Team North's Fridays are hatched (`cellProps`), and the page's toolbar names the week in sight
+  (`onViewChange`; `frontend/cypress/e2e/planner-rows.cy.ts` measures it).
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

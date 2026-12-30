@@ -30,6 +30,9 @@ import { demoUserHeaders, subscribeDemoUser, useDemoUser } from "./mail/demoUser
 import { MailPage } from "./mail/MailPage";
 import { SIGNED_OUT_EVENT } from "./mail/UserSwitch";
 import { PinnedColumnsRoute } from "./pinnedColumns";
+import { DockPlanner } from "./planner/DockPlanner";
+import { LinkedPlanners } from "./planner/LinkedPlanners";
+import { RowsPlanner } from "./planner/RowsPlanner";
 import { ScrollFrameDemo } from "./planner/ScrollFrameDemo";
 import { WorkOrdersPlanner } from "./planner/WorkOrdersPlanner";
 import { RecordPageRoute } from "./recordPage";
@@ -357,6 +360,9 @@ export function App() {
                             <Route path="examples" element={<ExamplesPage />} />
                             <Route path="scroll-frame" element={<ScrollFrameDemo />} />
                             <Route path="planner" element={<WorkOrdersPlanner />} />
+                            <Route path="planner/dock" element={<DockPlanner />} />
+                            <Route path="planner/linked" element={<LinkedPlanners />} />
+                            <Route path="planner/rows" element={<RowsPlanner />} />
                             <Route path="ui-kit" element={<UiKitPage />} />
                             <Route path="about" element={<AboutPage />} />
                             <Route path="*" element={<Navigate to="/" replace />} />

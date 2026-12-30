@@ -178,6 +178,32 @@
 }
 
 /*
+ * `/planner/rows` (TCKY77Q2DW, R10 + R13): rows of at least 52px, their lines of bars 34px, 6px
+ * under the last line and nothing over the first; the Day's rows as tall as their cards; the head
+ * 12px above the rows, the page's ground over what scrolls under it. The second planner's rows are
+ * 40px. A day the page has a word about (`cellProps`) is hatched, on either preset.
+ */
+[data-design="rows"] {
+  --udc-planner-row-min-height: 52px;
+  --udc-planner-line-height: 34px;
+  --udc-planner-row-padding-bottom: 6px;
+  --udc-planner-day-cell-padding: 0px;
+  --udc-frame-gap: 12px;
+  --udc-frame-backdrop: var(--background);
+}
+[data-design="rows"] [data-rows="second"] {
+  --udc-planner-row-min-height: 40px;
+  --udc-planner-row-padding-bottom: 0px;
+}
+.day-away {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+/*
  * `/planner?layout=host` (TCKQYP9UPK, M10): the planner flat in the page's panel — no space of
  * its own around the grid, its teams further apart, the unplaced column on the page's ground.
  */
@@ -269,4 +295,9 @@
     --udc-command-list-padding: 12px;
     --udc-command-scrollbar-width: none;
   }
+}
+
+/* The card a drag out of /planner/dock's table carries (R3): it stands on <body>. */
+:root {
+  --udc-planner-drag-card-max-width: 272px;
 }

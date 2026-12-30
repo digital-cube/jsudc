@@ -190,14 +190,32 @@ export function ExamplesPage() {
               __html: marked.parseInline(t("EXAMPLES", "PLANNER_BODY"), { async: false }),
             }}
           />
-          <Link
-            to="/planner"
-            data-testid="examples-link-planner"
-            className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
-          >
-            {t("EXAMPLES", "PLANNER_LINK")}
-            <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+            <Link
+              to="/planner"
+              data-testid="examples-link-planner"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+            >
+              {t("EXAMPLES", "PLANNER_LINK")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+            <Link
+              to="/planner/dock"
+              data-testid="examples-link-planner-dock"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+            >
+              {t("EXAMPLES", "PLANNER_DOCK_LINK")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+            <Link
+              to="/planner/linked"
+              data-testid="examples-link-planner-linked"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline"
+            >
+              {t("EXAMPLES", "PLANNER_LINKED_LINK")}
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
         </section>
         <section
           data-testid="examples-ui-kit"

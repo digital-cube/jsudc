@@ -225,6 +225,24 @@ export const TRANSLATIONS: Translations = {
       de: "Hier ablegen, um alle Zuweisungen zu entfernen",
       it: "Rilascia qui per togliere tutte le assegnazioni",
     },
+    PLANNER_DOCK_RESIZE: {
+      en: "Resize the panel under the planner",
+      sr: "Promeni visinu panela ispod planera",
+      de: "Höhe des Bereichs unter dem Planer ändern",
+      it: "Ridimensiona il pannello sotto il planner",
+    },
+    PLANNER_ROW_HEAD_RESIZE: {
+      en: "Resize the row heads",
+      sr: "Promeni širinu zaglavlja redova",
+      de: "Breite der Zeilenköpfe ändern",
+      it: "Ridimensiona le intestazioni delle righe",
+    },
+    ROW_HEADS_SCROLL: {
+      en: "Scroll the row heads",
+      sr: "Pomeraj zaglavlja redova",
+      de: "Zeilenköpfe seitlich scrollen",
+      it: "Scorri le intestazioni delle righe",
+    },
     PLANNER_RETRY: {
       en: "Try again",
       sr: "Pokušaj ponovo",
@@ -248,6 +266,36 @@ export const TRANSLATIONS: Translations = {
       sr: "Premesti {name}",
       de: "{name} verschieben",
       it: "Sposta {name}",
+    },
+    PLANNER_PAYLOAD_MENU: {
+      en: "Place in another planner…",
+      sr: "Postavi u drugi planer…",
+      de: "In anderem Planer ablegen…",
+      it: "Colloca in un altro planner…",
+    },
+    PLANNER_DROP_TO: {
+      en: "Place in the planner",
+      sr: "Postavi u planer",
+      de: "Im Planer ablegen",
+      it: "Colloca nel planner",
+    },
+    PLANNER_DROP_TO_TITLE: {
+      en: "Place {name}",
+      sr: "Postavi {name}",
+      de: "{name} ablegen",
+      it: "Colloca {name}",
+    },
+    PLANNER_DROP_CHOOSE: {
+      en: "Choose…",
+      sr: "Izaberi…",
+      de: "Auswählen…",
+      it: "Scegli…",
+    },
+    PLANNER_DROP_CONFIRM: {
+      en: "Place",
+      sr: "Postavi",
+      de: "Ablegen",
+      it: "Colloca",
     },
     PLANNER_MOVE_ROW: {
       en: "Assign to",

@@ -21,6 +21,9 @@ otvara na punoj nedelji. `SEED_TODAY=2026-10-27 npm run seed` fiksira dan
   sa verzijom reda. Klik na termin otvara detalje: soba, status i beleške se
   menjaju tu, a termin može i da se obriše. Klik na prazan slot dodaje termin
   (lekar je onaj izabran u čipu, inače prvi).
+- **Planer.** Tab *Planner* prikazuje iste termine sa jednim redom po lekaru.
+  `/planner/linked` ga crta ispod planera radnih naloga, na istim danima
+  (`<UdcPlannerLink>`).
 
 ## Vremenske zone
 

@@ -5,6 +5,8 @@
 // auto-scroll of a drag. Nothing here touches `window` or `document` at import time: the module
 // is reachable from `@jsudc/react/headless`, which a host without a DOM imports too.
 
+import { PROBE_ATTR } from "./frameNames.js";
+
 /** A CSS length the frame resolves against its container: px as a number, or any CSS length. */
 export type ScrollFrameLength = number | string;
 
@@ -39,10 +41,42 @@ export const NO_PAN_SELECTOR =
  */
 export const VISIBLE_WIDTH_VAR = "--udc-frame-visible-width";
 
+/**
+ * What a touch on these does not scroll the row heads from (`ScrollFrameSide`). A swipe still does
+ * from a `data-no-pan="mouse"`: what a mouse drags at once and a finger after a still press.
+ */
+const NO_SWIPE_SELECTOR =
+  '[data-no-pan]:not([data-no-pan="mouse"]), [role="slider"], input[type="range"]';
+
 /** The default press-to-pan threshold, in px. */
 export const PAN_THRESHOLD = 4;
 
 type Listener = (p: ScrollFramePosition) => void;
+
+/**
+ * What a frame tells whoever keeps it on one position with others (`<UdcPlannerLink>`): at once,
+ * unlike `subscribe`, which is told at most once a frame and a frame later.
+ */
+export interface ScrollFrameSync {
+  /** The container's scroll event: before the frame it belongs to is painted. */
+  scrolled(): void;
+  /** The user's own gesture here, or a command (`scrollToColumn`, `reset`). */
+  intent(): void;
+  /** The container or its content has another size (also: it is laid out now, or no more). */
+  resized(): void;
+}
+
+/**
+ * A part of the frame that scrolls sideways on its own (the row heads under `rowHeadScroll`): a
+ * press that starts on it and is dragged moves it sideways, not the strip.
+ */
+export interface ScrollFrameSide {
+  /** The press is on it, and it has where to scroll. */
+  covers(target: Element): boolean;
+  /** Its own position, px. */
+  readonly left: number;
+  moveTo(left: number): void;
+}
 
 const raf = (cb: () => void): number =>
   typeof requestAnimationFrame === "function"
@@ -50,9 +84,6 @@ const raf = (cb: () => void): number =>
     : (setTimeout(cb, 16) as unknown as number);
 const caf = (id: number) =>
   typeof cancelAnimationFrame === "function" ? cancelAnimationFrame(id) : clearTimeout(id);
-
-/** The attribute of the element `resolveLength` measures with. */
-const PROBE_ATTR = "data-scroll-frame-probe";
 
 /** Whether a mutation only added or removed a measuring probe. */
 function probeOnly(record: MutationRecord): boolean {
@@ -88,6 +119,7 @@ export class ScrollFrameController {
   private el: HTMLElement | null = null;
   private opts: ScrollFrameControllerOptions;
   private listeners = new Set<Listener>();
+  private layoutListeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
   /** `initialColumn` not yet reached (the content may not be wide enough yet). */
   private pending: number | null = null;
@@ -103,8 +135,15 @@ export class ScrollFrameController {
     left: number;
     top: number;
     panning: boolean;
+    /** Sideways the drag moves this part, not the strip. */
+    side: ScrollFrameSide | null;
+    touch: boolean;
   } | null = null;
+  private side: ScrollFrameSide | null = null;
   private swallowClick = false;
+  private sync: ScrollFrameSync | null = null;
+  /** A smooth scroll was started here and may still run. */
+  private smooth = false;
 
   constructor(options: ScrollFrameControllerOptions) {
     this.opts = { ...options };
@@ -121,6 +160,47 @@ export class ScrollFrameController {
       this.colPx = null;
     }
     this.opts = { ...options };
+  }
+
+  /** Tell `sync` of every scroll, gesture and resize (one at a time; `null`: nobody). */
+  setSync(sync: ScrollFrameSync | null) {
+    this.sync = sync;
+  }
+
+  /** The part of the frame that scrolls sideways on its own (`null`: none). */
+  setSide(side: ScrollFrameSide | null) {
+    this.side = side;
+  }
+
+  /**
+   * Put the content at `left` px at once, as its owner's own write (no pending `initialColumn`
+   * pulls it back). Returns where it is: the browser rounds, and stops at the content's end.
+   */
+  moveTo(left: number): number {
+    const el = this.el;
+    if (!el) return 0;
+    this.pending = null;
+    this.writeLeft(Math.round(left * 1000) / 1000);
+    return el.scrollLeft;
+  }
+
+  /** Stop a smooth scroll of `scrollToColumn` where it is. */
+  stop() {
+    const el = this.el;
+    if (!el || !this.smooth) return;
+    this.smooth = false;
+    el.scrollTo?.({ left: el.scrollLeft, top: el.scrollTop, behavior: "instant" });
+  }
+
+  /** The press on the frame is a drag's now (a finger's still press): it pans nothing. */
+  dropPress() {
+    this.press = null;
+  }
+
+  /** The column's width may have changed with nothing resized: measure it again. */
+  remeasure() {
+    this.colPx = null;
+    this.applyPending();
   }
 
   /** A column's width in px (measured once per width and attach). */
@@ -149,10 +229,20 @@ export class ScrollFrameController {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Be told, a frame later, that the container or its content has another size: more or fewer
+   * columns fit, with no scroll (`subscribe` is not told). Returns the unsubscribe.
+   */
+  subscribeLayout(listener: () => void): () => void {
+    this.layoutListeners.add(listener);
+    return () => this.layoutListeners.delete(listener);
+  }
+
   /** Put `column` at the left edge of the content (right after the sticky row heads). */
   scrollToColumn(column: number, options: { behavior?: ScrollBehavior } = {}) {
     const el = this.el;
     if (!el) return;
+    this.sync?.intent();
     this.pending = null;
     this.writeLeft(this.leftOf(column), options.behavior);
   }
@@ -162,6 +252,7 @@ export class ScrollFrameController {
    * content is too narrow to reach it, whenever the content grows, until the user scrolls.
    */
   reset(initialColumn = this.opts.initialColumn) {
+    this.sync?.intent();
     this.pending = initialColumn ?? null;
     this.applyPending();
   }
@@ -217,9 +308,11 @@ export class ScrollFrameController {
           visibleFrame = raf(() => {
             visibleFrame = null;
             visible();
+            for (const l of this.layoutListeners) l();
           });
         }
         this.applyPending();
+        this.sync?.resized();
       });
       ro.observe(el);
       for (const child of Array.from(el.children)) ro.observe(child);
@@ -256,8 +349,10 @@ export class ScrollFrameController {
     const el = this.el;
     if (!el) return;
     if (behavior && behavior !== "instant" && typeof el.scrollTo === "function") {
+      this.smooth = true;
       el.scrollTo({ left, behavior });
     } else {
+      this.smooth = false;
       el.scrollLeft = left;
     }
     // Read back: the browser clamps to what the content allows, and that is what its scroll
@@ -285,6 +380,7 @@ export class ScrollFrameController {
 
   private onIntent = () => {
     this.pending = null;
+    this.sync?.intent();
   };
 
   private onScroll = () => {
@@ -293,6 +389,7 @@ export class ScrollFrameController {
     // A scroll this controller did not write (the scrollbar, a key, a wheel): the user's.
     if (this.written === null || Math.abs(el.scrollLeft - this.written) >= 1) this.pending = null;
     this.written = null;
+    this.sync?.scrolled();
     if (this.notifyFrame === null && this.listeners.size > 0) {
       this.notifyFrame = raf(() => {
         this.notifyFrame = null;
@@ -306,12 +403,15 @@ export class ScrollFrameController {
     const el = this.el;
     if (!el) return;
     // Any press (the scrollbar's too) is the user's: a pending `initialColumn` ends.
-    this.pending = null;
-    if (this.opts.pan === false) return;
-    // Touch and pen scroll natively; only the main mouse button pans.
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    this.onIntent();
     const target = e.target as Element | null;
-    if (target && typeof target.closest === "function" && target.closest(NO_PAN_SELECTOR)) return;
+    const within = target && typeof target.closest === "function" ? target : null;
+    const side = within && this.side?.covers(within) ? this.side : null;
+    // Touch and pen scroll natively, except sideways over a part with a scroll of its own (its
+    // `touch-action` leaves them up and down); only the main mouse button pans.
+    const touch = e.pointerType !== "mouse";
+    if (touch ? !side || !e.isPrimary : this.opts.pan === false) return;
+    if (e.button !== 0 || within?.closest(touch ? NO_SWIPE_SELECTOR : NO_PAN_SELECTOR)) return;
     // On the container's own scrollbar: the browser's.
     if (target === el) {
       const r = el.getBoundingClientRect();
@@ -322,9 +422,11 @@ export class ScrollFrameController {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      left: el.scrollLeft,
+      left: side ? side.left : el.scrollLeft,
       top: el.scrollTop,
       panning: false,
+      side,
+      touch,
     };
   };
 
@@ -340,6 +442,11 @@ export class ScrollFrameController {
     const dy = e.clientY - p.y;
     if (!p.panning) {
       if (Math.hypot(dx, dy) < (this.opts.panThreshold ?? PAN_THRESHOLD)) return;
+      // A swipe up or down is the browser's scroll.
+      if (p.touch && Math.abs(dy) > Math.abs(dx)) {
+        this.press = null;
+        return;
+      }
       p.panning = true;
       el.setAttribute("data-panning", "");
       // A press on text may have started a selection: a pan is not one.
@@ -351,8 +458,9 @@ export class ScrollFrameController {
       }
     }
     e.preventDefault();
-    el.scrollLeft = p.left - dx;
-    el.scrollTop = p.top - dy;
+    if (p.side) p.side.moveTo(p.left - dx);
+    else el.scrollLeft = p.left - dx;
+    if (!p.touch) el.scrollTop = p.top - dy;
   };
 
   private onPointerUp = (e: PointerEvent) => {
@@ -402,6 +510,12 @@ export interface EdgeAutoScrollOptions {
   insetLeft?: number | (() => number) | undefined;
   /** The same at the right. Default 0. */
   insetRight?: number | (() => number) | undefined;
+  /**
+   * `true`: a pointer over the left inset itself (on the sticky row heads) does not scroll
+   * sideways, for a drag that may be dropped there. Default `false`: it is past the left edge,
+   * full speed.
+   */
+  restOnInset?: boolean | undefined;
   /** Scroll up and down as well near the top and bottom edges. Default `false`. */
   vertical?: boolean | undefined;
   /** The frame scheduler (tests inject one). Default `requestAnimationFrame`. */
@@ -423,7 +537,8 @@ const value = (v: number | (() => number) | undefined) =>
 
 /**
  * Scroll `el` while a drag's pointer is near its left or right edge (and, with `vertical`, its
- * top or bottom): faster the closer it is, stopped when it leaves the zone or `stop()` is called.
+ * top or bottom): faster the closer it is, stopped when it leaves the zone or the box, or `stop()`
+ * is called.
  * What a bar's drag in the planner uses; any pointer drives it.
  */
 export function createEdgeAutoScroll(
@@ -448,11 +563,16 @@ export function createEdgeAutoScroll(
     const r = el.getBoundingClientRect();
     const left = r.left + el.clientLeft + value(options.insetLeft);
     const right = r.left + el.clientLeft + el.clientWidth - value(options.insetRight);
-    let vx = x >= r.left && x <= r.right ? speed(x, left, right) : 0;
+    // Outside the box on either axis nothing scrolls: a drag that starts in a list under it, or
+    // passes beside it, is not at its edge.
+    const inside =
+      x >= r.left && x <= r.right && (y === undefined || (y >= r.top && y <= r.bottom));
+    if (!inside) return [0, 0];
+    let vx = options.restOnInset && x < left ? 0 : speed(x, left, right);
     if (vx < 0 && el.scrollLeft <= 0) vx = 0;
     if (vx > 0 && el.scrollLeft >= el.scrollWidth - el.clientWidth) vx = 0;
     let vy = 0;
-    if (options.vertical && y !== undefined && y >= r.top && y <= r.bottom) {
+    if (options.vertical && y !== undefined) {
       vy = speed(y, r.top + el.clientTop, r.top + el.clientTop + el.clientHeight);
       if (vy < 0 && el.scrollTop <= 0) vy = 0;
       if (vy > 0 && el.scrollTop >= el.scrollHeight - el.clientHeight) vy = 0;

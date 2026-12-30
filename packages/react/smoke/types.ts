@@ -124,18 +124,33 @@ import {
   PLANNER_DAY_RANGE_MAX,
   PLANNER_FOCUS_MAX_WEEKS,
   PLANNER_TO_PARAM,
+  type PlannerBoxProps,
   type PlannerCardContext,
   type PlannerCardDay,
+  type PlannerCellContext,
+  type PlannerCellProps,
+  type PlannerCornerContext,
   type PlannerDayRange,
+  type PlannerDockContext,
+  type PlannerDockOptions,
+  type PlannerDraggableArgs,
+  type PlannerDropTargetArgs,
   type PlannerHostOptions as PlannerEntryHostOptions,
   type PlannerFocusDays,
+  type PlannerHandle,
   type PlannerPanel,
+  type PlannerPayloadDraggableArgs,
   type PlannerRow,
+  type PlannerRowHeadResize,
+  type PlannerView,
+  type PlannerVisibleDays,
   plannerDayWindow,
   plannerFilledRows,
   plannerFocusDays,
   plannerFocusExtent,
   plannerPanels,
+  UdcPlannerLink,
+  type UdcPlannerLinkProps,
 } from "@jsudc/react/planner";
 import { UdcReactRouterUrlState } from "@jsudc/react/react-router";
 import { tableRenderer } from "@jsudc/react/table";
@@ -962,6 +977,90 @@ export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };
 export const unplacedFlag: Equal<PlannerEntryHostOptions["unplaced"], false | undefined> = true;
 export const unplacedSide: Equal<PlannerUnplacedSide, "start" | "end"> = true;
 export const unplacedParsedSide: Equal<PlannerUnplaced["side"], PlannerUnplacedSide> = true;
+// R1: the host's panel under the grid, and what its content is told.
+export const plannerDock: PlannerDockOptions = {
+  render: (ctx: PlannerDockContext) => (ctx.folded || ctx.narrow ? null : "Unplanned"),
+  size: 0.4,
+  defaultSize: 0.4,
+  onSizeChange: (size: number) => void size.toFixed(2),
+  minGrid: 224,
+  minSize: 88,
+  folded: false,
+  onFoldedChange: (folded: boolean) => void folded,
+};
+export const dockHost: PlannerHostOptions = { dock: plannerDock };
+// R2-R4: a host's elements in the drag, "Move to…" from the host and onto nobody.
+declare const someHostRow: Row;
+export const hostSource: PlannerDraggableArgs = {
+  collection: "work_orders",
+  row: someHostRow,
+  disabled: false,
+  preview: () => "Carried",
+};
+export const hostTarget: PlannerDropTargetArgs = { collection: "work_orders", disabled: true };
+export const openMoveTo = (handle: PlannerHandle) => handle.openMoveTo(someHostRow);
+export const moveToNobody: PlannerHostOptions = {
+  unplaced: false,
+  moveToUnplaced: { label: "Unassigned" },
+};
+// R6: a payload that is no row of the planner it lands on: its sources, its receiver.
+export const payloadSource: PlannerPayloadDraggableArgs = {
+  payload: { visit: 7 },
+  to: ["work_orders"],
+  preview: () => "Carried",
+};
+export const payloadHost: PlannerHostOptions = {
+  canDropOutside: (payload: unknown, { rowHead }) => payload !== null && !rowHead,
+  onOutsideDrop: async (_payload, { rowValue, day }) => void `${rowValue} ${day}`,
+  dragPayload: (row) => (row.done ? undefined : { visit: row.__meta.id }),
+  rowDragPayload: (plannerRow) => plannerRow.value ?? undefined,
+  renderDragPayload: () => "Carried",
+  onPayloadMenu: (payload) => void payload,
+};
+export const openDropTo = (handle: PlannerHandle) =>
+  handle.openDropTo({ visit: 7 }, { title: "Visit 7" });
+// @ts-expect-error a row, or a payload: not both
+export const bothSources: PlannerDraggableArgs = { ...hostSource, payload: 1 };
+// R7: planners linked to one strip, a follower without a head.
+export const linkedPlanners: (props: UdcPlannerLinkProps) => ReactNode = UdcPlannerLink;
+export const headless: PlannerHostOptions = { head: false, toolbar: false };
+// R5: a drop on a row's head. `day` stays a string (`""`: the item has none).
+export const rowHeadDrop: PlannerHostOptions = {
+  rowHeadDrop: true,
+  canDrop: (_row, { rowHead, day }) => !rowHead || day.length > 0,
+  beforeChange: ({ rowHead, day, patch }) => (rowHead && day === "" ? "handled" : patch),
+};
+// R8: the row heads' width, controlled, with its handle; `above` may be left out.
+export const rowHeadResize: PlannerRowHeadResize = { min: 140, max: 420, minDays: 480 };
+export const rowHeadHost: PlannerHostOptions = {
+  rowHeadWidth: 220,
+  onRowHeadWidthChange: (px: number) => void px.toFixed(0),
+  rowHeadResize: { ...rowHeadResize, above: 900 },
+};
+// R9: the corner as a host slot, the row heads scrolled on their own.
+export const cornerHost: PlannerHostOptions = {
+  rowHeadScroll: true,
+  renderCorner: ({ narrow, preset }: PlannerCornerContext) =>
+    narrow ? null : preset === "weeks" ? "Town" : "Day",
+};
+// R10: a day of one row; what `barProps` returns may be returned here too.
+export const cellHost: PlannerHostOptions = {
+  pan: false,
+  cellProps: (day, row, { preset, today, weekend, off }: PlannerCellContext) =>
+    today || weekend || off
+      ? { className: preset, title: `${row.label} ${day}`, "data-away": "yes" }
+      : undefined,
+};
+export const cellBox: PlannerCellProps = { className: "x" } satisfies PlannerBoxProps;
+// @ts-expect-error a cell's attributes, not its handlers
+export const cellHandler: PlannerCellProps = { onClick: () => {} };
+// R11: the days in sight, `null` while there are none.
+export const weekLabel = ({ visible, atToday }: PlannerView): string =>
+  visible ? `${visible.week}/${visible.year} ${visible.from}..${visible.to} ${atToday}` : "";
+export const visibleType: Equal<PlannerView["visible"], PlannerVisibleDays | null> = true;
+// @ts-expect-error a dock draws something
+export const emptyDock: PlannerDockOptions = {};
+
 // The Week's focus range (the host's day filter): a `PlannerDayRange`, and its headless pieces.
 export const focusHost: PlannerEntryHostOptions = { focusRange: dayRange };
 export const focusRangeType: Equal<

@@ -26,6 +26,7 @@ import {
 import { FREE_TECHNICIAN, TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { rowHeadColumns } from "./rowHeadColumns";
 
 /*
  * `/planner` (J8b): the `work_orders` collection with the `planner` renderer and the host's
@@ -101,6 +102,12 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * design's padding with the ⋯ on the title's line only (`cardMenuRoom: "title-line"`,
  * `--udc-planner-card-padding`) and a second line of their own; the Day's cells with 8px padding and gap; a line under each team's band and a 16px
  * chevron. The stylesheet is `[data-design="p7"]` (O7's tokens too).
+ *
+ * `?rowheads=resize` (TCKMMM5YRU, R8): the line between the technicians and the days is dragged
+ * (`rowHeadResize`), beside the "Unassigned" column; the planner keeps the width itself, and
+ * under 800px of its own width there is neither the handle nor the width.
+ * `?rowheads=columns` (TCKUY9FREC, R9): the heads as five columns with their names in the corner,
+ * scrolled sideways on their own (`rowHeadColumns.tsx`), beside the same handle.
  */
 
 type Writes = "jsudc" | "host";
@@ -255,6 +262,10 @@ function AssignAction({
   );
 }
 
+/** The names' width dragged (`?rowheads=resize`), and as columns (`?rowheads=columns`). */
+const rowHeadsFromUrl = () => new URLSearchParams(window.location.search).get("rowheads");
+const ROW_HEAD_RESIZE = { min: 120, max: 400, minDays: 240, above: 800 };
+
 export function WorkOrdersPlanner() {
   const client = useUdcClient();
   const [writes, setWrites] = useState<Writes>("jsudc");
@@ -269,6 +280,7 @@ export function WorkOrdersPlanner() {
   const [hostLayout] = useState(hostLayoutFromUrl);
   const [hostHeads] = useState(hostHeadsFromUrl);
   const [design] = useState(designFromUrl);
+  const [rowHeads] = useState(rowHeadsFromUrl);
   const handle = useRef<PlannerHandle>(null);
   const [view, setView] = useState<PlannerView | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -287,6 +299,12 @@ export function WorkOrdersPlanner() {
       groups: GROUPS,
       hideEmptyRows: !showFree,
       ...(unplaced ? {} : { unplaced: false as const }),
+      ...(rowHeads === "resize" || rowHeads === "columns"
+        ? { rowHeadResize: ROW_HEAD_RESIZE }
+        : {}),
+      ...(rowHeads === "columns"
+        ? rowHeadColumns(!showFree, (busyOnly) => setShowFree(!busyOnly))
+        : {}),
       nonWorkingDay: isHoliday,
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
@@ -463,7 +481,18 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree, unplaced, hostLayout, hostHeads, design, previewBox],
+    [
+      client,
+      writes,
+      plannedDays,
+      showFree,
+      unplaced,
+      hostLayout,
+      hostHeads,
+      design,
+      previewBox,
+      rowHeads,
+    ],
   );
 
   return (

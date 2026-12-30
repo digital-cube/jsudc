@@ -3,7 +3,7 @@
 # see backend/scripts/generate-appointments.ts). Everything the calendar does
 # is read from `calendar_options`.
 default_renderer: calendar
-available_renderers: [calendar, table]
+available_renderers: [calendar, table, planner]
 pagination: infinite
 page_size_default: 50
 
@@ -43,6 +43,20 @@ calendar_options:
       - {field: status, editable: true}
       - {field: notes, editable: true}
     delete: true
+
+# R7: the same appointments a row per doctor. `/planner/linked` draws it under the work orders'
+# planner, linked to it (`<UdcPlannerLink>`): there the work orders' strip counts, not this
+# view's shorter one.
+planner_options:
+  start_field: start
+  end_field: end
+  row_field: doctor
+  title_field: patient
+  color_field: status
+  presets: [weeks, day]
+  weeks: 8
+  weeks_before: 2
+  label_days: 0
 
 columns:
   - {field: start, pin: left, width: 180}

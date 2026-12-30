@@ -181,7 +181,7 @@ table.
 | `@jsudc/react/tree`          | `treeRenderer`, `TreeRenderer`                                | `@dnd-kit/core`                                            |
 | `@jsudc/react/map`           | `mapRenderer`, `MapRenderer`                                  | `leaflet`                                                  |
 | `@jsudc/react/chart`         | `chartRenderer`, `ChartRenderer`, `ChartTable`, `useChartTable` | `recharts`                                               |
-| `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, the scroll frame        | —                                                          |
+| `@jsudc/react/planner`       | `plannerRenderer`, `PlannerRenderer`, `UdcPlannerLink`, the scroll frame | —                                                          |
 | `@jsudc/react/columns-menu-dnd` | `ColumnsMenuDndList`, the columns menu's [drag handles](#ordering-columns-a-persons-own-order) | `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` |
 | `@jsudc/react/schema-editor` | `useSchemaEditor`, the field dialogs, the `fieldForm` helpers | —                                                          |
 | `@jsudc/react/all`           | `RENDERERS`, every `…Renderer` definition, `ColumnsMenuDndList` | all of the above                                           |
@@ -1754,6 +1754,58 @@ planner_options:
   `update`: the row field (a multi-value field's dragged-from value replaced,
   the lanes' rule) and the day fields that moved. The bar stays where it was
   dropped while the write is pending.
+- **A drop on a row's head** (R5): `planner.rowHeadDrop: true` (default `false`)
+  makes every row's head a target of the same drag — a bar, a card of the Day, a
+  card of the unplaced column, a host's own element; never a resize — meaning
+  "this row, on the item's own day". Only the row field is written. `canDrop` is
+  asked with `{ rowValue, rowHead: true, day }` and `beforeChange` hears
+  `rowHead: true`, `day` / `lastDay` the item's own. **An item with no day**: both
+  hear `day: ""` (never `null`), and it still has none after the drop — answer
+  with a patch that plans it, or with `"handled"`. The head of the row the item is
+  in changes nothing. While a drag is over a head it carries `data-drop`
+  (`allowed` / `refused`), drawn as a ring (`--udc-planner-row-head-drop-color`,
+  `--ring`; `--udc-planner-row-head-refused-color`, `--sem-danger`), the grid
+  shows no drop preview, `usePlannerDrag()`'s `over` is
+  `{ type: "row", key, head: true }`, and the strip does not scroll sideways
+  under a pointer that rests on the heads.
+- **A drop of something that is no row of the collection** (R6), from another
+  planner or from an element of yours: a **payload**, any value.
+  `planner.onOutsideDrop(payload, target)` makes a planner take it and is called
+  on the drop — a server action that creates work orders, say; the planner
+  writes nothing, and asks neither `canDrop` nor `beforeChange`. `target` is
+  `{ rowValue, day }`, on a head (`rowHeadDrop`)
+  `{ rowValue, rowHead: true, day: "" }`, on the unplaced column or a
+  `usePlannerDropTarget` element `{ rowValue: null, unplaced: true, day: "" }`.
+  `canDropOutside(payload, target)` refuses a place. The day cell under the
+  pointer carries `data-drop` (`allowed` / `refused`), a ring
+  (`--udc-planner-cell-drop-color`, `--ring`; `-refused-color`,
+  `--sem-danger`), and `data-pending` (dashed) until the promise settles and the
+  window is listed again — with every planner linked to it and the one the
+  payload came from. A rejection shows as a failed write.
+  **Sources**: `usePlannerDraggable({ payload, to, preview, disabled })` on an
+  element (`to`: the collection or collections that may take it; left out, any);
+  `planner.dragPayload(row)` for the bars and cards of a planner (moved as ever
+  within their own grid, the payload once they leave it; one `canDrag` refuses is
+  dragged for its payload alone) and `planner.rowDragPayload(plannerRow)` for a
+  whole row by its head — `undefined`: none. `renderDragPayload(payload)` draws
+  the card under the pointer; without it, the title or the row's label.
+  **Without a pointer**: `handle.openDropTo(payload, { title })` on the receiving
+  planner opens a dialog with the row and the day. The source planner's
+  `onPayloadMenu(payload)` is where to call it: `M` or Shift+F10 on a row head
+  with a payload and on an item that has one and cannot be moved, and "Place in
+  another planner…" in the menu of an item that can. No provider is needed.
+  Example app `/planner/linked`.
+
+  ```tsx
+  <UdcPlannerLink>
+    <UdcDataView collection="work_orders" planner={{ handle: orders,
+      onOutsideDrop: (visit, { rowValue, day }) => createWorkOrders(visit, rowValue, day) }} />
+    <UdcDataView collection="service_visits" urlState={state} planner={{
+      dragPayload: (row) => ({ visit: row.__meta.id }),
+      rowDragPayload: (site) => ({ site: site.value }),
+      onPayloadMenu: (payload) => orders.current?.openDropTo(payload) }} />
+  </UdcPlannerLink>
+  ```
 - **Counts.** `onCount` and the toolbar report items, not drawn bars or rows.
 - **The Day preset** (0.16.0). `default_preset: day`, or `presets: [weeks, day]`
   for a Weeks / Day control above the grid. One day column; each row holds that
@@ -1838,21 +1890,47 @@ planner_options:
   unlike the view's `unplaced.enabled: false`, where they are the grid's
   no-value row. Absent, the view's setting holds; there is no `true` (a host
   cannot turn on a column the view does not configure).
-- **A host's own list** that is not a collection view joins the same drag:
-  `usePlannerDraggable({ collection, row })` makes an element a source (spread
-  its `props`; a press and a move start the planner's drag of that row) and
-  `usePlannerDropTarget({ collection })` a target that takes every value off,
-  as the column (`over`, `allowed`, `refused`, `dragging` to draw it). Both go
+- **A host's own element as a drag source or a drop target** (0.16.0): a row of
+  the host's table, a card of a sidebar, joins the same drag, the built-in
+  column on or off, anywhere on the page (the hooks need no planner above them:
+  `collection` names it).
+  `usePlannerDraggable({ collection, row, disabled, preview })` makes an element
+  a source (spread its `props`; a press and a move start the planner's drag of
+  that row) and `usePlannerDropTarget({ collection, disabled })` a target that
+  takes every value off, as the column (`over`, `allowed`, `refused`, `dragging`
+  to draw it; `disabled`: no target at all, no attribute). Both go
   through `canDrag` / `canDrop` / `beforeChange`; nothing happens while no
   planner of that collection is mounted. `usePlannerDrag()` reads the drag in
-  progress.
+  progress. **The carried card** (R3): `preview: () => <Small row={row} />` is
+  drawn in a box beside the pointer, over the whole page, from the start of the
+  drag (a finger's: after the still press) until the drop or its cancel; without
+  it nothing follows the pointer outside the grid. The box stands on `<body>`:
+  set `--udc-planner-drag-card-max-width` (none), `-shadow` and `-radius` on
+  `:root`. **The source's fade is the host's**: `dragging` (`opacity: .45`), or a
+  rule on the `data-drag-source` the element carries meanwhile
+  (`tr:has([data-drag-source]) { opacity: .45 }`). Put the `props` on a block in
+  a cell, not on the `<tr>` (they hold `touch-action: none`, which a table row
+  ignores). Example app `/planner/dock`.
+
+  ```tsx
+  const { props, dragging } = usePlannerDraggable({
+    collection: "work_orders", row, preview: () => <SmallCard row={row} />,
+  });
+  <div {...props} style={{ ...props.style, opacity: dragging ? 0.45 : 1 }}>{row.title}</div>
+  ```
 - **Without a pointer** (0.16.0). **"Move to…"** — `M` on a focused bar or card,
   or the item's menu (its ⋯ button: on hover, on focus, always on touch;
   Shift+F10 opens it from the keyboard) — chooses a row (or the unplaced column)
   and the days (*From* / *Until*; a new *From* keeps the length). It goes the
   drop's way: `canDrag` decides whether it is offered, `canDrop` refuses a place
   (it cannot be confirmed), then `beforeChange` with `via: "move-to"` (a drag:
-  `via: "drag"`).
+  `via: "drag"`). For a row of the host's own list, which the grid does not
+  draw, `handle.openMoveTo(row)` (R3) opens it, and the focus goes back to the
+  element that had it; `canDrag` `false` opens nothing. With no unplaced column
+  drawn, `planner.moveToUnplaced: { label }` (R2) offers that label among the
+  rows: choosing it is a drop on `usePlannerDropTarget` (`toRow: null`, `canDrop`
+  asked with `unplaced: true`). With the column on, its own entry is there and
+  the option is ignored.
 - **The keyboard.** The grid has ONE tab stop (a roving focus): the arrows move
   between day cells and bars (a bar is passed over whole sideways; up and down
   go through a row's lines first), from a row's first day Left reaches its row
@@ -1882,10 +1960,171 @@ planner_options:
   its icon. `planner.narrowBelow` moves the threshold (px) or, `false`, turns
   it off; at the threshold and wider nothing changes. A drag from the stacked
   column into the grid works as beside it.
+- **A panel under the grid** (R1). `planner.dock` draws the host's content under
+  the grid — a table of the unplanned work, a second planner — outside the
+  scroll frame, with a handle between the two:
+  `{ render(ctx), size, defaultSize, onSizeChange, minGrid, minSize, folded, onFoldedChange }`
+  (`PlannerDockOptions`). A size is the dock's share, 0–1, of the height it and
+  the grid (with the unplaced column) share, the toolbar and the handle not
+  counted. `ctx` (`PlannerDockContext`): `folded` (draw the strip, your tabs) and
+  `narrow`. **The handle** (`role="separator"`, its value the share in percent,
+  named by the i18n key `PLANNER_DOCK_RESIZE`): a drag; Arrow Up / Down by 5%;
+  Home the most room; End folds; a double click back to `defaultSize` (0.4),
+  open. The grid never goes under `minGrid` (224px) above an open dock; dragged
+  under `minSize` (88px) the dock folds: still drawn, at its content's height and
+  at most `minSize`, the handle staying. A drag up, Arrow Up, Home or the host's
+  `folded: false` opens it at its last open size, which a drag that folds it does
+  not change (`onSizeChange` hears it back). In a planner too short for both
+  minimums it is drawn folded until there is room, with no handler called.
+  **Controlled or not**, each on its own: with `size` (and `folded`) nothing is
+  stored and `onSizeChange` (each move of a drag) / `onFoldedChange` only ask;
+  without, they are kept through `UdcStorage` per collection
+  (`udc:planner:dock-size:<collection>`, `udc:planner:dock-folded:<collection>`).
+  **The height contract**: the split needs a planner with a height of its own —
+  the view's `height="fill"` in a parent that has one, or `height="content"`,
+  whose box is `--udc-data-view-fill-height` tall. In a parent that gives it none
+  the dock takes its content's height and there is no handle. Neither is there
+  one in the narrow layout: the grid and the dock stand one under the other at
+  their full heights and scroll together — the page under `height="content"`,
+  the planner's own box where its parent bounds it. Where there is no handle
+  `ctx.folded` is always `false`. A `<UdcDataView>` in the dock fills it (give it
+  `height="content"` when `ctx.narrow`, and a `urlState` or `urlPrefix` of its
+  own); a planner there reads its own box for `narrowBelow`. The tokens:
+  `--udc-planner-dock-handle-size` (0.75rem), `--udc-planner-dock-line`
+  (`--border`), `--udc-planner-dock-grip` (`--border-strong`),
+  `--udc-planner-dock-active` (hover, focus ring and drag; `--ring`),
+  `--udc-planner-dock-bg` (transparent). Example app `/planner/dock`.
+- **The row heads' width** (R8). `planner.rowHeadWidth` sets it in px over the
+  token `--udc-frame-row-head-width`; the host may change it at any time.
+  `planner.rowHeadResize: { min, max, minDays, above }` draws a handle on the
+  line between the heads and the days, as tall as the grid
+  (`role="separator"`, its value the width in px, named by the i18n key
+  `PLANNER_ROW_HEAD_RESIZE`): a drag; Arrow Left / Right by 16px; Home to `min`,
+  End to the widest; a double click back to **the token's width** (within the
+  limits), not to the first `rowHeadWidth`. The heads go from `min` to `max`, and
+  the days keep `minDays` px of the grid's visible width: in a planner that
+  shrinks the heads give way, down to `min`, and come back with the room. Under
+  `above` px of the planner's own width, and always in the narrow layout, there
+  is no handle and the token's (the narrow layout's own) width holds, also over a
+  `rowHeadWidth`. None of these calls the handler.
+  `onRowHeadWidthChange(px)` hears whole px, **once at the end of a drag** — the
+  planner draws the drag itself, the Day's columns with it — and at each key and
+  double click that changes the width. **Controlled or not**: with
+  `rowHeadWidth` nothing is stored, and the handler sets the new value, or the
+  heads go back; without, the width is kept through `UdcStorage` per collection
+  (`udc:planner:row-head-width:<collection>`). Linked planners have one width
+  (below). Tokens `--udc-planner-row-head-handle-size` (0.75rem),
+  `--udc-planner-row-head-handle-active` (`--ring`). Example app
+  `/planner?rowheads=resize`.
+- **Row heads with columns** (R9). `planner.renderCorner({ narrow, preset })`
+  draws the host's content in the corner over the row heads, and
+  `planner.rowHeadScroll: true` scrolls the corner's content and every row
+  head's sideways together, under the heads' width, apart from the days. The
+  library draws no columns: lay the SAME CSS grid in both —
+
+  ```tsx
+  const columns = {
+    display: "grid", gridTemplateColumns: "64px minmax(120px, 1fr) 128px 64px 40px",
+    columnGap: 8, width: "100%", minWidth: 460, // what it scrolls to
+  };
+  planner={{
+    rowHeadScroll: true,
+    renderCorner: () => (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <FilterButton />
+        <div className="udc-planner-corner-names" style={columns}>
+          <span>Town</span><span>Client</span><span>Location</span><span>Devices</span><span>RC</span>
+        </div>
+      </div>
+    ),
+    renderRowHead: (row) => <span style={columns}>{/* the same five cells */}</span>,
+  }}
+  ```
+
+  **The corner**: the content's box is the whole corner, from the head's first
+  line to its last; `udc-planner-corner-names` puts an element on the bottom one,
+  the Week's line of days, as tall as it. The library's buttons (the fold-all
+  with groups, "Today" unless `cornerToday: false` or in the Day) stand beside
+  it at the corner's top end, over that box, so they never push the names off
+  their columns; with neither, the corner is the host's alone. The content is in
+  no button: its controls are ordinary tab stops before the grid's one, the
+  grid's keys do nothing on them and its arrows never land there. **The scroll**:
+  a sideways wheel (or Shift and the wheel), a mouse drag of an empty part or a
+  swipe over the heads; the scrollbar under them, shown while the pointer is
+  over the planner or the focus is in it (always where the device does not
+  hover); on it Arrow Left / Right by 40px, Home, End (a `group`, i18n key
+  `ROW_HEADS_SCROLL`, a tab stop after the grid); a control Tab reaches out of
+  view is brought in. It scrolls to the widest head's content — the grid's
+  `min-width` —, and there is no scrollbar when all fits. The group heads and
+  the library's buttons do not scroll; linked planners each scroll their own; it
+  works in the narrow layout and with `rowHeadResize`. Tokens
+  `--udc-planner-corner-padding` (`0 0.75rem`: the same sides as
+  `--udc-planner-row-head-padding`), `--udc-planner-corner-names-height` (the
+  day line's), `--udc-planner-corner-names-border` (1px in the frame's line
+  colour), `--udc-planner-row-head-scrollbar-size` (0.5rem), `-color`
+  (`--border-strong`), `-active` (`--ring`). Example app
+  `/planner?rowheads=columns`.
+- **Linked planners** (R7). `<UdcPlannerLink>` (from `@jsudc/react/planner`)
+  keeps every planner mounted under it on the same days, of whatever
+  collections — one above the other, or one in the other's `dock`:
+
+  ```tsx
+  <UdcPlannerLink>
+    <UdcDataView collection="work_orders" planner={{ unplaced: false, dock: { render: () => (
+      <UdcDataView collection="service_visits" urlState={state} chrome={{ frame: false }}
+        planner={{ unplaced: false, toolbar: false, head: false }} />
+    ) } }} />
+  </UdcPlannerLink>
+  ```
+
+  They share **the strip** (its first day and length, the weeks loaded at an end
+  by any — each lists its own collection), **the sideways scroll** (in the same
+  frame, whichever is scrolled), **the preset and the Day's days**, `focusRange`'s
+  marks, today and the row heads' width: the widest token's, until one has a
+  `rowHeadWidth` or was dragged (kept when that planner unmounts). A drag of the
+  handle in either moves both; `onRowHeadWidthChange` is called on the planner
+  whose handle it was, and every other one that has `rowHeadResize` and no
+  `rowHeadWidth` keeps the width as its own. Give all of them the same
+  `rowHeadWidth`, or none: of different values that of the first one shown holds
+  (a development build warns), and one given holds over any dragged. `handle.today()`, `step()` and `setPreset()` of any move all;
+  `onViewChange` fires on each; `onPresetChange` and `onDayRangeChange` of each
+  hear what is asked for in any. Each keeps its rows, folds, scroll up and down,
+  toolbar, head and `narrowBelow`. **The first in the document leads**: its
+  view's `weeks`, `weeks_before`, `week_starts_on`, `today_offset_days`,
+  `load_weeks` and `day_width` hold for all, and its URL state is the one read
+  and written (`?preset=&date=&to=`), also when another data view has a
+  `urlState` of its own. A controlled `preset`, `dayRange` or `focusRange` on any
+  holds for all, the leader's first. A follower whose view lacks the preset stays
+  on one it has. Unmounting one, the leader too, leaves the others where they
+  were; mounting it joins them there. A provider in a provider is a group of its
+  own. **The host keeps** the same width and left edge for every grid (no
+  unplaced column or `chrome.frame` in only one, the same
+  `--udc-planner-padding`) and one time zone. A development build warns, once
+  each, about other strip options, conflicting values, a missing preset, another
+  zone and another width. A linked grid always has its vertical scrollbar, so one
+  that only one of them needs shifts no day. **`planner.head: false`** draws no
+  head and no corner, for a planner right under another; its cells keep their
+  names. No drag from one planner to another. Example app `/planner/linked`.
 - **Touch** (0.21.0). A finger held still on a bar or a card (300ms) picks it
   up — its drop preview shows at once — and the drag follows the finger; a
   swipe that starts on one scrolls the grid or the column, as before. While an
   item is held the page does not scroll, and a long press opens no menu.
+- **A day of one row** (R10). `planner.cellProps(day, row, ctx)` puts the
+  host's `{ className?, style?, title?, "data-…"? }` (`PlannerCellProps`) on one
+  day of one row; `undefined`: nothing. `ctx`: `preset`, `today`, `weekend`,
+  `off`. They merge as `barProps` do; a `data-*` the planner sets on a cell is
+  dropped with a development warning. In the Day they go on the day cell. The
+  Week has no element per day: a box (`planner-cell-box`) is drawn only for the
+  days it answers for, over the shade and under the bars; a press on it still
+  pans and a drop lands on its day. A `title` is the tooltip and the
+  description of the day's cell (its name stays the row and the date): the
+  Week's box is then a `gridcell`, and the arrow keys read it; without one the
+  box is `aria-hidden`. Called while drawing for every loaded day of every row
+  drawn: keep it cheap, and the same function between renders.
+- **Panning.** A mouse press on the empty grid, dragged past 4px, moves the
+  strip (`data-panning` on the frame); a press on a bar or a card is its drag,
+  and touch scrolls natively. `planner.pan: false` (R12) turns the mouse's off,
+  over the row heads of `rowHeadScroll` too.
 - **A toolbar of the host's** (0.21.0). `planner.toolbar: false` draws no
   built-in toolbar (the presets' switch, the Day's "Today", ‹ › and label); the
   corner's fold-all and "Today" stay. The host draws its own with
@@ -1893,8 +2132,14 @@ planner_options:
   — the Week scrolls to today, the Day goes to today —, `step(±1)` — the Day by
   its length, the Week a week —, `getView()`) and `onViewChange(view)`, told on
   mount and whenever what it shows changes: `{ preset, presets, days, label,
-  navLocked }` (`days` / `label` the Day's, `null` in the Week; `navLocked`: the
-  host's `dayRange` with no `onDayRangeChange`). The preset may be controlled
+  navLocked, visible, atToday }` (`days` / `label` the Day's, `null` in the
+  Week; `navLocked`: the host's `dayRange` with no `onDayRangeChange`).
+  `visible` (R11): `{ from, to, week, year }`, the first and last day wholly in
+  sight and the ISO week that holds the first — the Week's as it scrolls, the
+  Day's days; `null` in a Week not laid out or too narrow for one day.
+  `atToday`: the strip stands where `today()` puts it, within 1px (the Day:
+  today alone). A scroll tells them at most once a frame, and only when one of
+  them changes. The preset may be controlled
   too: `planner.preset` (one of the view's `presets`) with `onPresetChange` —
   the URL's `?preset=` is then neither read nor written. What 0.20.0 already
   allowed stays: the Day's days are controllable (`dayRange` /
@@ -1953,7 +2198,8 @@ planner_options:
   is drawn as before. A Week row: `--udc-planner-row-min-height` (its least
   height, its 1px line included; unset: its lines') and
   `--udc-planner-row-padding` (above its first line of bars and under its
-  last; 0) — the lines stay `--udc-planner-line-height` each and start at the
+  last; 0; one side alone: `--udc-planner-row-padding-top` / `-bottom`) — the
+  lines stay `--udc-planner-line-height` each and start at the
   top, so one line of 28px bars sits at the top of a 72px row, and a row of
   more lines grows past the minimum. A row head:
   `--udc-planner-row-head-align` (`center`; `start` puts the name block at
@@ -2015,8 +2261,15 @@ planner_options:
     groups: teams, // [{ key, label, rows: [value…] }]; a value in no group goes last
     folded, onFoldedChange, // else kept through UdcStorage per collection
     canDrag: (row) => isMovable(row),
-    canDrop: (row, { rowValue, day }) => true,
-    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, via }) => "handled",
+    canDrop: (row, { rowValue, day, rowHead, unplaced }) => true,
+    rowHeadDrop: true, // R5: a drop on a row's head: that row, on the item's own day; default false
+    onOutsideDrop: async (payload, { rowValue, day }) => {}, // R6: takes what is no row of it
+    canDropOutside: (payload, { rowValue, day }) => true,
+    dragPayload: (row) => ({ order: row.__meta.id }), // R6: what a bar is to another planner
+    rowDragPayload: (plannerRow) => undefined, // and a whole row, by its head
+    renderDragPayload: (payload) => <Small payload={payload} />,
+    onPayloadMenu: (payload) => other.current?.openDropTo(payload), // M, Shift+F10, the item's menu
+    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, rowHead, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
     dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
     onDayRangeChange: ({ from, to }) => setPlannedDays({ from, to }),
@@ -2024,19 +2277,25 @@ planner_options:
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
+    renderCorner: ({ narrow, preset }) => <ColumnNames />, // R9: in the corner, over the row heads
+    rowHeadScroll: true, // R9: the corner's and the heads' content scrolls sideways; default false
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     barProps: (row, ctx) => ({ "data-priority": row.priority }), // on the bar's own box
     cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
+    cellProps: (day, plannerRow, { preset, today, weekend, off }) =>
+      isAway(plannerRow.value, day) ? { className: "day-away", title: "On leave" } : undefined, // R10
+    pan: true, // R12: a mouse press on the empty grid moves the strip; default true
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
+    moveToUnplaced: { label: "Unassigned" }, // R2: "Move to…" takes everybody off with no column drawn
     // 0.21.0 (M10):
     narrowBelow: 768, // px of the planner's own width; false: never narrow
     renderUnplacedHead: ({ count, folded, label, narrow }) => <MyHead count={count} />,
     unplacedSections: false, // one list; else the view's unplaced.sections
     toolbar: false, // the host draws its own, with handle / onViewChange (below)
-    handle: plannerRef, // useRef<PlannerHandle>(null)
-    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
+    handle: plannerRef, // useRef<PlannerHandle>(null); R3: .openMoveTo(row) for a row of your own list; R6: .openDropTo(payload)
+    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked, visible, atToday }
     preset, onPresetChange, // optional: the preset controlled (no ?preset=)
     // 0.21.0 (M10 2/2):
     renderDayHead: (day, { preset, today, weekend, off, count, focused }) => <MyDay day={day} />,
@@ -2050,6 +2309,12 @@ planner_options:
     cardMenuRoom: "title-line", // a card's ⋯ on its title's line only; default "full-height"
     cornerToday: false, // no "Today" in the Week's corner; default true
     cornerFold: "on-hover", // the corner's fold-all on hover / focus; default "always"
+    // R1: a panel under the grid; without size / folded, kept through UdcStorage per collection
+    dock: {
+      render: ({ folded, narrow }) => <MyPanel strip={folded} />,
+      size, onSizeChange, folded, onFoldedChange,
+      defaultSize: 0.4, minGrid: 224, minSize: 88,
+    },
   }}
 />
 ```
@@ -2072,7 +2337,7 @@ const [view, setPlannerView] = useState<PlannerView | null>(null);
   <Button disabled={view?.navLocked} onClick={() => plannerRef.current?.today()}>Today</Button>
   <Button aria-label="Back" onClick={() => plannerRef.current?.step(-1)}><ChevronLeft /></Button>
   <Button aria-label="On" onClick={() => plannerRef.current?.step(1)}><ChevronRight /></Button>
-  <span>{view?.label ?? "Weeks"}</span>
+  <span>{view?.label ?? (view?.visible ? `Week ${view.visible.week}` : "")}</span>
 </div>
 ```
 
@@ -2096,7 +2361,15 @@ the `focusRange` under each row),
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
 carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
-`planner` carries `data-narrow`, `data-bar-edge` (`barEdge: "inside"`) and
+`planner-drag-card` (on `<body>`, a source's `preview`, a payload's card),
+`planner-drop-cell` (`data-drop`, `data-pending`; the Week's day cell a payload is
+over, the Day's `planner-day-cell` carries the same), `planner-drop-to-dialog`
+(`handle.openDropTo`) and `planner-payload-menu`,
+`planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
+`data-mode`: `split`, `content` or `narrow`; with `dock`),
+`planner-row-head-handle` (`data-dragging`; with `rowHeadResize`),
+`planner-corner-host` (with `renderCorner`; `planner-frame` then carries `data-corner="host"`),
+`planner` carries `data-narrow`, `data-dock` (with `dock`), `data-bar-edge` (`barEdge: "inside"`) and
 `data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries
@@ -2121,7 +2394,8 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 `--udc-planner-week-shade` (the Week's; `--udc-planner-shade`),
 `--udc-planner-group-head-bg` (transparent) and `--udc-planner-empty-cell-fg`
 (`--muted-foreground`), and from O7 + O8 `--udc-planner-row-min-height`,
-`--udc-planner-row-padding` (0), `--udc-planner-row-head-align` (`center`),
+`--udc-planner-row-padding` (0) and its sides `--udc-planner-row-padding-top` /
+`-bottom`, `--udc-planner-row-head-align` (`center`),
 `--udc-planner-row-head-padding` (`0 0.75rem`), `--udc-planner-bar-inset`
 (0.125rem), `--udc-planner-unplaced-head-height` (2.5rem),
 `--udc-planner-unplaced-head-border` (`1px solid var(--border)`),
@@ -2308,12 +2582,22 @@ container (the frame, `role="grid"`), so:
    `{ update(clientX, clientY), stop(), active }`; its left zone starts after
    the row heads. `createEdgeAutoScroll(element, options)` is the same over any
    element (`zone` 48 px, `maxSpeed` 18 px a frame, `insetLeft`/`insetRight`,
+   `restOnInset`: no sideways scroll over the left inset itself,
    `vertical`).
 10. **Floating panels.** The head and each panel are separate rounded panels
     with a transparent gap. Each draws its ground under its rows and its border
     over them as layers kept in the visible part sideways; a panel's top
     corners belong to its head and its bottom corners to a strip as tall as the
     radius, so no row passes under a rounded corner.
+
+**Row heads wider than their column** (R9). `rowHeadScroll` makes the corner and
+every row head one region that scrolls sideways on its own, under the row heads'
+width; the columns stay, and their scroll does not move it (panel heads are not
+part of it). `cornerFixed` is drawn over the corner and does not scroll. The
+scrollbar is drawn beside the frame, over it: its parent must be positioned
+(`position: relative`). One position moves every head by a transform: with a
+scroll container per head kept together by events, the one under the pointer
+would run ahead of the others. The planner's "Row heads with columns" is this.
 
 The frame needs a bounded height to scroll down under its head: a parent with
 a height (a flex child with `min-height: 0`), or `height` (default `100%`).
@@ -2328,11 +2612,13 @@ frame takes `aria-label` / `aria-labelledby`; it is focusable, so the arrow
 keys scroll it (J8c adds a cell focus). Test ids: `scroll-frame`,
 `scroll-frame-head`, `-corner`, `-head-line`, `-head-cell`, `-sticky-label`,
 `-panel` (`data-folded`), `-panel-head`, `-row`, `-row-head`, `-row-body`,
-`-cell`.
+`-cell`; with `rowHeadScroll` `-scrolled` (what moves in a head),
+`-row-head-scrollbar`, `-row-head-thumb`.
 
 **The handle** (`ref`): `scrollToColumn(column, { behavior })`, `position()`
 (`{ left, top, column }`: the first column at the left edge), `element`,
-`controller` (`subscribe(listener)`, at most once a frame, and
+`controller` (`subscribe(listener)`, at most once a frame, `subscribeLayout(listener)`
+when the frame or its content has another size, and
 `columnWidthPx()`), `edgeAutoScroll()`. `onPositionChange` is the same
 subscription as a prop.
 

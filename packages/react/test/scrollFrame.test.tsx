@@ -567,6 +567,58 @@ describe("the scroll frame: edge auto-scroll (9)", () => {
     auto?.stop();
   });
 
+  it("scrolls only under a pointer inside the box: not from a list under or beside it", () => {
+    render(<Frame teams={["A", "B", "C"]} initialColumn={20} />);
+    const el = frame();
+    const f = frames();
+    const auto = createEdgeAutoScroll(el, { insetLeft: ROW_HEAD, vertical: true, ...f });
+    const before = el.scrollLeft;
+    // Under the frame (a panel of the host's), left by the row heads, then by its right edge.
+    for (const x of [ROW_HEAD - 20, VIEW_W - 5]) {
+      auto.update(x, VIEW_H + 60);
+      expect(auto.active).toBe(false);
+    }
+    // Beside it (the unplaced column), as low as its bottom edge.
+    auto.update(VIEW_W + 60, VIEW_H - 5);
+    expect(auto.active).toBe(false);
+    expect(el.scrollLeft).toBe(before);
+    // Into the frame at the same edge: it scrolls; out under it: it stops.
+    auto.update(VIEW_W - 5, 200);
+    expect(auto.active).toBe(true);
+    auto.update(VIEW_W - 5, VIEW_H + 60);
+    act(() => f.run(2));
+    expect(auto.active).toBe(false);
+  });
+
+  it("`restOnInset`: over the row heads the strip rests; beside them, and up and down, it scrolls", () => {
+    render(<Frame teams={["A", "B", "C"]} initialColumn={20} />);
+    const el = frame();
+    const f = frames();
+    const opts = { insetLeft: ROW_HEAD, vertical: true, ...f };
+    // Without it: over the heads is past the left edge, at full speed.
+    const plain = createEdgeAutoScroll(el, opts);
+    plain.update(ROW_HEAD - 20, 200);
+    expect(plain.active).toBe(true);
+    plain.stop();
+
+    const auto = createEdgeAutoScroll(el, { ...opts, restOnInset: true });
+    const { scrollLeft } = el;
+    auto.update(ROW_HEAD - 20, 200);
+    expect(auto.active).toBe(false);
+    // By the bottom edge, still over the heads: down only.
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: VIEW_H * 3 });
+    auto.update(ROW_HEAD - 20, VIEW_H - 5);
+    expect(auto.active).toBe(true);
+    act(() => f.run(3));
+    expect(el.scrollTop).toBeGreaterThan(0);
+    expect(el.scrollLeft).toBe(scrollLeft);
+    // Just right of the heads: back, as before.
+    auto.update(ROW_HEAD + 4, 200);
+    act(() => f.run(3));
+    expect(el.scrollLeft).toBeLessThan(scrollLeft);
+    auto.stop();
+  });
+
   it("does nothing at an end it cannot pass", () => {
     render(<Frame teams={["A"]} />);
     const f = frames();

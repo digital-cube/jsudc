@@ -11,6 +11,10 @@
 // head and its bottom corners to a strip as tall as the radius, so no cell scrolls under a
 // rounded corner.
 //
+// The one part with a sideways position of its own is the row heads' content, when asked for
+// (`rowHeadScroll`, R9): their cells stay in the frame's scroll, and what is in them is moved
+// under them by one position (`rowHeadScroll.ts`), never by a second scroll container.
+//
 // The layout that the contract rests on (overflow, sticky, z-order, widths) is in inline styles,
 // so it holds without the stylesheet; colours, borders and radii are classes and tokens
 // (`.udc-scroll-frame*` in tokens.css).
@@ -23,9 +27,15 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
+  useRef,
+  useState,
 } from "react";
 import { cn } from "../lib/utils.js";
+import { ROW_HEAD, SET_ROW_HEAD } from "./frameNames.js";
+import { RowHeadScrollbar } from "./RowHeadScrollbar.js";
+import { RowHeadScroll } from "./rowHeadScroll.js";
 import type {
   EdgeAutoScroll,
   EdgeAutoScrollOptions,
@@ -38,7 +48,6 @@ import { useScrollFrame } from "./useScrollFrame.js";
 
 /** The frame's CSS variables, each with its default. A host sets them in CSS or by the props. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
-const ROW_HEAD = "var(--udc-frame-row-head-width, 12rem)";
 const GAP = "var(--udc-frame-gap, 0.5rem)";
 const RADIUS = "var(--udc-frame-radius, calc(var(--radius, 0.5rem) * 1.5))";
 const LINE = "var(--udc-frame-row-height, 2.5rem)";
@@ -52,6 +61,10 @@ const Z = { rowHead: 2, border: 4, head: 10 } as const;
 
 interface FrameContext {
   columns: number;
+  /** The row heads' width, a CSS length. */
+  rowHead: string;
+  /** The row heads' own sideways scroll (`rowHeadScroll`), `null` without it. */
+  scroll: RowHeadScroll | null;
 }
 const Ctx = createContext<FrameContext | null>(null);
 function useFrame(part: string): FrameContext {
@@ -62,6 +75,46 @@ function useFrame(part: string): FrameContext {
 
 /** The body's columns: `columns` tracks of the column width. */
 const tracks = (columns: number) => `repeat(${Math.max(columns, 0)}, ${COL})`;
+
+/**
+ * What is in a head's cell (the corner, a row head): as wide as the cell leaves it, laid out as
+ * the cell lays out its own. With `scroll` it is moved under the cell, with all the others.
+ */
+function HeadContent({
+  scroll,
+  className,
+  style,
+  children,
+}: {
+  scroll: RowHeadScroll | null;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const content = ref.current;
+    const cell = content?.parentElement;
+    return scroll && content && cell ? scroll.attach(cell, content) : undefined;
+  }, [scroll]);
+  return (
+    <div
+      ref={ref}
+      data-testid={scroll ? "scroll-frame-scrolled" : undefined}
+      className={className}
+      style={{
+        display: "flex",
+        flex: "1 1 0%",
+        alignItems: "inherit",
+        alignSelf: "stretch",
+        minWidth: 0,
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * A panel's ground and border: a layer as tall as the panel and as wide as the visible part of
@@ -133,10 +186,37 @@ export interface ScrollFrameProps
   head?: ReactNode;
   /** The head's top-left cell, over the row heads (sticky both ways). */
   corner?: ReactNode;
+  /**
+   * Drawn in the corner over `corner`, in the same place, and never scrolled by `rowHeadScroll`:
+   * a button of the frame's own while `corner` holds the names of the row heads' columns.
+   */
+  cornerFixed?: ReactNode;
+  /**
+   * The row heads scroll sideways on their own: content wider than their width (columns of fixed
+   * widths; set a `min-width`) moves under it, in the corner and in every row head together, by a
+   * wheel or a drag over them, a scrollbar under them, or its arrow keys; the columns stay where
+   * they are, and their scroll does not move it. Panel heads are not part of it. The scrollbar is
+   * drawn beside the frame, over it: the frame's parent must be positioned (`position: relative`).
+   * Default `false`.
+   */
+  rowHeadScroll?: boolean | undefined;
   /** The panels (`ScrollFramePanel`). */
   children?: ReactNode;
   /** Mouse panning on an empty part of the grid. Default `true`. */
   pan?: boolean | undefined;
+  /**
+   * One of several frames kept on the same days (`<UdcPlannerLink>` sets it): a vertical scrollbar
+   * that takes room is always there, so one that only one frame needs does not make its columns
+   * differ from the others'. (Not `scrollbar-gutter`: the columns beyond the visible ones would
+   * show in the empty gutter.)
+   */
+  linked?: boolean | undefined;
+  /**
+   * The row heads take the width written on the frame as `--udc-frame-row-head-set`, over
+   * `rowHeadWidth` and the token, while there is one: what the planner sets for its own
+   * `rowHeadWidth`, a drag of its handle and linked planners' shared width. Default `false`.
+   */
+  rowHeadSet?: boolean | undefined;
   /** Told when the position changes, at most once a frame. */
   onPositionChange?: ((position: ScrollFramePosition) => void) | undefined;
   /** The scroll controller's handle. */
@@ -158,8 +238,12 @@ export function ScrollFrame({
   resetKey,
   head,
   corner,
+  cornerFixed,
+  rowHeadScroll = false,
   children,
   pan,
+  linked = false,
+  rowHeadSet = false,
   onPositionChange,
   ref,
   className,
@@ -175,6 +259,7 @@ export function ScrollFrame({
     pan,
   });
   const { controller } = api;
+  const rowHead = rowHeadSet ? SET_ROW_HEAD : ROW_HEAD;
 
   useImperativeHandle(
     ref,
@@ -187,11 +272,12 @@ export function ScrollFrame({
       position: api.position,
       edgeAutoScroll: (options) =>
         api.edgeAutoScroll({
-          insetLeft: () => resolveLength(controller.element, rowHeadWidth ?? ROW_HEAD),
+          insetLeft: () =>
+            resolveLength(controller.element, rowHeadSet ? rowHead : (rowHeadWidth ?? rowHead)),
           ...options,
         }),
     }),
-    [api, controller, rowHeadWidth],
+    [api, controller, rowHeadWidth, rowHeadSet, rowHead],
   );
 
   useEffect(
@@ -199,7 +285,14 @@ export function ScrollFrame({
     [controller, onPositionChange],
   );
 
-  const ctx = useMemo(() => ({ columns }), [columns]);
+  const [heads] = useState(() => new RowHeadScroll(() => controller.element));
+  const scroll = rowHeadScroll ? heads : null;
+  useLayoutEffect(() => {
+    controller.setSide(scroll);
+    return () => controller.setSide(null);
+  }, [controller, scroll]);
+
+  const ctx = useMemo(() => ({ columns, rowHead, scroll }), [columns, rowHead, scroll]);
   const vars = {
     ...(columnWidth !== undefined ? { "--udc-frame-col-width": css(columnWidth) } : {}),
     ...(rowHeadWidth !== undefined ? { "--udc-frame-row-head-width": css(rowHeadWidth) } : {}),
@@ -224,7 +317,7 @@ export function ScrollFrame({
           ...vars,
           // THE scroll container: the head and every panel scroll with it, both ways.
           overflowX: "auto",
-          overflowY: "auto",
+          overflowY: linked ? "scroll" : "auto",
           position: "relative",
           height: css(height),
           maxWidth: "100%",
@@ -240,23 +333,37 @@ export function ScrollFrame({
             position: "relative",
             // Known from the props, not from the rows: an empty frame is already as wide as a
             // full one, so where it opens does not wait for the data.
-            width: `calc(${ROW_HEAD} + ${Math.max(columns, 0)} * ${COL})`,
+            width: `calc(${rowHead} + ${Math.max(columns, 0)} * ${COL})`,
             minWidth: "100%",
           }}
         >
-          {head !== undefined || corner !== undefined ? (
-            <ScrollFrameHead corner={corner}>{head}</ScrollFrameHead>
+          {head !== undefined || corner !== undefined || cornerFixed !== undefined ? (
+            <ScrollFrameHead corner={corner} fixed={cornerFixed}>
+              {head}
+            </ScrollFrameHead>
           ) : null}
           {children}
         </div>
       </div>
+      {scroll ? <RowHeadScrollbar scroll={scroll} frame={() => controller.element} /> : null}
     </Ctx.Provider>
   );
 }
 
 /** The head: sticky at the top, a floating panel of its own; the corner stays at the left. */
-function ScrollFrameHead({ corner, children }: { corner: ReactNode; children: ReactNode }) {
-  const { columns } = useFrame("ScrollFrameHead");
+function ScrollFrameHead({
+  corner,
+  fixed,
+  children,
+}: {
+  corner: ReactNode;
+  fixed: ReactNode;
+  children: ReactNode;
+}) {
+  const { columns, rowHead, scroll } = useFrame("ScrollFrameHead");
+  /** The corner's content and what stays over it, in one place: the taller gives the height. */
+  const layered = scroll !== null || fixed !== undefined;
+  const layer: CSSProperties = { gridArea: "1 / 1" };
   return (
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row group, not a table's
     <div
@@ -284,7 +391,7 @@ function ScrollFrameHead({ corner, children }: { corner: ReactNode; children: Re
             left: 0,
             zIndex: Z.rowHead,
             flex: "none",
-            width: ROW_HEAD,
+            width: rowHead,
             display: "flex",
           }}
         >
@@ -295,9 +402,39 @@ function ScrollFrameHead({ corner, children }: { corner: ReactNode; children: Re
             aria-colindex={1}
             data-testid="scroll-frame-corner"
             className="udc-scroll-frame-corner"
-            style={{ flex: "1 1 auto", minWidth: 0 }}
+            style={{
+              flex: "1 1 auto",
+              minWidth: 0,
+              ...(layered
+                ? {
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 1fr)",
+                    // It clips what scrolls under it.
+                    ...(scroll ? { overflow: "hidden" } : {}),
+                  }
+                : {}),
+            }}
           >
-            {corner}
+            {layered ? (
+              <>
+                {corner !== undefined ? (
+                  <HeadContent scroll={scroll} style={layer}>
+                    {corner}
+                  </HeadContent>
+                ) : null}
+                {fixed !== undefined ? (
+                  <HeadContent
+                    scroll={null}
+                    className="udc-scroll-frame-corner-fixed"
+                    style={{ ...layer, position: "relative", zIndex: 1, pointerEvents: "none" }}
+                  >
+                    {fixed}
+                  </HeadContent>
+                ) : null}
+              </>
+            ) : (
+              corner
+            )}
           </div>
         </div>
         <div
@@ -365,7 +502,7 @@ export function ScrollFrameHeadCell({
   style,
   ...rest
 }: ScrollFrameHeadCellProps) {
-  useFrame("ScrollFrameHeadCell");
+  const { rowHead } = useFrame("ScrollFrameHeadCell");
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: J8c moves the focus
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's header, not a table's
@@ -384,7 +521,7 @@ export function ScrollFrameHeadCell({
         <span
           data-testid="scroll-frame-sticky-label"
           className="udc-scroll-frame-sticky-label"
-          style={{ position: "sticky", left: ROW_HEAD, display: "inline-block", maxWidth: "100%" }}
+          style={{ position: "sticky", left: rowHead, display: "inline-block", maxWidth: "100%" }}
         >
           {children}
         </span>
@@ -482,7 +619,7 @@ export function ScrollFrameRow({
   style,
   ...rest
 }: ScrollFrameRowProps) {
-  const { columns } = useFrame("ScrollFrameRow");
+  const { columns, rowHead, scroll } = useFrame("ScrollFrameRow");
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: a grid row; J8c moves the focus
     // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's row, not a table's
@@ -506,12 +643,13 @@ export function ScrollFrameRow({
           left: 0,
           zIndex: Z.rowHead,
           flex: "none",
-          width: ROW_HEAD,
+          width: rowHead,
           minWidth: 0,
+          ...(scroll ? { overflow: "hidden" } : {}),
           ...headProps?.style,
         }}
       >
-        {head}
+        {scroll ? <HeadContent scroll={scroll}>{head}</HeadContent> : head}
       </div>
       <div
         data-testid="scroll-frame-row-body"

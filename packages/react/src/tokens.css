@@ -515,6 +515,7 @@
  *   --udc-frame-line              the lines between rows and columns [var(--border)] at 60%
  *   --udc-frame-backdrop          the gap under the sticky head: set it to the page's ground
  *                                 to hide what scrolls up under the head [transparent]
+ * The row heads' own scrollbar (`rowHeadScroll`) is `--udc-planner-row-head-scrollbar-*`, below.
  */
 
 /*
@@ -1090,6 +1091,87 @@
     width: 1.5rem;
     padding: 0;
   }
+  /*
+   * R9: the host's content in the corner (`planner.renderCorner`), the names of the row heads'
+   * columns in it (`className="udc-planner-corner-names"`), and the scrollbar of the row heads'
+   * own scroll (`rowHeadScroll`, a host's own frame's too):
+   *   --udc-planner-corner-padding           the corner's padding with `renderCorner`: at the
+   *                                          sides as `--udc-planner-row-head-padding` [0 0.75rem]
+   *   --udc-planner-corner-names-height      the names' line [as tall as the head's bottom line,
+   *                                          the Week's days, which the planner measures]
+   *   --udc-planner-corner-names-border      the line over it
+   *                                          [1px solid, in the frame's line colour]; none
+   *   --udc-planner-row-head-scrollbar-size    the scrollbar's thickness [0.5rem]
+   *   --udc-planner-row-head-scrollbar-color   its thumb [--border-strong]
+   *   --udc-planner-row-head-scrollbar-active  the thumb under the pointer or dragged, and the
+   *                                            focus ring [--ring]
+   */
+  .udc-planner-frame[data-corner="host"] .udc-scroll-frame-corner {
+    padding: var(--udc-planner-corner-padding, 0 0.75rem);
+  }
+  .udc-planner-corner-host {
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-width: 0;
+  }
+  .udc-planner-corner[data-over] {
+    align-self: flex-start;
+    width: max-content;
+    margin-block: 0.375rem;
+    margin-left: auto;
+    border-radius: calc(var(--radius) * 0.75);
+    background: var(
+      --udc-frame-corner-bg,
+      var(--udc-frame-head-bg, var(--udc-frame-panel-bg, var(--surface)))
+    );
+  }
+  .udc-planner-corner-names {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--udc-planner-corner-names-height, var(--udc-planner-corner-line, 1.5rem));
+    margin-top: auto;
+    border-top: var(--udc-planner-corner-names-border, 1px solid var(--udc-frame-line-color));
+  }
+  .udc-scroll-frame-corner > .udc-scroll-frame-corner-fixed > * {
+    pointer-events: auto;
+  }
+  .udc-scroll-frame-row-head-scrollbar {
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    height: var(--udc-planner-row-head-scrollbar-size, 0.5rem);
+    outline: none;
+    user-select: none;
+  }
+  .udc-scroll-frame-row-head-thumb {
+    flex: none;
+    height: calc(100% - 2px);
+    border-radius: calc(var(--radius) * 0.5);
+    background: var(--udc-planner-row-head-scrollbar-color, var(--border-strong));
+  }
+  .udc-scroll-frame-row-head-scrollbar:is(:hover, :active) > .udc-scroll-frame-row-head-thumb {
+    background: var(--udc-planner-row-head-scrollbar-active, var(--ring));
+  }
+  .udc-scroll-frame-row-head-scrollbar:focus-visible {
+    border-radius: calc(var(--radius) * 0.5);
+    box-shadow: inset 0 0 0 2px var(--udc-planner-row-head-scrollbar-active, var(--ring));
+  }
+  /* A dragged item is over the head under it. */
+  .udc-planner[data-dragging] .udc-scroll-frame-row-head-scrollbar {
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .udc-scroll-frame-row-head-scrollbar {
+      opacity: 0;
+      transition: opacity 100ms;
+    }
+    :is(:hover, :focus-within) > .udc-scroll-frame-row-head-scrollbar,
+    .udc-planner:is(:hover, :focus-within)
+      > .udc-planner-layout
+      .udc-scroll-frame-row-head-scrollbar {
+      opacity: 1;
+    }
+  }
   .udc-planner-day {
     justify-content: center;
     padding: 0;
@@ -1175,6 +1257,61 @@
     align-items: var(--udc-planner-row-head-align, center);
     padding: var(--udc-planner-row-head-padding, 0 0.75rem);
   }
+  /* R5: a drag over a row's head that takes a drop (`rowHeadDrop`): an outline, over whatever
+     the host draws in the head; its ground stays opaque, the strip runs under it (mixed in `oklab`:
+     in `oklch` the blue of the ring turns pink on its way to white). */
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drop] {
+    --head-drop: var(--udc-planner-row-head-drop-color, var(--ring));
+    outline: 2px solid var(--head-drop);
+    outline-offset: -2px;
+    background: color-mix(in oklab, var(--head-drop) 8%, var(--udc-frame-panel-bg, var(--surface)));
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drop="refused"] {
+    --head-drop: var(--udc-planner-row-head-refused-color, var(--sem-danger));
+  }
+  /* R6: a row's head dragged onto another planner (`rowDragPayload`). Its ground stays: the strip
+     runs under it. */
+  .udc-planner-frame .udc-scroll-frame-row-head[data-draggable] {
+    cursor: grab;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drag-source] > * {
+    opacity: 0.45;
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-pending] > * {
+    opacity: 0.6;
+  }
+  /* R6: the day cell a payload is over, or was dropped on while `onOutsideDrop` is pending: a ring
+     over the bars (the Week), round the cell (the Day). The colours: under "A design's measures". */
+  :is(.udc-planner-drop-cells, .udc-planner-cell-boxes) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    pointer-events: none;
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards):is([data-drop], [data-pending]) {
+    --cell-drop: var(--udc-planner-cell-drop-color, var(--ring));
+    outline: 2px solid var(--cell-drop);
+    outline-offset: -2px;
+    background-color: color-mix(in oklab, var(--cell-drop) 12%, transparent);
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards)[data-drop="refused"] {
+    --cell-drop: var(--udc-planner-cell-drop-refused-color, var(--sem-danger));
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards)[data-pending]:not([data-drop]) {
+    outline-style: dashed;
+  }
+  .udc-planner-payload-card {
+    display: block;
+    max-width: 18rem;
+    overflow: hidden;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .udc-planner-row-head {
     display: flex;
     align-items: center;
@@ -1231,8 +1368,16 @@
    *   --udc-planner-row-min-height       a Week row's least height, its 1px line included [its
    *                                      lines']; the lines start at the top, more grow past it
    *   --udc-planner-row-padding          above a Week row's first line and under its last [0px]
+   *   --udc-planner-row-padding-top      above the first alone [--udc-planner-row-padding]
+   *   --udc-planner-row-padding-bottom   under the last alone [--udc-planner-row-padding]
    *   --udc-planner-row-head-align       a row head's alignment: center | start [center]
    *   --udc-planner-row-head-padding     a row head's padding [0 0.75rem]
+   *   --udc-planner-row-head-drop-color  its ring while a drag that may drop there is over it
+   *                                      (`rowHeadDrop`) [--ring]
+   *   --udc-planner-row-head-refused-color  the same when `canDrop` refuses [--sem-danger]
+   *   --udc-planner-cell-drop-color      the ring of the day cell a payload may be dropped on
+   *                                      (`onOutsideDrop`), and dashed while that is pending [--ring]
+   *   --udc-planner-cell-drop-refused-color  the same when `canDropOutside` refuses [--sem-danger]
    *   --udc-planner-unplaced-head-height the unplaced column's head [2.5rem]
    *   --udc-planner-unplaced-head-border the line under it [1px solid var(--border)]; none
    *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]
@@ -1365,10 +1510,16 @@
    * priority edge is a 3px stripe inside its border (`--udc-planner-bar-border` on every side),
    * as tall as the bar less its border, its corners following the bar's.
    */
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    > .udc-planner-bar {
     border-left: var(--udc-planner-bar-border, none);
   }
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar::before {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    > .udc-planner-bar::before {
     content: "";
     position: absolute;
     top: 0;
@@ -1380,7 +1531,10 @@
     background: var(--udc-planner-bar-edge-color);
     pointer-events: none;
   }
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell .udc-planner-bar-edge-start {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    .udc-planner-bar-edge-start {
     left: 0;
   }
   .udc-planner-group-head {
@@ -1684,20 +1838,28 @@
    * title, or the host's `udc-planner-card-title-line` in `renderCard` —, so the lines under it
    * run the card's full width less `--udc-planner-card-padding` [.25rem .5rem].
    */
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card {
+  .udc-planner[data-card-menu="title-line"] > :where(.udc-planner-layout) .udc-planner-card {
     padding: var(--udc-planner-card-padding, 0.25rem 0.5rem);
   }
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card > .udc-planner-bar-content {
+  .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
+    .udc-planner-card
+    > .udc-planner-bar-content {
     flex: 1 1 auto;
   }
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card-wrap > .udc-planner-card-menu,
   .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
+    .udc-planner-card-wrap
+    > .udc-planner-card-menu,
+  .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
     .udc-planner-card-wrap[data-card-actions]
     > .udc-planner-card-menu {
     top: var(--udc-planner-card-menu-top, 0.25rem);
     translate: none;
   }
   .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
     .udc-planner-card
     :is(.udc-planner-card-title, .udc-planner-card-title-line) {
     padding-inline-end: var(--udc-planner-card-menu-room, 1.5rem);
@@ -1714,6 +1876,144 @@
    */
   .udc-planner-layout {
     padding: var(--udc-planner-padding, 0.5rem);
+  }
+  /*
+   * R3: the card a drag carries (`usePlannerDraggable`'s `preview`), the host's content in a box
+   * beside the pointer, over the whole page. It stands on <body>: set these on `:root` (`.dark`).
+   *   --udc-planner-drag-card-max-width  its max width [none]
+   *   --udc-planner-drag-card-shadow     its box-shadow, or none
+   *                                      [0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a]
+   *   --udc-planner-drag-card-radius     its corners, which cut the content [calc(var(--radius) * 0.75)]
+   */
+  .udc-planner-drag-card {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483647;
+    width: max-content;
+    max-width: var(--udc-planner-drag-card-max-width, none);
+    overflow: hidden;
+    border-radius: var(--udc-planner-drag-card-radius, calc(var(--radius) * 0.75));
+    background: var(--surface-raised);
+    color: var(--foreground);
+    box-shadow: var(
+      --udc-planner-drag-card-shadow,
+      0 10px 15px -3px #0000001a,
+      0 4px 6px -4px #0000001a
+    );
+    pointer-events: none;
+    user-select: none;
+  }
+  /*
+   * R1: the dock (`planner.dock`), the host's panel under the grid, and the handle between them:
+   *   --udc-planner-dock-handle-size   the handle's height, all of it to grab [0.75rem]
+   *   --udc-planner-dock-line          the line across it, a colour [--border]
+   *   --udc-planner-dock-grip          the grip in its middle [--border-strong]
+   *   --udc-planner-dock-active        the line and the grip under the pointer, focused or
+   *                                    dragged, and the focus ring [--ring]
+   *   --udc-planner-dock-bg            the dock's ground [transparent]
+   * A planner in the dock is one of its own: what the outer one's root says (`data-narrow`,
+   * `data-bar-edge`, `data-card-menu`) reads as `> :where(.udc-planner-layout)` in its rules, so
+   * it stops at the outer one's grid and column.
+   */
+  .udc-planner-dock-handle {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: var(--udc-planner-dock-handle-size, 0.75rem);
+    cursor: row-resize;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+  }
+  .udc-planner-dock-handle::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% - 0.5px);
+    height: 1px;
+    background: var(--udc-planner-dock-line, var(--border));
+  }
+  .udc-planner-dock-grip {
+    position: relative;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: calc(var(--radius) * 0.25);
+    background: var(--udc-planner-dock-grip, var(--border-strong));
+  }
+  .udc-planner-dock-handle:is(:hover, :focus-visible, [data-dragging])::before,
+  .udc-planner-dock-handle:is(:hover, :focus-visible, [data-dragging]) > .udc-planner-dock-grip {
+    background: var(--udc-planner-dock-active, var(--ring));
+  }
+  .udc-planner-dock-handle:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--udc-planner-dock-active, var(--ring));
+  }
+  /*
+   * R8: the handle on the line between the row heads and the days (`planner.rowHeadResize`), over
+   * the grid's sticky head (z-index 10):
+   *   --udc-planner-row-head-handle-size    its width, all of it to grab [0.75rem]
+   *   --udc-planner-row-head-handle-active  the line under the pointer, focused or dragged
+   *                                         [--ring]
+   */
+  .udc-planner-row-head-handle {
+    position: absolute;
+    z-index: 11;
+    width: var(--udc-planner-row-head-handle-size, 0.75rem);
+    margin-left: calc(var(--udc-planner-row-head-handle-size, 0.75rem) / -2);
+    cursor: col-resize;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+  }
+  .udc-planner-row-head-handle::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(50% - 1.5px);
+    width: 2px;
+  }
+  .udc-planner-row-head-handle:is(:hover, :focus-visible, [data-dragging])::before {
+    background: var(--udc-planner-row-head-handle-active, var(--ring));
+  }
+  .udc-planner-dock {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    background: var(--udc-planner-dock-bg, transparent);
+  }
+  .udc-planner-dock[data-mode="split"] {
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* What tells whether the planner has a height to share: a percentage resolves only then. */
+  .udc-planner-dock-probe {
+    flex: none;
+    align-self: flex-start;
+    width: 0;
+    height: 100%;
+    visibility: hidden;
+  }
+  /* A flex column, so a data view in it fills it and scrolls inside; anything else scrolls here. */
+  .udc-planner-dock-content {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .udc-planner-dock[data-mode="split"] > .udc-planner-dock-content {
+    min-height: 0;
+    overflow: auto;
+  }
+  .udc-planner-dock[data-folded] > .udc-planner-dock-content {
+    overflow: hidden;
+  }
+  /* Narrow, the grid and the dock stand at their full heights: under the data view's
+   * `height="content"` its box is as tall as they are, so the page scrolls (over its utility). */
+  [data-fill-box]:has(> .udc-planner[data-dock][data-narrow]) {
+    /* biome-ignore lint/complexity/noImportantStyles: the height it replaces is a utility, a later layer */
+    height: auto !important;
   }
   /* The grid beside the unplaced column (its wrapper): it may shrink to nothing beside it. */
   .udc-planner-grid {
@@ -1976,17 +2276,17 @@
    * width and at most `--udc-planner-unplaced-max-height` tall (its list scrolls inside); folded,
    * one line. The row heads are `--udc-planner-row-head-width-narrow` [6rem] wide.
    */
-  .udc-planner[data-narrow] .udc-planner-frame {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-frame {
     --udc-frame-row-head-width: var(--udc-planner-row-head-width-narrow, 6rem);
   }
-  .udc-planner[data-narrow] .udc-scroll-frame-corner,
-  .udc-planner[data-narrow] .udc-scroll-frame-row-head {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-scroll-frame-corner,
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-scroll-frame-row-head {
     padding-inline: 0.5rem;
   }
-  .udc-planner[data-narrow] .udc-planner-layout {
+  .udc-planner[data-narrow] > .udc-planner-layout {
     flex-direction: column;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-unplaced {
     order: -1;
     flex: 0 1 auto;
     width: auto;
@@ -1995,33 +2295,49 @@
   }
   /* In a short planner the column gives way (down to its head line) before the grid goes under
    * `--udc-planner-grid-min-height-narrow` [10rem]. */
-  .udc-planner[data-narrow] .udc-planner-grid {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-grid {
     min-height: var(--udc-planner-grid-min-height-narrow, 10rem);
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-toggle {
     flex-direction: row;
     justify-content: flex-start;
     padding: 0 0.625rem;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-label {
     flex: 1 1 auto;
     writing-mode: horizontal-tb;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head {
     flex-direction: row;
     align-items: center;
   }
   .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
     .udc-planner-unplaced[data-folded]
     .udc-planner-unplaced-head
     > .udc-planner-unplaced-toggle {
     padding: 0 0.375rem 0 0.625rem;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head-content {
     flex-direction: row;
     padding: 0 0.625rem 0 0;
   }
-  [dir="rtl"] .udc-planner[data-narrow] .udc-planner-unplaced-chevron {
+  [dir="rtl"]
+    .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced-chevron {
     transform: none;
   }
   /*
