@@ -104,7 +104,7 @@ function open(query = "") {
     onBeforeLoad: (w) => {
       w.localStorage.setItem("udc-locale", "en");
       for (const c of ["work_orders", "appointments"]) {
-        for (const k of ["dock-size", "dock-folded", "folds"]) {
+        for (const k of ["dock-size", "dock-folded", "folds", "row-head-width"]) {
           w.localStorage.removeItem(`udc:planner:${k}:${c}`);
         }
       }

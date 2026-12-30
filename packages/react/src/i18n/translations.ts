@@ -231,6 +231,12 @@ export const TRANSLATIONS: Translations = {
       de: "Höhe des Bereichs unter dem Planer ändern",
       it: "Ridimensiona il pannello sotto il planner",
     },
+    PLANNER_ROW_HEAD_RESIZE: {
+      en: "Resize the row heads",
+      sr: "Promeni širinu zaglavlja redova",
+      de: "Breite der Zeilenköpfe ändern",
+      it: "Ridimensiona le intestazioni delle righe",
+    },
     PLANNER_RETRY: {
       en: "Try again",
       sr: "Pokušaj ponovo",

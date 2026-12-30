@@ -61,7 +61,8 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `@jsudc/react/planner`. Every planner mounted under it is linked (no key; a provider in a provider
   is a group of its own): one strip of days, the weeks loaded at its ends included; one sideways
   scroll, in the same frame; one preset and one Day range, `?preset=&date=&to=` read and written
-  once; `focusRange`'s marks and today in all; the row heads as wide as the widest. The handle of any
+  once; `focusRange`'s marks and today in all; the row heads as wide as the widest
+  (R8 below lets them be dragged). The handle of any
   moves all, `onViewChange` fires on each, and `onPresetChange` / `onDayRangeChange` of each hear what
   is asked for in any. The first planner in the document leads: its view's `weeks`, `weeks_before`,
   `week_starts_on`, `today_offset_days`, `load_weeks` and `day_width` hold for all, as do its
@@ -72,6 +73,24 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `planner-link.cy.ts`.
 - **R7: `planner.head: boolean`** (TCKXCHNXQX, default `true`). `false`: no head lines and no corner
   (its "Collapse all" and "Today"), for a planner right under another; the day cells keep their names.
+- **R8: the row heads' width set and dragged — `planner.rowHeadWidth`, `onRowHeadWidthChange` and
+  `rowHeadResize: { min, max, minDays, above }`** (TCKMMM5YRU; `PlannerRowHeadResize`).
+  `rowHeadWidth` alone is a width in px over the token `--udc-frame-row-head-width`. `rowHeadResize`
+  draws a focusable `separator` on the line between the heads and the days, 12px to grab: a drag,
+  Arrow Left / Right by 16px, Home / End to the narrowest and the widest, a double click back to the
+  token's width. From `min` to `max`, the days keeping `minDays` px of the grid's visible width
+  (where both do not fit the heads stand at `min`). Under `above` px of the planner's own width, and
+  in the narrow layout, no handle and the token's (the narrow) width, with no handler called. The
+  planner draws a drag itself, the Day's columns with it; `onRowHeadWidthChange` hears it once, at
+  its end. Without `rowHeadWidth` the width is kept through `UdcStorage` per collection. Under
+  `<UdcPlannerLink>` a drag in either moves both; the handler of the planner whose handle it was is
+  called, and the others that are not controlled keep the width too; of different `rowHeadWidth`s
+  that of the first planner shown holds, with a development warning. Tokens
+  `--udc-planner-row-head-handle-size`, `-active`; i18n key `PLANNER_ROW_HEAD_RESIZE`. Example app
+  `/planner?rowheads=resize` and `/planner/linked`, Cypress `planner-row-head.cy.ts`. Web only.
+  Usage: `planner={{ rowHeadWidth: width, onRowHeadWidthChange: setWidth, rowHeadResize: { min: 140, max: 420, minDays: 480, above: 900 } }}`.
+- `ScrollFrame` has `rowHeadSet` (TCKMMM5YRU): its row heads take the width written on it as
+  `--udc-frame-row-head-set`, over the token.
 - `ScrollFrame` has `linked`, and its controller `setSync` (`ScrollFrameSync`), `moveTo`, `stop` and
   `remeasure` (TCKXCHNXQX): what `<UdcPlannerLink>` is built on.
 

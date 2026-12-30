@@ -10,6 +10,7 @@ import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
+import rowHeadWidthTsx from "../../../../../snippets/planner/row-head-width.tsx?raw";
 import linkedTsx from "../../../../../snippets/planner/linked.tsx?raw";
 import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
 import rowHeadDropTsx from "../../../../../snippets/planner/row-head-drop.tsx?raw";
@@ -195,6 +196,7 @@ hold.
 | `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
 | `moveToUnplaced` | `{ label }`: "Move to…" takes everybody off with no unplaced column drawn (see [below](#without-a-pointer-openmoveto-and-movetounplaced)) |
 | `dock` | a panel of the host's under the grid, with a handle between the two (see [A panel under the grid](#a-panel-under-the-grid)) |
+| `rowHeadWidth`, `onRowHeadWidthChange(px)`, `rowHeadResize` | the row heads' width in px, and the handle that drags it (see [The row heads' width](#the-row-heads-width)) |
 
 
 ### Only the people with work
@@ -430,6 +432,55 @@ keyboard hears nothing from the dock.
 The handle's name is the i18n key `PLANNER_DOCK_RESIZE`. The example app's `/planner/dock` draws
 it, with a table and a second planner on the page's own tabs.
 
+### The row heads' width
+
+The row heads are as wide as the token `--udc-frame-row-head-width` says (`12rem`).
+`planner.rowHeadWidth` sets another width in px, which the host may change at any time, and
+`planner.rowHeadResize` draws a handle on the line between the heads and the days:
+
+<Code code={rowHeadWidthTsx} lang="tsx" title="WorkOrders.tsx" />
+
+| `planner.rowHeadResize.…` | What it is |
+| --- | --- |
+| `min`, `max` | the narrowest and the widest, px |
+| `minDays` | px of the grid's visible width the days always keep: in a planner that shrinks the heads give way, down to `min`, and are as wide as before when there is room again |
+| `above` | the handle, and any width but the token's, only while the planner's own box is at least this wide; left out: at any width |
+
+**The handle** is a focusable `separator` as tall as the grid, 12px to grab, whose value is the
+width in px:
+
+| | On the handle |
+| --- | --- |
+| Drag | moves the line, the days with it, in the Week and the Day |
+| ← / → | 16px narrower / wider |
+| Home / End | `min` / the widest there is room for |
+| Double click | back to the token's width (within the limits), not to the first `rowHeadWidth` |
+
+**`onRowHeadWidthChange`** is called once at the end of a drag — the planner draws the drag
+itself — and at each key and double click that changes the width, with whole px. So a handler
+that saves to a server needs no delay of its own.
+
+**Controlled or not.** With `rowHeadWidth` nothing is stored: set the new value in the handler, or
+the heads go back to the old one. Without it the width is kept per collection in `UdcStorage`.
+
+**Narrow.** Below `above`, and always in the [narrow layout](#narrow-screens), there is no handle
+and the token's width (the narrow layout's own) holds. The handler is not called for that, nor
+when the limits draw a width narrower than asked for.
+
+**Linked planners** have one width. A drag in either moves both, and the handler of the planner
+whose handle it was is called; every other one with `rowHeadResize` and no `rowHeadWidth` keeps
+the width as its own. Give them all the same `rowHeadWidth`, or none: of different values that of
+the first planner shown in the document holds, one that is given holds over any dragged, and a
+development build warns.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-row-head-handle-size` | the handle's width, all of it to grab | `0.75rem` |
+| `--udc-planner-row-head-handle-active` | the line on hover, focus and drag | `--ring` |
+
+The handle's name is the i18n key `PLANNER_ROW_HEAD_RESIZE`. The example app draws it on
+`/planner?rowheads=resize` and on `/planner/linked`.
+
 ### Linked planners
 
 `<UdcPlannerLink>` keeps the planners under it on the same days: two collections, one above the
@@ -455,7 +506,7 @@ planner whose own options differ follows, and a development build says so once.
 | `onPresetChange`, `onDayRangeChange` | every planner's handler hears what is asked for in any |
 | `focusRange` | given to one, marked in all |
 | `handle` | `today()`, `step()` and `setPreset()` of any move all; `onViewChange` fires on each |
-| The row heads' width | the widest, for all; it stays when that planner unmounts |
+| The row heads' width | one: the widest token's until one is set or dragged (see [The row heads' width](#the-row-heads-width)); it stays when that planner unmounts |
 | The narrow layout | each by its own width |
 
 A planner whose view lacks the preset shown stays on one it has, on its own until the others come

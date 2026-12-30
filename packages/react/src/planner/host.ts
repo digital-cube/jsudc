@@ -353,6 +353,26 @@ export interface PlannerDockOptions {
   onFoldedChange?: ((folded: boolean) => void) | undefined;
 }
 
+/** The handle between the row heads and the days (`rowHeadResize`): its limits, in px. */
+export interface PlannerRowHeadResize {
+  /** The narrowest the heads get, also where `minDays` leaves them less. */
+  min: number;
+  /** The widest. */
+  max: number;
+  /**
+   * What the days keep of the grid's visible width at least: in a planner that shrinks the heads
+   * give way, down to `min`, and are as wide as before when there is room again. No handler is
+   * called for it.
+   */
+  minDays: number;
+  /**
+   * The handle, and any width but the token's, only while the planner's own box is at least this
+   * wide. Narrower, the token's width holds and there is no handle; no handler is called.
+   * Default: at any width (the narrow layout never has them).
+   */
+  above?: number | undefined;
+}
+
 /**
  * What a host hands the planner renderer (`<UdcDataView planner={…}>`). Read anew on every
  * call, so an inline object is fine.
@@ -585,6 +605,28 @@ export interface PlannerHostOptions {
    * layout. See `PlannerDockOptions`.
    */
   dock?: PlannerDockOptions | undefined;
+  /**
+   * The row heads' width in px, controlled, over the token (`--udc-frame-row-head-width`, 12rem);
+   * the host may change it at any time. Alone it draws no handle. With `rowHeadResize` it is drawn
+   * within its limits, and nothing is stored. The narrow layout keeps its own width
+   * (`--udc-planner-row-head-width-narrow`). Linked planners (`<UdcPlannerLink>`) have one width:
+   * give each the same; of different ones that of the first planner shown holds.
+   */
+  rowHeadWidth?: number | undefined;
+  /**
+   * Hears every width the handle asks for, controlled or not, as whole px: once at the end of a
+   * drag (the planner draws the drag itself; set `rowHeadWidth` in the handler, or the heads go
+   * back), and at each key and double click that changes it. Linked, that of the planner whose
+   * handle was used.
+   */
+  onRowHeadWidthChange?: ((px: number) => void) | undefined;
+  /**
+   * A handle on the line between the row heads and the days (`planner-row-head-handle`, a
+   * focusable `separator`): a drag, Arrow Left / Right by 16px, Home / End to the narrowest and
+   * the widest, a double click back to the token's width. Without `rowHeadWidth` the width is kept
+   * through `UdcStorage` per collection. See `PlannerRowHeadResize`.
+   */
+  rowHeadResize?: PlannerRowHeadResize | undefined;
   /**
    * The narrow layout under this width (px) of the planner's own box — not the window's, so a
    * planner in a narrow panel is narrow too: the unplaced column stacked above the grid (full

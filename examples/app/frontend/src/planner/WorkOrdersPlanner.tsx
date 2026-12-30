@@ -101,6 +101,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
  * design's padding with the ⋯ on the title's line only (`cardMenuRoom: "title-line"`,
  * `--udc-planner-card-padding`) and a second line of their own; the Day's cells with 8px padding and gap; a line under each team's band and a 16px
  * chevron. The stylesheet is `[data-design="p7"]` (O7's tokens too).
+ *
+ * `?rowheads=resize` (TCKMMM5YRU, R8): the line between the technicians and the days is dragged
+ * (`rowHeadResize`), beside the "Unassigned" column; the planner keeps the width itself, and
+ * under 800px of its own width there is neither the handle nor the width.
  */
 
 type Writes = "jsudc" | "host";
@@ -255,6 +259,12 @@ function AssignAction({
   );
 }
 
+/** The names' width dragged, from a link (`?rowheads=resize`). */
+const rowHeadResizeFromUrl = () =>
+  new URLSearchParams(window.location.search).get("rowheads") === "resize"
+    ? { min: 120, max: 400, minDays: 240, above: 800 }
+    : undefined;
+
 export function WorkOrdersPlanner() {
   const client = useUdcClient();
   const [writes, setWrites] = useState<Writes>("jsudc");
@@ -269,6 +279,7 @@ export function WorkOrdersPlanner() {
   const [hostLayout] = useState(hostLayoutFromUrl);
   const [hostHeads] = useState(hostHeadsFromUrl);
   const [design] = useState(designFromUrl);
+  const [rowHeadResize] = useState(rowHeadResizeFromUrl);
   const handle = useRef<PlannerHandle>(null);
   const [view, setView] = useState<PlannerView | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -287,6 +298,7 @@ export function WorkOrdersPlanner() {
       groups: GROUPS,
       hideEmptyRows: !showFree,
       ...(unplaced ? {} : { unplaced: false as const }),
+      rowHeadResize,
       nonWorkingDay: isHoliday,
       onDayOpen: setOpenedDay,
       canDrag: (row) => row.status !== "done",
@@ -463,7 +475,18 @@ export function WorkOrdersPlanner() {
             },
           }),
     }),
-    [client, writes, plannedDays, showFree, unplaced, hostLayout, hostHeads, design, previewBox],
+    [
+      client,
+      writes,
+      plannedDays,
+      showFree,
+      unplaced,
+      hostLayout,
+      hostHeads,
+      design,
+      previewBox,
+      rowHeadResize,
+    ],
   );
 
   return (

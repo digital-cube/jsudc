@@ -26,7 +26,7 @@ import {
   useMemo,
 } from "react";
 import { cn } from "../lib/utils.js";
-import { LINKED_ROW_HEAD_VAR } from "./frameNames.js";
+import { ROW_HEAD, SET_ROW_HEAD } from "./frameNames.js";
 import type {
   EdgeAutoScroll,
   EdgeAutoScrollOptions,
@@ -39,9 +39,6 @@ import { useScrollFrame } from "./useScrollFrame.js";
 
 /** The frame's CSS variables, each with its default. A host sets them in CSS or by the props. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
-const ROW_HEAD = "var(--udc-frame-row-head-width, 12rem)";
-/** A linked planner's: the width shared by all of them, once it is known. */
-const LINKED_ROW_HEAD = `var(${LINKED_ROW_HEAD_VAR}, ${ROW_HEAD})`;
 const GAP = "var(--udc-frame-gap, 0.5rem)";
 const RADIUS = "var(--udc-frame-radius, calc(var(--radius, 0.5rem) * 1.5))";
 const LINE = "var(--udc-frame-row-height, 2.5rem)";
@@ -143,12 +140,18 @@ export interface ScrollFrameProps
   /** Mouse panning on an empty part of the grid. Default `true`. */
   pan?: boolean | undefined;
   /**
-   * One of several frames kept on the same days (`<UdcPlannerLink>` sets it): the row heads take
-   * the group's shared width, and a vertical scrollbar that takes room is always there, so one
-   * that only one frame needs does not make its columns differ from the others'. (Not
-   * `scrollbar-gutter`: the columns beyond the visible ones would show in the empty gutter.)
+   * One of several frames kept on the same days (`<UdcPlannerLink>` sets it): a vertical scrollbar
+   * that takes room is always there, so one that only one frame needs does not make its columns
+   * differ from the others'. (Not `scrollbar-gutter`: the columns beyond the visible ones would
+   * show in the empty gutter.)
    */
   linked?: boolean | undefined;
+  /**
+   * The row heads take the width written on the frame as `--udc-frame-row-head-set`, over
+   * `rowHeadWidth` and the token, while there is one: what the planner sets for its own
+   * `rowHeadWidth`, a drag of its handle and linked planners' shared width. Default `false`.
+   */
+  rowHeadSet?: boolean | undefined;
   /** Told when the position changes, at most once a frame. */
   onPositionChange?: ((position: ScrollFramePosition) => void) | undefined;
   /** The scroll controller's handle. */
@@ -173,6 +176,7 @@ export function ScrollFrame({
   children,
   pan,
   linked = false,
+  rowHeadSet = false,
   onPositionChange,
   ref,
   className,
@@ -188,7 +192,7 @@ export function ScrollFrame({
     pan,
   });
   const { controller } = api;
-  const rowHead = linked ? LINKED_ROW_HEAD : ROW_HEAD;
+  const rowHead = rowHeadSet ? SET_ROW_HEAD : ROW_HEAD;
 
   useImperativeHandle(
     ref,
@@ -202,11 +206,11 @@ export function ScrollFrame({
       edgeAutoScroll: (options) =>
         api.edgeAutoScroll({
           insetLeft: () =>
-            resolveLength(controller.element, linked ? rowHead : (rowHeadWidth ?? rowHead)),
+            resolveLength(controller.element, rowHeadSet ? rowHead : (rowHeadWidth ?? rowHead)),
           ...options,
         }),
     }),
-    [api, controller, rowHeadWidth, linked, rowHead],
+    [api, controller, rowHeadWidth, rowHeadSet, rowHead],
   );
 
   useEffect(

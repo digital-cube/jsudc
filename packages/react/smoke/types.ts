@@ -136,6 +136,7 @@ import {
   type PlannerHandle,
   type PlannerPanel,
   type PlannerRow,
+  type PlannerRowHeadResize,
   plannerDayWindow,
   plannerFilledRows,
   plannerFocusDays,
@@ -1003,6 +1004,13 @@ export const rowHeadDrop: PlannerHostOptions = {
   rowHeadDrop: true,
   canDrop: (_row, { rowHead, day }) => !rowHead || day.length > 0,
   beforeChange: ({ rowHead, day, patch }) => (rowHead && day === "" ? "handled" : patch),
+};
+// R8: the row heads' width, controlled, with its handle; `above` may be left out.
+export const rowHeadResize: PlannerRowHeadResize = { min: 140, max: 420, minDays: 480 };
+export const rowHeadHost: PlannerHostOptions = {
+  rowHeadWidth: 220,
+  onRowHeadWidthChange: (px: number) => void px.toFixed(0),
+  rowHeadResize: { ...rowHeadResize, above: 900 },
 };
 // @ts-expect-error a dock draws something
 export const emptyDock: PlannerDockOptions = {};

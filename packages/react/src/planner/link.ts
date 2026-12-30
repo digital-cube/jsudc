@@ -16,9 +16,9 @@ import type { PlannerOptions, PlannerPreset } from "@jsudc/core";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { type CivilDay, daysBetween } from "../time/zoned.js";
 import { isPlannerDevelopment } from "./devWarn.js";
-import { LINKED_ROW_HEAD_VAR, PROBE_ATTR } from "./frameNames.js";
 import type { PlannerHostOptions } from "./host.js";
 import { type PlannerDayRange, type PlannerExtent, plannerWindow, windowLast } from "./model.js";
+import { watchRowHeadToken, writeRowHead } from "./rowHead.js";
 import type { ScrollFrameController } from "./scrollController.js";
 import type { PlannerUrl } from "./usePlannerUrl.js";
 
@@ -58,6 +58,9 @@ export interface PlannerLinkInput {
   /** The host has `onDayRangeChange`. */
   dayRangeHandled: boolean;
   focusRange: PlannerDayRange | null;
+  /** The host's `rowHeadWidth`, and whether it gives `rowHeadResize`. */
+  rowHeadWidth: number | null;
+  rowHeadResize: boolean;
 }
 
 /** A planner's live parts, read when they are needed. */
@@ -66,6 +69,14 @@ export interface PlannerLinkPort {
   controller(): ScrollFrameController | null;
   host(): PlannerHostOptions | undefined;
   url(): PlannerUrl;
+  /** The row heads were dragged in another one: keep that width (`null`: none) if it is yours to. */
+  adoptRowHead(px: number | null): void;
+}
+
+/** A width set over a planner's token: its host's, or its own (dragged, or the token's limited). */
+export interface PlannerLinkRowHead {
+  px: number;
+  controlled: boolean;
 }
 
 /** The strip a planner has in the DOM after a commit. */
@@ -108,8 +119,10 @@ export interface PlannerLinkMember {
   known: number;
   /** It was laid out when last looked at (not in a hidden tab). */
   laidOut: boolean;
-  /** Its own row heads' width (px), before the shared one; `null`: not measured yet. */
+  /** Its own token's row heads' width (px), before the shared one; `null`: not measured yet. */
   rowHead: number | null;
+  /** The width set over it (`rowHeadWidth`, a dragged one); `null`: none in force. */
+  rowHeadSet: PlannerLinkRowHead | null;
   unbind: (() => void) | null;
 }
 
@@ -132,8 +145,14 @@ export class PlannerLinkStore {
   private url: PlannerLinkInput["url"] | null = null;
   /** The strip has been on screen: from now on a new leader does not simply open it again. */
   private shown = false;
-  /** The row heads' width for all (px): the widest, kept when that planner leaves. */
+  /** The row heads' width for all (px), kept when the planner it is from leaves. */
   private rowHead: number | null = null;
+  /** A drag of one's row heads under way: every planner is drawn at it. */
+  private rowHeadDrag: { by: PlannerLinkMember; px: number } | null = null;
+  /** `false` from the end of a drag until its outcome is drawn. */
+  private rowHeadDrawn = true;
+  /** The width the handles last heard. */
+  private rowHeadTold: number | null = null;
   private warned = new Set<string>();
   private boxTimer: ReturnType<typeof setTimeout> | null = null;
   /**
@@ -167,6 +186,7 @@ export class PlannerLinkStore {
       known: 0,
       laidOut: false,
       rowHead: null,
+      rowHeadSet: null,
       unbind: null,
     };
     const root = port.root();
@@ -191,12 +211,15 @@ export class PlannerLinkStore {
     const was = this.view;
     member.unbind?.();
     this.members = this.members.filter((m) => m !== member);
+    if (this.rowHeadDrag?.by === member) this.rowHeadDrag = null;
     if (this.members.length === 0) {
       this.strip = null;
       this.extent = NO_EXTENT;
       this.url = null;
       this.shown = false;
       this.rowHead = null;
+      this.rowHeadTold = null;
+      this.rowHeadDrawn = true;
       this.focus.seen = null;
       this.focus.wanted = null;
       this.refresh();
@@ -206,6 +229,7 @@ export class PlannerLinkStore {
     // preset or range) is what is shown on.
     if (was) this.url = { preset: was.preset, ...was.range };
     this.refresh();
+    this.shareRowHead();
     // A moment later, when the whole page is not going too: the leader's own URL state says it.
     queueMicrotask(() => {
       const leader = this.members[0];
@@ -256,6 +280,7 @@ export class PlannerLinkStore {
     this.shown = true;
     if (!isPlannerDevelopment()) return;
     this.checkOptions();
+    this.checkRowHeads();
     this.checkBoxesSoon();
   }
 
@@ -367,38 +392,26 @@ export class PlannerLinkStore {
       },
       resized: () => this.resized(m),
     });
-    // The planner's own row heads' width, measured on its frame (where its stylesheet, its narrow
-    // layout and its host set it), beside the shared one its row heads then have.
-    const probe = el.ownerDocument.createElement("div");
-    probe.setAttribute(PROBE_ATTR, "");
-    probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText =
-      "position:absolute;top:0;left:0;height:0;visibility:hidden;pointer-events:none;width:var(--udc-frame-row-head-width, 12rem)";
-    el.appendChild(probe);
-    // A frame later, as the controller's own measures: a write in the observer's callback would
-    // resize what is observed in the same frame.
+    // The planner's own row heads' width, beside the shared one its row heads then have. A frame
+    // later, as the controller's own measures: a write in the observer's callback would resize
+    // what is observed in the same frame.
     let frame: number | null = null;
-    const watch =
-      typeof ResizeObserver === "function"
-        ? new ResizeObserver(() => {
-            if (frame !== null) return;
-            frame = requestAnimationFrame(() => {
-              frame = null;
-              this.measureRowHead(m, probe);
-            });
-          })
-        : null;
-    watch?.observe(probe);
+    const token = watchRowHeadToken(el, () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        this.measureRowHead(m, token.width());
+      });
+    });
     m.unbind = () => {
       if (frame !== null) cancelAnimationFrame(frame);
-      watch?.disconnect();
-      probe.remove();
-      el.style.removeProperty(LINKED_ROW_HEAD_VAR);
+      token.stop();
+      writeRowHead(controller, null);
       controller.setSync(null);
       m.controller = null;
       m.unbind = null;
     };
-    this.measureRowHead(m, probe);
+    this.measureRowHead(m, token.width());
     this.applyRowHead();
   }
 
@@ -455,7 +468,10 @@ export class PlannerLinkStore {
   private resized(m: PlannerLinkMember) {
     const now = this.isLaidOut(m);
     const shown = now && !m.laidOut;
+    const changed = now !== m.laidOut;
     m.laidOut = now;
+    // Different widths are one only while both are shown.
+    if (changed) this.shareRowHead();
     // Out of a hidden tab: to where the others went meanwhile.
     if (shown) {
       const other = this.members.find(
@@ -468,31 +484,72 @@ export class PlannerLinkStore {
 
   // --- the row heads' width ------------------------------------------------------------------
 
-  private measureRowHead(m: PlannerLinkMember, probe: HTMLElement) {
-    const own = probe.getBoundingClientRect().width;
+  /** The width all are drawn at (px), a drag's included; `null`: not known yet. */
+  readonly getRowHead = () => this.rowHeadDrag?.px ?? this.rowHead;
+
+  /** What the tokens alone give: the widest of those mounted. */
+  rowHeadToken(): number | null {
+    const own = this.members.flatMap((m) => m.rowHead ?? []);
+    return own.length > 0 ? Math.max(...own) : null;
+  }
+
+  /** What `member` has set over its token now (after each of its commits). */
+  setRowHead(member: PlannerLinkMember, next: PlannerLinkRowHead | null) {
+    if (same(member.rowHeadSet, next) && this.rowHeadDrawn) return;
+    member.rowHeadSet = next;
+    this.rowHeadDrawn = true;
+    this.shareRowHead(this.rowHeadToken());
+  }
+
+  /** `member`'s handle is dragged: all are drawn at `px`, none is told. */
+  dragRowHead(member: PlannerLinkMember, px: number) {
+    this.rowHeadDrag = { by: member, px };
+    this.applyRowHead();
+  }
+
+  /** The drag is over; the commit after it (`setRowHead`) draws what came of it. */
+  endRowHeadDrag() {
+    this.rowHeadDrag = null;
+    this.rowHeadDrawn = false;
+  }
+
+  /** `member` was dragged to `px` (`null`: back to the token): the others that keep their own. */
+  adoptRowHead(member: PlannerLinkMember, px: number | null) {
+    for (const m of this.members) if (m !== member) m.port.adoptRowHead(px);
+  }
+
+  private measureRowHead(m: PlannerLinkMember, own: number) {
     if (!(own > 0) || own === m.rowHead) return;
     const joined = m.rowHead === null;
     m.rowHead = own;
-    // The widest of those mounted. One that joins may only widen it: a wider planner that left
-    // keeps its width in force, or the days of those that stayed would move.
-    this.rowHead = joined
-      ? Math.max(this.rowHead ?? 0, own)
-      : Math.max(...this.members.map((x) => x.rowHead ?? 0));
+    // One that joins may only widen it: a wider planner that left keeps its width in force, or
+    // the days of those that stayed would move.
+    this.shareRowHead(joined ? Math.max(this.rowHead ?? 0, own) : this.rowHeadToken());
+  }
+
+  /**
+   * The width for all: the first host's `rowHeadWidth` in document order, else the first dragged
+   * one, among the planners that are shown; else `token` (left out: as it is).
+   */
+  private shareRowHead(token?: number | null) {
+    const set = this.members.filter((m) => m.rowHeadSet !== null);
+    const shown = set.filter((m) => m.laidOut);
+    const from = shown.length > 0 ? shown : set;
+    const first = from.find((m) => m.rowHeadSet?.controlled) ?? from[0];
+    this.rowHead = first?.rowHeadSet?.px ?? token ?? this.rowHead;
     this.applyRowHead();
   }
 
   private applyRowHead() {
-    const width = this.rowHead;
+    const width = this.getRowHead();
+    if (width === null) return;
     for (const m of this.members) {
-      const el = m.controller?.element;
-      if (!el || width === null) continue;
-      const px = m.rowHead !== null && Math.abs(m.rowHead - width) < 0.01 ? "" : `${width}px`;
-      if (el.style.getPropertyValue(LINKED_ROW_HEAD_VAR) === px) continue;
-      if (px) el.style.setProperty(LINKED_ROW_HEAD_VAR, px);
-      else el.style.removeProperty(LINKED_ROW_HEAD_VAR);
-      // The Day's columns are what the row heads leave.
-      m.controller?.remeasure();
+      const own = m.rowHead !== null && Math.abs(m.rowHead - width) < 0.01;
+      writeRowHead(m.controller, own ? null : width);
     }
+    if (width === this.rowHeadTold) return;
+    this.rowHeadTold = width;
+    for (const l of [...this.listeners]) l();
   }
 
   // --- development warnings, each once -------------------------------------------------------
@@ -542,6 +599,27 @@ export class PlannerLinkStore {
         `given ${key} ${first.input.collection} ${other.input.collection}`,
         `the planners of "${first.input.collection}" and "${other.input.collection}" are given different values of planner.${key}: that of "${first.input.collection}" holds for all.`,
       );
+    }
+  }
+
+  private checkRowHeads() {
+    const shown = this.members.filter((m) => m.laidOut);
+    const first = shown.find((m) => m.input.rowHeadWidth !== null);
+    if (!first) return;
+    const by = first.input.collection;
+    for (const m of shown) {
+      const { collection: name, rowHeadWidth: width, rowHeadResize: resize } = m.input;
+      if (width !== null && width !== first.input.rowHeadWidth) {
+        this.warn(
+          `row heads ${by} ${name}`,
+          `the planners of "${by}" and "${name}" are given different values of planner.rowHeadWidth (${first.input.rowHeadWidth}, ${width}): that of "${by}" holds for all while they are shown.`,
+        );
+      } else if (width === null && resize) {
+        this.warn(
+          `row head handle ${by} ${name}`,
+          `the planner of "${name}" has rowHeadResize and no rowHeadWidth, while that of "${by}" is given one, which holds for all: give both the same rowHeadWidth and onRowHeadWidthChange.`,
+        );
+      }
     }
   }
 

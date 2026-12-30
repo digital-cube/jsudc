@@ -22,6 +22,10 @@ import { DOCK_CHROME } from "./UnassignedTable";
  * frame round the second data view). The second planner has no toolbar (the first one's switch is
  * for both) and, with `?head=off`, no head of its own (`head: false`).
  *
+ * The line between the names and the days is dragged in either (`rowHeadResize`, R8) and both
+ * follow: each planner keeps the width itself, or, with `?rowheads=page`, the page keeps one for
+ * the two (`rowHeadWidth` / `onRowHeadWidthChange`), as Vivex does per account.
+ *
  * "Hide the appointments" unmounts the second planner; shown again, it joins where the first is.
  */
 
@@ -32,8 +36,20 @@ const GROUPS: PlannerGroupSpec[] = WORK_ORDER_TEAMS.map((team) => ({
   rows: TECHNICIANS.filter((t) => t.team === team.key).map((t) => t.name),
 }));
 
+const ROW_HEAD_RESIZE = { min: 120, max: 420, minDays: 320 };
+
 export function LinkedPlanners() {
   const [search] = useSearchParams();
+  const pageKeeps = search.get("rowheads") === "page";
+  const [rowHeadWidth, setRowHeadWidth] = useState(220);
+  /** The same for both planners. */
+  const rowHeads = useMemo<PlannerHostOptions>(
+    () => ({
+      rowHeadResize: ROW_HEAD_RESIZE,
+      ...(pageKeeps ? { rowHeadWidth, onRowHeadWidthChange: setRowHeadWidth } : {}),
+    }),
+    [pageKeeps, rowHeadWidth],
+  );
   const head = search.get("head") !== "off";
   const [shown, setShown] = useState(true);
   // The second data view's own tab and filters, not the first one's `?tab=`.
@@ -58,17 +74,23 @@ export function LinkedPlanners() {
             collection="appointments"
             urlState={visitsState}
             chrome={DOCK_CHROME}
-            planner={{ head, toolbar: false }}
+            planner={{ head, toolbar: false, ...rowHeads }}
             height={ctx.narrow ? "content" : "fill"}
           />
         )}
       </>
     ),
-    [shown, head, visitsState],
+    [shown, head, visitsState, rowHeads],
   );
   const planner = useMemo<PlannerHostOptions>(
-    () => ({ rows: ROWS, groups: GROUPS, unplaced: false, dock: { render, defaultSize: 0.45 } }),
-    [render],
+    () => ({
+      rows: ROWS,
+      groups: GROUPS,
+      unplaced: false,
+      dock: { render, defaultSize: 0.45 },
+      ...rowHeads,
+    }),
+    [render, rowHeads],
   );
 
   return (
@@ -81,6 +103,11 @@ export function LinkedPlanners() {
         <p className="text-[13px] text-muted-foreground">
           Two collections on the same days: scroll either one.
         </p>
+        {pageKeeps ? (
+          <span className="text-xs text-muted-foreground tabular-nums" data-testid="row-head-width">
+            {`Names ${rowHeadWidth}px`}
+          </span>
+        ) : null}
       </div>
       <UdcPlannerLink>
         <UdcDataView

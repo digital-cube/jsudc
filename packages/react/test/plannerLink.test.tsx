@@ -516,12 +516,12 @@ describe("the sideways scroll", () => {
     rowHeads = { jobs: 192, visits: 240 };
     const { set } = mount(both());
     await frames();
-    const shared = (c: string) => frame(c).style.getPropertyValue("--udc-frame-row-head-linked");
+    const shared = (c: string) => frame(c).style.getPropertyValue("--udc-frame-row-head-set");
     expect(shared("jobs")).toBe("240px");
     expect(shared("visits")).toBe("");
     expect(
       root("jobs").querySelector<HTMLElement>('[data-testid="scroll-frame-row-head"]')?.style.width,
-    ).toContain("--udc-frame-row-head-linked");
+    ).toContain("--udc-frame-row-head-set");
     for (const c of ["jobs", "visits"]) expect(frame(c).style.overflowY).toBe("scroll");
     // The wider one leaves: the days of the one that stays do not move.
     set(both({}, null));

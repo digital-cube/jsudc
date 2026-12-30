@@ -146,7 +146,9 @@ has what to click):
   pointer and walks the keyboard-only path. On `/planner/dock` a drop on a
   technician's name gives them the order on its own day (`rowHeadDrop`). On `/planner/linked`
   the clinic's appointments stand under the work orders, a row per doctor, on the same days
-  (`<UdcPlannerLink>`): scroll or switch either and the other goes with it.
+  (`<UdcPlannerLink>`): scroll or switch either and the other goes with it, and so does a
+  drag of the line between the names and the days (`rowHeadResize`; also on
+  `/planner?rowheads=resize`).
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

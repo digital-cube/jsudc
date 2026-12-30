@@ -1956,6 +1956,28 @@ planner_options:
   (`--border`), `--udc-planner-dock-grip` (`--border-strong`),
   `--udc-planner-dock-active` (hover, focus ring and drag; `--ring`),
   `--udc-planner-dock-bg` (transparent). Example app `/planner/dock`.
+- **The row heads' width** (R8). `planner.rowHeadWidth` sets it in px over the
+  token `--udc-frame-row-head-width`; the host may change it at any time.
+  `planner.rowHeadResize: { min, max, minDays, above }` draws a handle on the
+  line between the heads and the days, as tall as the grid
+  (`role="separator"`, its value the width in px, named by the i18n key
+  `PLANNER_ROW_HEAD_RESIZE`): a drag; Arrow Left / Right by 16px; Home to `min`,
+  End to the widest; a double click back to **the token's width** (within the
+  limits), not to the first `rowHeadWidth`. The heads go from `min` to `max`, and
+  the days keep `minDays` px of the grid's visible width: in a planner that
+  shrinks the heads give way, down to `min`, and come back with the room. Under
+  `above` px of the planner's own width, and always in the narrow layout, there
+  is no handle and the token's (the narrow layout's own) width holds, also over a
+  `rowHeadWidth`. None of these calls the handler.
+  `onRowHeadWidthChange(px)` hears whole px, **once at the end of a drag** — the
+  planner draws the drag itself, the Day's columns with it — and at each key and
+  double click that changes the width. **Controlled or not**: with
+  `rowHeadWidth` nothing is stored, and the handler sets the new value, or the
+  heads go back; without, the width is kept through `UdcStorage` per collection
+  (`udc:planner:row-head-width:<collection>`). Linked planners have one width
+  (below). Tokens `--udc-planner-row-head-handle-size` (0.75rem),
+  `--udc-planner-row-head-handle-active` (`--ring`). Example app
+  `/planner?rowheads=resize`.
 - **Linked planners** (R7). `<UdcPlannerLink>` (from `@jsudc/react/planner`)
   keeps every planner mounted under it on the same days, of whatever
   collections — one above the other, or one in the other's `dock`:
@@ -1972,8 +1994,13 @@ planner_options:
   They share **the strip** (its first day and length, the weeks loaded at an end
   by any — each lists its own collection), **the sideways scroll** (in the same
   frame, whichever is scrolled), **the preset and the Day's days**, `focusRange`'s
-  marks, today and the row heads' width (the widest; kept when that planner
-  unmounts). `handle.today()`, `step()` and `setPreset()` of any move all;
+  marks, today and the row heads' width: the widest token's, until one has a
+  `rowHeadWidth` or was dragged (kept when that planner unmounts). A drag of the
+  handle in either moves both; `onRowHeadWidthChange` is called on the planner
+  whose handle it was, and every other one that has `rowHeadResize` and no
+  `rowHeadWidth` keeps the width as its own. Give all of them the same
+  `rowHeadWidth`, or none: of different values that of the first one shown holds
+  (a development build warns), and one given holds over any dragged. `handle.today()`, `step()` and `setPreset()` of any move all;
   `onViewChange` fires on each; `onPresetChange` and `onDayRangeChange` of each
   hear what is asked for in any. Each keeps its rows, folds, scroll up and down,
   toolbar, head and `narrowBelow`. **The first in the document leads**: its
@@ -2217,6 +2244,7 @@ carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`)
 `planner-drag-card` (on `<body>`, a source's `preview`),
 `planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
 `data-mode`: `split`, `content` or `narrow`; with `dock`),
+`planner-row-head-handle` (`data-dragging`; with `rowHeadResize`),
 `planner` carries `data-narrow`, `data-dock` (with `dock`), `data-bar-edge` (`barEdge: "inside"`) and
 `data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,

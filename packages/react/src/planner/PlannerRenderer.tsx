@@ -72,7 +72,7 @@ import {
   setPlannerDragSnapshot,
 } from "./dnd.js";
 import { usePlannerFolds, usePlannerUnplacedFold } from "./fold.js";
-import { LINKED_ROW_HEAD_VAR } from "./frameNames.js";
+import { ROW_HEAD, SET_ROW_HEAD } from "./frameNames.js";
 import {
   PLANNER_NARROW_BELOW,
   type PlannerCardDay,
@@ -162,7 +162,9 @@ import {
   type PlannerHeadDrop,
   PlannerRowView,
 } from "./PlannerParts.js";
+import { PlannerRowHeadHandle } from "./PlannerRowHeadHandle.js";
 import { PlannerUnplacedColumn } from "./PlannerUnplaced.js";
+import { usePlannerRowHead } from "./rowHead.js";
 import { ScrollFrame, type ScrollFrameHandle, ScrollFramePanel } from "./ScrollFrame.js";
 import { type PlannerUrlDays, usePlannerUrl } from "./usePlannerUrl.js";
 
@@ -195,9 +197,6 @@ const dayColumn = (rowHead: string) =>
  */
 const dayRangeColumn = (days: number, rowHead: string) =>
   `max(var(--udc-planner-day-column-width, 10rem), calc((var(--udc-frame-visible-width, 52rem) - ${rowHead}) / ${Math.max(1, days)}))`;
-/** The row heads' width: the planner's own, and (linked) the group's once it is known. */
-const ROW_HEAD = "var(--udc-frame-row-head-width, 12rem)";
-const LINKED_ROW_HEAD = `var(${LINKED_ROW_HEAD_VAR}, ${ROW_HEAD})`;
 
 /** The `planner` tab. */
 export function PlannerRenderer(props: RendererProps) {
@@ -708,7 +707,10 @@ function Planner({
     dayRange: hostRange,
     dayRangeHandled: planner?.onDayRangeChange !== undefined,
     focusRange: planner?.focusRange ?? null,
+    rowHeadWidth: planner?.rowHeadWidth ?? null,
+    rowHeadResize: planner?.rowHeadResize !== undefined,
   };
+  const adoptRowHead = useRef<(px: number | null) => void>(() => {});
   const linkNow = useRef({ input: linkInput, url: ownUrl });
   linkNow.current = { input: linkInput, url: ownUrl };
   useLayoutEffect(() => {
@@ -718,6 +720,7 @@ function Planner({
       controller: () => frame.current?.controller ?? null,
       host: host.get,
       url: () => linkNow.current.url,
+      adoptRowHead: (px) => adoptRowHead.current(px),
     };
     const own = link.join(port, linkNow.current.input);
     setMember(own);
@@ -739,10 +742,22 @@ function Planner({
       },
     );
   });
+  // After the link knows its frame (above): the row heads' width, one for all.
+  const rowHead = usePlannerRowHead({
+    collection,
+    planner,
+    host: host.get,
+    narrow,
+    rootRef,
+    controller: () => frame.current?.controller ?? null,
+    link,
+    member,
+  });
+  adoptRowHead.current = rowHead.adopt;
   // biome-ignore lint/correctness/useExhaustiveDependencies: told after what it shares changed
   useEffect(() => {
     if (member) link?.settled();
-  }, [link, member, shared]);
+  }, [link, member, shared, planner?.rowHeadWidth]);
   /** The frame a command scrolls: this planner's, or (in a hidden tab) a linked one's. */
   const scroller = () => (link ? link.scroller(member) : (frame.current?.controller ?? null));
 
@@ -1960,13 +1975,15 @@ function Planner({
   const navRowKey = effCursor.line.startsWith("row:") ? effCursor.line.slice(4) : null;
   const renderGroupHead = hostOpts?.renderGroupHead;
   const dayInfo = dayInfos[0];
-  const rowHeadWidth = link ? LINKED_ROW_HEAD : ROW_HEAD;
+  const rowHeadSet = link !== null || rowHead.on;
+  const rowHeadWidth = rowHeadSet ? SET_ROW_HEAD : ROW_HEAD;
 
-  const grid = (
+  const scrollFrame = (
     <ScrollFrame
       ref={frame}
       columns={win.days}
       linked={link !== null}
+      rowHeadSet={rowHeadSet}
       columnWidth={
         isDay
           ? isRange
@@ -2179,6 +2196,14 @@ function Planner({
         );
       })}
     </ScrollFrame>
+  );
+  const grid = (
+    <>
+      {scrollFrame}
+      {rowHead.handle ? (
+        <PlannerRowHeadHandle handle={rowHead.handle} inert={drag !== null} />
+      ) : null}
+    </>
   );
 
   return (
