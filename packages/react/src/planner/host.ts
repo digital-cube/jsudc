@@ -60,7 +60,7 @@ export interface PlannerChange {
  */
 export type PlannerChangeAnswer = Record<string, unknown> | false | "handled";
 
-/** Where a dragged bar would land, as `canDrop` is asked about it. */
+/** Where a dragged bar would land, as `canDrop` (of a payload: `canDropOutside`) is asked about it. */
 export interface PlannerDropTarget {
   /** The row's value; `null` for the no-value row and for the unplaced column. */
   rowValue: string | null;
@@ -74,7 +74,8 @@ export interface PlannerDropTarget {
   /**
    * The bar's first day there (`YYYY-MM-DD`). In the Day preset over a range of days: the day of
    * the column under the pointer (`beforeChange` hears the item's resulting days). `""` for an
-   * item with no day over the unplaced column or a row's head, which give it none.
+   * item with no day over the unplaced column or a row's head, which give it none. Of a payload
+   * (`onOutsideDrop`): the day of the cell, `""` with `unplaced` and `rowHead`.
    */
   day: PlannerDay;
 }
@@ -300,6 +301,14 @@ export interface PlannerHandle {
    * with `via: "move-to"`). Closed, the focus is back on the element that had it.
    */
   openMoveTo(row: Row): void;
+  /**
+   * R6, what a drop of a payload on this planner does, from the keyboard: a dialog as "Move to…"
+   * with the row and the day; the choice is asked of `canDropOutside` and confirmed calls
+   * `onOutsideDrop`. No row is chosen at first; the day is the Day's, else today. `title` names the
+   * payload in the dialog's title. Nothing opens without `onOutsideDrop`. Closed, the focus is
+   * back on the element that had it.
+   */
+  openDropTo(payload: unknown, opts?: { title?: string | undefined }): void;
 }
 
 /** What the grid keeps at least above an open dock (px), without `dock.minGrid`. */
@@ -425,9 +434,54 @@ export interface PlannerHostOptions {
    * head carries `data-drop="allowed"` or `"refused"` (a ring, its colour
    * `--udc-planner-row-head-drop-color` / `-refused-color`), and the grid shows no drop preview.
    * The head of the row the item is in changes nothing. Default `false`: over a head the drag is over
-   * its row, on the day hidden under the head.
+   * its row, on the day hidden under the head. A payload (`onOutsideDrop`) lands on a head likewise.
    */
   rowHeadDrop?: boolean | undefined;
+  /**
+   * R6: this planner takes what is no row of its collection — a payload dragged from a host's
+   * element (`usePlannerDraggable({ payload })`), or from a bar or a row head of another planner
+   * (its `dragPayload`, `rowDragPayload`). Called on the drop, with the row and the day; the planner
+   * writes nothing (no `canDrop`, no `beforeChange`): do it here, e.g. a server action that creates
+   * items. Until the promise settles and the window is listed again, the cell shows
+   * `data-pending`. Listed again are this planner, those linked to it (`<UdcPlannerLink>`) and the
+   * one the payload came from. A rejection shows as a failed write. Without it no payload can be
+   * dropped here.
+   */
+  onOutsideDrop?:
+    | ((payload: unknown, target: PlannerDropTarget) => Promise<void> | void)
+    | undefined;
+  /**
+   * May this payload land here? Asked while dragging, for the row and the day under the pointer
+   * (`rowHead: true` for a row's head under `rowHeadDrop`; `unplaced: true` for the unplaced column
+   * and a `usePlannerDropTarget` element), and by `handle.openDropTo` for the choice. The cell
+   * shows the answer, `data-drop="allowed"` or `"refused"`: a ring, its colour
+   * `--udc-planner-cell-drop-color` / `-refused-color`. Default: everywhere.
+   */
+  canDropOutside?: ((payload: unknown, target: PlannerDropTarget) => boolean) | undefined;
+  /**
+   * R6: what a bar or a card of this planner is to another planner. Not `undefined`: dragged out
+   * of this grid it carries that payload, and lands on a planner with `onOutsideDrop`; dragged
+   * within the grid it is moved as ever. An item `canDrag` refuses (or any, in a collection that
+   * cannot `mutate`) is then draggable for its payload alone. Also called while drawing: keep it
+   * cheap.
+   */
+  dragPayload?: ((row: Row) => unknown) | undefined;
+  /**
+   * The same for a whole row: not `undefined`, the row's head is dragged onto another planner (a
+   * press on a control in it is the control's). Also called while drawing: keep it cheap.
+   */
+  rowDragPayload?: ((row: PlannerRow) => unknown) | undefined;
+  /**
+   * The card that follows the pointer with a payload of `dragPayload` or `rowDragPayload`, as
+   * `usePlannerDraggable`'s `preview`. Without it: the item's title, the row's label.
+   */
+  renderDragPayload?: ((payload: unknown) => ReactNode) | undefined;
+  /**
+   * The payload without a pointer: `M` or Shift+F10 on a row head with a payload, or on an item
+   * that has one and cannot be moved here; for an item that can (`M` is its "Move to…"), the entry
+   * "Place in another planner…" of its menu. Open the receiving planner's `handle.openDropTo(payload)`.
+   */
+  onPayloadMenu?: ((payload: unknown) => void) | undefined;
   /**
    * Asked before a drop writes anything: a patch to send instead, `false` (snap back) or
    * `"handled"` (nothing is sent; the window is listed again). While it is pending the bar stays

@@ -136,6 +136,7 @@ import {
   type PlannerFocusDays,
   type PlannerHandle,
   type PlannerPanel,
+  type PlannerPayloadDraggableArgs,
   type PlannerRow,
   type PlannerRowHeadResize,
   plannerDayWindow,
@@ -997,6 +998,24 @@ export const moveToNobody: PlannerHostOptions = {
   unplaced: false,
   moveToUnplaced: { label: "Unassigned" },
 };
+// R6: a payload that is no row of the planner it lands on: its sources, its receiver.
+export const payloadSource: PlannerPayloadDraggableArgs = {
+  payload: { visit: 7 },
+  to: ["work_orders"],
+  preview: () => "Carried",
+};
+export const payloadHost: PlannerHostOptions = {
+  canDropOutside: (payload: unknown, { rowHead }) => payload !== null && !rowHead,
+  onOutsideDrop: async (_payload, { rowValue, day }) => void `${rowValue} ${day}`,
+  dragPayload: (row) => (row.done ? undefined : { visit: row.__meta.id }),
+  rowDragPayload: (plannerRow) => plannerRow.value ?? undefined,
+  renderDragPayload: () => "Carried",
+  onPayloadMenu: (payload) => void payload,
+};
+export const openDropTo = (handle: PlannerHandle) =>
+  handle.openDropTo({ visit: 7 }, { title: "Visit 7" });
+// @ts-expect-error a row, or a payload: not both
+export const bothSources: PlannerDraggableArgs = { ...hostSource, payload: 1 };
 // R7: planners linked to one strip, a follower without a head.
 export const linkedPlanners: (props: UdcPlannerLinkProps) => ReactNode = UdcPlannerLink;
 export const headless: PlannerHostOptions = { head: false, toolbar: false };

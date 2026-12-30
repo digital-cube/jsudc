@@ -1768,6 +1768,44 @@ planner_options:
   shows no drop preview, `usePlannerDrag()`'s `over` is
   `{ type: "row", key, head: true }`, and the strip does not scroll sideways
   under a pointer that rests on the heads.
+- **A drop of something that is no row of the collection** (R6), from another
+  planner or from an element of yours: a **payload**, any value.
+  `planner.onOutsideDrop(payload, target)` makes a planner take it and is called
+  on the drop — a server action that creates work orders, say; the planner
+  writes nothing, and asks neither `canDrop` nor `beforeChange`. `target` is
+  `{ rowValue, day }`, on a head (`rowHeadDrop`)
+  `{ rowValue, rowHead: true, day: "" }`, on the unplaced column or a
+  `usePlannerDropTarget` element `{ rowValue: null, unplaced: true, day: "" }`.
+  `canDropOutside(payload, target)` refuses a place. The day cell under the
+  pointer carries `data-drop` (`allowed` / `refused`), a ring
+  (`--udc-planner-cell-drop-color`, `--ring`; `-refused-color`,
+  `--sem-danger`), and `data-pending` (dashed) until the promise settles and the
+  window is listed again — with every planner linked to it and the one the
+  payload came from. A rejection shows as a failed write.
+  **Sources**: `usePlannerDraggable({ payload, to, preview, disabled })` on an
+  element (`to`: the collection or collections that may take it; left out, any);
+  `planner.dragPayload(row)` for the bars and cards of a planner (moved as ever
+  within their own grid, the payload once they leave it; one `canDrag` refuses is
+  dragged for its payload alone) and `planner.rowDragPayload(plannerRow)` for a
+  whole row by its head — `undefined`: none. `renderDragPayload(payload)` draws
+  the card under the pointer; without it, the title or the row's label.
+  **Without a pointer**: `handle.openDropTo(payload, { title })` on the receiving
+  planner opens a dialog with the row and the day. The source planner's
+  `onPayloadMenu(payload)` is where to call it: `M` or Shift+F10 on a row head
+  with a payload and on an item that has one and cannot be moved, and "Place in
+  another planner…" in the menu of an item that can. No provider is needed.
+  Example app `/planner/linked`.
+
+  ```tsx
+  <UdcPlannerLink>
+    <UdcDataView collection="work_orders" planner={{ handle: orders,
+      onOutsideDrop: (visit, { rowValue, day }) => createWorkOrders(visit, rowValue, day) }} />
+    <UdcDataView collection="service_visits" urlState={state} planner={{
+      dragPayload: (row) => ({ visit: row.__meta.id }),
+      rowDragPayload: (site) => ({ site: site.value }),
+      onPayloadMenu: (payload) => orders.current?.openDropTo(payload) }} />
+  </UdcPlannerLink>
+  ```
 - **Counts.** `onCount` and the toolbar report items, not drawn bars or rows.
 - **The Day preset** (0.16.0). `default_preset: day`, or `presets: [weeks, day]`
   for a Weeks / Day control above the grid. One day column; each row holds that
@@ -2202,6 +2240,12 @@ planner_options:
     canDrag: (row) => isMovable(row),
     canDrop: (row, { rowValue, day, rowHead, unplaced }) => true,
     rowHeadDrop: true, // R5: a drop on a row's head: that row, on the item's own day; default false
+    onOutsideDrop: async (payload, { rowValue, day }) => {}, // R6: takes what is no row of it
+    canDropOutside: (payload, { rowValue, day }) => true,
+    dragPayload: (row) => ({ order: row.__meta.id }), // R6: what a bar is to another planner
+    rowDragPayload: (plannerRow) => undefined, // and a whole row, by its head
+    renderDragPayload: (payload) => <Small payload={payload} />,
+    onPayloadMenu: (payload) => other.current?.openDropTo(payload), // M, Shift+F10, the item's menu
     beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, rowHead, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
     dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
@@ -2224,7 +2268,7 @@ planner_options:
     renderUnplacedHead: ({ count, folded, label, narrow }) => <MyHead count={count} />,
     unplacedSections: false, // one list; else the view's unplaced.sections
     toolbar: false, // the host draws its own, with handle / onViewChange (below)
-    handle: plannerRef, // useRef<PlannerHandle>(null); R3: .openMoveTo(row) for a row of your own list
+    handle: plannerRef, // useRef<PlannerHandle>(null); R3: .openMoveTo(row) for a row of your own list; R6: .openDropTo(payload)
     onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
     preset, onPresetChange, // optional: the preset controlled (no ?preset=)
     // 0.21.0 (M10 2/2):
@@ -2291,7 +2335,10 @@ the `focusRange` under each row),
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
 carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
-`planner-drag-card` (on `<body>`, a source's `preview`),
+`planner-drag-card` (on `<body>`, a source's `preview`, a payload's card),
+`planner-drop-cell` (`data-drop`, `data-pending`; the Week's day cell a payload is
+over, the Day's `planner-day-cell` carries the same), `planner-drop-to-dialog`
+(`handle.openDropTo`) and `planner-payload-menu`,
 `planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
 `data-mode`: `split`, `content` or `narrow`; with `dock`),
 `planner-row-head-handle` (`data-dragging`; with `rowHeadResize`),

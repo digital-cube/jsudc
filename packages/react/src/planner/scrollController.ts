@@ -41,8 +41,12 @@ export const NO_PAN_SELECTOR =
  */
 export const VISIBLE_WIDTH_VAR = "--udc-frame-visible-width";
 
-/** What a touch on these does not scroll the row heads from (`ScrollFrameSide`). */
-const NO_SWIPE_SELECTOR = '[data-no-pan], [role="slider"], input[type="range"]';
+/**
+ * What a touch on these does not scroll the row heads from (`ScrollFrameSide`). A swipe still does
+ * from a `data-no-pan="mouse"`: what a mouse drags at once and a finger after a still press.
+ */
+const NO_SWIPE_SELECTOR =
+  '[data-no-pan]:not([data-no-pan="mouse"]), [role="slider"], input[type="range"]';
 
 /** The default press-to-pan threshold, in px. */
 export const PAN_THRESHOLD = 4;
@@ -185,6 +189,11 @@ export class ScrollFrameController {
     if (!el || !this.smooth) return;
     this.smooth = false;
     el.scrollTo?.({ left: el.scrollLeft, top: el.scrollTop, behavior: "instant" });
+  }
+
+  /** The press on the frame is a drag's now (a finger's still press): it pans nothing. */
+  dropPress() {
+    this.press = null;
   }
 
   /** The column's width may have changed with nothing resized: measure it again. */

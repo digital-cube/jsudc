@@ -57,6 +57,31 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `createEdgeAutoScroll`, `restOnInset` (default `false`). Without `rowHeadDrop` a head is its row at
   the pointer's day, as before. Example app `/planner/dock`, Cypress `planner-row-head-drop.cy.ts`.
   Usage: `planner={{ rowHeadDrop: true, canDrop: (row, { rowHead, day }) => !rowHead || day !== "" }}`.
+- **R6: a drop of something that is no row of the planner's collection, from another planner or a
+  host's element — `planner.onOutsideDrop(payload, target)`** (TCKC59KRHD). The planner writes
+  nothing and asks neither `canDrop` nor `beforeChange`: the host does the work (a server action),
+  and when its promise settles, rejected or not, the planner lists again, with every planner linked to
+  it and the one the payload came from. A rejection shows as a failed write.
+  `canDropOutside(payload, target)` refuses a place (default: everywhere). `target` is
+  `PlannerDropTarget`: a row's day; a row's head with `rowHeadDrop` (`rowHead: true`); the unplaced
+  column or a `usePlannerDropTarget` element (`unplaced: true`); the last two with `day: ""`. The day
+  cell under the pointer carries `data-drop="allowed"` / `"refused"`, a ring in
+  `--udc-planner-cell-drop-color` (`--ring`) / `-refused-color` (`--sem-danger`), then
+  `data-pending`; in the Week that is a new element, `planner-drop-cell`.
+  Sources: `usePlannerDraggable({ payload, to?, preview?, disabled? })`
+  (`PlannerPayloadDraggableArgs`), the other form of the same hook;
+  `planner.dragPayload(row)` for a planner's bars and cards, which are still moved within their own
+  grid; `planner.rowDragPayload(plannerRow)` for a whole row by its head.
+  `planner.renderDragPayload(payload)` draws the card under the pointer (default: the title or the
+  row's label). `usePlannerDrag()` of a payload has `payload: true` and `to`, `id: ""`, and the
+  collection of the planner it is over. Without a pointer: `PlannerHandle.openDropTo(payload,
+  { title })` on the receiver, a dialog with the row and the day, and `planner.onPayloadMenu(payload)`
+  on the source (`M` / Shift+F10 on a row head or on an item that cannot be moved, "Place in another
+  planner…" in the menu of one that can). A hand-written `PlannerHandle` (a test's mock) needs the
+  new method. i18n keys `PLANNER_PAYLOAD_MENU`, `PLANNER_DROP_TO`, `PLANNER_DROP_TO_TITLE`,
+  `PLANNER_DROP_CHOOSE`, `PLANNER_DROP_CONFIRM`. Example app `/planner/linked`, Cypress
+  `planner-outside.cy.ts`. Web only.
+  Usage: `planner={{ onOutsideDrop: (visit, { rowValue, day }) => createOrders(visit, rowValue, day) }}`.
 - **R7: planners of different collections on the same days — `<UdcPlannerLink>`** (TCKXCHNXQX), from
   `@jsudc/react/planner`. Every planner mounted under it is linked (no key; a provider in a provider
   is a group of its own): one strip of days, the weeks loaded at its ends included; one sideways
@@ -69,7 +94,7 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   controlled `preset`, `dayRange` and `focusRange` when several planners are given one. Unmounting any
   leaves the others where they were. The host keeps the same width and left edge for each grid and
   one time zone; a development build warns of what does not agree. A linked grid always has its
-  vertical scrollbar. No drag from one to another. Example app `/planner/linked`, Cypress
+  vertical scrollbar. A drag from one into another is R6. Example app `/planner/linked`, Cypress
   `planner-link.cy.ts`.
 - **R7: `planner.head: boolean`** (TCKXCHNXQX, default `true`). `false`: no head lines and no corner
   (its "Collapse all" and "Today"), for a planner right under another; the day cells keep their names.

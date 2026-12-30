@@ -15,6 +15,7 @@ import rowHeadColumnsTsx from "../../../../../snippets/planner/row-head-columns.
 import linkedTsx from "../../../../../snippets/planner/linked.tsx?raw";
 import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
 import rowHeadDropTsx from "../../../../../snippets/planner/row-head-drop.tsx?raw";
+import outsideDropTsx from "../../../../../snippets/planner/outside-drop.tsx?raw";
 
 ## The Week planner
 
@@ -184,6 +185,8 @@ hold.
 | `folded`, `onFoldedChange` | the folded groups, controlled (else kept per collection in `UdcStorage`) |
 | `canDrag(row)`, `canDrop(row, { rowValue, day })` | asked before a drag starts and over each target |
 | `rowHeadDrop` | `true`: a row's head takes a drop too, "this row, on the item's own day" (see [A drop on a row's head](#a-drop-on-a-rows-head)) |
+| `onOutsideDrop(payload, target)`, `canDropOutside(payload, target)` | this planner takes what is no row of its collection (see [A drop from another planner](#a-drop-from-another-planner)) |
+| `dragPayload(row)`, `rowDragPayload(row)`, `renderDragPayload(payload)`, `onPayloadMenu(payload)` | what an item, or a whole row, is to another planner, and its way without a pointer (see [the same](#a-drop-from-another-planner)) |
 | `beforeChange(change)` | a patch, `false` (snap back) or `"handled"` (nothing sent, the window listed again) |
 | `onDayOpen(day)` | a click on a day of the head |
 | `dayRange`, `onDayRangeChange(range)` | the Day's days from the host's own filter (`{ from, to }`), and the navigation it hears |
@@ -595,8 +598,69 @@ linked grid, needed or not, so it shifts no day.
 corner with "Collapse all" and "Today" — for a planner that stands right under another. Its cells
 keep their names (the row and the full date), and the arrows stop at its first row.
 
-A drag stays in its own planner. The example app's `/planner/linked` draws work orders over
-appointments.
+A drag moves an item within its own planner. To carry it into another one, see
+[A drop from another planner](#a-drop-from-another-planner). The example app's `/planner/linked`
+draws work orders over appointments.
+
+### A drop from another planner
+
+A planner can also take something that is **no row of its collection**: a regular service visit
+dropped on a team's day, where your server action creates a work order. What is dragged is a
+**payload**, any value of yours. The planner that receives it writes nothing itself: it calls your
+`onOutsideDrop`, and lists again when that settles.
+
+<Code code={outsideDropTsx} lang="tsx" title="PlanningPage.tsx" />
+
+**The receiver.** `onOutsideDrop(payload, target)` makes a planner a target of payloads; without it
+nothing can be dropped there. `target` is as `canDrop`'s:
+
+| Dropped on | `target` |
+| --- | --- |
+| a day of a row, in the Week or the Day | `{ rowValue, day }` |
+| a row's head, with [`rowHeadDrop`](#a-drop-on-a-rows-head) | `{ rowValue, rowHead: true, day: "" }` |
+| the unplaced column, or your `usePlannerDropTarget` element | `{ rowValue: null, unplaced: true, day: "" }` |
+
+- `canDropOutside(payload, target)` is asked for the place under the pointer. Without it every place
+  takes the payload. `canDrag`, `canDrop` and `beforeChange` are never called for a payload.
+- The day cell under the pointer carries `data-drop="allowed"` or `"refused"` and a ring; no bar is
+  previewed.
+- Until the promise of `onOutsideDrop` settles and the window is listed again, the cell carries
+  `data-pending` and a dashed ring.
+- Listed again are the planner that took the drop, every planner linked to it (`<UdcPlannerLink>`),
+  and the one the payload was dragged from. The same after a rejection, which shows as a failed
+  write with the error's message.
+
+**The sources.**
+
+| Source | How |
+| --- | --- |
+| an element of yours | `usePlannerDraggable({ payload, to?, preview?, disabled? })`; `to` is the collection (or several) that may take it, left out: any planner with `onOutsideDrop` |
+| a bar or a card of another planner | that planner's `dragPayload(row)`: a value, or `undefined` for none |
+| a whole row of another planner, by its head | `rowDragPayload(plannerRow)`, likewise |
+
+An item with a `dragPayload` is still moved within its own grid. Once the pointer leaves that grid
+it is the payload, and a drop on no planner does nothing. An item `canDrag` refuses, or any item of
+a collection that cannot `mutate`, is dragged for its payload alone. A control in a row's head stays
+a control. `renderDragPayload(payload)` draws the card under the pointer; without it the card is the
+item's title or the row's label. The planners need no provider: `<UdcPlannerLink>` keeps their days
+together, and lists both again when the keyboard places a payload.
+
+**Without a pointer.** `handle.openDropTo(payload, { title })` on the receiving planner opens a
+dialog like "Move to…": a row and a day, asked of `canDropOutside`, then `onOutsideDrop`. No row is
+chosen at first. From the source, `onPayloadMenu(payload)` is where to call it:
+
+- `M` or Shift+F10 on a row's head that has a payload;
+- `M` or Shift+F10 on an item that has one and cannot be moved in its own planner;
+- "Place in another planner…" in the menu (⋯, Shift+F10) of an item that can: its `M` stays "Move
+  to…".
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-cell-drop-color` | the ring of a cell that takes the payload, and its light ground | `var(--ring)` |
+| `--udc-planner-cell-drop-refused-color` | the same where `canDropOutside` refuses | `var(--sem-danger)` |
+
+On the example app's `/planner/linked` an appointment, or a doctor, dropped on a technician's day
+makes a work order.
 
 ### Drag from and to your own elements
 
@@ -608,7 +672,8 @@ row of your own table, a card in a sidebar, a "remove" zone. Two hooks from
 | --- | --- | --- |
 | `usePlannerDraggable({ collection, row, disabled?, preview? })` | a **source**: dragged onto a person's day, `row` is assigned and planned (onto their [name](#a-drop-on-a-rows-head), with `rowHeadDrop`: assigned, its day kept) | `props`, `dragging` |
 | `usePlannerDropTarget({ collection, disabled? })` | a **target**: a bar or a card dropped on it is taken off everybody, its days kept | `props`, `dragging`, `over`, `allowed`, `refused` |
-| `usePlannerDrag()` | (any component) the drag in progress | `{ collection, id, over, moved, allowed }` or `null` |
+| `usePlannerDraggable({ payload, to?, disabled?, preview? })` | a **source** of something that is no row of the planner (see [A drop from another planner](#a-drop-from-another-planner)) | `props`, `dragging` |
+| `usePlannerDrag()` | (any component) the drag in progress | `{ collection, id, over, moved, allowed }` or `null`; of a payload also `payload: true` and `to` (the collections that may take it), with `id` `""` and `collection` that of the planner under the pointer (`""`: none) |
 
 `collection` names the planner, so the element may be **anywhere on the page**: the hooks need not
 stand under the planner's `UdcDataView`, only under the same page as a mounted planner of that
@@ -689,8 +754,9 @@ and label); the corner's fold-all and "Today" stay. A host draws its own with tw
 
 - `planner.handle`, a ref to a `PlannerHandle`: `setPreset(preset)`, `today()` (the Week scrolls
   to today, the Day goes back to one day, today), `step(1)` / `step(-1)` (the Day by its length,
-  the Week by a week), `getView()` and `openMoveTo(row)` ("Move to…" for a row of
-  [your own list](#without-a-pointer-openmoveto-and-movetounplaced));
+  the Week by a week), `getView()`, `openMoveTo(row)` ("Move to…" for a row of
+  [your own list](#without-a-pointer-openmoveto-and-movetounplaced)) and `openDropTo(payload)`
+  ([a payload](#a-drop-from-another-planner));
 - `planner.onViewChange(view)`, told on mount and whenever what the planner shows changes:
   `preset`, `presets`, the Day's `days` and `label` (`null` in the Week), and `navLocked` (the
   host's `dayRange` with no `onDayRangeChange`: nothing can move the Day).

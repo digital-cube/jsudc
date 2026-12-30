@@ -1269,6 +1269,49 @@
   .udc-planner-frame .udc-scroll-frame-row-head[data-drop="refused"] {
     --head-drop: var(--udc-planner-row-head-refused-color, var(--sem-danger));
   }
+  /* R6: a row's head dragged onto another planner (`rowDragPayload`). Its ground stays: the strip
+     runs under it. */
+  .udc-planner-frame .udc-scroll-frame-row-head[data-draggable] {
+    cursor: grab;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drag-source] > * {
+    opacity: 0.45;
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-pending] > * {
+    opacity: 0.6;
+  }
+  /* R6: the day cell a payload is over, or was dropped on while `onOutsideDrop` is pending: a ring
+     over the bars (the Week), round the cell (the Day). The colours: under "A design's measures". */
+  .udc-planner-drop-cells {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    pointer-events: none;
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards):is([data-drop], [data-pending]) {
+    --cell-drop: var(--udc-planner-cell-drop-color, var(--ring));
+    outline: 2px solid var(--cell-drop);
+    outline-offset: -2px;
+    background-color: color-mix(in oklab, var(--cell-drop) 12%, transparent);
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards)[data-drop="refused"] {
+    --cell-drop: var(--udc-planner-cell-drop-refused-color, var(--sem-danger));
+  }
+  :is(.udc-planner-drop-cell, .udc-planner-day-cards)[data-pending]:not([data-drop]) {
+    outline-style: dashed;
+  }
+  .udc-planner-payload-card {
+    display: block;
+    max-width: 18rem;
+    overflow: hidden;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .udc-planner-row-head {
     display: flex;
     align-items: center;
@@ -1330,6 +1373,9 @@
    *   --udc-planner-row-head-drop-color  its ring while a drag that may drop there is over it
    *                                      (`rowHeadDrop`) [--ring]
    *   --udc-planner-row-head-refused-color  the same when `canDrop` refuses [--sem-danger]
+   *   --udc-planner-cell-drop-color      the ring of the day cell a payload may be dropped on
+   *                                      (`onOutsideDrop`), and dashed while that is pending [--ring]
+   *   --udc-planner-cell-drop-refused-color  the same when `canDropOutside` refuses [--sem-danger]
    *   --udc-planner-unplaced-head-height the unplaced column's head [2.5rem]
    *   --udc-planner-unplaced-head-border the line under it [1px solid var(--border)]; none
    *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]

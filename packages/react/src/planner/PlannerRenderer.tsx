@@ -64,14 +64,13 @@ import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
 import { usePlannerCornerLine } from "./cornerLine.js";
 import { isPlannerDevelopment } from "./devWarn.js";
+import { type PlannerDragPointer, registerPlannerDragStarter } from "./dnd.js";
 import {
   PLANNER_DROP_ATTR,
   PLANNER_DROP_COLLECTION_ATTR,
   type PlannerDragOver,
-  type PlannerDragPointer,
-  registerPlannerDragStarter,
   setPlannerDragSnapshot,
-} from "./dnd.js";
+} from "./dragSnapshot.js";
 import { usePlannerFolds, usePlannerUnplacedFold } from "./fold.js";
 import { ROW_HEAD, SET_ROW_HEAD } from "./frameNames.js";
 import {
@@ -79,6 +78,7 @@ import {
   type PlannerCardDay,
   type PlannerChangeKind,
   type PlannerDropTarget,
+  type PlannerHandle,
   type PlannerHostOptions,
   type PlannerView,
   usePlannerHost,
@@ -142,7 +142,11 @@ import {
 import { usePlannerNarrow } from "./narrow.js";
 import { PlannerDock } from "./PlannerDock.js";
 import { PlannerDragCard, type PlannerDragPoint } from "./PlannerDragCard.js";
-import { PlannerMoveToDialog, type PlannerMoveToRequest } from "./PlannerMoveTo.js";
+import {
+  type PlannerDropToRequest,
+  PlannerMoveToDialog,
+  type PlannerMoveToRequest,
+} from "./PlannerMoveTo.js";
 import {
   type BarLook,
   type DrawnCard,
@@ -161,12 +165,21 @@ import {
   PlannerGroupHead,
   PlannerHead,
   type PlannerHeadDrop,
+  type PlannerHeadSource,
   PlannerRowView,
 } from "./PlannerParts.js";
 import { PlannerRowHeadHandle } from "./PlannerRowHeadHandle.js";
 import { PlannerUnplacedColumn } from "./PlannerUnplaced.js";
+import { createPayloadDrag, hasPayloadTaker, startPayloadDrag } from "./payloadDrag.js";
+import { trackPlannerPointer } from "./pointerDrag.js";
 import { usePlannerRowHead } from "./rowHead.js";
 import { ScrollFrame, type ScrollFrameHandle, ScrollFramePanel } from "./ScrollFrame.js";
+import {
+  chosenSpot,
+  NO_PORT_PARTS,
+  type PlannerPortParts,
+  usePlannerPort,
+} from "./usePlannerPort.js";
 import { type PlannerUrlDays, usePlannerUrl } from "./usePlannerUrl.js";
 
 /** The most weeks loading more may grow the strip to. */
@@ -177,14 +190,6 @@ const NO_ROWS: readonly Row[] = [];
 const NO_DRAWN: readonly DrawnItem[] = [];
 /** Days shown before a focus range's first day when the strip scrolls to it. */
 const FOCUS_LEAD = 1;
-/** How far (px) the pointer moves before a press on a bar becomes a drag. */
-const DRAG_THRESHOLD = 4;
-/**
- * Touch (M10): how long (ms) a finger rests on a bar or a card before it is picked up, and how
- * far (px) it may move meanwhile — further is a swipe, which scrolls as it always did.
- */
-const TOUCH_HOLD_MS = 300;
-const TOUCH_SLOP = 8;
 /**
  * The Day preset's one column: the visible width after the row heads, at least
  * `--udc-planner-day-column-min` (16rem; `0px`: exactly that width, so a phone scrolls nothing
@@ -231,6 +236,8 @@ interface DragSource {
   column?: number | undefined;
   /** The card the drag carries, a host source's (`usePlannerDraggable`'s `preview`). */
   preview?: (() => ReactNode) | undefined;
+  /** What it is to another planner (`dragPayload`); `undefined`: nothing. */
+  payload?: unknown;
 }
 
 /** A drag in progress: what is dragged, and where it would land now. */
@@ -243,6 +250,8 @@ interface DragState extends DragSource {
   moved: boolean;
   /** It moved and `canDrop` does not refuse it. */
   allowed: boolean;
+  /** Out of this grid with a payload: another planner's now, or nobody's. */
+  away?: boolean;
 }
 
 const sameDay = (a: CivilDay | null, b: CivilDay | null) =>
@@ -440,6 +449,9 @@ function Planner({
   // `q.rows` is a new `[]` on every render while nothing is loaded: one empty list instead, so
   // nothing keyed by it (the lookups) starts over each render.
   const listed = q.rows.length > 0 ? q.rows : NO_ROWS;
+  /** A payload over this planner or dropped on it, and the card of one dragged from it (R6). */
+  const portParts = useRef<PlannerPortParts>(NO_PORT_PARTS);
+  const outside = usePlannerPort(collection, link, win, portParts);
   const undatedListed = undatedOn && uq.rows.length > 0 ? uq.rows : NO_ROWS;
   const rows = useMemo(() => {
     if (pending.size === 0) return listed;
@@ -544,7 +556,8 @@ function Planner({
   // with what the strip has loaded at its ends, the Day's day or days). The set is frozen while
   // a drag and the write of its drop last: no row vanishes under the pointer, none appears.
   const hideEmpty = planner?.hideEmptyRows === true && hostRows !== undefined;
-  const frozen = drag !== null || [...pending.keys()].some((id) => dragWrites.current.has(id));
+  const frozen =
+    drag !== null || outside.busy || [...pending.keys()].some((id) => dragWrites.current.has(id));
   const shownKeys = useRef<ReadonlySet<string> | null>(null);
   const shownRows = useMemo(
     () =>
@@ -858,6 +871,9 @@ function Planner({
     [toast, t],
   );
 
+  /** The grid and the unplaced column's undated list, listed again. */
+  const relist = () => Promise.all([q.refetch(), undatedOn ? uq.refetch() : null]);
+
   /**
    * Place an item: a drop (on a row and a day, or on the column) or "Move to…". The patch, the
    * host's answer (`beforeChange`), then the write — or, `"handled"`, both lists again.
@@ -909,7 +925,7 @@ function Planner({
           // `"handled"`: the host wrote it (a server action): the grid and the column are
           // listed again.
           if (out.skip === "handled") {
-            await Promise.all([q.refetch(), undatedOn ? uq.refetch() : null]);
+            await relist();
           }
           return;
         }
@@ -937,7 +953,24 @@ function Planner({
   /** Where the pointer is, and what moves the carried card there (while there is one). */
   const dragPoint = useRef<PlannerDragPoint>({ x: 0, y: 0 });
   const moveDragCard = useRef<(() => void) | null>(null);
+  const carryTo = (at: PlannerDragPoint) => {
+    dragPoint.current = at;
+    moveDragCard.current?.();
+  };
   const suppressClick = useRef(false);
+  /**
+   * The click that ends a drag is not a click on the bar (a finger's comes later than a mouse's:
+   * after the touch ends).
+   */
+  const ignoreClick = (touch: boolean) => {
+    suppressClick.current = true;
+    setTimeout(
+      () => {
+        suppressClick.current = false;
+      },
+      touch ? 600 : 0,
+    );
+  };
   const rowsByKey = useMemo(
     () => new Map([...gridRows.map((r) => [r.key, r] as const), [NO_ROW, noRow] as const]),
     [gridRows, noRow],
@@ -956,43 +989,62 @@ function Planner({
     [readOnly, host],
   );
 
+  const stripLeft = () => {
+    const body = frame.current?.element?.querySelector('[data-testid="scroll-frame-row-body"]');
+    return body ? body.getBoundingClientRect().left : 0;
+  };
+  /**
+   * The column of `days` (from `first`) under the pointer: a Day range's day cell there, else by
+   * its x.
+   */
+  const columnUnder = (
+    hit: Element | null | undefined,
+    x: number,
+    { first, days }: { first: CivilDay; days: number },
+  ) => {
+    if (isRange) {
+      const cell = hit?.closest?.("[data-planner-day]");
+      const d =
+        cell && frame.current?.element?.contains(cell)
+          ? parseDayKey(cell.getAttribute("data-planner-day"))
+          : null;
+      const c = d ? daysBetween(first, d) : -1;
+      if (c >= 0 && c < days) return c;
+    }
+    return columnAt(x - stripLeft(), frame.current?.controller.columnWidthPx() ?? 0, days);
+  };
+
   /** Start a drag of `src` at `pointer`: the pointer's moves, the target, the drop. */
   const beginDrag = (pointer: Omit<PlannerDragPointer, "button">, src: DragSource) => {
     const el = frame.current?.element;
     if (!el || readOnly) return;
-    // A finger: picked up after a still press (the page scrolls under a swipe); a mouse or a
-    // pen at once.
-    const touch = pointer.pointerType === "touch";
-    let armed = !touch;
     const doc = el.ownerDocument;
-    const { pointerId } = pointer;
     const startX = pointer.clientX;
-    const startY = pointer.clientY;
-    const colPx = () => frame.current?.controller.columnWidthPx() ?? 0;
-    const columns = win.days;
+    const days = { first: win.first, days: win.days };
     const first0 = win.first;
     // The Day on one day (a drop changes the row only), or over a range (a column per day).
     const day = isDay && !isRange;
     const range = isRange;
-    const stripLeft = () => {
-      const body = el.querySelector<HTMLElement>('[data-testid="scroll-frame-row-body"]');
-      return body ? body.getBoundingClientRect().left : 0;
-    };
     const { item, from, kind, origin } = src;
-    const startColumn = src.column ?? columnAt(startX - stripLeft(), colPx(), columns);
-    /** The column under the pointer: a Day range's day cell there, else by its x. */
-    const columnUnder = (hit: Element | null | undefined) => {
-      if (range) {
-        const cell = hit?.closest?.("[data-planner-day]");
-        const d =
-          cell && el.contains(cell) ? parseDayKey(cell.getAttribute("data-planner-day")) : null;
-        const c = d ? daysBetween(first0, d) : -1;
-        if (c >= 0 && c < columns) return c;
-      }
-      return columnAt(last.x - stripLeft(), colPx(), columns);
+    const startColumn =
+      src.column ??
+      columnAt(startX - stripLeft(), frame.current?.controller.columnWidthPx() ?? 0, days.days);
+    // Dragged out of this grid it is a payload, when some planner on the page may take it.
+    const carried = { payload: src.payload, from: outside.port, link };
+    const out =
+      kind === "move" && src.payload !== undefined && hasPayloadTaker(carried)
+        ? createPayloadDrag(doc, carried)
+        : null;
+    /** Over neither the grid nor a target of this planner's own drag. */
+    const isAway = () => {
+      const hit = doc.elementFromPoint?.(last.x, last.y) as Element | null | undefined;
+      const dropEl = hit?.closest?.(`[${PLANNER_DROP_ATTR}]`);
+      return (
+        dropEl?.getAttribute(PLANNER_DROP_COLLECTION_ATTR) !== collection &&
+        !(hit && layoutRef.current?.contains(hit))
+      );
     };
-    let started = false;
-    let last = { x: startX, y: startY };
+    let last: PlannerDragPoint = { x: startX, y: pointer.clientY };
     // A row's head is a target of a move (`rowHeadDrop`), not of a resize; the strip then rests
     // under a pointer over the heads.
     const headDrop = kind === "move" && host.get()?.rowHeadDrop === true;
@@ -1081,7 +1133,7 @@ function Planner({
       // canDrop's day: the bar's first day there; in a Day range, the column's day.
       let askDay: CivilDay | null = null;
       if (!day) {
-        const col = columnUnder(hit);
+        const col = columnUnder(hit, last.x, days);
         if (range) askDay = dayAt({ first: first0 }, col);
         if (origin === "grid" && item.first && item.last) {
           const d = draggedDays(item as PlannerItem, kind, col - startColumn);
@@ -1110,11 +1162,25 @@ function Planner({
       setPlannerDragSnapshot(
         d ? { collection, id: item.id, over: d.to, moved: d.moved, allowed: d.allowed } : null,
       );
-    const update = () => {
-      const next = target();
+    const update = (moved: boolean) => {
+      const away = out !== null && isAway();
+      if (away) out.update(last, moved);
+      else out?.leave();
+      const next: DragState = away
+        ? {
+            ...src,
+            to: null,
+            first: item.first,
+            last: item.last,
+            moved: false,
+            allowed: false,
+            away,
+          }
+        : target();
       const prev = dragRef.current;
       if (
         prev &&
+        prev.away === next.away &&
         JSON.stringify(prev.to) === JSON.stringify(next.to) &&
         sameDay(prev.first, next.first) &&
         sameDay(prev.last, next.last) &&
@@ -1124,126 +1190,113 @@ function Planner({
       }
       dragRef.current = next;
       setDrag(next);
-      publish(next);
+      // Away, the payload's drag says where it is.
+      if (!away) publish(next);
     };
-    const start = () => {
-      started = true;
-      dragPoint.current = last;
-      doc.getSelection?.()?.removeAllRanges();
-      el.setAttribute("data-dragging", "");
-    };
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      last = { x: ev.clientX, y: ev.clientY };
-      if (!armed) {
-        // Moved before the hold: a swipe, the browser's to scroll.
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > TOUCH_SLOP) finish(false);
-        return;
-      }
-      if (!started) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
-        start();
-      }
-      ev.preventDefault();
-      dragPoint.current = last;
-      moveDragCard.current?.();
-      auto?.update(ev.clientX, ev.clientY);
-      update();
-    };
-    const onScroll = () => {
-      if (started) update();
-    };
-    const finish = (commit: boolean) => {
-      window.clearTimeout(hold);
-      touchDrag.current = false;
-      doc.removeEventListener("contextmenu", onContextMenu, true);
-      doc.removeEventListener("pointermove", onMove);
-      doc.removeEventListener("pointerup", onUp);
-      doc.removeEventListener("pointercancel", onCancel);
-      doc.removeEventListener("keydown", onKey, true);
-      doc.removeEventListener("selectstart", onNative, true);
-      doc.removeEventListener("dragstart", onNative, true);
-      el.removeEventListener("scroll", onScroll);
-      auto?.stop();
-      el.removeAttribute("data-dragging");
-      const d = dragRef.current;
-      dragRef.current = null;
-      setDrag(null);
-      publish(null);
-      if (!started) return;
-      // The click that ends a drag is not a click on the bar (a finger's comes later than a
-      // mouse's: after the touch ends).
-      suppressClick.current = true;
-      setTimeout(
-        () => {
-          suppressClick.current = false;
-        },
-        touch ? 600 : 0,
-      );
-      if (!commit || !d?.allowed || !d.to) return;
-      const to = d.to.type === "row" ? rowsRef.current.get(d.to.key) : null;
-      if (d.to.type === "row" && !to) return;
-      const rowHead = d.to.type === "row" && d.to.head === true;
-      // The unplaced column and a row's head leave the item's days as they are.
-      const daysToo = d.to.type === "row" && !rowHead;
-      placeRef.current({
-        item: d.item,
-        from: d.from,
-        to: to ?? null,
-        first: daysToo ? d.first : null,
-        last: daysToo ? d.last : null,
-        kind: d.kind === "move" ? "move" : "resize",
-        via: "drag",
-        rowHead,
-      });
-    };
-    const onUp = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      last = { x: ev.clientX, y: ev.clientY };
-      if (started) update();
-      finish(true);
-    };
-    const onCancel = (ev: PointerEvent) => {
-      if (ev.pointerId === pointerId) finish(false);
-    };
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || !started) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      finish(false);
-    };
-    // A host's source may be text or a link: the press selects none of it, and the browser's own
-    // drag (which would cancel the pointer) does not start.
-    const onNative = (ev: Event) => ev.preventDefault();
-    // The long press's menu (Android) and callout are not shown while a finger holds an item.
-    const onContextMenu = (ev: Event) => ev.preventDefault();
-    // The hold: the item is picked up where the finger rests (its drop preview shows at once);
-    // from now on the planner's touch listener keeps the page from scrolling under the finger.
-    const hold = touch
-      ? window.setTimeout(() => {
-          armed = true;
-          touchDrag.current = true;
-          start();
-          update();
-        }, TOUCH_HOLD_MS)
-      : 0;
-    if (touch) doc.addEventListener("contextmenu", onContextMenu, true);
-    doc.addEventListener("pointermove", onMove);
-    doc.addEventListener("pointerup", onUp);
-    doc.addEventListener("pointercancel", onCancel);
-    doc.addEventListener("keydown", onKey, true);
-    doc.addEventListener("selectstart", onNative, true);
-    doc.addEventListener("dragstart", onNative, true);
-    el.addEventListener("scroll", onScroll, { passive: true });
+    trackPlannerPointer(doc, pointer, {
+      start: (at) => {
+        last = at;
+        dragPoint.current = at;
+        el.setAttribute("data-dragging", "");
+      },
+      move: (at, moved) => {
+        last = at;
+        if (moved) {
+          carryTo(at);
+          auto?.update(at.x, at.y);
+        }
+        update(moved);
+      },
+      hold: holdTouch,
+      end: ({ commit, started, touch }) => {
+        auto?.stop();
+        el.removeAttribute("data-dragging");
+        const d = dragRef.current;
+        out?.finish(commit && d?.away === true);
+        dragRef.current = null;
+        setDrag(null);
+        publish(null);
+        if (!started) return;
+        ignoreClick(touch);
+        if (!commit || !d?.allowed || !d.to) return;
+        const to = d.to.type === "row" ? rowsRef.current.get(d.to.key) : null;
+        if (d.to.type === "row" && !to) return;
+        const rowHead = d.to.type === "row" && d.to.head === true;
+        // The unplaced column and a row's head leave the item's days as they are.
+        const daysToo = d.to.type === "row" && !rowHead;
+        placeRef.current({
+          item: d.item,
+          from: d.from,
+          to: to ?? null,
+          first: daysToo ? d.first : null,
+          last: daysToo ? d.last : null,
+          kind: d.kind === "move" ? "move" : "resize",
+          via: "drag",
+          rowHead,
+        });
+      },
+    });
   };
-  const beginRef = useRef(beginDrag);
-  beginRef.current = beginDrag;
+
+  // --- payloads for other planners (R6) ------------------------------------------------------
+  /** What an item, or a row, is to another planner; `undefined`: nothing. */
+  const payloadOf = useCallback((row: Row) => host.get()?.dragPayload?.(row), [host]);
+  const rowPayloadOf = (row: PlannerRow) => host.get()?.rowDragPayload?.(row);
+  /** What is dragged for its payload alone: an item that cannot be moved here, or a whole row. */
+  const [carrying, setCarrying] = useState<{ item?: string; row?: string } | null>(null);
+  /** The card of a payload: the host's, else its name. */
+  const payloadCard = (payload: unknown, name: string) => () => {
+    const draw = host.get()?.renderDragPayload;
+    return draw ? draw(payload) : <span className="udc-planner-payload-card">{name}</span>;
+  };
+  const beginPayload = (
+    pointer: Omit<PlannerDragPointer, "button">,
+    payload: unknown,
+    of: { item?: string; row?: string },
+    card: () => ReactNode,
+  ) => {
+    const doc = rootRef.current?.ownerDocument;
+    if (!doc) return;
+    startPayloadDrag(doc, pointer, {
+      payload,
+      from: outside.port,
+      link,
+      card,
+      onStart: () => setCarrying(of),
+      onEnd: (touch) => {
+        setCarrying(null);
+        ignoreClick(touch);
+      },
+      hold: holdTouch,
+    });
+  };
+  /** A press on an item: moved here, carried out with its payload, or both. */
+  const beginItem = (pointer: Omit<PlannerDragPointer, "button">, src: DragSource) => {
+    const { row, id } = src.item;
+    const payload = src.kind === "move" ? payloadOf(row) : undefined;
+    if (canDrag(row)) beginDrag(pointer, { ...src, payload });
+    else if (payload !== undefined) {
+      beginPayload(
+        pointer,
+        payload,
+        { item: id },
+        src.preview ?? payloadCard(payload, titleOf(row)),
+      );
+    }
+  };
+  const beginRef = useRef(beginItem);
+  beginRef.current = beginItem;
   /**
    * A finger holds an item (the touch drag is armed): the planner's own `touchmove` listener —
    * not passive, on its root before any touch starts, so the browser waits for it — keeps the
    * page from scrolling. Nothing else changes for touch: a swipe scrolls as before.
    */
   const touchDrag = useRef(false);
+  const holdTouch = (held: boolean) => {
+    touchDrag.current = held;
+    // The heads that scroll sideways on their own do not follow it either.
+    if (held) frame.current?.controller.dropPress();
+  };
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -1261,10 +1314,10 @@ function Planner({
       from: PlannerRow,
       kind: PlannerDragKind,
     ) => {
-      if (e.button !== 0 || readOnly) return;
+      if (e.button !== 0) return;
       beginRef.current(e, { item, from, kind, origin: "grid" });
     },
-    [readOnly],
+    [],
   );
 
   /** The row an item of a list is taken from: its first row of the grid, else the no-value row. */
@@ -1281,7 +1334,7 @@ function Planner({
   useEffect(
     () =>
       registerPlannerDragStarter(collection, (pointer, row, preview) => {
-        if (pointer.button !== 0 || !canDrag(row)) return;
+        if (pointer.button !== 0) return;
         const item = looseItemOf(row, opts, kinds, timeZone);
         beginRef.current(pointer, {
           item,
@@ -1291,9 +1344,40 @@ function Planner({
           preview,
         });
       }),
-    [collection, canDrag, opts, kinds, timeZone, fromRowOf],
+    [collection, opts, kinds, timeZone, fromRowOf],
   );
   useEffect(() => () => setPlannerDragSnapshot(null), []);
+
+  // What a payload's drag reads of this planner.
+  portParts.current = {
+    host: host.get,
+    layout: () => layoutRef.current,
+    spotAt: (hit, at) => {
+      const rowEl = hit.closest?.("[data-planner-row]");
+      if (!rowEl || !frame.current?.element?.contains(rowEl)) return null;
+      const key = rowEl.getAttribute("data-planner-row") ?? "";
+      const row = rowsRef.current.get(key);
+      if (!row) return null;
+      const rowValue = row.value;
+      const head = hit.closest('[data-testid="scroll-frame-row-head"]') !== null;
+      if (head && host.get()?.rowHeadDrop === true) {
+        return {
+          over: { type: "row", key, head: true },
+          target: { rowValue, rowHead: true, day: "" },
+        };
+      }
+      const day = isDay && !isRange ? shownDay : dayAt(win, columnUnder(hit, at.x, win));
+      return { over: { type: "row", key }, target: { rowValue, day: dayKey(day) } };
+    },
+    autoScroll: () =>
+      frame.current?.edgeAutoScroll({
+        vertical: true,
+        restOnInset: host.get()?.rowHeadDrop === true,
+      }) ?? null,
+    relist,
+    fail,
+    carryTo,
+  };
 
   const onItemClick = useCallback(
     (row: Row) => {
@@ -1309,7 +1393,7 @@ function Planner({
   const onBarClick = useCallback((item: PlannerItem) => onItemClick(item.row), [onItemClick]);
 
   // --- "Move to…" and an item's menu ---------------------------------------------------------
-  const [moveReq, setMoveReq] = useState<PlannerMoveToRequest | null>(null);
+  const [moveReq, setMoveReq] = useState<PlannerMoveToRequest | PlannerDropToRequest | null>(null);
   /**
    * Where the focus goes once the "Move to…" dialog has closed: a place of the grid, or the
    * element that had it (the host's, `handle.openMoveTo`).
@@ -1339,18 +1423,48 @@ function Planner({
     [canDrag, titleOf],
   );
   const moveTo = readOnly ? undefined : openMoveTo;
+  /** The element that has the focus: it gets it back when the dialog closes. */
+  const focused = () => {
+    const active = rootRef.current?.ownerDocument.activeElement;
+    return active instanceof HTMLElement && active !== document.body ? active : null;
+  };
   /** `handle.openMoveTo`: a row of the host's own list, taken from the row it has, or from none. */
   const openMoveToRow = (row: Row) => {
     if (!canDrag(row)) return;
-    const active = rootRef.current?.ownerDocument.activeElement;
     setMenu(null);
     setMoveReq({
       item: looseItemOf(row, opts, kinds, timeZone),
       from: fromRowOf(row),
       title: titleOf(row),
-      opener: active instanceof HTMLElement && active !== document.body ? active : null,
+      opener: focused(),
     });
   };
+  /** `handle.openDropTo`: a payload's drop, chosen in the same dialog. */
+  const openDropTo: PlannerHandle["openDropTo"] = (payload, o) => {
+    if (!outside.port.takes()) return;
+    setMenu(null);
+    setMoveReq({ payload, title: o?.title, opener: focused() });
+  };
+  /**
+   * A payload without a pointer (`onPayloadMenu`). `id`: from the item's menu, which is closing;
+   * the item has the focus first, so that is where a dialog the host opens gives it back.
+   */
+  const tellPayload = useCallback(
+    (payload: unknown, id?: string) => {
+      if (id !== undefined) {
+        for (const el of rootRef.current?.querySelectorAll<HTMLElement>(
+          "button.udc-planner-bar[data-id]",
+        ) ?? []) {
+          if (el.dataset.id === id) {
+            el.focus();
+            break;
+          }
+        }
+      }
+      host.get()?.onPayloadMenu?.(payload);
+    },
+    [host],
+  );
   /**
    * The dialog closes: the focus to `next` once it has let it go (its focus trap would pull it
    * back in, then drop it on <body> as it unmounts). The kit's `onCloseAutoFocus` is the moment;
@@ -1688,22 +1802,40 @@ function Planner({
     (drawnByRow.get(rowKey) ?? []).find((i) => i.id === id);
 
   const onGridKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
-    if (dragRef.current || e.altKey || e.defaultPrevented) return;
+    if (dragRef.current || carrying || e.altKey || e.defaultPrevented) return;
     const node = (e.target as HTMLElement).closest?.("[data-nav-line]");
     if (!node || node !== e.target) return;
     const line = node.getAttribute("data-nav-line") ?? "";
     const barId = node.getAttribute("data-nav-bar");
+    const moveKey = !e.ctrlKey && !e.metaKey && (e.key === "m" || e.key === "M");
+    const menuKey = e.key === "ContextMenu" || (e.shiftKey && e.key === "F10");
+    if ((moveKey || menuKey) && line.startsWith("row:") && host.get()?.onPayloadMenu) {
+      // R6: a row head with a payload, and an item that has one and no "Move to…" of its own.
+      const row = rowsRef.current.get(line.slice(4));
+      const item = barId ? itemOf(line.slice(4), barId) : undefined;
+      const payload = item
+        ? canDrag(item.row)
+          ? undefined
+          : payloadOf(item.row)
+        : row && node.getAttribute("role") === "rowheader"
+          ? rowPayloadOf(row)
+          : undefined;
+      if (payload !== undefined) {
+        e.preventDefault();
+        tellPayload(payload);
+        return;
+      }
+    }
     if (barId && line.startsWith("row:")) {
       const rowKey = line.slice(4);
       const item = itemOf(rowKey, barId);
       const from = rowsRef.current.get(rowKey);
-      const plain = !e.ctrlKey && !e.metaKey;
-      if (item && from && moveTo && plain && (e.key === "m" || e.key === "M")) {
+      if (item && from && moveTo && moveKey) {
         e.preventDefault();
         moveTo(item, from);
         return;
       }
-      if (item && moveTo && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      if (item && moveTo && menuKey) {
         e.preventDefault();
         if (canDrag(item.row)) setMenu(item.id);
         return;
@@ -1736,6 +1868,51 @@ function Planner({
   };
   const focusAt = useCallback((column: number) => dayInfos[column]?.focus === true, [dayInfos]);
 
+  /** The item being dragged: moved here, or carried out for its payload alone. */
+  const dragId = drag?.item.id ?? carrying?.item ?? null;
+  const hasPayloadMenu = planner?.onPayloadMenu !== undefined;
+  const tellItem = useMemo(
+    () =>
+      hasPayloadMenu
+        ? (i: Pick<PlannerLooseItem, "id" | "row">) => tellPayload(payloadOf(i.row), i.id)
+        : undefined,
+    [hasPayloadMenu, tellPayload, payloadOf],
+  );
+  const hasPayloads = planner?.dragPayload !== undefined;
+  const carriesPayload = useMemo(
+    () => (hasPayloads ? (row: Row) => payloadOf(row) !== undefined : undefined),
+    [hasPayloads, payloadOf],
+  );
+  const beginRow = (e: ReactPointerEvent<HTMLElement>, row: PlannerRow) => {
+    const payload = e.button === 0 ? rowPayloadOf(row) : undefined;
+    if (payload !== undefined) {
+      beginPayload(e, payload, { row: row.key }, payloadCard(payload, row.label));
+    }
+  };
+  const beginRowRef = useRef(beginRow);
+  beginRowRef.current = beginRow;
+  // The same object for a row while nothing of it changes: the Week's rows are memoized.
+  const headSources = useRef(new Map<string, { row: PlannerRow; source: PlannerHeadSource }>());
+  const headSourceOf = (row: PlannerRow): PlannerHeadSource | undefined => {
+    if (rowPayloadOf(row) === undefined) return undefined;
+    const dragging = carrying?.row === row.key;
+    const had = headSources.current.get(row.key);
+    if (
+      had?.row === row &&
+      had.source.dragging === dragging &&
+      had.source.menu === hasPayloadMenu
+    ) {
+      return had.source;
+    }
+    const source: PlannerHeadSource = {
+      onPointerDown: (e) => beginRowRef.current(e, row),
+      dragging,
+      menu: hasPayloadMenu,
+    };
+    headSources.current.set(row.key, { row, source });
+    return source;
+  };
+
   // --- a card (the Day's, the column's) -------------------------------------------------------
   const renderCard = (
     c: DrawnCard,
@@ -1748,7 +1925,9 @@ function Planner({
   ) => {
     const title = titleOf(c.row);
     const look = lookOf(c.row);
-    const draggable = !c.preview && canDrag(c.row);
+    const movable = !c.preview && canDrag(c.row);
+    const carries = !c.preview && payloadOf(c.row) !== undefined;
+    const onPayload = carries ? tellItem : undefined;
     const from = row ?? fromRowOf(c.row);
     const item: PlannerLooseItem = { id: c.id, row: c.row, first: c.first, last: c.last };
     const columnDay = column !== undefined ? dayAt(win, column) : null;
@@ -1766,8 +1945,8 @@ function Planner({
         title={title}
         look={look}
         ariaLabel={ariaLabelOf(c, title, look)}
-        draggable={draggable}
-        dragSource={!c.preview && drag?.item.id === c.id}
+        draggable={movable || carries}
+        dragSource={!c.preview && dragId === c.id}
         active={activeRowId === c.id}
         tab={tab}
         nav={nav}
@@ -1787,8 +1966,11 @@ function Planner({
         cardProps={hostOpts?.cardProps}
         renderCardActions={hostOpts?.renderCardActions}
         menuOpen={menu === c.id}
-        onMenuChange={moveTo && draggable ? (open) => onMenuChange(c, row, open) : undefined}
-        onMoveTo={moveTo && draggable ? () => moveTo(item, from) : undefined}
+        onMenuChange={
+          (moveTo && movable) || onPayload ? (open) => onMenuChange(c, row, open) : undefined
+        }
+        onMoveTo={moveTo && movable ? () => moveTo(item, from) : undefined}
+        onPayload={onPayload && (() => onPayload(c))}
       />
     );
   };
@@ -1831,6 +2013,7 @@ function Planner({
       f.scrollToColumn(Math.max(0, f.position().column + dir * 7), { behavior: "smooth" });
     },
     openMoveTo: openMoveToRow,
+    openDropTo,
   };
   const controlsRef = useRef(controls);
   controlsRef.current = controls;
@@ -1842,12 +2025,16 @@ function Planner({
       today: () => controlsRef.current.today(),
       step: (dir) => controlsRef.current.step(dir),
       openMoveTo: (row) => controlsRef.current.openMoveTo(row),
+      openDropTo: (payload, o) => controlsRef.current.openDropTo(payload, o),
     }),
     [],
   );
 
   /** The card the drag carries (a host source's `preview`). */
-  const dragCard = drag?.preview?.();
+  const dragCard = drag
+    ? (drag.preview?.() ??
+      (drag.away ? payloadCard(drag.payload, titleOf(drag.item.row))() : undefined))
+    : outside.carried?.card();
 
   const frameStyle = {
     "--udc-frame-row-height": "var(--udc-planner-line-height, 2.25rem)",
@@ -2145,6 +2332,8 @@ function Planner({
                     renderRowHead={rowHead}
                     refused={refused}
                     headDrop={headDrop}
+                    drop={outside.rows.get(r.key)}
+                    headSource={headSourceOf(r)}
                     empty={emptyCell}
                     card={(c, column, _i, tab) =>
                       renderCard(
@@ -2174,6 +2363,8 @@ function Planner({
                     renderRowHead={rowHead}
                     refused={refused}
                     headDrop={headDrop}
+                    drop={outside.rows.get(r.key)}
+                    headSource={headSourceOf(r)}
                     empty={emptyCell}
                     card={(c, i, tab) =>
                       renderCard(
@@ -2197,7 +2388,7 @@ function Planner({
                   window={win}
                   labelDays={opts.label_days}
                   backdrop={backdrop}
-                  dragId={drag?.item.id ?? null}
+                  dragId={dragId}
                   activeRowId={activeRowId}
                   titleOf={titleOf}
                   lookOf={lookOf}
@@ -2210,6 +2401,8 @@ function Planner({
                   renderRowHead={rowHead}
                   refused={refused}
                   headDrop={headDrop}
+                  drop={outside.rows.get(r.key)}
+                  headSource={headSourceOf(r)}
                   navLine={navLine}
                   cursor={rowCursor}
                   cellLabel={rowCursor ? cellLabel(r) : undefined}
@@ -2217,6 +2410,8 @@ function Planner({
                   menuId={menu}
                   onMenuChange={onMenuChange}
                   onMoveTo={moveTo}
+                  carries={carriesPayload}
+                  onPayload={tellItem}
                 />
               );
             })}
@@ -2225,12 +2420,12 @@ function Planner({
       })}
     </ScrollFrame>
   );
+  /** A drag from here, or of a payload over here. */
+  const dragOn = drag !== null || carrying !== null || outside.over;
   const grid = (
     <>
       {scrollFrame}
-      {rowHead.handle ? (
-        <PlannerRowHeadHandle handle={rowHead.handle} inert={drag !== null} />
-      ) : null}
+      {rowHead.handle ? <PlannerRowHeadHandle handle={rowHead.handle} inert={dragOn} /> : null}
     </>
   );
 
@@ -2252,7 +2447,7 @@ function Planner({
         data-from={dayKey(win.first)}
         data-days={win.days}
         data-today={todayKey}
-        data-dragging={drag ? "" : undefined}
+        data-dragging={dragOn ? "" : undefined}
       >
         {toolbar}
         <AllRowsStatus result={q} />
@@ -2325,11 +2520,15 @@ function Planner({
           request={moveReq}
           panels={movePanels}
           unplacedLabel={unplacedOn ? unplacedLabel : (hostOpts?.moveToUnplaced?.label ?? null)}
-          hasEnd={!!opts.end_field}
+          hasEnd={!!opts.end_field && moveReq !== null && "item" in moveReq}
           defaultDay={isDay ? shownDay : today}
           days={isRange ? dayInfos.map((d) => d.day) : undefined}
           canDrop={(target) =>
-            moveReq ? host.get()?.canDrop?.(moveReq.item.row, target) !== false : false
+            moveReq === null
+              ? false
+              : "item" in moveReq
+                ? host.get()?.canDrop?.(moveReq.item.row, target) !== false
+                : outside.port.allows(moveReq.payload, target)
           }
           onCancel={() => {
             focusOnClose(moveReq?.opener ?? null);
@@ -2339,6 +2538,20 @@ function Planner({
             const req = moveReq;
             setMoveReq(null);
             if (!req) return;
+            if (!("item" in req)) {
+              const { to } = choice;
+              outside.port.drop(
+                req.payload,
+                chosenSpot(to?.key ?? null, {
+                  rowValue: to?.value ?? null,
+                  day: to && choice.first ? dayKey(choice.first) : "",
+                  ...(to ? {} : { unplaced: true }),
+                }),
+                null,
+              );
+              focusOnClose(req.opener);
+              return;
+            }
             const { item, from } = req;
             const first = choice.first;
             const last = choice.last;

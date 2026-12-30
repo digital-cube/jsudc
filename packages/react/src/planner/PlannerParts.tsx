@@ -3,7 +3,7 @@
 // a group's head. The data, the writes, the drag and the keyboard are `PlannerRenderer`'s; the
 // parts carry the roving focus's tab stop and its `data-nav-*` marks.
 import type { ColumnColor, Row } from "@jsudc/core";
-import { ChevronDown, ChevronRight, MoreHorizontal, MoveRight } from "lucide-react";
+import { ChevronDown, ChevronRight, CornerUpRight, MoreHorizontal, MoveRight } from "lucide-react";
 import {
   type CSSProperties,
   memo,
@@ -40,6 +40,8 @@ import {
   ScrollFrameHeadLine,
   ScrollFrameRow,
 } from "./ScrollFrame.js";
+import { NO_PAN_SELECTOR } from "./scrollController.js";
+import type { PlannerDropCell, PlannerRowDrop } from "./usePlannerPort.js";
 
 /** The frame's column width and line height, as the frame's own variables. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
@@ -311,6 +313,10 @@ export interface PlannerRowViewProps {
   refused?: boolean;
   /** The drag is over the row's head (`rowHeadDrop`), which takes it or not. */
   headDrop?: PlannerHeadDrop | undefined;
+  /** A payload over the row or dropped on it (R6): its head and its cells. */
+  drop?: PlannerRowDrop | undefined;
+  /** What the row's head carries to another planner (R6). */
+  headSource?: PlannerHeadSource | undefined;
   /** The row's line for the keyboard (`row:<key>`). */
   navLine: string;
   /** The roving focus's tab stop when it is in this row: a column (`-1` the head) and a bar. */
@@ -324,6 +330,19 @@ export interface PlannerRowViewProps {
   onMenuChange?: ((item: PlannerItem, row: PlannerRow, open: boolean) => void) | undefined;
   /** "Move to…" (the item's menu, `M`); none on a read-only planner. */
   onMoveTo?: ((item: PlannerItem, row: PlannerRow) => void) | undefined;
+  /** The item has a payload for another planner (R6): it may be dragged out for it. */
+  carries?: ((row: Row) => boolean) | undefined;
+  /** The payload's way without a pointer (`onPayloadMenu`). */
+  onPayload?: ((item: PlannerItem) => void) | undefined;
+}
+
+/** A row's head as a source of a payload; the same object while nothing of it changes. */
+export interface PlannerHeadSource {
+  onPointerDown: (e: PointerEvent<HTMLElement>) => void;
+  /** It is being dragged. */
+  dragging: boolean;
+  /** `M` and Shift+F10 on it do something (`onPayloadMenu`). */
+  menu: boolean;
 }
 
 /** A row's head: the host's (`renderRowHead`), else its label and its count. */
@@ -352,16 +371,62 @@ export type PlannerHeadDrop = "allowed" | "refused";
 
 /** The row head's part of the roving focus, and of the drag. */
 const rowHeadProps = (
-  navLine: string,
   tab: boolean,
-  label: string,
-  drop: PlannerHeadDrop | undefined,
+  { navLine, row, headDrop, drop, headSource: source }: PlannerHeadParts,
 ) => ({
   ...navAttrs(navLine, -1),
-  "data-drop": drop,
+  "data-drop": headDrop ?? drop?.head?.drop,
+  "data-pending": drop?.head?.pending,
   tabIndex: tab ? 0 : -1,
-  "aria-label": label,
+  "aria-label": row.label,
+  ...(source
+    ? {
+        "data-draggable": true,
+        "data-drag-source": source.dragging ? "" : undefined,
+        // A mouse's press on it is its drag, not a pan of the strip.
+        "data-no-pan": "mouse",
+        "aria-keyshortcuts": source.menu ? "M" : undefined,
+        onPointerDown: (e: PointerEvent<HTMLElement>) => {
+          // A control of the host's in the head is its own.
+          const on = (e.target as Element).closest(NO_PAN_SELECTOR);
+          if (on === e.currentTarget) source.onPointerDown(e);
+        },
+      }
+    : {}),
 });
+type PlannerHeadParts = Pick<
+  PlannerRowViewProps,
+  "navLine" | "row" | "headDrop" | "drop" | "headSource"
+>;
+
+/** The cells of a Week row a payload is over or was dropped on: over the bars, the pointer passes. */
+function DropCells({
+  cells,
+  columns,
+}: {
+  cells: readonly PlannerDropCell[] | undefined;
+  columns: number;
+}) {
+  if (!cells?.length) return null;
+  return (
+    <div
+      aria-hidden
+      className="udc-planner-drop-cells"
+      style={{ gridTemplateColumns: `repeat(${Math.max(columns, 0)}, ${COL})` }}
+    >
+      {cells.map((c) => (
+        <div
+          key={c.column}
+          className="udc-planner-drop-cell"
+          data-testid="planner-drop-cell"
+          data-drop={c.drop}
+          data-pending={c.pending}
+          style={{ gridColumn: `${c.column + 1} / span 1`, gridRow: 1 }}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** One row of the strip: its head, its bars packed on lines; its height follows the lines. */
 export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowViewProps) {
@@ -378,7 +443,7 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       data-lines={packed.lines}
       data-refused={props.refused || undefined}
       head={head}
-      headProps={rowHeadProps(props.navLine, cursor?.column === -1, row.label, props.headDrop)}
+      headProps={rowHeadProps(cursor?.column === -1, props)}
       bodyProps={{
         style: {
           // A row with no bar has no line in its grid: the least height is its whole height.
@@ -415,6 +480,7 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
           {...props}
         />
       ))}
+      <DropCells cells={props.drop?.cells} columns={win.days} />
     </ScrollFrameRow>
   );
 });
@@ -439,13 +505,19 @@ function PlannerBarCell({
   menuId,
   onMenuChange,
   onMoveTo,
+  carries,
+  onPayload,
 }: PlannerRowViewProps & { bar: PackedBar<DrawnItem> }) {
   const { item } = bar;
   const title = titleOf(item.row);
   const look = lookOf(item.row);
   // The cell covers the bar and the days its title keeps free (clipped to the strip).
   const cellSpan = Math.min(bar.span + labelDays, win.days - bar.column);
-  const draggable = !item.preview && canDrag(item.row);
+  const movable = !item.preview && canDrag(item.row);
+  const carrying = !item.preview && carries?.(item.row) === true;
+  const draggable = movable || carrying;
+  const toMove = movable ? onMoveTo : undefined;
+  const toPlace = carrying ? onPayload : undefined;
   const dragging = item.preview === true || dragId === item.id;
   const ctx: PlannerBarContext = {
     plannerRow: row,
@@ -489,7 +561,7 @@ function PlannerBarCell({
         {...hostDataOf(hostBox, own, "barProps")}
         {...own}
         aria-label={ariaLabelOf(item, title, look)}
-        aria-keyshortcuts={onMoveTo && draggable ? "M" : undefined}
+        aria-keyshortcuts={toMove || toPlace ? "M" : undefined}
         tabIndex={!item.preview && cursor?.bar === item.id ? 0 : -1}
         className={boxClassName(
           cn("udc-planner-bar", look.color !== undefined && "udc-lookup-chip"),
@@ -508,7 +580,7 @@ function PlannerBarCell({
             <span className="udc-planner-bar-title">{title}</span>
           )}
         </span>
-        {draggable && !bar.clippedStart ? (
+        {movable && !bar.clippedStart ? (
           <span
             aria-hidden
             data-testid="planner-bar-start"
@@ -519,7 +591,7 @@ function PlannerBarCell({
             }}
           />
         ) : null}
-        {draggable && !bar.clippedEnd ? (
+        {movable && !bar.clippedEnd ? (
           <span
             aria-hidden
             data-testid="planner-bar-end"
@@ -531,12 +603,13 @@ function PlannerBarCell({
           />
         ) : null}
       </button>
-      {onMoveTo && draggable && onMenuChange ? (
+      {(toMove || toPlace) && onMenuChange ? (
         <PlannerItemMenu
           name={title}
           open={menuId === item.id}
           onOpenChange={(open) => onMenuChange(item, row, open)}
-          onMoveTo={() => onMoveTo(item, row)}
+          onMoveTo={toMove && (() => toMove(item, row))}
+          onPayload={toPlace && (() => toPlace(item))}
           className="udc-planner-bar-menu"
           style={{ left: `calc(${bar.span} * ${COL} - ${BAR_INSET} - 1.375rem)` }}
         />
@@ -548,7 +621,8 @@ function PlannerBarCell({
 // --- an item's menu (J8c) -------------------------------------------------------------------
 
 /**
- * An item's menu: "Move to…". Its trigger shows on hover, on focus and on touch (the lanes
+ * An item's menu: "Move to…", and "Place in another planner…" for an item with a payload whose
+ * host hears `onPayloadMenu` (R6). Its trigger shows on hover, on focus and on touch (the lanes
  * board's reveal); from the keyboard `M` opens the dialog and Shift+F10 the menu.
  */
 export function PlannerItemMenu({
@@ -556,13 +630,15 @@ export function PlannerItemMenu({
   open,
   onOpenChange,
   onMoveTo,
+  onPayload,
   className,
   style,
 }: {
   name: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMoveTo: () => void;
+  onMoveTo: (() => void) | undefined;
+  onPayload: (() => void) | undefined;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -584,10 +660,18 @@ export function PlannerItemMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem data-testid="planner-move-to" onSelect={onMoveTo}>
-          <MoveRight />
-          {t("APP", "PLANNER_MOVE_TO")}
-        </DropdownMenuItem>
+        {onMoveTo ? (
+          <DropdownMenuItem data-testid="planner-move-to" onSelect={onMoveTo}>
+            <MoveRight />
+            {t("APP", "PLANNER_MOVE_TO")}
+          </DropdownMenuItem>
+        ) : null}
+        {onPayload ? (
+          <DropdownMenuItem data-testid="planner-payload-menu" onSelect={onPayload}>
+            <CornerUpRight />
+            {t("APP", "PLANNER_PAYLOAD_MENU")}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -662,6 +746,8 @@ export interface PlannerCardProps {
   menuOpen: boolean;
   onMenuChange?: ((open: boolean) => void) | undefined;
   onMoveTo?: (() => void) | undefined;
+  /** The payload's way without a pointer (`onPayloadMenu`); none for a card with no payload. */
+  onPayload?: (() => void) | undefined;
   /** The day column the card is in (`ctx.day`); `null` in the unplaced column. */
   day?: PlannerCardDay | null | undefined;
 }
@@ -726,7 +812,7 @@ export function PlannerCard(props: PlannerCardProps) {
       {...hostDataOf(buttonBox, own, "cardProps")}
       {...own}
       aria-label={props.ariaLabel}
-      aria-keyshortcuts={props.onMoveTo ? "M" : undefined}
+      aria-keyshortcuts={props.onMoveTo || props.onPayload ? "M" : undefined}
       tabIndex={item.preview ? -1 : props.tab ? 0 : -1}
       className={boxClassName(
         cn("udc-planner-bar udc-planner-card", look.color !== undefined && "udc-lookup-chip"),
@@ -738,13 +824,16 @@ export function PlannerCard(props: PlannerCardProps) {
       onPointerDown={props.draggable ? props.onPointerDown : undefined}
       onClick={props.onClick}
       onKeyDown={(e) => {
-        if (!props.onMoveTo || e.altKey || e.ctrlKey || e.metaKey) return;
+        const act = props.onMoveTo ?? props.onPayload;
+        if (!act || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === "m" || e.key === "M") {
           e.preventDefault();
-          props.onMoveTo();
+          act();
         } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
           e.preventDefault();
-          props.onMenuChange?.(true);
+          // The menu where there is something to choose from; a payload alone, at once.
+          if (props.onMoveTo) props.onMenuChange?.(true);
+          else act();
         }
       }}
     >
@@ -794,12 +883,13 @@ export function PlannerCard(props: PlannerCardProps) {
       ) : (
         button
       )}
-      {props.onMoveTo && props.onMenuChange && !item.preview ? (
+      {(props.onMoveTo || props.onPayload) && props.onMenuChange && !item.preview ? (
         <PlannerItemMenu
           name={title}
           open={props.menuOpen}
           onOpenChange={props.onMenuChange}
           onMoveTo={props.onMoveTo}
+          onPayload={props.onPayload}
           className="udc-planner-card-menu"
         />
       ) : null}
@@ -895,11 +985,19 @@ export interface PlannerDayRowViewProps {
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   refused?: boolean;
   headDrop?: PlannerHeadDrop | undefined;
+  drop?: PlannerRowDrop | undefined;
+  headSource?: PlannerHeadSource | undefined;
   /** Draws one card (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
   empty?: PlannerEmptyCellFn | undefined;
 }
+
+/** A day cell of the Day a payload is over or was dropped on (R6). */
+const dropCellProps = (drop: PlannerRowDrop | undefined, column: number) => {
+  const cell = drop?.cells.find((c) => c.column === column);
+  return { "data-drop": cell?.drop, "data-pending": cell?.pending };
+};
 
 /** A row of the Day preset: its head, its cards side by side, wrapping (the row grows). */
 export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerDayRowViewProps) {
@@ -912,7 +1010,7 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
       data-row={row.key}
       data-refused={props.refused || undefined}
       head={rowHeadOf(row, count, props.renderRowHead)}
-      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label, props.headDrop)}
+      headProps={rowHeadProps(cursor?.column === -1, props)}
       bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
     >
       <ScrollFrameCell
@@ -922,6 +1020,7 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
         data-today={props.day?.today || undefined}
         data-weekend={props.day?.weekend || undefined}
         data-off={props.day?.off || undefined}
+        {...dropCellProps(props.drop, 0)}
         aria-label={props.cellLabel}
         tabIndex={cursor && cursor.column >= 0 && cursor.bar === null ? 0 : -1}
         {...navAttrs(navLine, 0)}
@@ -1008,6 +1107,8 @@ export interface PlannerDayRangeRowViewProps {
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   refused?: boolean;
   headDrop?: PlannerHeadDrop | undefined;
+  drop?: PlannerRowDrop | undefined;
+  headSource?: PlannerHeadSource | undefined;
   /** Draws one card of a column (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
@@ -1027,7 +1128,7 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
       data-row={row.key}
       data-refused={props.refused || undefined}
       head={rowHeadOf(row, props.count, props.renderRowHead)}
-      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label, props.headDrop)}
+      headProps={rowHeadProps(cursor?.column === -1, props)}
       bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
     >
       {columns.map((col, i) => (
@@ -1040,6 +1141,7 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
           data-today={col.info.today || undefined}
           data-weekend={col.info.weekend || undefined}
           data-off={col.info.off || undefined}
+          {...dropCellProps(props.drop, i)}
           aria-label={props.cellLabel(i)}
           tabIndex={cursor && cursor.column === i && cursor.bar === null ? 0 : -1}
           {...navAttrs(navLine, i)}

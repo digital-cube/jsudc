@@ -267,6 +267,36 @@ export const TRANSLATIONS: Translations = {
       de: "{name} verschieben",
       it: "Sposta {name}",
     },
+    PLANNER_PAYLOAD_MENU: {
+      en: "Place in another planner…",
+      sr: "Postavi u drugi planer…",
+      de: "In anderem Planer ablegen…",
+      it: "Colloca in un altro planner…",
+    },
+    PLANNER_DROP_TO: {
+      en: "Place in the planner",
+      sr: "Postavi u planer",
+      de: "Im Planer ablegen",
+      it: "Colloca nel planner",
+    },
+    PLANNER_DROP_TO_TITLE: {
+      en: "Place {name}",
+      sr: "Postavi {name}",
+      de: "{name} ablegen",
+      it: "Colloca {name}",
+    },
+    PLANNER_DROP_CHOOSE: {
+      en: "Choose…",
+      sr: "Izaberi…",
+      de: "Auswählen…",
+      it: "Scegli…",
+    },
+    PLANNER_DROP_CONFIRM: {
+      en: "Place",
+      sr: "Postavi",
+      de: "Ablegen",
+      it: "Colloca",
+    },
     PLANNER_MOVE_ROW: {
       en: "Assign to",
       sr: "Dodeli",

@@ -1,7 +1,8 @@
 // "Move to…" on the planner (J8c), as on the lanes board (`kanban/lanes/MoveToDialog.tsx`): a
 // row (a person, or the unplaced column) and the days — every move a pointer makes, without
 // one. It goes through the drop's own path: `canDrop` is asked for the chosen place (a refused
-// one cannot be confirmed), then `beforeChange` with `via: "move-to"`.
+// one cannot be confirmed), then `beforeChange` with `via: "move-to"`. The same dialog places a
+// payload (R6, `handle.openDropTo`), which is no item: `canDropOutside`, then `onOutsideDrop`.
 import { useId, useState } from "react";
 import { useI18n } from "../i18n/i18n.js";
 import {
@@ -18,6 +19,8 @@ import type { PlannerLooseItem, PlannerPanel, PlannerRow } from "./model.js";
 
 /** The unplaced column's value in the row select. */
 export const MOVE_TO_UNPLACED = "\u0000unplaced";
+/** No row chosen yet (a payload). */
+const MOVE_TO_UNCHOSEN = "\u0000unchosen";
 
 export interface PlannerMoveToRequest {
   item: PlannerLooseItem;
@@ -28,6 +31,13 @@ export interface PlannerMoveToRequest {
   opener?: HTMLElement | null | undefined;
 }
 
+/** `handle.openDropTo`: a payload to place. */
+export interface PlannerDropToRequest {
+  payload: unknown;
+  title: string | undefined;
+  opener: HTMLElement | null;
+}
+
 /** What "Move to…" chose: a row (`null`: the unplaced column) and the days. */
 export interface PlannerMoveToChoice {
   to: PlannerRow | null;
@@ -36,7 +46,7 @@ export interface PlannerMoveToChoice {
 }
 
 export interface PlannerMoveToDialogProps {
-  request: PlannerMoveToRequest | null;
+  request: PlannerMoveToRequest | PlannerDropToRequest | null;
   /** The grid's rows, in their panels (a group's label heads its rows). */
   panels: readonly PlannerPanel[];
   /**
@@ -64,13 +74,21 @@ export function PlannerMoveToDialog(props: PlannerMoveToDialogProps) {
   const { Dialog, DialogContent } = useUiKit();
   const { t } = useI18n();
   const { request } = props;
+  const title =
+    request === null
+      ? ""
+      : "item" in request
+        ? t("APP", "PLANNER_MOVE_TO_TITLE", { name: request.title })
+        : request.title
+          ? t("APP", "PLANNER_DROP_TO_TITLE", { name: request.title })
+          : t("APP", "PLANNER_DROP_TO");
   return (
     <Dialog open={request !== null} onOpenChange={(open) => !open && props.onCancel()}>
       {request ? (
         <DialogContent
-          data-testid="planner-move-to-dialog"
+          data-testid={"item" in request ? "planner-move-to-dialog" : "planner-drop-to-dialog"}
           className="udc:max-w-sm"
-          title={t("APP", "PLANNER_MOVE_TO_TITLE", { name: request.title })}
+          title={title}
           onCloseAutoFocus={props.onCloseAutoFocus}
         >
           <MoveToForm {...props} request={request} />
@@ -90,17 +108,26 @@ function MoveToForm({
   canDrop,
   onCancel,
   onConfirm,
-}: PlannerMoveToDialogProps & { request: PlannerMoveToRequest }) {
+}: PlannerMoveToDialogProps & { request: PlannerMoveToRequest | PlannerDropToRequest }) {
   const { Button, DialogBody, DialogFooter, NativeSelect, DatePicker } = useUiKit();
   const { t, intlLocale } = useI18n();
   const id = useId();
-  const { item, from } = request;
+  // A payload is in no row and on no day yet: every choice places it.
+  const moving = "item" in request ? request : null;
+  const item = moving?.item ?? { first: null, last: null };
+  const from = moving?.from ?? null;
   const rows = panels.flatMap((p) => p.rows);
   // An item with no row value starts on the grid's no-value row where that is drawn, else on the
   // unplaced entry; with neither offered, on no row: the person chooses one before confirming.
-  const listed = rows.some((r) => r.key === from.key);
+  const listed = from !== null && rows.some((r) => r.key === from.key);
   const startRow =
-    listed || from.value !== null ? from.key : unplacedLabel !== null ? MOVE_TO_UNPLACED : "";
+    from === null
+      ? MOVE_TO_UNCHOSEN
+      : listed || from.value !== null
+        ? from.key
+        : unplacedLabel !== null
+          ? MOVE_TO_UNPLACED
+          : "";
   const [rowKey, setRowKey] = useState(startRow);
   const [first, setFirst] = useState<CivilDay>(item.first ?? defaultDay);
   const [last, setLast] = useState<CivilDay>(item.last ?? item.first ?? defaultDay);
@@ -112,6 +139,7 @@ function MoveToForm({
     ? { first: item.first, last: item.last }
     : { first, last: daysBetween(first, last) >= 0 ? last : first };
   const moved =
+    from === null ||
     (toUnplaced ? from.value !== null : rowKey !== from.key) ||
     !same(days.first, item.first) ||
     !same(days.last, item.last);
@@ -153,7 +181,7 @@ function MoveToForm({
             >
               {unchosen ? (
                 <option value={rowKey} disabled>
-                  {from.label}
+                  {from ? from.label : t("APP", "PLANNER_DROP_CHOOSE")}
                 </option>
               ) : null}
               {unplacedLabel !== null ? (
@@ -251,7 +279,7 @@ function MoveToForm({
           data-testid="planner-move-to-confirm"
           disabled={refused || unchosen}
         >
-          {t("APP", "PLANNER_MOVE_CONFIRM")}
+          {t("APP", moving ? "PLANNER_MOVE_CONFIRM" : "PLANNER_DROP_CONFIRM")}
         </Button>
       </DialogFooter>
     </form>
