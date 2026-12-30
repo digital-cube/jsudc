@@ -143,7 +143,8 @@ has what to click):
   from the field; its Table tab pins the date and the customer only while the
   table is at least 640 px wide (`pin_above`,
   `frontend/cypress/e2e/pin-above.cy.ts`). `frontend/cypress/e2e/planner.cy.ts` drags with a real
-  pointer and walks the keyboard-only path.
+  pointer and walks the keyboard-only path. On `/planner/dock` a drop on a
+  technician's name gives them the order on its own day (`rowHeadDrop`).
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

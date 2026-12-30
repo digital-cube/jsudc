@@ -309,6 +309,8 @@ export interface PlannerRowViewProps {
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   /** The row is a drop target that refuses the dragged bar. */
   refused?: boolean;
+  /** The drag is over the row's head (`rowHeadDrop`), which takes it or not. */
+  headDrop?: PlannerHeadDrop | undefined;
   /** The row's line for the keyboard (`row:<key>`). */
   navLine: string;
   /** The roving focus's tab stop when it is in this row: a column (`-1` the head) and a bar. */
@@ -345,9 +347,18 @@ function rowHeadOf(
   );
 }
 
-/** The row head's part of the roving focus. */
-const rowHeadProps = (navLine: string, tab: boolean, label: string) => ({
+/** What a row's head says of the drag over it (its `data-drop`). */
+export type PlannerHeadDrop = "allowed" | "refused";
+
+/** The row head's part of the roving focus, and of the drag. */
+const rowHeadProps = (
+  navLine: string,
+  tab: boolean,
+  label: string,
+  drop: PlannerHeadDrop | undefined,
+) => ({
   ...navAttrs(navLine, -1),
+  "data-drop": drop,
   tabIndex: tab ? 0 : -1,
   "aria-label": label,
 });
@@ -367,7 +378,7 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       data-lines={packed.lines}
       data-refused={props.refused || undefined}
       head={head}
-      headProps={rowHeadProps(props.navLine, cursor?.column === -1, row.label)}
+      headProps={rowHeadProps(props.navLine, cursor?.column === -1, row.label, props.headDrop)}
       bodyProps={{
         style: {
           // A row with no bar has no line in its grid: the least height is its whole height.
@@ -883,6 +894,7 @@ export interface PlannerDayRowViewProps {
   cellLabel: string;
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   refused?: boolean;
+  headDrop?: PlannerHeadDrop | undefined;
   /** Draws one card (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
@@ -900,7 +912,7 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
       data-row={row.key}
       data-refused={props.refused || undefined}
       head={rowHeadOf(row, count, props.renderRowHead)}
-      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label)}
+      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label, props.headDrop)}
       bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
     >
       <ScrollFrameCell
@@ -995,6 +1007,7 @@ export interface PlannerDayRangeRowViewProps {
   cellLabel: (column: number) => string;
   renderRowHead?: PlannerHostOptions["renderRowHead"];
   refused?: boolean;
+  headDrop?: PlannerHeadDrop | undefined;
   /** Draws one card of a column (the renderer's, with its drag, menu and look). */
   card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
@@ -1014,7 +1027,7 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
       data-row={row.key}
       data-refused={props.refused || undefined}
       head={rowHeadOf(row, props.count, props.renderRowHead)}
-      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label)}
+      headProps={rowHeadProps(navLine, cursor?.column === -1, row.label, props.headDrop)}
       bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
     >
       {columns.map((col, i) => (

@@ -32,10 +32,19 @@ export interface PlannerChange {
   /** The row value the bar was dragged from, and the one it was dropped in (`null`: no value). */
   fromRow: string | null;
   toRow: string | null;
-  /** The item's first day after the change (`YYYY-MM-DD`). */
+  /**
+   * The item's first day after the change (`YYYY-MM-DD`); `""` for an item that has no day and
+   * gets none (dropped on a row's head, or on the unplaced column).
+   */
   day: PlannerDay;
-  /** Its last day after the change. */
+  /** Its last day after the change; `""` with `day`. */
   lastDay: PlannerDay;
+  /**
+   * Dropped on the row's head (`rowHeadDrop`): the row changes, the item's days do not, and
+   * `patch` holds the row field only. An item with no day (`day` is `""`) still has none: answer
+   * with a patch that plans it, or with `"handled"`. Not set on any other change.
+   */
+  rowHead?: boolean;
   /**
    * How it was asked for: a drag (`drag`) or "Move to…" (`move-to`). Both go through
    * `canDrag`, `canDrop` and this same `beforeChange`.
@@ -58,8 +67,14 @@ export interface PlannerDropTarget {
   /** The unplaced column (or a host's own drop target of the planner's drag). */
   unplaced?: boolean;
   /**
+   * The row's head (`rowHeadDrop`): this row, on the item's own days. `day` is then its first day
+   * now. Not set for a day of the row.
+   */
+  rowHead?: boolean;
+  /**
    * The bar's first day there (`YYYY-MM-DD`). In the Day preset over a range of days: the day of
-   * the column under the pointer (`beforeChange` hears the item's resulting days).
+   * the column under the pointer (`beforeChange` hears the item's resulting days). `""` for an
+   * item with no day over the unplaced column or a row's head, which give it none.
    */
   day: PlannerDay;
 }
@@ -370,6 +385,18 @@ export interface PlannerHostOptions {
   canDrag?: ((row: Row) => boolean) | undefined;
   /** May the dragged item land here? Asked while dragging, for the row and day under the pointer. */
   canDrop?: ((row: Row, target: PlannerDropTarget) => boolean) | undefined;
+  /**
+   * A row's head takes a drop too: "this row, on the item's own day". Every row of the grid, in
+   * the Week and the Day, the no-value row included; a bar, a card, a card of the unplaced column
+   * and a host's own element (`usePlannerDraggable`) — never a resize. Only the row field changes.
+   * `canDrop` is asked with `{ rowValue, rowHead: true, day }` and `beforeChange` with
+   * `rowHead: true`, `day` the item's own (`""` when it has none). While a drag is over it the
+   * head carries `data-drop="allowed"` or `"refused"` (a ring, its colour
+   * `--udc-planner-row-head-drop-color` / `-refused-color`), and the grid shows no drop preview.
+   * The head of the row the item is in changes nothing. Default `false`: over a head the drag is over
+   * its row, on the day hidden under the head.
+   */
+  rowHeadDrop?: boolean | undefined;
   /**
    * Asked before a drop writes anything: a patch to send instead, `false` (snap back) or
    * `"handled"` (nothing is sent; the window is listed again). While it is pending the bar stays

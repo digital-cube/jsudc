@@ -76,6 +76,7 @@ import {
   PLANNER_NARROW_BELOW,
   type PlannerCardDay,
   type PlannerChangeKind,
+  type PlannerDropTarget,
   type PlannerHostOptions,
   type PlannerView,
   usePlannerHost,
@@ -149,6 +150,7 @@ import {
   type PlannerEmptyCellFn,
   PlannerGroupHead,
   PlannerHead,
+  type PlannerHeadDrop,
   PlannerRowView,
 } from "./PlannerParts.js";
 import { PlannerUnplacedColumn } from "./PlannerUnplaced.js";
@@ -721,6 +723,8 @@ function Planner({
     last: CivilDay | null;
     kind: PlannerChangeKind;
     via: "drag" | "move-to";
+    /** Dropped on the row's head: `first` and `last` are `null`, the item's days stay. */
+    rowHead?: boolean;
   }) => {
     const { item, from, to } = args;
     const patch = plannerPlacePatch({
@@ -750,6 +754,7 @@ function Planner({
         toRow: to ? to.value : null,
         day: first ? dayKey(first) : "",
         lastDay: last ? dayKey(last) : "",
+        ...(args.rowHead ? { rowHead: true } : {}),
         via: args.via,
       })
       .then(async (out) => {
@@ -841,10 +846,12 @@ function Planner({
     };
     let started = false;
     let last = { x: startX, y: startY };
-    const auto = frame.current?.edgeAutoScroll({ vertical: true }) ?? null;
+    // A row's head is a target of a move (`rowHeadDrop`), not of a resize; the strip then rests
+    // under a pointer over the heads.
+    const headDrop = kind === "move" && host.get()?.rowHeadDrop === true;
+    const auto = frame.current?.edgeAutoScroll({ vertical: true, restOnInset: headDrop }) ?? null;
 
-    const ask = (target: { rowValue: string | null; day: string; unplaced?: boolean }) =>
-      host.get()?.canDrop?.(item.row, target) !== false;
+    const ask = (target: PlannerDropTarget) => host.get()?.canDrop?.(item.row, target) !== false;
 
     const target = (): DragState => {
       const hit = doc.elementFromPoint?.(last.x, last.y) as Element | null;
@@ -882,8 +889,13 @@ function Planner({
       }
       const rowEl = hit?.closest?.("[data-planner-row]");
       let key = rowEl && el.contains(rowEl) ? rowEl.getAttribute("data-planner-row") : null;
+      let head =
+        headDrop && key !== null && hit?.closest?.('[data-testid="scroll-frame-row-head"]') != null;
       if (key === null && origin === "grid") {
-        key = prev?.to?.type === "row" ? prev.to.key : from.key;
+        // Between two rows it stays on the last one — on its head, if it was there.
+        const over = prev?.to?.type === "row" ? prev.to : null;
+        key = over ? over.key : from.key;
+        head = over?.head === true;
       }
       // A resize stays in its row.
       if (key !== null && kind !== "move") key = from.key;
@@ -896,6 +908,25 @@ function Planner({
           last: item.last,
           moved: false,
           allowed: false,
+        };
+      }
+      if (head) {
+        // This row, on the item's own days (none, for an item with no day).
+        const moved = key !== from.key;
+        const allowed =
+          moved &&
+          ask({
+            rowValue: toRow.value,
+            rowHead: true,
+            day: item.first ? dayKey(item.first) : "",
+          });
+        return {
+          ...src,
+          to: { type: "row", key, head: true },
+          first: item.first,
+          last: item.last,
+          moved,
+          allowed,
         };
       }
       let first = item.first;
@@ -1005,14 +1036,18 @@ function Planner({
       if (!commit || !d?.allowed || !d.to) return;
       const to = d.to.type === "row" ? rowsRef.current.get(d.to.key) : null;
       if (d.to.type === "row" && !to) return;
+      const rowHead = d.to.type === "row" && d.to.head === true;
+      // The unplaced column and a row's head leave the item's days as they are.
+      const daysToo = d.to.type === "row" && !rowHead;
       placeRef.current({
         item: d.item,
         from: d.from,
         to: to ?? null,
-        first: d.to.type === "row" ? d.first : null,
-        last: d.to.type === "row" ? d.last : null,
+        first: daysToo ? d.first : null,
+        last: daysToo ? d.last : null,
         kind: d.kind === "move" ? "move" : "resize",
         via: "drag",
+        rowHead,
       });
     };
     const onUp = (ev: PointerEvent) => {
@@ -1226,6 +1261,8 @@ function Planner({
   }, [isRange, win, drawnByRow, titleOf]);
   const previewFor = (key: string): DrawnItem | null => {
     if (!drag?.allowed || drag.to?.type !== "row" || drag.to.key !== key) return null;
+    // Over the head no day is chosen: the head says it (`data-drop`).
+    if (drag.to.head) return null;
     if (!drag.first || !drag.last) return null;
     return { ...drag.item, first: drag.first, last: drag.last, preview: true };
   };
@@ -1885,8 +1922,14 @@ function Planner({
               const rowCursor =
                 navRowKey === r.key ? { column: effCursor.column, bar: effCursor.bar } : null;
               const preview = previewFor(r.key);
-              const refused =
-                drag?.moved && !drag.allowed && drag.to?.type === "row" && drag.to.key === r.key;
+              const over = drag?.moved && drag.to?.type === "row" && drag.to.key === r.key;
+              const onHead = over && drag.to?.type === "row" && drag.to.head === true;
+              const refused = over && !onHead && !drag.allowed;
+              const headDrop: PlannerHeadDrop | undefined = onHead
+                ? drag.allowed
+                  ? "allowed"
+                  : "refused"
+                : undefined;
               const rowHead = hostOpts?.renderRowHead
                 ? (row: PlannerRow, ctx: { count: number }) =>
                     hostOpts.renderRowHead?.(row, {
@@ -1916,6 +1959,7 @@ function Planner({
                     cellLabel={cellLabel(r)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    headDrop={headDrop}
                     empty={emptyCell}
                     card={(c, column, _i, tab) =>
                       renderCard(
@@ -1944,6 +1988,7 @@ function Planner({
                     cellLabel={cellLabel(r)(0)}
                     renderRowHead={rowHead}
                     refused={refused}
+                    headDrop={headDrop}
                     empty={emptyCell}
                     card={(c, i, tab) =>
                       renderCard(
@@ -1979,6 +2024,7 @@ function Planner({
                   barProps={hostOpts?.barProps}
                   renderRowHead={rowHead}
                   refused={refused}
+                  headDrop={headDrop}
                   navLine={navLine}
                   cursor={rowCursor}
                   cellLabel={rowCursor ? cellLabel(r) : undefined}

@@ -1,6 +1,8 @@
 import type { Row } from "@jsudc/core";
 import { createMemoryUrlStateAdapter, UdcDataView } from "@jsudc/react";
+import { browserZone, dayKey, dayOf } from "@jsudc/react/headless";
 import type {
+  PlannerChange,
   PlannerDockContext,
   PlannerDockOptions,
   PlannerGroupSpec,
@@ -23,6 +25,10 @@ import { DOCK_CHROME, UnassignedTable } from "./UnassignedTable";
  * (`UnassignedTable`, R2-R4); without a pointer, a bar's "Move to…" offers "Unassigned"
  * (`moveToUnplaced`) and a row's button opens it for that row (`handle.openMoveTo`).
  *
+ * A technician's name takes a drop too (`rowHeadDrop`, R5): the order is theirs, on the day it
+ * has. One with no day yet is planned for today (`beforeChange`), as the page has no list for an
+ * order that has a technician and no day.
+ *
  * The planner keeps the dock's size and fold itself; `?dock=controlled` has the page keep them
  * (`size` / `onSizeChange`, `folded` / `onFoldedChange`), shown above the planner.
  * `?page=flow` gives the planner no height (a page that scrolls as a whole): the dock is as tall
@@ -43,6 +49,12 @@ const GROUPS: PlannerGroupSpec[] = WORK_ORDER_TEAMS.map((team) => ({
 }));
 /** The second planner: the same roster, without groups and with the bars' edge as by default. */
 const INNER: PlannerHostOptions = { rows: ROWS, unplaced: false, toolbar: false };
+
+/** A drop on a name: the order keeps its day; one that has none gets today. */
+const beforeChange = (change: PlannerChange) =>
+  change.rowHead && change.day === ""
+    ? { ...change.patch, scheduled_for: dayKey(dayOf(Date.now(), browserZone())) }
+    : change.patch;
 
 export function DockPlanner() {
   const [search] = useSearchParams();
@@ -105,6 +117,8 @@ export function DockPlanner() {
       groups: GROUPS,
       unplaced: false,
       moveToUnplaced: { label: "Unassigned" },
+      rowHeadDrop: true,
+      beforeChange,
       barEdge: "inside",
       handle,
       dock,

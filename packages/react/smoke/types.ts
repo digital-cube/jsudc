@@ -993,6 +993,12 @@ export const moveToNobody: PlannerHostOptions = {
   unplaced: false,
   moveToUnplaced: { label: "Unassigned" },
 };
+// R5: a drop on a row's head. `day` stays a string (`""`: the item has none).
+export const rowHeadDrop: PlannerHostOptions = {
+  rowHeadDrop: true,
+  canDrop: (_row, { rowHead, day }) => !rowHead || day.length > 0,
+  beforeChange: ({ rowHead, day, patch }) => (rowHead && day === "" ? "handled" : patch),
+};
 // @ts-expect-error a dock draws something
 export const emptyDock: PlannerDockOptions = {};
 

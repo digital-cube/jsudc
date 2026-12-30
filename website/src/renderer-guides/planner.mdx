@@ -11,6 +11,7 @@ import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
 import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
+import rowHeadDropTsx from "../../../../../snippets/planner/row-head-drop.tsx?raw";
 
 ## The Week planner
 
@@ -179,6 +180,7 @@ hold.
 | `groups` | `[{ key, label, rows: [value…] }]`: panels that fold; a row in no group goes last |
 | `folded`, `onFoldedChange` | the folded groups, controlled (else kept per collection in `UdcStorage`) |
 | `canDrag(row)`, `canDrop(row, { rowValue, day })` | asked before a drag starts and over each target |
+| `rowHeadDrop` | `true`: a row's head takes a drop too, "this row, on the item's own day" (see [A drop on a row's head](#a-drop-on-a-rows-head)) |
 | `beforeChange(change)` | a patch, `false` (snap back) or `"handled"` (nothing sent, the window listed again) |
 | `onDayOpen(day)` | a click on a day of the head |
 | `dayRange`, `onDayRangeChange(range)` | the Day's days from the host's own filter (`{ from, to }`), and the navigation it hears |
@@ -209,6 +211,37 @@ the option does nothing (those rows come from the items and are never empty), an
 survives its group going and coming back.
 
 <Code code={hideEmptyRowsTsx} lang="tsx" title="Schedule.tsx" />
+
+### A drop on a row's head
+
+A drop on a day cell sets the row **and** the day. With `rowHeadDrop: true` a row's head — the
+name at the left — takes the same drag and means "this row, **on the item's own day**": an order
+is given to a team without looking for its day on the strip. Every row of the grid has it, in the
+Week and the Day, the no-value row included; it takes a bar, a card of the Day, a card of the
+unplaced column and [an element of your own](#drag-from-and-to-your-own-elements), but not the end
+of a bar (a resize).
+
+- Only the row field is written; the item's days are not in the patch.
+- `canDrop` is asked with `{ rowValue, rowHead: true, day }` and `beforeChange` hears
+  `rowHead: true`, with `fromRow` / `toRow` as for any move and `day` / `lastDay` the item's own.
+- **An item with no day**: `day` is `""` (an empty string, as over the unplaced column; never
+  `null`), and it has none after the drop either. To plan it, answer `beforeChange` with a patch
+  that holds the day, or write it yourself and answer `"handled"`.
+- The head of the row the item is already in changes nothing, and nothing is asked.
+- While a drag is over a head, the head carries `data-drop="allowed"` or `"refused"` and a ring;
+  the grid shows no drop preview, and `usePlannerDrag()` says
+  `over: { type: "row", key, head: true }`. The strip does not scroll sideways under a pointer that
+  rests on the heads.
+
+<Code code={rowHeadDropTsx} lang="tsx" title="TeamsPlanner.tsx" />
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-row-head-drop-color` | the ring of a head that takes the drop, and its light ground | `var(--ring)` |
+| `--udc-planner-row-head-refused-color` | the same where `canDrop` refuses | `var(--sem-danger)` |
+
+Off (the default), a pointer over a head is over its row, on the day hidden under the head.
+"Move to…" is the same either way: it chooses a row and the days.
 
 ### Buttons on a card
 
@@ -404,7 +437,7 @@ row of your own table, a card in a sidebar, a "remove" zone. Two hooks from
 
 | Hook | The element is | It returns |
 | --- | --- | --- |
-| `usePlannerDraggable({ collection, row, disabled?, preview? })` | a **source**: dragged onto a person's day, `row` is assigned and planned | `props`, `dragging` |
+| `usePlannerDraggable({ collection, row, disabled?, preview? })` | a **source**: dragged onto a person's day, `row` is assigned and planned (onto their [name](#a-drop-on-a-rows-head), with `rowHeadDrop`: assigned, its day kept) | `props`, `dragging` |
 | `usePlannerDropTarget({ collection, disabled? })` | a **target**: a bar or a card dropped on it is taken off everybody, its days kept | `props`, `dragging`, `over`, `allowed`, `refused` |
 | `usePlannerDrag()` | (any component) the drag in progress | `{ collection, id, over, moved, allowed }` or `null` |
 

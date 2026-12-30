@@ -1175,6 +1175,18 @@
     align-items: var(--udc-planner-row-head-align, center);
     padding: var(--udc-planner-row-head-padding, 0 0.75rem);
   }
+  /* R5: a drag over a row's head that takes a drop (`rowHeadDrop`): an outline, over whatever
+     the host draws in the head; its ground stays opaque, the strip runs under it (mixed in `oklab`:
+     in `oklch` the blue of the ring turns pink on its way to white). */
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drop] {
+    --head-drop: var(--udc-planner-row-head-drop-color, var(--ring));
+    outline: 2px solid var(--head-drop);
+    outline-offset: -2px;
+    background: color-mix(in oklab, var(--head-drop) 8%, var(--udc-frame-panel-bg, var(--surface)));
+  }
+  .udc-planner-frame .udc-scroll-frame-row-head[data-drop="refused"] {
+    --head-drop: var(--udc-planner-row-head-refused-color, var(--sem-danger));
+  }
   .udc-planner-row-head {
     display: flex;
     align-items: center;
@@ -1233,6 +1245,9 @@
    *   --udc-planner-row-padding          above a Week row's first line and under its last [0px]
    *   --udc-planner-row-head-align       a row head's alignment: center | start [center]
    *   --udc-planner-row-head-padding     a row head's padding [0 0.75rem]
+   *   --udc-planner-row-head-drop-color  its ring while a drag that may drop there is over it
+   *                                      (`rowHeadDrop`) [--ring]
+   *   --udc-planner-row-head-refused-color  the same when `canDrop` refuses [--sem-danger]
    *   --udc-planner-unplaced-head-height the unplaced column's head [2.5rem]
    *   --udc-planner-unplaced-head-border the line under it [1px solid var(--border)]; none
    *   --udc-planner-head-day-height      a Week day head's height [its content's, 1.5rem at least]

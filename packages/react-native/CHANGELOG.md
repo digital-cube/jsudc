@@ -12,6 +12,7 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - **R1** (TCKKJ75MTF): `planner.dock` is `@jsudc/react`'s (web only); there is no native planner.
 - **R2–R4** (TCKKFEXYXE): the planner's carried card, `openMoveTo`, `moveToUnplaced` and the
   disabled drop target are `@jsudc/react`'s, for the same reason.
+- **R5** (TCK62R6X99): so is the planner's `rowHeadDrop`.
 
 ## [0.25.0] - 2026-12-22
 

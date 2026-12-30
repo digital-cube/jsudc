@@ -402,6 +402,12 @@ export interface EdgeAutoScrollOptions {
   insetLeft?: number | (() => number) | undefined;
   /** The same at the right. Default 0. */
   insetRight?: number | (() => number) | undefined;
+  /**
+   * `true`: a pointer over the left inset itself (on the sticky row heads) does not scroll
+   * sideways, for a drag that may be dropped there. Default `false`: it is past the left edge,
+   * full speed.
+   */
+  restOnInset?: boolean | undefined;
   /** Scroll up and down as well near the top and bottom edges. Default `false`. */
   vertical?: boolean | undefined;
   /** The frame scheduler (tests inject one). Default `requestAnimationFrame`. */
@@ -454,7 +460,7 @@ export function createEdgeAutoScroll(
     const inside =
       x >= r.left && x <= r.right && (y === undefined || (y >= r.top && y <= r.bottom));
     if (!inside) return [0, 0];
-    let vx = speed(x, left, right);
+    let vx = options.restOnInset && x < left ? 0 : speed(x, left, right);
     if (vx < 0 && el.scrollLeft <= 0) vx = 0;
     if (vx > 0 && el.scrollLeft >= el.scrollWidth - el.clientWidth) vx = 0;
     let vy = 0;

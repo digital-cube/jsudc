@@ -14,9 +14,12 @@ import {
   useSyncExternalStore,
 } from "react";
 
-/** Where a drag of the planner is now: over a row (`row`), a drop target (`unplaced`), nothing. */
+/**
+ * Where a drag of the planner is now: over a row (`row`; `head`: over its head, with
+ * `planner.rowHeadDrop`), a drop target (`unplaced`), nothing.
+ */
 export type PlannerDragOver =
-  | { type: "row"; key: string }
+  | { type: "row"; key: string; head?: true }
   | { type: "unplaced"; id: string }
   | null;
 

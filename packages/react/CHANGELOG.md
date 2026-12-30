@@ -43,6 +43,20 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   attribute, `over` `false`. The two hooks, there since 0.16.0, are now tested with
   `unplaced: false`, and have a section of their own in the docs ("Drag from and to your own
   elements"). Example app `/planner/dock`, Cypress `planner-host-drag.cy.ts`.
+- **R5: a drop on a row's head — `planner.rowHeadDrop: boolean`** (TCK62R6X99, default `false`).
+  "This row, on the item's own day": every row head of the Week and the Day, the no-value row's
+  included, takes the planner's drag — a bar, a card, a card of the unplaced column, a host's
+  `usePlannerDraggable` element; never a resize. Only the row field is written.
+  `PlannerDropTarget.rowHead` and `PlannerChange.rowHead` (both optional, `true` only there) tell it
+  from a drop on a day; `day` is the item's own first day, `""` when it has none (as for the
+  unplaced column; not `null`, so a `canDrop` typed for a string stays right), and such an item
+  still has none unless `beforeChange` answers with a patch that plans it. `PlannerDragOver` of a
+  row gains `head?: true`. The head under the drag carries `data-drop="allowed"` / `"refused"`, a
+  ring in `--udc-planner-row-head-drop-color` (`--ring`) / `-refused-color` (`--sem-danger`); the
+  grid shows no preview. The strip rests under a pointer on the heads: a new option of
+  `createEdgeAutoScroll`, `restOnInset` (default `false`). Without `rowHeadDrop` a head is its row at
+  the pointer's day, as before. Example app `/planner/dock`, Cypress `planner-row-head-drop.cy.ts`.
+  Usage: `planner={{ rowHeadDrop: true, canDrop: (row, { rowHead, day }) => !rowHead || day !== "" }}`.
 
 ### Changed
 

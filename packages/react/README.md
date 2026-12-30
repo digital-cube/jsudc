@@ -1754,6 +1754,20 @@ planner_options:
   `update`: the row field (a multi-value field's dragged-from value replaced,
   the lanes' rule) and the day fields that moved. The bar stays where it was
   dropped while the write is pending.
+- **A drop on a row's head** (R5): `planner.rowHeadDrop: true` (default `false`)
+  makes every row's head a target of the same drag — a bar, a card of the Day, a
+  card of the unplaced column, a host's own element; never a resize — meaning
+  "this row, on the item's own day". Only the row field is written. `canDrop` is
+  asked with `{ rowValue, rowHead: true, day }` and `beforeChange` hears
+  `rowHead: true`, `day` / `lastDay` the item's own. **An item with no day**: both
+  hear `day: ""` (never `null`), and it still has none after the drop — answer
+  with a patch that plans it, or with `"handled"`. The head of the row the item is
+  in changes nothing. While a drag is over a head it carries `data-drop`
+  (`allowed` / `refused`), drawn as a ring (`--udc-planner-row-head-drop-color`,
+  `--ring`; `--udc-planner-row-head-refused-color`, `--sem-danger`), the grid
+  shows no drop preview, `usePlannerDrag()`'s `over` is
+  `{ type: "row", key, head: true }`, and the strip does not scroll sideways
+  under a pointer that rests on the heads.
 - **Counts.** `onCount` and the toolbar report items, not drawn bars or rows.
 - **The Day preset** (0.16.0). `default_preset: day`, or `presets: [weeks, day]`
   for a Weeks / Day control above the grid. One day column; each row holds that
@@ -2075,8 +2089,9 @@ planner_options:
     groups: teams, // [{ key, label, rows: [value…] }]; a value in no group goes last
     folded, onFoldedChange, // else kept through UdcStorage per collection
     canDrag: (row) => isMovable(row),
-    canDrop: (row, { rowValue, day }) => true,
-    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, via }) => "handled",
+    canDrop: (row, { rowValue, day, rowHead, unplaced }) => true,
+    rowHeadDrop: true, // R5: a drop on a row's head: that row, on the item's own day; default false
+    beforeChange: async ({ row, kind, patch, fromRow, toRow, day, lastDay, rowHead, via }) => "handled",
     onDayOpen: (day) => openDay(day), // "YYYY-MM-DD"
     dayRange: { from: "2026-12-08", to: "2026-12-12" }, // the Day's days; wins over ?date=&to=
     onDayRangeChange: ({ from, to }) => setPlannedDays({ from, to }),
@@ -2378,6 +2393,7 @@ container (the frame, `role="grid"`), so:
    `{ update(clientX, clientY), stop(), active }`; its left zone starts after
    the row heads. `createEdgeAutoScroll(element, options)` is the same over any
    element (`zone` 48 px, `maxSpeed` 18 px a frame, `insetLeft`/`insetRight`,
+   `restOnInset`: no sideways scroll over the left inset itself,
    `vertical`).
 10. **Floating panels.** The head and each panel are separate rounded panels
     with a transparent gap. Each draws its ground under its rows and its border
