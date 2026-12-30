@@ -224,18 +224,32 @@ describe("a payload from one planner to the other", () => {
 
   it("within its own planner the appointment is moved, as without a payload", () => {
     visitOn(TODAY).then(({ id, at }) => {
-      const to = { x: at.x + 56, y: at.y };
-      carry(at, to);
-      cy.get(CARD).should("not.exist");
-      cy.get(`${BOTTOM} [data-testid="planner-bar-preview"]`).should("exist");
-      drop(to);
-      cy.get(`${BOTTOM} [data-testid="planner-bar"][data-id="${id}"]`)
-        .should("have.attr", "data-first", "2026-10-28")
-        .then(() => {
-          expect(mutations.map((m) => [m.collection, m.op])).to.deep.eq([
-            ["appointments", "update"],
-          ]);
+      const bar = `${BOTTOM} [data-testid="planner-bar"][data-id="${id}"]`;
+      // A day on, and back again: the next test finds the appointment where this one did.
+      for (const [step, day] of [
+        [56, "2026-10-28"],
+        [-56, TODAY],
+      ] as const) {
+        cy.get(bar).then(($b) => {
+          const from = { x: centre($b[0] as Element).x - 4, y: centre($b[0] as Element).y };
+          const to = { x: from.x + step, y: at.y };
+          carry(from, to);
+          cy.get(CARD).should("not.exist");
+          cy.get(`${BOTTOM} [data-testid="planner-bar-preview"]`).should("exist");
+          drop(to);
         });
+        cy.get(bar).should("have.attr", "data-first", day);
+        // The bar is there before its write is, and has the row's new version once it is listed
+        // again: moved before that, the second write would be a version conflict.
+        const writes = step > 0 ? 1 : 2;
+        cy.wrap(mutations).should((m) => {
+          expect(m.map((x) => [x.collection, x.op])).to.deep.eq(
+            Array(writes).fill(["appointments", "update"]),
+          );
+        });
+        cy.get(bar).should("not.have.attr", "data-pending");
+        cy.get(bar).should("have.attr", "data-first", day);
+      }
     });
   });
 
