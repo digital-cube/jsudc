@@ -208,7 +208,7 @@ describe("barEdge", () => {
     expect(bar.querySelector('[data-testid="planner-bar-start"]')).toBeTruthy();
     expect(bar.querySelector('[data-testid="planner-bar-end"]')).toBeTruthy();
     expect(css).toMatch(
-      /\[data-bar-edge="inside"\] \.udc-planner-bar-cell > \.udc-planner-bar::before \{[^}]*width: 3px;/,
+      /\[data-bar-edge="inside"\]\s+> :where\(\.udc-planner-layout\)\s+\.udc-planner-bar-cell\s+> \.udc-planner-bar::before \{[^}]*width: 3px;/,
     );
   });
 

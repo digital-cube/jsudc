@@ -1365,10 +1365,16 @@
    * priority edge is a 3px stripe inside its border (`--udc-planner-bar-border` on every side),
    * as tall as the bar less its border, its corners following the bar's.
    */
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    > .udc-planner-bar {
     border-left: var(--udc-planner-bar-border, none);
   }
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell > .udc-planner-bar::before {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    > .udc-planner-bar::before {
     content: "";
     position: absolute;
     top: 0;
@@ -1380,7 +1386,10 @@
     background: var(--udc-planner-bar-edge-color);
     pointer-events: none;
   }
-  .udc-planner[data-bar-edge="inside"] .udc-planner-bar-cell .udc-planner-bar-edge-start {
+  .udc-planner[data-bar-edge="inside"]
+    > :where(.udc-planner-layout)
+    .udc-planner-bar-cell
+    .udc-planner-bar-edge-start {
     left: 0;
   }
   .udc-planner-group-head {
@@ -1684,20 +1693,28 @@
    * title, or the host's `udc-planner-card-title-line` in `renderCard` —, so the lines under it
    * run the card's full width less `--udc-planner-card-padding` [.25rem .5rem].
    */
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card {
+  .udc-planner[data-card-menu="title-line"] > :where(.udc-planner-layout) .udc-planner-card {
     padding: var(--udc-planner-card-padding, 0.25rem 0.5rem);
   }
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card > .udc-planner-bar-content {
+  .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
+    .udc-planner-card
+    > .udc-planner-bar-content {
     flex: 1 1 auto;
   }
-  .udc-planner[data-card-menu="title-line"] .udc-planner-card-wrap > .udc-planner-card-menu,
   .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
+    .udc-planner-card-wrap
+    > .udc-planner-card-menu,
+  .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
     .udc-planner-card-wrap[data-card-actions]
     > .udc-planner-card-menu {
     top: var(--udc-planner-card-menu-top, 0.25rem);
     translate: none;
   }
   .udc-planner[data-card-menu="title-line"]
+    > :where(.udc-planner-layout)
     .udc-planner-card
     :is(.udc-planner-card-title, .udc-planner-card-title-line) {
     padding-inline-end: var(--udc-planner-card-menu-room, 1.5rem);
@@ -1714,6 +1731,90 @@
    */
   .udc-planner-layout {
     padding: var(--udc-planner-padding, 0.5rem);
+  }
+  /*
+   * R1: the dock (`planner.dock`), the host's panel under the grid, and the handle between them:
+   *   --udc-planner-dock-handle-size   the handle's height, all of it to grab [0.75rem]
+   *   --udc-planner-dock-line          the line across it, a colour [--border]
+   *   --udc-planner-dock-grip          the grip in its middle [--border-strong]
+   *   --udc-planner-dock-active        the line and the grip under the pointer, focused or
+   *                                    dragged, and the focus ring [--ring]
+   *   --udc-planner-dock-bg            the dock's ground [transparent]
+   * A planner in the dock is one of its own: what the outer one's root says (`data-narrow`,
+   * `data-bar-edge`, `data-card-menu`) reads as `> :where(.udc-planner-layout)` in its rules, so
+   * it stops at the outer one's grid and column.
+   */
+  .udc-planner-dock-handle {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: var(--udc-planner-dock-handle-size, 0.75rem);
+    cursor: row-resize;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+  }
+  .udc-planner-dock-handle::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% - 0.5px);
+    height: 1px;
+    background: var(--udc-planner-dock-line, var(--border));
+  }
+  .udc-planner-dock-grip {
+    position: relative;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: calc(var(--radius) * 0.25);
+    background: var(--udc-planner-dock-grip, var(--border-strong));
+  }
+  .udc-planner-dock-handle:is(:hover, :focus-visible, [data-dragging])::before,
+  .udc-planner-dock-handle:is(:hover, :focus-visible, [data-dragging]) > .udc-planner-dock-grip {
+    background: var(--udc-planner-dock-active, var(--ring));
+  }
+  .udc-planner-dock-handle:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--udc-planner-dock-active, var(--ring));
+  }
+  .udc-planner-dock {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    background: var(--udc-planner-dock-bg, transparent);
+  }
+  .udc-planner-dock[data-mode="split"] {
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* What tells whether the planner has a height to share: a percentage resolves only then. */
+  .udc-planner-dock-probe {
+    flex: none;
+    align-self: flex-start;
+    width: 0;
+    height: 100%;
+    visibility: hidden;
+  }
+  /* A flex column, so a data view in it fills it and scrolls inside; anything else scrolls here. */
+  .udc-planner-dock-content {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .udc-planner-dock[data-mode="split"] > .udc-planner-dock-content {
+    min-height: 0;
+    overflow: auto;
+  }
+  .udc-planner-dock[data-folded] > .udc-planner-dock-content {
+    overflow: hidden;
+  }
+  /* Narrow, the grid and the dock stand at their full heights: under the data view's
+   * `height="content"` its box is as tall as they are, so the page scrolls (over its utility). */
+  [data-fill-box]:has(> .udc-planner[data-dock][data-narrow]) {
+    /* biome-ignore lint/complexity/noImportantStyles: the height it replaces is a utility, a later layer */
+    height: auto !important;
   }
   /* The grid beside the unplaced column (its wrapper): it may shrink to nothing beside it. */
   .udc-planner-grid {
@@ -1976,17 +2077,17 @@
    * width and at most `--udc-planner-unplaced-max-height` tall (its list scrolls inside); folded,
    * one line. The row heads are `--udc-planner-row-head-width-narrow` [6rem] wide.
    */
-  .udc-planner[data-narrow] .udc-planner-frame {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-frame {
     --udc-frame-row-head-width: var(--udc-planner-row-head-width-narrow, 6rem);
   }
-  .udc-planner[data-narrow] .udc-scroll-frame-corner,
-  .udc-planner[data-narrow] .udc-scroll-frame-row-head {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-scroll-frame-corner,
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-scroll-frame-row-head {
     padding-inline: 0.5rem;
   }
-  .udc-planner[data-narrow] .udc-planner-layout {
+  .udc-planner[data-narrow] > .udc-planner-layout {
     flex-direction: column;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-unplaced {
     order: -1;
     flex: 0 1 auto;
     width: auto;
@@ -1995,33 +2096,49 @@
   }
   /* In a short planner the column gives way (down to its head line) before the grid goes under
    * `--udc-planner-grid-min-height-narrow` [10rem]. */
-  .udc-planner[data-narrow] .udc-planner-grid {
+  .udc-planner[data-narrow] > :where(.udc-planner-layout) .udc-planner-grid {
     min-height: var(--udc-planner-grid-min-height-narrow, 10rem);
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-toggle {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-toggle {
     flex-direction: row;
     justify-content: flex-start;
     padding: 0 0.625rem;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-label {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-label {
     flex: 1 1 auto;
     writing-mode: horizontal-tb;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head {
     flex-direction: row;
     align-items: center;
   }
   .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
     .udc-planner-unplaced[data-folded]
     .udc-planner-unplaced-head
     > .udc-planner-unplaced-toggle {
     padding: 0 0.375rem 0 0.625rem;
   }
-  .udc-planner[data-narrow] .udc-planner-unplaced[data-folded] .udc-planner-unplaced-head-content {
+  .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced[data-folded]
+    .udc-planner-unplaced-head-content {
     flex-direction: row;
     padding: 0 0.625rem 0 0;
   }
-  [dir="rtl"] .udc-planner[data-narrow] .udc-planner-unplaced-chevron {
+  [dir="rtl"]
+    .udc-planner[data-narrow]
+    > :where(.udc-planner-layout)
+    .udc-planner-unplaced-chevron {
     transform: none;
   }
   /*

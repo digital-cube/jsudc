@@ -127,6 +127,8 @@ import {
   type PlannerCardContext,
   type PlannerCardDay,
   type PlannerDayRange,
+  type PlannerDockContext,
+  type PlannerDockOptions,
   type PlannerHostOptions as PlannerEntryHostOptions,
   type PlannerFocusDays,
   type PlannerPanel,
@@ -962,6 +964,21 @@ export const unplacedOff: PlannerEntryHostOptions = { unplaced: false };
 export const unplacedFlag: Equal<PlannerEntryHostOptions["unplaced"], false | undefined> = true;
 export const unplacedSide: Equal<PlannerUnplacedSide, "start" | "end"> = true;
 export const unplacedParsedSide: Equal<PlannerUnplaced["side"], PlannerUnplacedSide> = true;
+// R1: the host's panel under the grid, and what its content is told.
+export const plannerDock: PlannerDockOptions = {
+  render: (ctx: PlannerDockContext) => (ctx.folded || ctx.narrow ? null : "Unplanned"),
+  size: 0.4,
+  defaultSize: 0.4,
+  onSizeChange: (size: number) => void size.toFixed(2),
+  minGrid: 224,
+  minSize: 88,
+  folded: false,
+  onFoldedChange: (folded: boolean) => void folded,
+};
+export const dockHost: PlannerHostOptions = { dock: plannerDock };
+// @ts-expect-error a dock draws something
+export const emptyDock: PlannerDockOptions = {};
+
 // The Week's focus range (the host's day filter): a `PlannerDayRange`, and its headless pieces.
 export const focusHost: PlannerEntryHostOptions = { focusRange: dayRange };
 export const focusRangeType: Equal<

@@ -7,6 +7,29 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **R1: a panel of the host's under the planner's grid — `planner.dock`** (TCKKJ75MTF).
+  `dock: { render, size, defaultSize, onSizeChange, minGrid, minSize, folded, onFoldedChange }`
+  (`PlannerDockOptions`; `render`'s `ctx`, `PlannerDockContext`: `{ folded, narrow }`). The grid
+  and the dock share the planner's height; a size is the dock's share of it, 0–1. Between them a
+  focusable `separator`, 12px to grab: a drag, Arrow Up / Down by 5%, Home the most room, End
+  folds, a double click back to `defaultSize`. The grid keeps `minGrid` px; under `minSize` px the
+  dock folds to the strip the host draws, and opens again at its last open size. With `size` /
+  `folded` the host holds them; without, they are kept through `UdcStorage` per collection.
+  Defaults: `PLANNER_DOCK_SIZE` (0.4), `PLANNER_DOCK_MIN_GRID` (224), `PLANNER_DOCK_MIN_SIZE` (88).
+  In the narrow layout, and in a planner with no height of its own to share, there is no handle:
+  the grid and the dock stand at their full heights. Tokens `--udc-planner-dock-handle-size`,
+  `-line`, `-grip`, `-active`, `-bg`; i18n key `PLANNER_DOCK_RESIZE`. README "Planner"; example app
+  `/planner/dock`, Cypress `planner-dock.cy.ts`. Web only.
+  Usage: `planner={{ dock: { render: ({ folded }) => <Unplanned strip={folded} /> } }}`.
+
+### Changed
+
+- The rules a planner's `data-narrow`, `data-bar-edge` and `data-card-menu` switch on stop at its
+  own grid and unplaced column (`> :where(.udc-planner-layout)`, the same specificity), so a
+  planner inside another's dock keeps its own look. A planner without a dock draws as before.
+
 ## [0.25.0] - 2026-12-22
 
 The Q series for vivex-crm-app (Q1–Q6): a person's own order of a table's columns, and pinned

@@ -1882,6 +1882,40 @@ planner_options:
   its icon. `planner.narrowBelow` moves the threshold (px) or, `false`, turns
   it off; at the threshold and wider nothing changes. A drag from the stacked
   column into the grid works as beside it.
+- **A panel under the grid** (R1). `planner.dock` draws the host's content under
+  the grid — a table of the unplanned work, a second planner — outside the
+  scroll frame, with a handle between the two:
+  `{ render(ctx), size, defaultSize, onSizeChange, minGrid, minSize, folded, onFoldedChange }`
+  (`PlannerDockOptions`). A size is the dock's share, 0–1, of the height it and
+  the grid (with the unplaced column) share, the toolbar and the handle not
+  counted. `ctx` (`PlannerDockContext`): `folded` (draw the strip, your tabs) and
+  `narrow`. **The handle** (`role="separator"`, its value the share in percent,
+  named by the i18n key `PLANNER_DOCK_RESIZE`): a drag; Arrow Up / Down by 5%;
+  Home the most room; End folds; a double click back to `defaultSize` (0.4),
+  open. The grid never goes under `minGrid` (224px) above an open dock; dragged
+  under `minSize` (88px) the dock folds: still drawn, at its content's height and
+  at most `minSize`, the handle staying. A drag up, Arrow Up, Home or the host's
+  `folded: false` opens it at its last open size, which a drag that folds it does
+  not change (`onSizeChange` hears it back). In a planner too short for both
+  minimums it is drawn folded until there is room, with no handler called.
+  **Controlled or not**, each on its own: with `size` (and `folded`) nothing is
+  stored and `onSizeChange` (each move of a drag) / `onFoldedChange` only ask;
+  without, they are kept through `UdcStorage` per collection
+  (`udc:planner:dock-size:<collection>`, `udc:planner:dock-folded:<collection>`).
+  **The height contract**: the split needs a planner with a height of its own —
+  the view's `height="fill"` in a parent that has one, or `height="content"`,
+  whose box is `--udc-data-view-fill-height` tall. In a parent that gives it none
+  the dock takes its content's height and there is no handle. Neither is there
+  one in the narrow layout: the grid and the dock stand one under the other at
+  their full heights and scroll together — the page under `height="content"`,
+  the planner's own box where its parent bounds it. Where there is no handle
+  `ctx.folded` is always `false`. A `<UdcDataView>` in the dock fills it (give it
+  `height="content"` when `ctx.narrow`, and a `urlState` or `urlPrefix` of its
+  own); a planner there reads its own box for `narrowBelow`. The tokens:
+  `--udc-planner-dock-handle-size` (0.75rem), `--udc-planner-dock-line`
+  (`--border`), `--udc-planner-dock-grip` (`--border-strong`),
+  `--udc-planner-dock-active` (hover, focus ring and drag; `--ring`),
+  `--udc-planner-dock-bg` (transparent). Example app `/planner/dock`.
 - **Touch** (0.21.0). A finger held still on a bar or a card (300ms) picks it
   up — its drop preview shows at once — and the drag follows the finger; a
   swipe that starts on one scrolls the grid or the column, as before. While an
@@ -2050,6 +2084,12 @@ planner_options:
     cardMenuRoom: "title-line", // a card's ⋯ on its title's line only; default "full-height"
     cornerToday: false, // no "Today" in the Week's corner; default true
     cornerFold: "on-hover", // the corner's fold-all on hover / focus; default "always"
+    // R1: a panel under the grid; without size / folded, kept through UdcStorage per collection
+    dock: {
+      render: ({ folded, narrow }) => <MyPanel strip={folded} />,
+      size, onSizeChange, folded, onFoldedChange,
+      defaultSize: 0.4, minGrid: 224, minSize: 88,
+    },
   }}
 />
 ```
@@ -2096,7 +2136,9 @@ the `focusRange` under each row),
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
 carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
-`planner` carries `data-narrow`, `data-bar-edge` (`barEdge: "inside"`) and
+`planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
+`data-mode`: `split`, `content` or `narrow`; with `dock`),
+`planner` carries `data-narrow`, `data-dock` (with `dock`), `data-bar-edge` (`barEdge: "inside"`) and
 `data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
 `-first`, `-last`, `-confirm`, `-cancel`, `-refused`); `planner-frame` carries

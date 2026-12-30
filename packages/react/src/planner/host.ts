@@ -268,6 +268,68 @@ export interface PlannerHandle {
   step(dir: 1 | -1): void;
 }
 
+/** What the grid keeps at least above an open dock (px), without `dock.minGrid`. */
+export const PLANNER_DOCK_MIN_GRID = 224;
+/** Under this height (px) the dock folds, without `dock.minSize`. */
+export const PLANNER_DOCK_MIN_SIZE = 88;
+/** The dock's share of the height, without `dock.size` and `dock.defaultSize`. */
+export const PLANNER_DOCK_SIZE = 0.4;
+
+/** What `dock.render` gets. */
+export interface PlannerDockContext {
+  /**
+   * The dock is folded: draw its strip (the tabs, a count) — at most `minSize` tall, the rest is
+   * cut. Always `false` where there is no handle to open it again: the narrow layout, and a
+   * planner with no height of its own to share.
+   */
+  folded: boolean;
+  /**
+   * The planner is in its narrow layout (`narrowBelow`): the dock stands under the grid at its
+   * content's height, so a data view in it wants `height="content"`.
+   */
+  narrow: boolean;
+}
+
+/**
+ * The host's panel under the grid (`planner.dock`, R1). The grid (with the unplaced column) and
+ * the dock share the planner's height, less its toolbar and the 12px handle between them; a
+ * size is the dock's share of that height, 0–1.
+ */
+export interface PlannerDockOptions {
+  /**
+   * The dock's content, anything: another `<UdcDataView>` too (a flex child of the dock, it
+   * fills it and scrolls inside). Taller content scrolls in the dock.
+   */
+  render: (ctx: PlannerDockContext) => ReactNode;
+  /** The size, controlled (nothing is stored); else kept through `UdcStorage` per collection. */
+  size?: number | undefined;
+  /**
+   * The size to start from without `size` and with none stored, and what a double click on the
+   * handle goes back to (opening a folded dock). Default `PLANNER_DOCK_SIZE` (0.4).
+   */
+  defaultSize?: number | undefined;
+  /**
+   * Hears every size asked for, controlled or not: each move of a drag, a key, a double click.
+   * A drag that folds the dock gives back the size it began from.
+   */
+  onSizeChange?: ((size: number) => void) | undefined;
+  /**
+   * What the grid keeps at least (px) while the dock is open. In a planner too short for it and
+   * for `minSize` the dock is drawn folded until there is room; no handler is called. Default
+   * `PLANNER_DOCK_MIN_GRID` (224).
+   */
+  minGrid?: number | undefined;
+  /** Dragged under this height (px) the dock folds. Default `PLANNER_DOCK_MIN_SIZE` (88). */
+  minSize?: number | undefined;
+  /**
+   * The dock folded, controlled (not stored); else kept through `UdcStorage` per collection.
+   * Unfolded, it is at its last open size.
+   */
+  folded?: boolean | undefined;
+  /** Hears every fold and unfold, controlled or not. */
+  onFoldedChange?: ((folded: boolean) => void) | undefined;
+}
+
 /**
  * What a host hands the planner renderer (`<UdcDataView planner={…}>`). Read anew on every
  * call, so an inline object is fine.
@@ -469,6 +531,16 @@ export interface PlannerHostOptions {
    * date", each titled). One list keeps the order — the window's items, then those with no day.
    */
   unplacedSections?: boolean | undefined;
+  /**
+   * A panel of the host's under the grid (a table of the unplanned work, a second planner),
+   * outside its scroll frame, with a handle between the two (`planner-dock-handle`, a focusable
+   * `separator`): a drag, Arrow Up / Down by 5%, Home the most room, End folds, a double click
+   * back to `defaultSize`. The planner needs a height to share: `UdcDataView`'s `height="fill"`
+   * in a parent that has one, or `"content"` (its box is `--udc-data-view-fill-height` tall).
+   * Without one the dock takes its content's height and there is no handle, as in the narrow
+   * layout. See `PlannerDockOptions`.
+   */
+  dock?: PlannerDockOptions | undefined;
   /**
    * The narrow layout under this width (px) of the planner's own box — not the window's, so a
    * planner in a narrow panel is narrow too: the unplaced column stacked above the grid (full

@@ -7,6 +7,10 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- **R1** (TCKKJ75MTF): `planner.dock` is `@jsudc/react`'s (web only); there is no native planner.
+
 ## [0.25.0] - 2026-12-22
 
 The Q series of `@jsudc/core` / `@jsudc/react` 0.25.0 (vivex-crm-app, Q1–Q6), item by item.

@@ -9,6 +9,7 @@ import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
 import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw";
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
+import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
 
 ## The Week planner
 
@@ -182,6 +183,7 @@ hold.
 | `barProps(row, ctx)`, `cardProps(row, ctx)` | the host's `className`, `style` and `data-*` on the box of a bar, of a card (see [The box of a bar or a card](#the-box-of-a-bar-or-a-card)) |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 | `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
+| `dock` | a panel of the host's under the grid, with a handle between the two (see [A panel under the grid](#a-panel-under-the-grid)) |
 
 
 ### Only the people with work
@@ -324,6 +326,67 @@ the kanban's lane count does with `KANBAN_LANE_COUNT_LABEL`. A plural message wo
 places. Without either key nothing changes.
 
 <Code code={rowCountLabelTs} lang="ts" title="messages.ts" />
+
+### A panel under the grid
+
+`planner.dock` puts the host's own content under the grid — a table of the unplanned work, a
+second planner — with a handle between the two. The grid (with the unplaced column, when the view
+has one) and the dock share the planner's height; the dock is outside the scroll frame, so it does
+not scroll with the rows, and a size is its share of that height, 0–1 (the toolbar and the handle
+not counted).
+
+<Code code={dockTsx} lang="tsx" title="PlanningPage.tsx" />
+
+| `planner.dock.…` | What it is | Default |
+| --- | --- | --- |
+| `render(ctx)` | the content; `ctx.folded`: draw the strip (your tabs), `ctx.narrow`: the narrow layout | |
+| `size`, `onSizeChange(size)` | the size, controlled; the handler hears every size asked for, each move of a drag included | kept per collection in `UdcStorage` |
+| `defaultSize` | the size to start from, and what a double click goes back to | `0.4` |
+| `folded`, `onFoldedChange(folded)` | the fold, controlled | kept per collection in `UdcStorage` |
+| `minGrid` | px the grid always keeps above an open dock | `224` |
+| `minSize` | px under which the dock folds | `88` |
+
+**The handle** is a focusable `separator` whose value is the dock's share in percent (0 when
+folded):
+
+| | On the handle |
+| --- | --- |
+| Drag | moves the line; the grid stops at `minGrid`, and under `minSize` the dock folds |
+| ↑ / ↓ | 5% more / less for the dock; ↓ under `minSize` folds it |
+| Home | the most room (the grid at `minGrid`) |
+| End | folds it |
+| Double click | back to `defaultSize`, open |
+
+**Folded**, the dock is still drawn — at its content's height, at most `minSize` — and the handle
+stays. A drag up, ↑, Home or your `folded: false` opens it at its last open size; a drag that
+folded it does not change that size. In a planner too short for `minGrid` and `minSize` together
+the dock is drawn folded until there is room again, and no handler is called.
+
+**The height.** The split needs a planner with a height of its own: the data view's
+`height="fill"` (the default) in a parent that has one, or `height="content"`, where the planner's
+box is `--udc-data-view-fill-height` (30rem) tall. In a page that gives it none, the planner is as
+tall as its rows, the dock under it as tall as its content, and there is no handle.
+
+**Narrow** (`narrowBelow`), there is no handle either: the grid and the dock stand one under the
+other at their full heights and are scrolled together — by the page under `height="content"`, by
+the planner's own box where the parent bounds it. Where there is no handle `ctx.folded` is always
+`false`. Give a data view in the dock `height="content"` there, as above.
+
+A `<UdcDataView>` in the dock fills it and scrolls inside; anything else taller than the dock
+scrolls in it. Give it a URL state of its own (`urlState` or `urlPrefix`), or the two read each
+other's parameters. A planner in the dock measures its own box for `narrowBelow`, and the grid's
+keyboard hears nothing from the dock.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-dock-handle-size` | the handle's height, all of it to grab | `0.75rem` |
+| `--udc-planner-dock-line` | the line across it | `--border` |
+| `--udc-planner-dock-grip` | the grip in its middle | `--border-strong` |
+| `--udc-planner-dock-active` | the line and the grip on hover, focus and drag, and the focus ring | `--ring` |
+| `--udc-planner-dock-bg` | the dock's ground | `transparent` |
+
+The handle's name is the i18n key `PLANNER_DOCK_RESIZE`. The example app's `/planner/dock` draws
+it, with a table and a second planner on the page's own tabs.
 
 ### Narrow screens
 

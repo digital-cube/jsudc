@@ -128,6 +128,7 @@ import {
   windowLast,
 } from "./model.js";
 import { usePlannerNarrow } from "./narrow.js";
+import { PlannerDock } from "./PlannerDock.js";
 import { PlannerMoveToDialog, type PlannerMoveToRequest } from "./PlannerMoveTo.js";
 import {
   type BarLook,
@@ -255,6 +256,8 @@ function Planner({
   const host = usePlannerHost(planner);
   // The narrow layout (M10): the planner's own width under the host's threshold.
   const rootRef = useRef<HTMLDivElement>(null);
+  /** The grid and the unplaced column: what a dock shares the planner's height with. */
+  const layoutRef = useRef<HTMLDivElement>(null);
   const narrowBelow =
     planner?.narrowBelow === false ? 0 : (planner?.narrowBelow ?? PLANNER_NARROW_BELOW);
   const narrow = usePlannerNarrow(rootRef, narrowBelow);
@@ -1177,6 +1180,9 @@ function Planner({
   };
 
   const hostOpts: PlannerHostOptions | undefined = planner;
+  const dock = planner?.dock;
+  // Narrow with a dock: the grid and the dock at their full heights, one scroll over both.
+  const stacked = narrow && dock !== undefined;
   const counts = new Map(
     gridRows.map((r) => [
       r.key,
@@ -1937,9 +1943,13 @@ function Planner({
     <UdcLookupBatch value={lookups}>
       <div
         ref={rootRef}
-        className="udc-planner udc:flex udc:min-h-0 udc:flex-1 udc:flex-col"
+        className={cn(
+          "udc-planner udc:flex udc:min-h-0 udc:flex-1 udc:flex-col",
+          stacked && "udc:overflow-y-auto",
+        )}
         data-testid="planner"
         data-narrow={narrow || undefined}
+        data-dock={dock ? "" : undefined}
         data-bar-edge={hostOpts?.barEdge === "inside" ? "inside" : undefined}
         data-card-menu={hostOpts?.cardMenuRoom === "title-line" ? "title-line" : undefined}
         data-preset={preset}
@@ -1964,7 +1974,11 @@ function Planner({
           // `side: start`: the column is the layout's first child, before the row heads (the
           // right in a right-to-left document: the flex row follows the direction).
           <div
-            className="udc-planner-layout udc:relative udc:flex udc:min-h-0 udc:flex-1 udc:gap-2"
+            ref={layoutRef}
+            className={cn(
+              "udc-planner-layout udc:relative udc:flex udc:gap-2",
+              stacked ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+            )}
             data-testid="planner-layout"
             data-unplaced-side={unplacedSide}
           >
@@ -1993,8 +2007,19 @@ function Planner({
             ) : null}
           </div>
         ) : (
-          <div className="udc-planner-layout udc:relative udc:min-h-0 udc:flex-1">{grid}</div>
+          <div
+            ref={layoutRef}
+            className={cn(
+              "udc-planner-layout udc:relative",
+              stacked ? "udc:flex-none" : "udc:min-h-0 udc:flex-1",
+            )}
+          >
+            {grid}
+          </div>
         )}
+        {dock ? (
+          <PlannerDock collection={collection} dock={dock} narrow={narrow} layoutRef={layoutRef} />
+        ) : null}
         <PlannerMoveToDialog
           request={moveReq}
           panels={movePanels}

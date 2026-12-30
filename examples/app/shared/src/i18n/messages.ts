@@ -207,10 +207,11 @@ Stranica Primeri u meniju objašnjava oba i vodi na svaki.
       sr: "8. Planer kao prikaz",
     },
     PLANNER_BODY: {
-      en: "`/planner` draws the `work_orders` collection with the `planner` renderer and the host's `planner` prop: the technicians' roster as `rows` (Vesna has no work order: her row is the free one), their teams as `groups` that fold, a holiday as `nonWorkingDay`, a click on a day as `onDayOpen`. Drag a bar to another technician or day; switch *Writes* to *host* and the drop goes through `beforeChange`, answered `\"handled\"`.",
-      sr: '`/planner` crta kolekciju `work_orders` prikazom `planner` i svojstvom `planner` domaćina: spisak tehničara kao `rows` (Vesna nema nalog: njen red je slobodan), njihovi timovi kao `groups` koji se skupljaju, praznik kao `nonWorkingDay`, klik na dan kao `onDayOpen`. Prevucite traku do drugog tehničara ili dana; prebacite *Upis* na *domaćin* i spuštanje ide kroz `beforeChange`, uz odgovor `"handled"`.',
+      en: "`/planner` draws the `work_orders` collection with the `planner` renderer and the host's `planner` prop: the technicians' roster as `rows` (Vesna has no work order: her row is the free one), their teams as `groups` that fold, a holiday as `nonWorkingDay`, a click on a day as `onDayOpen`. Drag a bar to another technician or day; switch *Writes* to *host* and the drop goes through `beforeChange`, answered `\"handled\"`. `/planner/dock` puts a panel of the page's under the grid (`planner.dock`): the unassigned work orders as a table, or a second planner, with a handle between the two.",
+      sr: '`/planner` crta kolekciju `work_orders` prikazom `planner` i svojstvom `planner` domaćina: spisak tehničara kao `rows` (Vesna nema nalog: njen red je slobodan), njihovi timovi kao `groups` koji se skupljaju, praznik kao `nonWorkingDay`, klik na dan kao `onDayOpen`. Prevucite traku do drugog tehničara ili dana; prebacite *Upis* na *domaćin* i spuštanje ide kroz `beforeChange`, uz odgovor `"handled"`. `/planner/dock` stavlja panel stranice ispod mreže (`planner.dock`): nedodeljeni nalozi kao tabela, ili drugi planer, sa ručicom između.',
     },
     PLANNER_LINK: { en: "Open the planner", sr: "Otvori planer" },
+    PLANNER_DOCK_LINK: { en: "Open the planner with a dock", sr: "Otvori planer sa panelom" },
     UI_KIT_TITLE: {
       en: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress and FileDropzone",
       sr: "9. HoverCard, Command, Calendar, Sheet, Stepper, Progress i FileDropzone",

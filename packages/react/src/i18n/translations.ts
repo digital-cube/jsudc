@@ -225,6 +225,12 @@ export const TRANSLATIONS: Translations = {
       de: "Hier ablegen, um alle Zuweisungen zu entfernen",
       it: "Rilascia qui per togliere tutte le assegnazioni",
     },
+    PLANNER_DOCK_RESIZE: {
+      en: "Resize the panel under the planner",
+      sr: "Promeni visinu panela ispod planera",
+      de: "Höhe des Bereichs unter dem Planer ändern",
+      it: "Ridimensiona il pannello sotto il planner",
+    },
     PLANNER_RETRY: {
       en: "Try again",
       sr: "Pokušaj ponovo",
