@@ -163,6 +163,17 @@ export interface PlannerRowHeadContext {
   narrow: boolean;
 }
 
+/** What `renderCorner` gets. */
+export interface PlannerCornerContext {
+  /**
+   * The planner is in its narrow layout (`narrowBelow`): the corner is
+   * `--udc-planner-row-head-width-narrow` (6rem) wide.
+   */
+  narrow: boolean;
+  /** The preset shown: the Week's head is months, weeks and days, the Day's is one line. */
+  preset: PlannerPreset;
+}
+
 /** What `renderUnplacedHead` gets: the unplaced column's head as the library draws it. */
 export interface PlannerUnplacedHeadContext {
   /** The items the column holds (its two lists; the undated one by its query's total). */
@@ -487,6 +498,26 @@ export interface PlannerHostOptions {
   cardMenuRoom?: "full-height" | "title-line" | undefined;
   /** A row head's content; default its label and its count (`ctx.narrow`: the narrow layout). */
   renderRowHead?: ((row: PlannerRow, ctx: PlannerRowHeadContext) => ReactNode) | undefined;
+  /**
+   * The host's content in the head's corner, over the row heads: a control, the names of the row
+   * heads' columns. It is not in a button, so it may hold controls: ordinary tab stops before the
+   * grid's own, whose keys stay theirs. Its box is the whole corner, from the head's first line
+   * to its last: give the content `height: 100%`, a control at the top and the names on the
+   * bottom line, in an element with `className="udc-planner-corner-names"` (as tall as the Week's
+   * line of days, `--udc-planner-corner-names-height`). The library's buttons (the fold-all with
+   * groups, "Today" unless `cornerToday: false` or in the Day) then stand at the corner's top
+   * end, over that box and not in it, so the names keep their columns whatever buttons there are.
+   */
+  renderCorner?: ((ctx: PlannerCornerContext) => ReactNode) | undefined;
+  /**
+   * The row heads scroll sideways on their own: content of `renderRowHead` and `renderCorner`
+   * wider than the heads (a grid of fixed columns; its `min-width` says how wide) moves under
+   * their width, all of it together, and the days stay where they are. By a wheel, a drag or a
+   * swipe over them, by the scrollbar under them (shown while the pointer is over the planner or
+   * the focus is in it) or its arrow keys. The group heads and the library's corner buttons do
+   * not scroll. Linked planners each scroll their own. Default `false`.
+   */
+  rowHeadScroll?: boolean | undefined;
   /**
    * A day head's content — the Week's days, the Day's day and a Day range's days. The head cell
    * stays the library's: its `role`, the roving `tabIndex`, `onDayOpen`'s button (the content

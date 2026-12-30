@@ -22,7 +22,7 @@ collection into it.
 
 | Part                  | Role          | What it is                                                                                     |
 | --------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| `ScrollFrame`         | `grid`        | The scroll container: `columns`, `columnWidth`, `rowHeadWidth`, `initialColumn`, `resetKey`, `head`, `corner` |
+| `ScrollFrame`         | `grid`        | The scroll container: `columns`, `columnWidth`, `rowHeadWidth`, `initialColumn`, `resetKey`, `head`, `corner`, `rowHeadScroll` |
 | `ScrollFrameHeadLine` | `row`         | One line of the head (months, weeks, days)                                                     |
 | `ScrollFrameHeadCell` | `columnheader`| A head cell over `span` columns from `column`; a wide one keeps its label in view              |
 | `ScrollFramePanel`    | `rowgroup`    | A floating panel of rows with an optional `head`, `folded`                                     |
@@ -57,6 +57,20 @@ has the full example and every prop.
     transparent gap, inside the one container: each panel's ground and border are layers that
     stay in the visible part while the content scrolls, and no row passes under a rounded corner.
 
+## Row heads wider than their column
+
+With `rowHeadScroll` the corner and every row head scroll sideways on their own, all together,
+under the row heads' width; the columns stay, and their scroll does not move the heads. Content
+wider than that width scrolls: give the corner's and each head's the same CSS grid with a
+`min-width` (the planner's [Row heads with columns](/reference/renderers/planner/#row-heads-with-columns)
+is this). `cornerFixed` is drawn over the corner and does not scroll. The scrollbar is drawn
+beside the frame, over the bottom of its heads, so the frame's parent must be positioned
+(`position: relative`).
+
+One position moves every head by a transform. A scroll container per head, kept together by
+`scroll` events, would let the head under the pointer run ahead of the others, and a head that
+appears later would start at 0.
+
 ## Your own frame: the controller
 
 `@jsudc/react/headless` exports the controller without the markup. `useScrollFrame({ columns,
@@ -70,7 +84,8 @@ callback, so its listeners follow the element's lifetime), `scrollToColumn`, `po
 `--udc-frame-gap`, `--udc-frame-radius`, `--udc-frame-panel-bg`, `--udc-frame-head-bg`,
 `--udc-frame-corner-bg` (the head's corner, else `--udc-frame-head-bg`),
 `--udc-frame-panel-border`, `--udc-frame-line` and `--udc-frame-backdrop`, none set by default;
-the frame's props set the first four. Light and dark follow the colour tokens (see
+the frame's props set the first four. The row heads' scrollbar has
+`--udc-planner-row-head-scrollbar-size`, `-color` and `-active`. Light and dark follow the colour tokens (see
 [Theming](/concepts/theming/)).
 
 <LiveExample

@@ -237,6 +237,12 @@ export const TRANSLATIONS: Translations = {
       de: "Breite der Zeilenköpfe ändern",
       it: "Ridimensiona le intestazioni delle righe",
     },
+    ROW_HEADS_SCROLL: {
+      en: "Scroll the row heads",
+      sr: "Pomeraj zaglavlja redova",
+      de: "Zeilenköpfe seitlich scrollen",
+      it: "Scorri le intestazioni delle righe",
+    },
     PLANNER_RETRY: {
       en: "Try again",
       sr: "Pokušaj ponovo",

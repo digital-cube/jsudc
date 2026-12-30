@@ -6,12 +6,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { useI18n } from "../i18n/i18n.js";
+import { useFrameBox } from "./frameBox.js";
 import { clampRowHead, type RowHeadHandle, rowHeadKeyWidth } from "./rowHead.js";
 
 /** How far (px) the pointer moves before a press on the handle becomes a drag. */
@@ -21,38 +21,6 @@ const WHEEL_LINE = 40;
 
 const NEVER = () => () => {};
 const NONE = () => null;
-
-interface Box {
-  left: number;
-  top: number;
-  height: number;
-}
-
-/** Where the grid stands in what it shares with the handle, and how much of it is drawn. */
-function useFrameBox(frame: HTMLElement): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    const content = frame.querySelector<HTMLElement>("[data-scroll-frame-content]");
-    const measure = () => {
-      const next: Box = {
-        left: frame.offsetLeft + frame.clientLeft,
-        top: frame.offsetTop + frame.clientTop,
-        // The head and the panels; above the sideways scrollbar when they do not fit.
-        height: Math.min(frame.clientHeight, content?.offsetHeight ?? frame.clientHeight),
-      };
-      setBox((b) =>
-        b && b.left === next.left && b.top === next.top && b.height === next.height ? b : next,
-      );
-    };
-    measure();
-    if (typeof ResizeObserver !== "function") return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(frame);
-    if (content) watch.observe(content);
-    return () => watch.disconnect();
-  }, [frame]);
-  return box;
-}
 
 export function PlannerRowHeadHandle({
   handle,

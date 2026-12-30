@@ -89,6 +89,22 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `--udc-planner-row-head-handle-size`, `-active`; i18n key `PLANNER_ROW_HEAD_RESIZE`. Example app
   `/planner?rowheads=resize` and `/planner/linked`, Cypress `planner-row-head.cy.ts`. Web only.
   Usage: `planner={{ rowHeadWidth: width, onRowHeadWidthChange: setWidth, rowHeadResize: { min: 140, max: 420, minDays: 480, above: 900 } }}`.
+- **R9: row heads with columns — `planner.renderCorner` and `planner.rowHeadScroll`** (TCKUY9FREC).
+  `renderCorner({ narrow, preset })` (`PlannerCornerContext`) draws the host's content in the corner
+  over the row heads, as tall as the head and in no button; an element of it with
+  `className="udc-planner-corner-names"` is the bottom line, the Week's line of days. The library's
+  fold-all and "Today" stand at the corner's top end over it. `rowHeadScroll: true` (default `false`)
+  scrolls the corner's content and every row head's sideways, all together, under the heads' width;
+  the days stay, and their scroll does not move the heads. By a wheel, a drag or a swipe over the
+  heads, by a scrollbar under them (on the planner's hover and focus) and its arrow keys, Home and
+  End. The planner draws no columns itself: lay the same CSS grid, with a `min-width`, in
+  `renderCorner` and in `renderRowHead`. Tokens `--udc-planner-corner-padding`,
+  `--udc-planner-corner-names-height`, `-border`, `--udc-planner-row-head-scrollbar-size`, `-color`,
+  `-active`; i18n key `ROW_HEADS_SCROLL`. Example app `/planner?rowheads=columns`, Cypress
+  `planner-corner.cy.ts`. Web only.
+  Usage: `planner={{ rowHeadScroll: true, renderCorner: () => <Names />, renderRowHead: (row) => <Cells row={row} /> }}`.
+- `ScrollFrame` has `rowHeadScroll` and `cornerFixed` (over the corner, never scrolled), and its
+  controller `setSide` (`ScrollFrameSide`) (TCKUY9FREC): the same for a host's own frame.
 - `ScrollFrame` has `rowHeadSet` (TCKMMM5YRU): its row heads take the width written on it as
   `--udc-frame-row-head-set`, over the token.
 - `ScrollFrame` has `linked`, and its controller `setSync` (`ScrollFrameSync`), `moveTo`, `stop` and

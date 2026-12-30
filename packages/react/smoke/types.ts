@@ -126,6 +126,7 @@ import {
   PLANNER_TO_PARAM,
   type PlannerCardContext,
   type PlannerCardDay,
+  type PlannerCornerContext,
   type PlannerDayRange,
   type PlannerDockContext,
   type PlannerDockOptions,
@@ -1011,6 +1012,12 @@ export const rowHeadHost: PlannerHostOptions = {
   rowHeadWidth: 220,
   onRowHeadWidthChange: (px: number) => void px.toFixed(0),
   rowHeadResize: { ...rowHeadResize, above: 900 },
+};
+// R9: the corner as a host slot, the row heads scrolled on their own.
+export const cornerHost: PlannerHostOptions = {
+  rowHeadScroll: true,
+  renderCorner: ({ narrow, preset }: PlannerCornerContext) =>
+    narrow ? null : preset === "weeks" ? "Town" : "Day",
 };
 // @ts-expect-error a dock draws something
 export const emptyDock: PlannerDockOptions = {};

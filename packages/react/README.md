@@ -1978,6 +1978,54 @@ planner_options:
   (below). Tokens `--udc-planner-row-head-handle-size` (0.75rem),
   `--udc-planner-row-head-handle-active` (`--ring`). Example app
   `/planner?rowheads=resize`.
+- **Row heads with columns** (R9). `planner.renderCorner({ narrow, preset })`
+  draws the host's content in the corner over the row heads, and
+  `planner.rowHeadScroll: true` scrolls the corner's content and every row
+  head's sideways together, under the heads' width, apart from the days. The
+  library draws no columns: lay the SAME CSS grid in both —
+
+  ```tsx
+  const columns = {
+    display: "grid", gridTemplateColumns: "64px minmax(120px, 1fr) 128px 64px 40px",
+    columnGap: 8, width: "100%", minWidth: 460, // what it scrolls to
+  };
+  planner={{
+    rowHeadScroll: true,
+    renderCorner: () => (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <FilterButton />
+        <div className="udc-planner-corner-names" style={columns}>
+          <span>Town</span><span>Client</span><span>Location</span><span>Devices</span><span>RC</span>
+        </div>
+      </div>
+    ),
+    renderRowHead: (row) => <span style={columns}>{/* the same five cells */}</span>,
+  }}
+  ```
+
+  **The corner**: the content's box is the whole corner, from the head's first
+  line to its last; `udc-planner-corner-names` puts an element on the bottom one,
+  the Week's line of days, as tall as it. The library's buttons (the fold-all
+  with groups, "Today" unless `cornerToday: false` or in the Day) stand beside
+  it at the corner's top end, over that box, so they never push the names off
+  their columns; with neither, the corner is the host's alone. The content is in
+  no button: its controls are ordinary tab stops before the grid's one, the
+  grid's keys do nothing on them and its arrows never land there. **The scroll**:
+  a sideways wheel (or Shift and the wheel), a mouse drag of an empty part or a
+  swipe over the heads; the scrollbar under them, shown while the pointer is
+  over the planner or the focus is in it (always where the device does not
+  hover); on it Arrow Left / Right by 40px, Home, End (a `group`, i18n key
+  `ROW_HEADS_SCROLL`, a tab stop after the grid); a control Tab reaches out of
+  view is brought in. It scrolls to the widest head's content — the grid's
+  `min-width` —, and there is no scrollbar when all fits. The group heads and
+  the library's buttons do not scroll; linked planners each scroll their own; it
+  works in the narrow layout and with `rowHeadResize`. Tokens
+  `--udc-planner-corner-padding` (`0 0.75rem`: the same sides as
+  `--udc-planner-row-head-padding`), `--udc-planner-corner-names-height` (the
+  day line's), `--udc-planner-corner-names-border` (1px in the frame's line
+  colour), `--udc-planner-row-head-scrollbar-size` (0.5rem), `-color`
+  (`--border-strong`), `-active` (`--ring`). Example app
+  `/planner?rowheads=columns`.
 - **Linked planners** (R7). `<UdcPlannerLink>` (from `@jsudc/react/planner`)
   keeps every planner mounted under it on the same days, of whatever
   collections — one above the other, or one in the other's `dock`:
@@ -2162,6 +2210,8 @@ planner_options:
     nonWorkingDay: (day) => holidays.has(day),
     renderBar: (row, ctx) => <MyBar row={row} />,
     renderRowHead: (plannerRow, { count }) => <Person row={plannerRow} />,
+    renderCorner: ({ narrow, preset }) => <ColumnNames />, // R9: in the corner, over the row heads
+    rowHeadScroll: true, // R9: the corner's and the heads' content scrolls sideways; default false
     renderCard: (row, ctx) => <MyCard row={row} />, // ctx.placement; ctx.day: { day, index, of } | null
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     barProps: (row, ctx) => ({ "data-priority": row.priority }), // on the bar's own box
@@ -2245,6 +2295,7 @@ carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`)
 `planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
 `data-mode`: `split`, `content` or `narrow`; with `dock`),
 `planner-row-head-handle` (`data-dragging`; with `rowHeadResize`),
+`planner-corner-host` (with `renderCorner`; `planner-frame` then carries `data-corner="host"`),
 `planner` carries `data-narrow`, `data-dock` (with `dock`), `data-bar-edge` (`barEdge: "inside"`) and
 `data-card-menu` (`cardMenuRoom: "title-line"`),
 `planner-item-menu`, `planner-move-to`, `planner-move-to-dialog` (`-row`,
@@ -2465,6 +2516,15 @@ container (the frame, `role="grid"`), so:
     corners belong to its head and its bottom corners to a strip as tall as the
     radius, so no row passes under a rounded corner.
 
+**Row heads wider than their column** (R9). `rowHeadScroll` makes the corner and
+every row head one region that scrolls sideways on its own, under the row heads'
+width; the columns stay, and their scroll does not move it (panel heads are not
+part of it). `cornerFixed` is drawn over the corner and does not scroll. The
+scrollbar is drawn beside the frame, over it: its parent must be positioned
+(`position: relative`). One position moves every head by a transform: with a
+scroll container per head kept together by events, the one under the pointer
+would run ahead of the others. The planner's "Row heads with columns" is this.
+
 The frame needs a bounded height to scroll down under its head: a parent with
 a height (a flex child with `min-height: 0`), or `height` (default `100%`).
 
@@ -2478,7 +2538,8 @@ frame takes `aria-label` / `aria-labelledby`; it is focusable, so the arrow
 keys scroll it (J8c adds a cell focus). Test ids: `scroll-frame`,
 `scroll-frame-head`, `-corner`, `-head-line`, `-head-cell`, `-sticky-label`,
 `-panel` (`data-folded`), `-panel-head`, `-row`, `-row-head`, `-row-body`,
-`-cell`.
+`-cell`; with `rowHeadScroll` `-scrolled` (what moves in a head),
+`-row-head-scrollbar`, `-row-head-thumb`.
 
 **The handle** (`ref`): `scrollToColumn(column, { behavior })`, `position()`
 (`{ left, top, column }`: the first column at the left edge), `element`,

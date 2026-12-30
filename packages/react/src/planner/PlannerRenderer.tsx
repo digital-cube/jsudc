@@ -62,6 +62,7 @@ import {
 import { busyToast } from "../udc/busy.js";
 import { useUdcAllRows, useUdcMutate } from "../udc/hooks.js";
 import { useUiKit } from "../ui-kit/context.js";
+import { usePlannerCornerLine } from "./cornerLine.js";
 import { isPlannerDevelopment } from "./devWarn.js";
 import {
   PLANNER_DROP_ATTR,
@@ -1873,8 +1874,16 @@ function Planner({
       : undefined;
 
   const foldOnHover = hostOpts?.cornerFold === "on-hover";
-  const corner = (
-    <div className="udc-planner-corner" data-fold={foldOnHover ? "on-hover" : undefined}>
+  const renderCorner = hostOpts?.renderCorner;
+  usePlannerCornerLine(renderCorner !== undefined && !headOff, () => scroller()?.element ?? null);
+  const cornerToday = !isDay && hostOpts?.cornerToday !== false;
+  const cornerButtons = (
+    <div
+      className="udc-planner-corner"
+      data-fold={foldOnHover ? "on-hover" : undefined}
+      // Over the host's content, at the corner's top end.
+      data-over={renderCorner ? "" : undefined}
+    >
       {groupKeys.length > 0 ? (
         <button
           type="button"
@@ -1890,7 +1899,7 @@ function Planner({
           {allFolded ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
         </button>
       ) : null}
-      {isDay || hostOpts?.cornerToday === false ? null : (
+      {cornerToday ? (
         <button
           type="button"
           data-testid="planner-today"
@@ -1903,9 +1912,25 @@ function Planner({
           <CalendarCheck aria-hidden />
           {narrow ? null : t("APP", "PLANNER_TODAY")}
         </button>
-      )}
+      ) : null}
     </div>
   );
+  const headScroll = hostOpts?.rowHeadScroll === true;
+  /** What scrolls with the row heads: the host's. The library's buttons stay in place. */
+  const corner = renderCorner ? (
+    <div className="udc-planner-corner-host" data-testid="planner-corner-host">
+      {renderCorner({ narrow, preset })}
+    </div>
+  ) : headScroll ? undefined : (
+    cornerButtons
+  );
+  const cornerFixed = renderCorner
+    ? groupKeys.length > 0 || cornerToday
+      ? cornerButtons
+      : undefined
+    : headScroll
+      ? cornerButtons
+      : undefined;
 
   const toolbar =
     (presets.length > 1 || isDay) && hostOpts?.toolbar !== false ? (
@@ -2003,6 +2028,7 @@ function Planner({
       data-testid="planner-frame"
       data-preset={preset}
       data-label-days={opts.label_days}
+      data-corner={renderCorner ? "host" : undefined}
       className="udc-planner-frame"
       style={frameStyle}
       // One tab stop inside the grid (the roving focus), not the grid itself.
@@ -2011,6 +2037,8 @@ function Planner({
       onFocus={onGridFocus}
       onPositionChange={onPositionChange}
       corner={headOff ? undefined : corner}
+      cornerFixed={headOff ? undefined : cornerFixed}
+      rowHeadScroll={headScroll}
       head={
         headOff ? undefined : isRange ? (
           <PlannerDayRangeHead

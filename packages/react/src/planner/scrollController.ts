@@ -41,6 +41,9 @@ export const NO_PAN_SELECTOR =
  */
 export const VISIBLE_WIDTH_VAR = "--udc-frame-visible-width";
 
+/** What a touch on these does not scroll the row heads from (`ScrollFrameSide`). */
+const NO_SWIPE_SELECTOR = '[data-no-pan], [role="slider"], input[type="range"]';
+
 /** The default press-to-pan threshold, in px. */
 export const PAN_THRESHOLD = 4;
 
@@ -57,6 +60,18 @@ export interface ScrollFrameSync {
   intent(): void;
   /** The container or its content has another size (also: it is laid out now, or no more). */
   resized(): void;
+}
+
+/**
+ * A part of the frame that scrolls sideways on its own (the row heads under `rowHeadScroll`): a
+ * press that starts on it and is dragged moves it sideways, not the strip.
+ */
+export interface ScrollFrameSide {
+  /** The press is on it, and it has where to scroll. */
+  covers(target: Element): boolean;
+  /** Its own position, px. */
+  readonly left: number;
+  moveTo(left: number): void;
 }
 
 const raf = (cb: () => void): number =>
@@ -115,7 +130,11 @@ export class ScrollFrameController {
     left: number;
     top: number;
     panning: boolean;
+    /** Sideways the drag moves this part, not the strip. */
+    side: ScrollFrameSide | null;
+    touch: boolean;
   } | null = null;
+  private side: ScrollFrameSide | null = null;
   private swallowClick = false;
   private sync: ScrollFrameSync | null = null;
   /** A smooth scroll was started here and may still run. */
@@ -141,6 +160,11 @@ export class ScrollFrameController {
   /** Tell `sync` of every scroll, gesture and resize (one at a time; `null`: nobody). */
   setSync(sync: ScrollFrameSync | null) {
     this.sync = sync;
+  }
+
+  /** The part of the frame that scrolls sideways on its own (`null`: none). */
+  setSide(side: ScrollFrameSide | null) {
+    this.side = side;
   }
 
   /**
@@ -360,11 +384,14 @@ export class ScrollFrameController {
     if (!el) return;
     // Any press (the scrollbar's too) is the user's: a pending `initialColumn` ends.
     this.onIntent();
-    if (this.opts.pan === false) return;
-    // Touch and pen scroll natively; only the main mouse button pans.
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
     const target = e.target as Element | null;
-    if (target && typeof target.closest === "function" && target.closest(NO_PAN_SELECTOR)) return;
+    const within = target && typeof target.closest === "function" ? target : null;
+    const side = within && this.side?.covers(within) ? this.side : null;
+    // Touch and pen scroll natively, except sideways over a part with a scroll of its own (its
+    // `touch-action` leaves them up and down); only the main mouse button pans.
+    const touch = e.pointerType !== "mouse";
+    if (touch ? !side || !e.isPrimary : this.opts.pan === false) return;
+    if (e.button !== 0 || within?.closest(touch ? NO_SWIPE_SELECTOR : NO_PAN_SELECTOR)) return;
     // On the container's own scrollbar: the browser's.
     if (target === el) {
       const r = el.getBoundingClientRect();
@@ -375,9 +402,11 @@ export class ScrollFrameController {
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      left: el.scrollLeft,
+      left: side ? side.left : el.scrollLeft,
       top: el.scrollTop,
       panning: false,
+      side,
+      touch,
     };
   };
 
@@ -393,6 +422,11 @@ export class ScrollFrameController {
     const dy = e.clientY - p.y;
     if (!p.panning) {
       if (Math.hypot(dx, dy) < (this.opts.panThreshold ?? PAN_THRESHOLD)) return;
+      // A swipe up or down is the browser's scroll.
+      if (p.touch && Math.abs(dy) > Math.abs(dx)) {
+        this.press = null;
+        return;
+      }
       p.panning = true;
       el.setAttribute("data-panning", "");
       // A press on text may have started a selection: a pan is not one.
@@ -404,8 +438,9 @@ export class ScrollFrameController {
       }
     }
     e.preventDefault();
-    el.scrollLeft = p.left - dx;
-    el.scrollTop = p.top - dy;
+    if (p.side) p.side.moveTo(p.left - dx);
+    else el.scrollLeft = p.left - dx;
+    if (!p.touch) el.scrollTop = p.top - dy;
   };
 
   private onPointerUp = (e: PointerEvent) => {

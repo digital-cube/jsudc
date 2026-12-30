@@ -11,6 +11,7 @@ import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
 import rowHeadWidthTsx from "../../../../../snippets/planner/row-head-width.tsx?raw";
+import rowHeadColumnsTsx from "../../../../../snippets/planner/row-head-columns.tsx?raw";
 import linkedTsx from "../../../../../snippets/planner/linked.tsx?raw";
 import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
 import rowHeadDropTsx from "../../../../../snippets/planner/row-head-drop.tsx?raw";
@@ -197,6 +198,7 @@ hold.
 | `moveToUnplaced` | `{ label }`: "Move to…" takes everybody off with no unplaced column drawn (see [below](#without-a-pointer-openmoveto-and-movetounplaced)) |
 | `dock` | a panel of the host's under the grid, with a handle between the two (see [A panel under the grid](#a-panel-under-the-grid)) |
 | `rowHeadWidth`, `onRowHeadWidthChange(px)`, `rowHeadResize` | the row heads' width in px, and the handle that drags it (see [The row heads' width](#the-row-heads-width)) |
+| `renderCorner({ narrow, preset })`, `rowHeadScroll` | the host's content in the corner over the row heads, and the heads scrolled sideways on their own (see [Row heads with columns](#row-heads-with-columns)) |
 
 
 ### Only the people with work
@@ -481,6 +483,70 @@ development build warns.
 The handle's name is the i18n key `PLANNER_ROW_HEAD_RESIZE`. The example app draws it on
 `/planner?rowheads=resize` and on `/planner/linked`.
 
+### Row heads with columns
+
+A row's head may be several columns — the town, the client, the location — with the columns'
+names in the corner above them. The planner has no option for columns: the host lays the **same
+CSS grid** in two places, `planner.renderCorner` and `planner.renderRowHead`, and
+`planner.rowHeadScroll` scrolls both together when the grid is wider than the heads.
+
+<Code code={rowHeadColumnsTsx} lang="tsx" title="Sites.tsx" />
+
+What makes the names stand over their columns:
+
+- **the same `grid-template-columns`, `column-gap` and `width: 100%`** in the names' line and in
+  every head. Use lengths and `fr`, not `auto` or `max-content`: those depend on each row's text;
+- **a `min-width` on that grid**: the width the content scrolls to. (It is the widest head's
+  content, so without a `min-width` fixed columns scroll too, but `fr` ones just shrink.);
+- **the same padding at the sides** of the corner and of the heads. Both are `0.75rem`; a
+  `--udc-planner-row-head-padding` of yours goes with the same sides in
+  `--udc-planner-corner-padding`.
+
+**`renderCorner({ narrow, preset })`** draws in the head's corner, over the row heads. Its box is
+the whole corner, from the first line of the head to the last, so give the content
+`height: 100%`: a control at the top, and the names on the bottom line in an element with
+`className="udc-planner-corner-names"`, which puts them on the Week's line of days, as tall as
+it, with a line above. The Day's head is one line (`preset` says which is shown), and grows with
+the corner's content. The library's own buttons — the fold-all when there are groups, "Today"
+unless `cornerToday: false` or in the Day — stand beside the content at the corner's top end,
+over its box: they never push the names off their columns, so leave that end of the top line free
+or turn "Today" off. With no groups and `cornerToday: false` the corner is the host's alone.
+
+The content is in no button, so it may hold controls. They are **ordinary tab stops, before the
+grid's own**: Tab goes through them, then the library's buttons, then to the grid's one tab stop,
+from which the arrows move. The grid's keys do nothing on them (the arrows in an input are the
+input's), and the arrows never land in the corner.
+
+**`rowHeadScroll: true`** makes the corner and every row head one region that scrolls sideways
+under the heads' width. The days stay where they are, and their scroll does not move it:
+
+| | Scrolls the heads |
+| --- | --- |
+| A sideways wheel or trackpad, or Shift and the wheel, over them | yes; at the end the days still rest |
+| A drag of an empty part with the mouse, a sideways swipe | yes; up and down they scroll the planner |
+| The scrollbar under the heads | drag it, or press beside its thumb |
+| ← / → on the scrollbar, Home / End | by 40px, to either end |
+| Tab to a control out of view | brings it in |
+
+The scrollbar is shown while the pointer is over the planner or the focus is in it, and always on
+a device that does not hover. It is a tab stop after the grid, a `group` named by the i18n key
+`ROW_HEADS_SCROLL` ("Scroll the row heads"); when everything fits there is none. The heads stay at
+the left as before. The group heads and the library's corner buttons do not scroll. It works with
+`rowHeadResize`, and in the [narrow layout](#narrow-screens), whose heads are 6rem wide. Linked
+planners each scroll their own heads.
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-corner-padding` | the corner's padding with `renderCorner` (narrow, its sides are `0.5rem`, as the heads') | `0 0.75rem` |
+| `--udc-planner-corner-names-height` | the height of the names' line | the head's bottom line's, whatever `renderDayHead` or `--udc-planner-head-day-height` make it |
+| `--udc-planner-corner-names-border` | the line over the names; `none` draws none | `1px solid`, in the frame's line colour |
+| `--udc-planner-row-head-scrollbar-size` | the scrollbar's thickness | `0.5rem` |
+| `--udc-planner-row-head-scrollbar-color` | its thumb | `--border-strong` |
+| `--udc-planner-row-head-scrollbar-active` | the thumb under the pointer, and the focus ring | `--ring` |
+
+The example app draws five columns, with groups and a "Filter" of its own, on
+`/planner?rowheads=columns`.
+
 ### Linked planners
 
 `<UdcPlannerLink>` keeps the planners under it on the same days: two collections, one above the
@@ -604,7 +670,8 @@ behaves as one on a phone. Its root then carries `data-narrow`, and:
   line with its count. In a short planner it gives way (down to its head line) before the grid
   goes under `--udc-planner-grid-min-height-narrow` (10rem);
 - the row heads are `--udc-planner-row-head-width-narrow` (6rem) wide, and `renderRowHead`'s
-  context says `narrow: true` so a host can leave the avatar out;
+  context says `narrow: true` so a host can leave the avatar out (`renderCorner`'s too; heads with
+  columns scroll with [`rowHeadScroll`](#row-heads-with-columns));
 - the corner's "Today" is its icon.
 
 `planner.narrowBelow` moves the threshold (px); `false` turns the layout off. At the threshold
