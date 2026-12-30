@@ -153,6 +153,34 @@ export interface PlannerBoxProps {
   [key: `data-${string}`]: string | undefined;
 }
 
+/** What `cellProps` gets besides the day and the row. */
+export interface PlannerCellContext {
+  /** `"weeks"`: a day of the strip; `"day"`: a cell of the Day, or of its range of days. */
+  preset: PlannerPreset;
+  today: boolean;
+  /** Saturday or Sunday. */
+  weekend: boolean;
+  /** The host's `nonWorkingDay`. */
+  off: boolean;
+}
+
+/**
+ * A host's attributes on a day of one row (`cellProps`), merged as `PlannerBoxProps`: `className`
+ * is added, `style` goes under the planner's own, and a `data-*` the planner sets itself on a
+ * cell (`data-day`, `data-today`, `data-weekend`, `data-off`, `data-focus`, `data-drop`, …) is
+ * dropped, with a warning in a development build.
+ */
+export interface PlannerCellProps {
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+  /**
+   * The day's tooltip ("Ana: on leave"), and for assistive technology the description of the
+   * day's cell, after its name (the row and the full date).
+   */
+  title?: string | undefined;
+  [key: `data-${string}`]: string | undefined;
+}
+
 /** What `renderRowHead` gets besides the row. */
 export interface PlannerRowHeadContext {
   /** Items drawn in the row (in the window). */
@@ -255,9 +283,20 @@ export interface PlannerGroupHeadContext {
 /** The default `narrowBelow`: under 768px of the planner's own width it is narrow. */
 export const PLANNER_NARROW_BELOW = 768;
 
+/** The days in sight, for a host's own label ("Week 50"). */
+export interface PlannerVisibleDays {
+  /** The first and the last day wholly in sight, beside the row heads (cut by 1px: whole). */
+  from: PlannerDay;
+  to: PlannerDay;
+  /** The ISO week that holds `from`, and its year. */
+  week: number;
+  year: number;
+}
+
 /**
  * What the planner shows, for a host's own toolbar (`onViewChange`, `PlannerHandle.getView`):
- * the preset and, in the Day, its days and the label the built-in toolbar draws.
+ * the preset and, in the Day, its days and the label the built-in toolbar draws; the days in
+ * sight and whether "Today" would change anything.
  */
 export interface PlannerView {
   preset: PlannerPreset;
@@ -272,6 +311,16 @@ export interface PlannerView {
    * `onDayRangeChange`): `step` and `today` then do nothing in the Day.
    */
   navLocked: boolean;
+  /**
+   * The Week: the days of the strip in sight, as it is scrolled; the Day: its days. `null` in a
+   * Week that is not laid out (a hidden tab) or too narrow for one whole day.
+   */
+  visible: PlannerVisibleDays | null;
+  /**
+   * The Week: the strip stands where `today()` puts it, within 1px (or at its end, when that is
+   * as far as it goes). The Day: it shows today alone; a range that holds today does not count.
+   */
+  atToday: boolean;
 }
 
 /**
@@ -279,7 +328,7 @@ export interface PlannerView {
  * pass a ref as `planner.handle`. Each does what the built-in control does.
  */
 export interface PlannerHandle {
-  /** The view now (as `onViewChange` last heard it). */
+  /** The view now: what `onViewChange` last heard, or hears within a frame. */
   getView(): PlannerView;
   /** The presets' switch: the URL's `?preset=`, or (`planner.preset` set) `onPresetChange` only. */
   setPreset(preset: PlannerPreset): void;
@@ -573,6 +622,13 @@ export interface PlannerHostOptions {
    */
   rowHeadScroll?: boolean | undefined;
   /**
+   * A mouse press on the empty grid, dragged, moves the strip (the Day: up and down; a Day range
+   * both ways). Never from a bar, a card or a control, whose press is their own; touch scrolls
+   * natively either way. `false`: a mouse moves it by the wheel and the scrollbars only, and with
+   * `rowHeadScroll` a mouse drag over the row heads does not move them. Default `true`.
+   */
+  pan?: boolean | undefined;
+  /**
    * A day head's content — the Week's days, the Day's day and a Day range's days. The head cell
    * stays the library's: its `role`, the roving `tabIndex`, `onDayOpen`'s button (the content
    * goes inside it), `data-day` / `data-today` / `data-weekend` / `data-off` / `data-focus`, its
@@ -595,6 +651,19 @@ export interface PlannerHostOptions {
    */
   renderEmptyCell?:
     | ((day: PlannerDay, row: PlannerRow, ctx: PlannerEmptyCellContext) => ReactNode)
+    | undefined;
+  /**
+   * Attributes on a day of one row (a day nobody of the team is there, hatched, and who is away
+   * in its `title`): see `PlannerCellProps`. In the Day it is the row's day cell. The Week has no
+   * element per day: a box is drawn for the days this answers for and only those, over the
+   * shading and under the bars; a press on it still pans, and a drop lands on its day. It is
+   * hidden from assistive technology unless it has a `title`: then it is a cell of the row, named by
+   * the row and the date. Called while drawing, for every loaded day of every row drawn (none of
+   * a folded group), and again when the function is another one: keep it cheap (a lookup in a map
+   * built beforehand), and the same function between renders where you can.
+   */
+  cellProps?:
+    | ((day: PlannerDay, row: PlannerRow, ctx: PlannerCellContext) => PlannerCellProps | undefined)
     | undefined;
   /**
    * A group head's content, beside the library's fold button (its chevron, its name "Fold …",
@@ -753,7 +822,11 @@ export interface PlannerHostOptions {
   cornerFold?: "always" | "on-hover" | undefined;
   /** Hears every change of preset asked for, controlled or not. */
   onPresetChange?: ((preset: PlannerPreset) => void) | undefined;
-  /** Hears what the planner shows whenever it changes (and once on mount): a host toolbar's label. */
+  /**
+   * Hears what the planner shows whenever it changes (and once on mount): a host toolbar's label.
+   * The Week's scroll changes `visible` and `atToday`: told at most once a frame, and only when one
+   * of them has another value.
+   */
   onViewChange?: ((view: PlannerView) => void) | undefined;
   /** The planner's controls for a host toolbar (`PlannerHandle`). */
   handle?: Ref<PlannerHandle | null> | undefined;

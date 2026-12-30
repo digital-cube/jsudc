@@ -124,8 +124,11 @@ import {
   PLANNER_DAY_RANGE_MAX,
   PLANNER_FOCUS_MAX_WEEKS,
   PLANNER_TO_PARAM,
+  type PlannerBoxProps,
   type PlannerCardContext,
   type PlannerCardDay,
+  type PlannerCellContext,
+  type PlannerCellProps,
   type PlannerCornerContext,
   type PlannerDayRange,
   type PlannerDockContext,
@@ -139,6 +142,8 @@ import {
   type PlannerPayloadDraggableArgs,
   type PlannerRow,
   type PlannerRowHeadResize,
+  type PlannerView,
+  type PlannerVisibleDays,
   plannerDayWindow,
   plannerFilledRows,
   plannerFocusDays,
@@ -1038,6 +1043,21 @@ export const cornerHost: PlannerHostOptions = {
   renderCorner: ({ narrow, preset }: PlannerCornerContext) =>
     narrow ? null : preset === "weeks" ? "Town" : "Day",
 };
+// R10: a day of one row; what `barProps` returns may be returned here too.
+export const cellHost: PlannerHostOptions = {
+  pan: false,
+  cellProps: (day, row, { preset, today, weekend, off }: PlannerCellContext) =>
+    today || weekend || off
+      ? { className: preset, title: `${row.label} ${day}`, "data-away": "yes" }
+      : undefined,
+};
+export const cellBox: PlannerCellProps = { className: "x" } satisfies PlannerBoxProps;
+// @ts-expect-error a cell's attributes, not its handlers
+export const cellHandler: PlannerCellProps = { onClick: () => {} };
+// R11: the days in sight, `null` while there are none.
+export const weekLabel = ({ visible, atToday }: PlannerView): string =>
+  visible ? `${visible.week}/${visible.year} ${visible.from}..${visible.to} ${atToday}` : "";
+export const visibleType: Equal<PlannerView["visible"], PlannerVisibleDays | null> = true;
 // @ts-expect-error a dock draws something
 export const emptyDock: PlannerDockOptions = {};
 

@@ -119,6 +119,7 @@ export class ScrollFrameController {
   private el: HTMLElement | null = null;
   private opts: ScrollFrameControllerOptions;
   private listeners = new Set<Listener>();
+  private layoutListeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
   /** `initialColumn` not yet reached (the content may not be wide enough yet). */
   private pending: number | null = null;
@@ -228,6 +229,15 @@ export class ScrollFrameController {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Be told, a frame later, that the container or its content has another size: more or fewer
+   * columns fit, with no scroll (`subscribe` is not told). Returns the unsubscribe.
+   */
+  subscribeLayout(listener: () => void): () => void {
+    this.layoutListeners.add(listener);
+    return () => this.layoutListeners.delete(listener);
+  }
+
   /** Put `column` at the left edge of the content (right after the sticky row heads). */
   scrollToColumn(column: number, options: { behavior?: ScrollBehavior } = {}) {
     const el = this.el;
@@ -298,6 +308,7 @@ export class ScrollFrameController {
           visibleFrame = raf(() => {
             visibleFrame = null;
             visible();
+            for (const l of this.layoutListeners) l();
           });
         }
         this.applyPending();

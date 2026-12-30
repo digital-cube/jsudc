@@ -17,11 +17,12 @@ import { tableSection, useI18n } from "../i18n/i18n.js";
 import { cn } from "../lib/utils.js";
 import { addDays, type CivilDay, dayKey, formatDay } from "../time/zoned.js";
 import { useUiKit } from "../ui-kit/context.js";
-import { boxClassName, boxStyle, hostDataOf } from "./boxProps.js";
+import { boxClassName, boxStyle, hostDataOf, PLANNER_CELL_DATA } from "./boxProps.js";
 import type {
   PlannerBarContext,
   PlannerCardContext,
   PlannerCardDay,
+  PlannerCellProps,
   PlannerHostOptions,
 } from "./host.js";
 import {
@@ -46,8 +47,9 @@ import type { PlannerDropCell, PlannerRowDrop } from "./usePlannerPort.js";
 /** The frame's column width and line height, as the frame's own variables. */
 const COL = "var(--udc-frame-col-width, 3.5rem)";
 const LINE = "var(--udc-frame-row-height, 2.5rem)";
-/** A Week row's space above its first line of bars and under its last (O7). */
-const ROW_PAD = "var(--udc-planner-row-padding, 0px)";
+/** A Week row's space above its first line of bars and under its last (O7), each its own (R13). */
+const ROW_PAD_TOP = "var(--udc-planner-row-padding-top, var(--udc-planner-row-padding, 0px))";
+const ROW_PAD_BOTTOM = "var(--udc-planner-row-padding-bottom, var(--udc-planner-row-padding, 0px))";
 /** A Week row's least height, its line at the top included (O7); unset: its lines'. */
 const ROW_MIN = "var(--udc-planner-row-min-height, 0px)";
 /** The free space on either side of a bar within its days (O7). */
@@ -74,6 +76,17 @@ export type PlannerDayHeadFn = (day: PlannerDayInfo, column: number) => ReactNod
  * preview counts as one).
  */
 export type PlannerEmptyCellFn = (day: PlannerDayInfo, row: PlannerRow) => ReactNode;
+
+/** A day of one row, as the host dresses it (`cellProps`, its context bound by the renderer). */
+export type PlannerCellFn = (day: PlannerDayInfo, row: PlannerRow) => PlannerCellProps | undefined;
+
+/** `cellProps` over the Week's days; the same object while nothing of it changes. */
+export interface PlannerWeekCells {
+  of: PlannerCellFn;
+  days: readonly PlannerDayInfo[];
+  /** The name of a day's cell ("Ana, Tuesday …"). */
+  name: (row: PlannerRow, column: number) => string;
+}
 
 /** An empty cell's text: visual only (the cell's name says its row and day). */
 function EmptyCell({ children }: { children: ReactNode }) {
@@ -325,6 +338,8 @@ export interface PlannerRowViewProps {
   cellLabel?: ((column: number) => string) | undefined;
   /** Is this column a day of the focus range (`focusRange`)? */
   focusAt?: ((column: number) => boolean) | undefined;
+  /** The host's attributes on the row's days (`cellProps`). */
+  cells?: PlannerWeekCells | undefined;
   /** The item whose menu is open (its id), and the menu's wish to open or close. */
   menuId?: string | null | undefined;
   onMenuChange?: ((item: PlannerItem, row: PlannerRow, open: boolean) => void) | undefined;
@@ -428,13 +443,89 @@ function DropCells({
   );
 }
 
+/** A day of the row the host answered for. */
+interface HostCell {
+  column: number;
+  info: PlannerDayInfo;
+  box: PlannerCellProps;
+}
+
+/**
+ * The days of a Week row the host dressed (`cellProps`): a box each, between the shading and the
+ * bars. The strip has no other element per day, so nothing is drawn for the rest. One with a
+ * title takes the pointer for its tooltip (a press on it goes up to the frame, which pans) and is
+ * a cell for assistive technology, except on the day the focus is on: the cursor's cell says it.
+ */
+function HostCells({
+  cells,
+  row,
+  week,
+  focused,
+}: {
+  cells: readonly HostCell[];
+  row: PlannerRow;
+  week: PlannerWeekCells;
+  /** The column of the cursor's own cell, if it is in the row. */
+  focused: number | null;
+}) {
+  return (
+    <div
+      className="udc-planner-cell-boxes"
+      style={{ gridTemplateColumns: `repeat(${week.days.length}, ${COL})` }}
+    >
+      {cells.map(({ column, info, box }) => {
+        const title = box.title || undefined;
+        const read = title !== undefined && column !== focused;
+        return (
+          <div
+            key={info.key}
+            {...hostDataOf(box, PLANNER_CELL_DATA, "cellProps")}
+            {...(read
+              ? {
+                  role: "gridcell",
+                  "aria-colindex": column + 2,
+                  "aria-label": week.name(row, column),
+                }
+              : { "aria-hidden": true })}
+            data-testid="planner-cell-box"
+            data-day={info.key}
+            data-today={info.today || undefined}
+            data-weekend={info.weekend || undefined}
+            data-off={info.off || undefined}
+            title={title}
+            className={boxClassName("udc-planner-cell-box", box)}
+            style={boxStyle(
+              {
+                gridColumn: `${column + 1} / span 1`,
+                gridRow: 1,
+                pointerEvents: title ? "auto" : "none",
+              },
+              box,
+            )}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 /** One row of the strip: its head, its bars packed on lines; its height follows the lines. */
 export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowViewProps) {
-  const { row, items, window: win, labelDays } = props;
+  const { row, items, window: win, labelDays, cells: week } = props;
   const packed = useMemo(() => packBars(items, win, labelDays), [items, win, labelDays]);
   const count = useMemo(() => items.filter((i) => !i.preview).length, [items]);
+  const hostCells = useMemo(
+    () =>
+      week?.days.flatMap((info, column): HostCell[] => {
+        const box = week.of(info, row);
+        return box ? [{ column, info, box }] : [];
+      }) ?? [],
+    [week, row],
+  );
   const head = rowHeadOf(row, count, props.renderRowHead);
   const cursor = props.cursor;
+  /** The day cell the focus is on, when no bar is there. */
+  const cell = cursor && cursor.bar === null && cursor.column >= 0 ? cursor.column : null;
   return (
     <ScrollFrameRow
       data-testid="planner-row"
@@ -447,30 +538,34 @@ export const PlannerRowView = memo(function PlannerRowView(props: PlannerRowView
       bodyProps={{
         style: {
           // A row with no bar has no line in its grid: the least height is its whole height.
-          minHeight: `max(calc(${packed.lines} * ${LINE} + 2 * ${ROW_PAD}), ${ROW_MIN})`,
+          minHeight: `max(calc(${packed.lines} * ${LINE} + ${ROW_PAD_TOP} + ${ROW_PAD_BOTTOM}), ${ROW_MIN})`,
           // The lines start under the row's top padding; a row under its least height is made
           // up by the space under its lines (not by taller lines), less the row's 1px line.
-          paddingTop: ROW_PAD,
-          paddingBottom: `max(${ROW_PAD}, calc(${ROW_MIN} - 1px - ${ROW_PAD} - ${packed.lines} * ${LINE}))`,
+          paddingTop: ROW_PAD_TOP,
+          paddingBottom: `max(${ROW_PAD_BOTTOM}, calc(${ROW_MIN} - 1px - ${ROW_PAD_TOP} - ${packed.lines} * ${LINE}))`,
         },
         className: "udc-planner-row-body",
       }}
     >
       {props.backdrop}
-      {cursor && cursor.bar === null && cursor.column >= 0 ? (
+      {week && hostCells.length > 0 ? (
+        <HostCells cells={hostCells} row={row} week={week} focused={cell} />
+      ) : null}
+      {cell !== null ? (
         // The day cell the focus is on, when no bar is there: one cell, not one per day.
         // biome-ignore lint/a11y/useSemanticElements: an ARIA grid's cell, not a table's
         <div
           role="gridcell"
-          aria-colindex={cursor.column + 2}
+          aria-colindex={cell + 2}
           tabIndex={0}
           data-testid="planner-cell"
-          data-day={dayKey(addDays(win.first, cursor.column))}
-          data-focus={props.focusAt?.(cursor.column) || undefined}
-          {...navAttrs(props.navLine, cursor.column)}
-          aria-label={props.cellLabel?.(cursor.column)}
+          data-day={dayKey(addDays(win.first, cell))}
+          data-focus={props.focusAt?.(cell) || undefined}
+          {...navAttrs(props.navLine, cell)}
+          aria-label={props.cellLabel?.(cell)}
+          title={hostCells.find((c) => c.column === cell)?.box.title || undefined}
           className="udc-planner-cell-cursor"
-          style={{ gridColumn: `${cursor.column + 1} / span 1`, gridRow: "1 / -1" }}
+          style={{ gridColumn: `${cell + 1} / span 1`, gridRow: "1 / -1" }}
         />
       ) : null}
       {packed.bars.map((bar) => (
@@ -991,7 +1086,17 @@ export interface PlannerDayRowViewProps {
   card: (item: DrawnCard, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
   empty?: PlannerEmptyCellFn | undefined;
+  /** The host's attributes on the day's cell (`cellProps`). */
+  cell?: PlannerCellFn | undefined;
 }
+
+/** The host's part of a day cell of the Day (`cellProps`): spread before the planner's own. */
+const hostCellProps = (box: PlannerCellProps | undefined, column: number, className: string) => ({
+  ...hostDataOf(box, PLANNER_CELL_DATA, "cellProps"),
+  title: box?.title || undefined,
+  className: boxClassName(className, box),
+  style: boxStyle({ gridColumn: `${column + 1} / span 1`, gridRow: "1", minWidth: 0 }, box),
+});
 
 /** A day cell of the Day a payload is over or was dropped on (R6). */
 const dropCellProps = (drop: PlannerRowDrop | undefined, column: number) => {
@@ -1014,6 +1119,7 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
       bodyProps={{ className: "udc-planner-row-body udc-planner-day-body" }}
     >
       <ScrollFrameCell
+        {...hostCellProps(props.day && props.cell?.(props.day, row), 0, "udc-planner-day-cards")}
         column={0}
         data-testid="planner-day-cell"
         data-day={props.day?.key}
@@ -1024,7 +1130,6 @@ export const PlannerDayRowView = memo(function PlannerDayRowView(props: PlannerD
         aria-label={props.cellLabel}
         tabIndex={cursor && cursor.column >= 0 && cursor.bar === null ? 0 : -1}
         {...navAttrs(navLine, 0)}
-        className="udc-planner-day-cards"
       >
         {cards.map((c, i) => props.card(c, i, cursor?.bar === c.id))}
         {cards.length === 0 && props.empty && props.day ? (
@@ -1113,6 +1218,8 @@ export interface PlannerDayRangeRowViewProps {
   card: (item: DrawnCard, column: number, index: number, tab: boolean) => ReactNode;
   /** An empty cell's content (`renderEmptyCell` / `empty_cell_label`). */
   empty?: PlannerEmptyCellFn | undefined;
+  /** The host's attributes on a day's cell (`cellProps`). */
+  cell?: PlannerCellFn | undefined;
 }
 
 /**
@@ -1134,6 +1241,11 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
       {columns.map((col, i) => (
         <ScrollFrameCell
           key={col.info.key}
+          {...hostCellProps(
+            props.cell?.(col.info, row),
+            i,
+            "udc-planner-day-cards udc-planner-day-column",
+          )}
           column={i}
           data-testid="planner-day-cell"
           data-planner-day={col.info.key}
@@ -1145,7 +1257,6 @@ export function PlannerDayRangeRowView(props: PlannerDayRangeRowViewProps) {
           aria-label={props.cellLabel(i)}
           tabIndex={cursor && cursor.column === i && cursor.bar === null ? 0 : -1}
           {...navAttrs(navLine, i)}
-          className="udc-planner-day-cards udc-planner-day-column"
         >
           {col.cards.map((c, j) =>
             props.card(c, i, j, cursor?.bar === c.id && cursor.column === i),

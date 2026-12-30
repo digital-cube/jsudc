@@ -1,9 +1,11 @@
-// A host's attributes on the box of a bar or a card (`barProps` / `cardProps`): merged onto the
-// planner's own, never in place of them.
+// A host's attributes on the box of a bar or a card (`barProps` / `cardProps`), and on a day of
+// one row (`cellProps`): merged onto the planner's own, never in place of them.
 import type { CSSProperties } from "react";
 import { cn } from "../lib/utils.js";
 import { isPlannerDevelopment } from "./devWarn.js";
-import type { PlannerBoxProps } from "./host.js";
+import type { PlannerBoxProps, PlannerCellProps } from "./host.js";
+
+type HostBox = PlannerBoxProps | PlannerCellProps;
 
 /**
  * The `data-*` attributes the planner sets on a bar's or a card's box, on some bars or cards
@@ -30,6 +32,20 @@ export const PLANNER_OWNED_DATA: ReadonlySet<string> = new Set([
   "data-nav-bar",
 ]);
 
+/** The same for a day of one row, in the Week and the Day alike (`hostDataOf`'s `own`). */
+export const PLANNER_CELL_DATA: Readonly<Record<string, true>> = {
+  "data-day": true,
+  "data-planner-day": true,
+  "data-today": true,
+  "data-weekend": true,
+  "data-off": true,
+  "data-focus": true,
+  "data-drop": true,
+  "data-column": true,
+  "data-span": true,
+  "data-line": true,
+};
+
 const warned = new Set<string>();
 
 /** Forget the warnings already given (tests). */
@@ -43,9 +59,9 @@ export function resetPlannerBoxWarnings(): void {
  * `where` and name in a development build.
  */
 export function hostDataOf(
-  host: PlannerBoxProps | undefined,
+  host: HostBox | undefined,
   own: Readonly<Record<string, unknown>>,
-  where: "barProps" | "cardProps",
+  where: "barProps" | "cardProps" | "cellProps",
 ): Record<string, string> {
   const out: Record<string, string> = {};
   if (!host) return out;
@@ -67,9 +83,9 @@ export function hostDataOf(
 }
 
 /** The box's class: the planner's, then the host's. */
-export const boxClassName = (own: string, host: PlannerBoxProps | undefined): string =>
+export const boxClassName = (own: string, host: HostBox | undefined): string =>
   cn(own, host?.className);
 
 /** The box's style: the host's under the planner's own (its layout wins). */
-export const boxStyle = (own: CSSProperties, host: PlannerBoxProps | undefined): CSSProperties =>
+export const boxStyle = (own: CSSProperties, host: HostBox | undefined): CSSProperties =>
   host?.style ? { ...host.style, ...own } : own;

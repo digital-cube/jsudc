@@ -80,7 +80,6 @@ import {
   type PlannerDropTarget,
   type PlannerHandle,
   type PlannerHostOptions,
-  type PlannerView,
   usePlannerHost,
 } from "./host.js";
 import {
@@ -154,6 +153,7 @@ import {
   navAttrs,
   PlannerBackdrop,
   PlannerCard,
+  type PlannerCellFn,
   type PlannerDayColumn,
   PlannerDayHead,
   type PlannerDayHeadFn,
@@ -167,6 +167,7 @@ import {
   type PlannerHeadDrop,
   type PlannerHeadSource,
   PlannerRowView,
+  type PlannerWeekCells,
 } from "./PlannerParts.js";
 import { PlannerRowHeadHandle } from "./PlannerRowHeadHandle.js";
 import { PlannerUnplacedColumn } from "./PlannerUnplaced.js";
@@ -181,6 +182,7 @@ import {
   usePlannerPort,
 } from "./usePlannerPort.js";
 import { type PlannerUrlDays, usePlannerUrl } from "./usePlannerUrl.js";
+import { usePlannerView } from "./usePlannerView.js";
 
 /** The most weeks loading more may grow the strip to. */
 const MAX_WEEKS = 156;
@@ -768,6 +770,8 @@ function Planner({
     member,
   });
   adoptRowHead.current = rowHead.adopt;
+  const rowHeadSet = link !== null || rowHead.on;
+  const rowHeadWidth = rowHeadSet ? SET_ROW_HEAD : ROW_HEAD;
   // biome-ignore lint/correctness/useExhaustiveDependencies: told after what it shares changed
   useEffect(() => {
     if (member) link?.settled();
@@ -1604,6 +1608,21 @@ function Planner({
             : emptyCellLabel
       : undefined;
 
+  // A day of one row, as the host dresses it: the Day's cells, the Week's boxes.
+  const cellProps = hostOpts?.cellProps;
+  const hostCell = useMemo<PlannerCellFn | undefined>(
+    () =>
+      cellProps &&
+      ((info, row) =>
+        cellProps(info.key, row, {
+          preset,
+          today: info.today,
+          weekend: info.weekend,
+          off: info.off,
+        })),
+    [cellProps, preset],
+  );
+
   // The unplaced column's lists.
   const datedUnplaced = useMemo<DrawnCard[]>(() => {
     if (!unplacedOn) return [];
@@ -1857,15 +1876,23 @@ function Planner({
     setCursor(res.cursor);
   };
 
-  const cellLabel = (row: PlannerRow) => (column: number) => {
-    const day = formatDay(addDays(win.first, Math.max(0, column)), intlLocale, {
-      dateStyle: "full",
-    });
-    return t("APP", "PLANNER_CELL", {
-      row: row.label,
-      day: dayInfos[column]?.focus ? t("APP", "PLANNER_DAY_FOCUS", { day }) : day,
-    });
-  };
+  const cellName = useCallback(
+    (row: PlannerRow, column: number) => {
+      const day = formatDay(addDays(win.first, Math.max(0, column)), intlLocale, {
+        dateStyle: "full",
+      });
+      return t("APP", "PLANNER_CELL", {
+        row: row.label,
+        day: dayInfos[column]?.focus ? t("APP", "PLANNER_DAY_FOCUS", { day }) : day,
+      });
+    },
+    [win, intlLocale, t, dayInfos],
+  );
+  const cellLabel = (row: PlannerRow) => (column: number) => cellName(row, column);
+  const weekCells = useMemo<PlannerWeekCells | undefined>(
+    () => (hostCell && !isDay ? { of: hostCell, days: dayInfos, name: cellName } : undefined),
+    [hostCell, isDay, dayInfos, cellName],
+  );
   const focusAt = useCallback((column: number) => dayInfos[column]?.focus === true, [dayInfos]);
 
   /** The item being dragged: moved here, or carried out for its payload alone. */
@@ -1986,20 +2013,21 @@ function Planner({
       ? formatPlannerDayRange(win.first, windowLast(win), intlLocale, dateFormat)
       : formatDay(shownDay, intlLocale, { dateStyle: "full" })
     : null;
-  const view: PlannerView = {
-    preset,
-    presets,
-    days: isDay ? rangeOf(win.first, win.days) : null,
-    label: dayLabel,
-    navLocked: isDay && dayNavLocked,
-  };
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const viewKey = `${preset}\u0000${presets.join(",")}\u0000${view.days ? `${view.days.from}/${view.days.to}` : ""}\u0000${dayLabel ?? ""}\u0000${view.navLocked}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: told on a change of what it shows
-  useEffect(() => {
-    if (joined) host.get()?.onViewChange?.(viewRef.current);
-  }, [viewKey, joined]);
+  const getView = usePlannerView({
+    shown: {
+      preset,
+      presets,
+      days: isDay ? rangeOf(win.first, win.days) : null,
+      label: dayLabel,
+      navLocked: isDay && dayNavLocked,
+    },
+    win,
+    todayOffsetDays: strip.today_offset_days,
+    rowHead: rowHeadWidth,
+    controller: () => frame.current?.controller ?? null,
+    ready: joined,
+    tell: (view) => host.get()?.onViewChange?.(view),
+  });
   const controls = {
     setPreset,
     today: () => (isDay ? goToday() : scrollToToday()),
@@ -2020,14 +2048,14 @@ function Planner({
   useImperativeHandle(
     planner?.handle,
     () => ({
-      getView: () => viewRef.current,
+      getView,
       setPreset: (p) => controlsRef.current.setPreset(p),
       today: () => controlsRef.current.today(),
       step: (dir) => controlsRef.current.step(dir),
       openMoveTo: (row) => controlsRef.current.openMoveTo(row),
       openDropTo: (payload, o) => controlsRef.current.openDropTo(payload, o),
     }),
-    [],
+    [getView],
   );
 
   /** The card the drag carries (a host source's `preview`). */
@@ -2187,8 +2215,6 @@ function Planner({
   const navRowKey = effCursor.line.startsWith("row:") ? effCursor.line.slice(4) : null;
   const renderGroupHead = hostOpts?.renderGroupHead;
   const dayInfo = dayInfos[0];
-  const rowHeadSet = link !== null || rowHead.on;
-  const rowHeadWidth = rowHeadSet ? SET_ROW_HEAD : ROW_HEAD;
 
   const scrollFrame = (
     <ScrollFrame
@@ -2226,6 +2252,7 @@ function Planner({
       corner={headOff ? undefined : corner}
       cornerFixed={headOff ? undefined : cornerFixed}
       rowHeadScroll={headScroll}
+      pan={hostOpts?.pan}
       head={
         headOff ? undefined : isRange ? (
           <PlannerDayRangeHead
@@ -2335,6 +2362,7 @@ function Planner({
                     drop={outside.rows.get(r.key)}
                     headSource={headSourceOf(r)}
                     empty={emptyCell}
+                    cell={hostCell}
                     card={(c, column, _i, tab) =>
                       renderCard(
                         c,
@@ -2366,6 +2394,7 @@ function Planner({
                     drop={outside.rows.get(r.key)}
                     headSource={headSourceOf(r)}
                     empty={emptyCell}
+                    cell={hostCell}
                     card={(c, i, tab) =>
                       renderCard(
                         c,
@@ -2407,6 +2436,7 @@ function Planner({
                   cursor={rowCursor}
                   cellLabel={rowCursor ? cellLabel(r) : undefined}
                   focusAt={focusKey ? focusAt : undefined}
+                  cells={weekCells}
                   menuId={menu}
                   onMenuChange={onMenuChange}
                   onMoveTo={moveTo}

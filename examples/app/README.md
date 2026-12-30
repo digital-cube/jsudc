@@ -152,6 +152,9 @@ has what to click):
   day there makes a work order (`dragPayload`, `rowDragPayload`, `onOutsideDrop`;
   `frontend/cypress/e2e/planner-outside.cy.ts`). On `/planner?rowheads=columns` the names are five columns with
   their titles in the corner (`renderCorner`), scrolled sideways on their own (`rowHeadScroll`).
+  `/planner/rows` is a design's row heights by the tokens alone, over a second planner in lower rows;
+  Team North's Fridays are hatched (`cellProps`), and the page's toolbar names the week in sight
+  (`onViewChange`; `frontend/cypress/e2e/planner-rows.cy.ts` measures it).
 
 On `@jsudc/react` 0.5.1 the list's toolbar also says how many messages are
 loaded: the messages have no total, and up to 0.5.0 that count stayed a

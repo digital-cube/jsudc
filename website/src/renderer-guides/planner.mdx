@@ -6,6 +6,7 @@ import unplacedOffTsx from "../../../../../snippets/planner/unplaced-off.tsx?raw
 import focusRangeTsx from "../../../../../snippets/planner/focus-range.tsx?raw";
 import rowCountLabelTs from "../../../../../snippets/planner/row-count-label.ts?raw";
 import boxPropsTsx from "../../../../../snippets/planner/box-props.tsx?raw";
+import cellPropsTsx from "../../../../../snippets/planner/cell-props.tsx?raw";
 import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw";
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
@@ -196,6 +197,8 @@ hold.
 | `renderCard(row, ctx)` | a card's content (the Day, the unplaced column); else `renderBar` |
 | `renderCardActions(row, ctx)` | a card's own buttons, under its content, outside its button (the Day, the unplaced column) |
 | `barProps(row, ctx)`, `cardProps(row, ctx)` | the host's `className`, `style` and `data-*` on the box of a bar, of a card (see [The box of a bar or a card](#the-box-of-a-bar-or-a-card)) |
+| `cellProps(day, row, ctx)` | the host's `className`, `style`, `data-*` and `title` on a day of one row (see [A day of one row](#a-day-of-one-row)) |
+| `pan` | `false`: a mouse press on the empty grid does not move the strip (default `true`: it does; never from a bar, and touch scrolls natively) |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 | `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
 | `moveToUnplaced` | `{ label }`: "Move to…" takes everybody off with no unplaced column drawn (see [below](#without-a-pointer-openmoveto-and-movetounplaced)) |
@@ -326,6 +329,36 @@ width was already the frame's `--udc-frame-row-head-width` (`12rem`).
   --udc-planner-bar-bg: var(--surface);
 }
 ```
+
+### A day of one row
+
+`planner.cellProps(day, row, ctx)` puts the host's attributes on one day of one row —
+`{ className?, style?, title?, "data-…"? }` (`PlannerCellProps`), or `undefined` for a day it has
+nothing to say about: the days nobody of a team is there, hatched, with who is away in the tooltip.
+`ctx` holds `preset`, `today`, `weekend` and `off` (`nonWorkingDay`).
+
+<Code code={cellPropsTsx} lang="tsx" title="Schedule.tsx" />
+
+```css
+.day-away {
+  background-image: repeating-linear-gradient(-45deg, #8886 0 1px, transparent 1px 6px);
+}
+```
+
+- They merge as `barProps` do: `className` is added, `style` goes under the planner's own, and a
+  `data-*` the planner sets on a cell (`data-day`, `data-today`, `data-weekend`, `data-off`,
+  `data-focus`, `data-drop`, …) is dropped, with a warning in a development build.
+- In the **Day** they go on the row's day cell, one day or a range.
+- The **Week** has no element per day. A box (`planner-cell-box`) is drawn for the days the
+  function answers for and only those, over the weekend's shade and under the bars. A press on it
+  still pans the strip, and a drop on it lands on that row and day.
+- A **`title`** is the day's tooltip where no bar is, and the description a screen reader gives
+  after the cell's name (the row and the full date): in the Week the box is then a `gridcell` of its
+  row, and the arrow keys read it on that day. Without a `title` the Week's box is hidden from
+  assistive technology, so say in a `title` what a hatching means.
+- It is called while drawing, for every loaded day of every row drawn (not for a folded group's
+  rows), and again whenever the function is another one. Look the answer up in a map built
+  beforehand, and keep the same function between renders.
 
 ### The Day's grounds
 
@@ -759,7 +792,16 @@ and label); the corner's fold-all and "Today" stay. A host draws its own with tw
   ([a payload](#a-drop-from-another-planner));
 - `planner.onViewChange(view)`, told on mount and whenever what the planner shows changes:
   `preset`, `presets`, the Day's `days` and `label` (`null` in the Week), and `navLocked` (the
-  host's `dayRange` with no `onDayRangeChange`: nothing can move the Day).
+  host's `dayRange` with no `onDayRangeChange`: nothing can move the Day), and, following the
+  Week's scroll:
+  - `visible`: `{ from, to, week, year }`, the first and the last day wholly in sight and the ISO
+    week that holds the first; in the Day, its days. `null` in a Week that is not laid out (a
+    hidden tab) or too narrow for a whole day;
+  - `atToday`: the strip stands where `today()` puts it, within 1px; in the Day, it shows today
+    alone (a range that holds today does not count).
+
+  While the strip scrolls it is told at most once a frame, and only when one of the values changes: a
+  scroll within a day tells nothing.
 
 The preset may also be controlled: `planner.preset` with `onPresetChange` — the URL's
 `?preset=` is then neither read nor written. The Day's days were controllable before
@@ -842,6 +884,7 @@ by default, and the planner is then drawn as before.
 | --- | --- | --- |
 | `--udc-planner-row-min-height` | a Week row's least height, its 1px line included | its lines' |
 | `--udc-planner-row-padding` | a Week row's space above its first line of bars and under its last | `0` |
+| `--udc-planner-row-padding-top`, `-bottom` | the same on one side alone | `--udc-planner-row-padding` |
 | `--udc-planner-row-head-align` | a row head's vertical alignment: `center` or `start` | `center` |
 | `--udc-planner-row-head-padding` | a row head's padding | `0 0.75rem` |
 | `--udc-planner-bar-inset` | the free space on either side of a Week bar within its days | `0.125rem` |
@@ -886,6 +929,26 @@ The head's "UNASSIGNED", its count and a sentence below are the host's `renderUn
 ```
 
 <Code code={designMeasuresTsx} lang="tsx" title="WorkOrdersPlanner.tsx" />
+
+Another design, row heights only: rows of at least 52px whose lines are 34px, with 6px under the last
+line and nothing over the first; the Day's rows as tall as their cards; the head a panel 12px above the
+rows; and a second planner in rows of 40px. The example app's `/planner/rows` is drawn with these, and
+measured.
+
+```css
+.work-orders {
+  --udc-planner-row-min-height: 52px;     /* one line: 52px; n lines: 1 + 34n + 6 */
+  --udc-planner-line-height: 34px;        /* a bar fills it less 3px above and below: 28px */
+  --udc-planner-row-padding-bottom: 6px;
+  --udc-planner-day-cell-padding: 0px;    /* a Day row: its cards (a line at least) and 1px */
+  --udc-frame-gap: 12px;                  /* under the head, and between groups */
+  --udc-frame-backdrop: var(--background); /* the page's ground: hides what scrolls under the head */
+}
+.appointments {
+  --udc-planner-row-min-height: 40px;
+  --udc-planner-line-height: 34px;
+}
+```
 
 ### The rest of the design: the unplaced head, the cards, the Day's cells, the group heads
 

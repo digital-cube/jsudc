@@ -134,6 +134,31 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `--udc-frame-row-head-set`, over the token.
 - `ScrollFrame` has `linked`, and its controller `setSync` (`ScrollFrameSync`), `moveTo`, `stop` and
   `remeasure` (TCKXCHNXQX): what `<UdcPlannerLink>` is built on.
+- **R10: a host's attributes on a day of one row — `planner.cellProps(day, row, ctx)`** (TCKY77Q2DW).
+  `{ className?, style?, title?, "data-…"? }` (`PlannerCellProps`), or `undefined`; `ctx`
+  (`PlannerCellContext`): `{ preset, today, weekend, off }`. Merged as `barProps`; a `data-*` the
+  planner sets on a cell is dropped, with a development warning. In the Day it is the row's day cell.
+  The Week has no element per day: a box (`planner-cell-box`) is drawn for the days it answers for
+  and only those, over the shade and under the bars; a press on it still pans and a drop lands on its
+  day. A `title` is the tooltip and the description of the day's cell for assistive technology;
+  without one the Week's box is hidden from it. Called for every loaded day of every row drawn: keep
+  it cheap, and the same function between renders. Example app `/planner/rows`. Web only.
+  Usage: `planner={{ cellProps: (day, row) => isAway(row.value, day) ? { className: "day-away", title: "On leave" } : undefined }}`.
+- **R11: the week in sight, and whether the strip stands on today — `PlannerView.visible` and
+  `atToday`** (TCKY77Q2DW), in `onViewChange` and `handle.getView()`. `visible`
+  (`PlannerVisibleDays`): `{ from, to, week, year }`, the first and last day wholly in sight and the
+  ISO week that holds the first; the Day's days in the Day; `null` in a Week not laid out or too
+  narrow for a whole day. `atToday`: the strip is where `today()` puts it, within 1px; the Day shows
+  today alone. While the Week scrolls the host is told at most once a frame, and only when one of the
+  two changes: with `onViewChange` set, a Week now calls it as it scrolls. A hand-written
+  `PlannerView` (a test's mock) needs the two fields. `ScrollFrameController.subscribeLayout`: told
+  when the frame or its content has another size. Web only.
+- **R12: `planner.pan`** (TCKY77Q2DW, default `true`, as before). Dragging the empty grid with a mouse
+  already moved the strip; `false` turns it off. A press on a bar is its drag and touch scrolls
+  natively, either way.
+- **R13: `--udc-planner-row-padding-top` and `--udc-planner-row-padding-bottom`** (TCKY77Q2DW): a Week
+  row's space over its first line of bars and under its last, each alone; unset,
+  `--udc-planner-row-padding`. The guide has the measured recipe for rows of 52px and 40px.
 
 ### Changed
 

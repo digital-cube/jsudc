@@ -1284,7 +1284,7 @@
   }
   /* R6: the day cell a payload is over, or was dropped on while `onOutsideDrop` is pending: a ring
      over the bars (the Week), round the cell (the Day). The colours: under "A design's measures". */
-  .udc-planner-drop-cells {
+  :is(.udc-planner-drop-cells, .udc-planner-cell-boxes) {
     position: absolute;
     inset: 0;
     display: grid;
@@ -1368,6 +1368,8 @@
    *   --udc-planner-row-min-height       a Week row's least height, its 1px line included [its
    *                                      lines']; the lines start at the top, more grow past it
    *   --udc-planner-row-padding          above a Week row's first line and under its last [0px]
+   *   --udc-planner-row-padding-top      above the first alone [--udc-planner-row-padding]
+   *   --udc-planner-row-padding-bottom   under the last alone [--udc-planner-row-padding]
    *   --udc-planner-row-head-align       a row head's alignment: center | start [center]
    *   --udc-planner-row-head-padding     a row head's padding [0 0.75rem]
    *   --udc-planner-row-head-drop-color  its ring while a drag that may drop there is over it

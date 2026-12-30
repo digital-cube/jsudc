@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 
 // The page's own toolbar over a planner whose built-in one is off: the controls through the
-// planner's handle, the preset and the Day's label from onViewChange.
+// planner's handle; from onViewChange the preset, the label (the week in sight, or the Day's) and
+// whether "Today" would change anything.
 export function WorkOrdersPlanner() {
   const plannerRef = useRef<PlannerHandle>(null);
   const [view, setView] = useState<PlannerView | null>(null);
@@ -23,7 +24,11 @@ export function WorkOrdersPlanner() {
             }))}
           />
         ) : null}
-        <Button size="sm" disabled={view?.navLocked} onClick={() => plannerRef.current?.today()}>
+        <Button
+          size="sm"
+          disabled={view?.navLocked || view?.atToday}
+          onClick={() => plannerRef.current?.today()}
+        >
           Today
         </Button>
         <Button size="icon-sm" aria-label="Back" onClick={() => plannerRef.current?.step(-1)}>
@@ -32,7 +37,7 @@ export function WorkOrdersPlanner() {
         <Button size="icon-sm" aria-label="On" onClick={() => plannerRef.current?.step(1)}>
           <ChevronRight />
         </Button>
-        <span>{view?.label ?? "Weeks"}</span>
+        <span>{view?.label ?? (view?.visible ? `Week ${view.visible.week}` : "")}</span>
       </div>
       <UdcDataView
         collection="work_orders"

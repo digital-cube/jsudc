@@ -2109,6 +2109,22 @@ planner_options:
   up — its drop preview shows at once — and the drag follows the finger; a
   swipe that starts on one scrolls the grid or the column, as before. While an
   item is held the page does not scroll, and a long press opens no menu.
+- **A day of one row** (R10). `planner.cellProps(day, row, ctx)` puts the
+  host's `{ className?, style?, title?, "data-…"? }` (`PlannerCellProps`) on one
+  day of one row; `undefined`: nothing. `ctx`: `preset`, `today`, `weekend`,
+  `off`. They merge as `barProps` do; a `data-*` the planner sets on a cell is
+  dropped with a development warning. In the Day they go on the day cell. The
+  Week has no element per day: a box (`planner-cell-box`) is drawn only for the
+  days it answers for, over the shade and under the bars; a press on it still
+  pans and a drop lands on its day. A `title` is the tooltip and the
+  description of the day's cell (its name stays the row and the date): the
+  Week's box is then a `gridcell`, and the arrow keys read it; without one the
+  box is `aria-hidden`. Called while drawing for every loaded day of every row
+  drawn: keep it cheap, and the same function between renders.
+- **Panning.** A mouse press on the empty grid, dragged past 4px, moves the
+  strip (`data-panning` on the frame); a press on a bar or a card is its drag,
+  and touch scrolls natively. `planner.pan: false` (R12) turns the mouse's off,
+  over the row heads of `rowHeadScroll` too.
 - **A toolbar of the host's** (0.21.0). `planner.toolbar: false` draws no
   built-in toolbar (the presets' switch, the Day's "Today", ‹ › and label); the
   corner's fold-all and "Today" stay. The host draws its own with
@@ -2116,8 +2132,14 @@ planner_options:
   — the Week scrolls to today, the Day goes to today —, `step(±1)` — the Day by
   its length, the Week a week —, `getView()`) and `onViewChange(view)`, told on
   mount and whenever what it shows changes: `{ preset, presets, days, label,
-  navLocked }` (`days` / `label` the Day's, `null` in the Week; `navLocked`: the
-  host's `dayRange` with no `onDayRangeChange`). The preset may be controlled
+  navLocked, visible, atToday }` (`days` / `label` the Day's, `null` in the
+  Week; `navLocked`: the host's `dayRange` with no `onDayRangeChange`).
+  `visible` (R11): `{ from, to, week, year }`, the first and last day wholly in
+  sight and the ISO week that holds the first — the Week's as it scrolls, the
+  Day's days; `null` in a Week not laid out or too narrow for one day.
+  `atToday`: the strip stands where `today()` puts it, within 1px (the Day:
+  today alone). A scroll tells them at most once a frame, and only when one of
+  them changes. The preset may be controlled
   too: `planner.preset` (one of the view's `presets`) with `onPresetChange` —
   the URL's `?preset=` is then neither read nor written. What 0.20.0 already
   allowed stays: the Day's days are controllable (`dayRange` /
@@ -2176,7 +2198,8 @@ planner_options:
   is drawn as before. A Week row: `--udc-planner-row-min-height` (its least
   height, its 1px line included; unset: its lines') and
   `--udc-planner-row-padding` (above its first line of bars and under its
-  last; 0) — the lines stay `--udc-planner-line-height` each and start at the
+  last; 0; one side alone: `--udc-planner-row-padding-top` / `-bottom`) — the
+  lines stay `--udc-planner-line-height` each and start at the
   top, so one line of 28px bars sits at the top of a 72px row, and a row of
   more lines grows past the minimum. A row head:
   `--udc-planner-row-head-align` (`center`; `start` puts the name block at
@@ -2260,6 +2283,9 @@ planner_options:
     renderCardActions: (row, ctx) => <Button onClick={() => assign(row)}>Assign</Button>, // outside the card's button
     barProps: (row, ctx) => ({ "data-priority": row.priority }), // on the bar's own box
     cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
+    cellProps: (day, plannerRow, { preset, today, weekend, off }) =>
+      isAway(plannerRow.value, day) ? { className: "day-away", title: "On leave" } : undefined, // R10
+    pan: true, // R12: a mouse press on the empty grid moves the strip; default true
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
     moveToUnplaced: { label: "Unassigned" }, // R2: "Move to…" takes everybody off with no column drawn
@@ -2269,7 +2295,7 @@ planner_options:
     unplacedSections: false, // one list; else the view's unplaced.sections
     toolbar: false, // the host draws its own, with handle / onViewChange (below)
     handle: plannerRef, // useRef<PlannerHandle>(null); R3: .openMoveTo(row) for a row of your own list; R6: .openDropTo(payload)
-    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
+    onViewChange: setPlannerView, // { preset, presets, days, label, navLocked, visible, atToday }
     preset, onPresetChange, // optional: the preset controlled (no ?preset=)
     // 0.21.0 (M10 2/2):
     renderDayHead: (day, { preset, today, weekend, off, count, focused }) => <MyDay day={day} />,
@@ -2311,7 +2337,7 @@ const [view, setPlannerView] = useState<PlannerView | null>(null);
   <Button disabled={view?.navLocked} onClick={() => plannerRef.current?.today()}>Today</Button>
   <Button aria-label="Back" onClick={() => plannerRef.current?.step(-1)}><ChevronLeft /></Button>
   <Button aria-label="On" onClick={() => plannerRef.current?.step(1)}><ChevronRight /></Button>
-  <span>{view?.label ?? "Weeks"}</span>
+  <span>{view?.label ?? (view?.visible ? `Week ${view.visible.week}` : "")}</span>
 </div>
 ```
 
@@ -2368,7 +2394,8 @@ a day column of a Day range at least), and from 0.21.0 `--udc-planner-padding`
 `--udc-planner-week-shade` (the Week's; `--udc-planner-shade`),
 `--udc-planner-group-head-bg` (transparent) and `--udc-planner-empty-cell-fg`
 (`--muted-foreground`), and from O7 + O8 `--udc-planner-row-min-height`,
-`--udc-planner-row-padding` (0), `--udc-planner-row-head-align` (`center`),
+`--udc-planner-row-padding` (0) and its sides `--udc-planner-row-padding-top` /
+`-bottom`, `--udc-planner-row-head-align` (`center`),
 `--udc-planner-row-head-padding` (`0 0.75rem`), `--udc-planner-bar-inset`
 (0.125rem), `--udc-planner-unplaced-head-height` (2.5rem),
 `--udc-planner-unplaced-head-border` (`1px solid var(--border)`),
@@ -2590,7 +2617,8 @@ keys scroll it (J8c adds a cell focus). Test ids: `scroll-frame`,
 
 **The handle** (`ref`): `scrollToColumn(column, { behavior })`, `position()`
 (`{ left, top, column }`: the first column at the left edge), `element`,
-`controller` (`subscribe(listener)`, at most once a frame, and
+`controller` (`subscribe(listener)`, at most once a frame, `subscribeLayout(listener)`
+when the frame or its content has another size, and
 `columnWidthPx()`), `edgeAutoScroll()`. `onPositionChange` is the same
 subscription as a prop.
 

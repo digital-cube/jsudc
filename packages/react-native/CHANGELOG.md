@@ -18,6 +18,8 @@ All notable changes to `@jsudc/react-native` are recorded here. The format follo
 - **R7** (TCKXCHNXQX): and `<UdcPlannerLink>` with `planner.head`.
 - **R8** (TCKMMM5YRU): and the planner's `rowHeadWidth` and `rowHeadResize`.
 - **R9** (TCKUY9FREC): and its `renderCorner` and `rowHeadScroll`.
+- **R10–R13** (TCKY77Q2DW): and its `cellProps`, `pan`, the view's `visible` and `atToday`, and the
+  row tokens.
 
 ## [0.25.0] - 2026-12-22
 
