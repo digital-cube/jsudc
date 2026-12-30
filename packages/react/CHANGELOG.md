@@ -23,12 +23,42 @@ All notable changes to `@jsudc/react` are recorded here. The format follows
   `-line`, `-grip`, `-active`, `-bg`; i18n key `PLANNER_DOCK_RESIZE`. README "Planner"; example app
   `/planner/dock`, Cypress `planner-dock.cy.ts`. Web only.
   Usage: `planner={{ dock: { render: ({ folded }) => <Unplanned strip={folded} /> } }}`.
+- **R2: "Move to…" takes everybody off with the unplaced column off —
+  `planner.moveToUnplaced: { label }`** (TCKKFEXYXE). With no built-in column drawn
+  (`unplaced: false`, or a view without one) the dialog's row select offers that label; choosing it
+  is a drop on `usePlannerDropTarget`: `canDrop` asked with `{ rowValue: null, unplaced: true }`,
+  `beforeChange` with `toRow: null`, `via: "move-to"`, the days kept. With the column on, its own
+  entry stays and the option is ignored.
+- **R3: a card the drag carries — `usePlannerDraggable({ …, preview: () => ReactNode })`**
+  (TCKKFEXYXE). The planner draws it in a box beside the pointer, over the whole page, from the
+  start of the drag (a finger's: after the still press) until the drop or its cancel. Tokens, on
+  `:root`: `--udc-planner-drag-card-max-width` (none), `-shadow`, `-radius`; test id
+  `planner-drag-card`. Without `preview` nothing follows the pointer, as before. The source's
+  `props` carry `data-drag-source` while it is dragged, for a CSS rule that fades it.
+- **R3: `PlannerHandle.openMoveTo(row)`** (TCKKFEXYXE): "Move to…" for a row of the collection the
+  grid does not draw (the host's own list). It starts from the row's value or from none, asks
+  `canDrag` / `canDrop` / `beforeChange` as any "Move to…", and gives the focus back to the element
+  that had it. A hand-written `PlannerHandle` (a test's mock) needs the new method.
+- **R4: `usePlannerDropTarget({ collection, disabled })`** (TCKKFEXYXE): `disabled`, no target — no
+  attribute, `over` `false`. The two hooks, there since 0.16.0, are now tested with
+  `unplaced: false`, and have a section of their own in the docs ("Drag from and to your own
+  elements"). Example app `/planner/dock`, Cypress `planner-host-drag.cy.ts`.
 
 ### Changed
 
 - The rules a planner's `data-narrow`, `data-bar-edge` and `data-card-menu` switch on stop at its
   own grid and unplaced column (`> :where(.udc-planner-layout)`, the same specificity), so a
   planner inside another's dock keeps its own look. A planner without a dock draws as before.
+- "Move to…" confirmed onto the unplaced entry leaves the focus in the grid, on the day the item
+  was on (it was dropped on `<body>`).
+- "Move to…" for an item with no row value, where neither a no-value row nor an unplaced entry is
+  offered, starts on no row and cannot be confirmed until one is chosen.
+- A drag scrolls the strip only while the pointer is over the grid. Over a panel under it (a dock,
+  a host's list) but near the grid's left or right edge, or beside it near its top or bottom, the
+  strip scrolled too, so a row carried up from a dock landed on another day
+  (`createEdgeAutoScroll`, when `update` is given both coordinates).
+- A press on a drag source selects no text and starts no native drag of a link in it, which
+  cancelled the planner's.
 
 ## [0.25.0] - 2026-12-22
 

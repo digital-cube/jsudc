@@ -1,15 +1,17 @@
-import type { FilterNode } from "@jsudc/core";
+import type { Row } from "@jsudc/core";
 import { createMemoryUrlStateAdapter, UdcDataView } from "@jsudc/react";
 import type {
   PlannerDockContext,
   PlannerDockOptions,
   PlannerGroupSpec,
+  PlannerHandle,
   PlannerHostOptions,
 } from "@jsudc/react/planner";
 import { Button, Segmented } from "@jsudc/react/ui";
 import { TECHNICIANS, WORK_ORDER_TEAMS } from "@jsudc/shared/work-orders";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { DOCK_CHROME, UnassignedTable } from "./UnassignedTable";
 
 /*
  * `/planner/dock` (R1, TCKKJ75MTF): a panel of the page's under the planner's grid
@@ -17,7 +19,9 @@ import { useSearchParams } from "react-router";
  * has yet as a table of the same collection, or over a second planner. The grid's unplaced
  * column is off (`unplaced: false`): the dock is where the unplanned work is. The handle between
  * the two resizes the dock; dragged under 88px it folds to the strip of tabs, whose click opens
- * it again.
+ * it again. The table's rows are dragged onto a technician's day and bars back onto the table
+ * (`UnassignedTable`, R2-R4); without a pointer, a bar's "Move to…" offers "Unassigned"
+ * (`moveToUnplaced`) and a row's button opens it for that row (`handle.openMoveTo`).
  *
  * The planner keeps the dock's size and fold itself; `?dock=controlled` has the page keep them
  * (`size` / `onSizeChange`, `folded` / `onFoldedChange`), shown above the planner.
@@ -31,21 +35,6 @@ import { useSearchParams } from "react-router";
 
 type Tab = "unassigned" | "planner";
 
-/** Nobody of the roster: an order's empty array too (`is_null` is an order without the field). */
-const UNASSIGNED: FilterNode = {
-  field: "technicians",
-  op: "not_in",
-  value: TECHNICIANS.map((t) => t.name),
-};
-/** The dock is short: the views in it are their rows alone. */
-const DOCK_CHROME = {
-  header: false,
-  frame: false,
-  tabs: false,
-  docTab: false,
-  pagingToggle: false,
-  toolbar: false,
-} as const;
 const ROWS = TECHNICIANS.map((t) => ({ value: t.name, label: t.name }));
 const GROUPS: PlannerGroupSpec[] = WORK_ORDER_TEAMS.map((team) => ({
   key: team.key,
@@ -63,8 +52,8 @@ export function DockPlanner() {
   const [tab, setTab] = useState<Tab>("unassigned");
   const [size, setSize] = useState(0.4);
   const [folded, setFolded] = useState(false);
-  // One of each per mounted page: the table's opens on the view's table tab.
-  const [tableState] = useState(() => createMemoryUrlStateAdapter({ tab: "table" }));
+  const handle = useRef<PlannerHandle>(null);
+  const openMoveTo = useCallback((row: Row) => handle.current?.openMoveTo(row), []);
   const [plannerState] = useState(() => createMemoryUrlStateAdapter());
 
   const render = useCallback(
@@ -85,12 +74,9 @@ export function DockPlanner() {
           </Button>
         </div>
         {ctx.folded ? null : tab === "unassigned" ? (
-          <UdcDataView
-            collection="work_orders"
-            filter={UNASSIGNED}
-            urlState={tableState}
-            chrome={DOCK_CHROME}
+          <UnassignedTable
             height={ctx.narrow || flow ? "content" : "fill"}
+            openMoveTo={openMoveTo}
           />
         ) : (
           <UdcDataView
@@ -103,7 +89,7 @@ export function DockPlanner() {
         )}
       </>
     ),
-    [tab, flow, tableState, plannerState],
+    [tab, flow, openMoveTo, plannerState],
   );
 
   const planner = useMemo<PlannerHostOptions>(() => {
@@ -114,7 +100,15 @@ export function DockPlanner() {
       minSize: 88,
       ...(controlled ? { size, onSizeChange: setSize, folded, onFoldedChange: setFolded } : {}),
     };
-    return { rows: ROWS, groups: GROUPS, unplaced: false, barEdge: "inside", dock };
+    return {
+      rows: ROWS,
+      groups: GROUPS,
+      unplaced: false,
+      moveToUnplaced: { label: "Unassigned" },
+      barEdge: "inside",
+      handle,
+      dock,
+    };
   }, [render, controlled, size, folded]);
 
   return (

@@ -6,9 +6,11 @@
 // its writes stay the planner's. The built-in column uses these very hooks.
 import type { Row } from "@jsudc/core";
 import {
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useId,
+  useRef,
   useSyncExternalStore,
 } from "react";
 
@@ -40,8 +42,15 @@ export interface PlannerDragPointer {
   pointerType?: string | undefined;
 }
 
-/** A planner's way in: start its drag of `row` from an element outside its grid. */
-export type PlannerDragStarter = (pointer: PlannerDragPointer, row: Row) => void;
+/**
+ * A planner's way in: start its drag of `row` from an element outside its grid, with the card
+ * the drag carries (`preview`), when the source draws one.
+ */
+export type PlannerDragStarter = (
+  pointer: PlannerDragPointer,
+  row: Row,
+  preview?: (() => ReactNode) | undefined,
+) => void;
 
 const starters = new Map<string, PlannerDragStarter[]>();
 let snapshot: PlannerDragSnapshot | null = null;
@@ -104,16 +113,33 @@ export interface PlannerDraggableArgs {
   row: Row;
   /** Not draggable now (the planner's `canDrag` is asked as well). */
   disabled?: boolean | undefined;
+  /**
+   * The card the drag carries (R3): drawn in a box that follows the pointer over the whole page
+   * (`data-testid="planner-drag-card"`, on `<body>`, over everything, the pointer passing through
+   * it), from the start of the drag — after the threshold; for a finger, after the still press —
+   * until the drop or its cancel. The planner draws it, so what it returns reads the planner's
+   * React context, not the source's; it may hold a component that calls `usePlannerDrag()`.
+   * Without it, or when it returns nothing, no box: only the grid's own drop preview shows. The
+   * box's look: `--udc-planner-drag-card-max-width`, `-shadow`, `-radius`.
+   */
+  preview?: (() => ReactNode) | undefined;
 }
 
 /**
  * A host's own element as a SOURCE of the planner's drag: spread `props` on it. A press and a
  * move start the planner's drag of `row`, which lands on a row and a day of the grid (or on a
  * drop target) as a card of the built-in unplaced column does. `dragging`: this row is being
- * dragged now. Nothing happens while no planner of `collection` is mounted.
+ * dragged now; the element then carries `data-drag-source` too (the fade is the host's to draw).
+ * `preview`: the card that follows the pointer. The hook needs no planner above it: `collection`
+ * names it, and the element may be anywhere on the page. Nothing happens while no planner of
+ * `collection` is mounted.
  */
-export function usePlannerDraggable({ collection, row, disabled }: PlannerDraggableArgs) {
+export function usePlannerDraggable({ collection, row, disabled, preview }: PlannerDraggableArgs) {
   const drag = usePlannerDrag();
+  const dragging = drag?.collection === collection && drag.id === row.__meta.id;
+  // The latest one is drawn, and it outlives the source (a row a virtual list unmounts).
+  const latestPreview = useRef(preview);
+  latestPreview.current = preview;
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
       if (disabled || e.button !== 0) return;
@@ -129,6 +155,7 @@ export function usePlannerDraggable({ collection, row, disabled }: PlannerDragga
           pointerType: e.pointerType,
         },
         row,
+        latestPreview.current ? () => latestPreview.current?.() : undefined,
       );
     },
     [collection, row, disabled],
@@ -137,15 +164,18 @@ export function usePlannerDraggable({ collection, row, disabled }: PlannerDragga
     props: {
       onPointerDown,
       "data-planner-source": "",
+      "data-drag-source": dragging ? "" : undefined,
       style: { touchAction: "none" as const },
     },
-    dragging: drag?.collection === collection && drag.id === row.__meta.id,
+    dragging,
   };
 }
 
 export interface PlannerDropTargetArgs {
   /** The collection of the planner whose drag it takes. */
   collection: string;
+  /** No target now: `props` holds no attribute and `over` stays `false`. */
+  disabled?: boolean | undefined;
 }
 
 /**
@@ -153,15 +183,19 @@ export interface PlannerDropTargetArgs {
  * dropped on it takes every row value off (the row field emptied; `canDrop` is asked with
  * `{rowValue: null, unplaced: true}`, `beforeChange` with `toRow: null`), as on the built-in
  * unplaced column. `dragging`: a drag of the planner is on; `over`: it is over this element;
- * `allowed`: a drop here would be written; `refused`: `canDrop` refuses it.
+ * `allowed`: a drop here would be written; `refused`: `canDrop` refuses it. It works with the
+ * built-in column off (`planner.unplaced: false`) and anywhere on the page.
  */
-export function usePlannerDropTarget({ collection }: PlannerDropTargetArgs) {
+export function usePlannerDropTarget({ collection, disabled }: PlannerDropTargetArgs) {
   const id = useId();
   const drag = usePlannerDrag();
   const mine = drag?.collection === collection ? drag : null;
-  const over = mine?.over?.type === "unplaced" && mine.over.id === id;
+  const over = !disabled && mine?.over?.type === "unplaced" && mine.over.id === id;
+  const props: Record<string, string> = disabled
+    ? {}
+    : { [PLANNER_DROP_ATTR]: id, [PLANNER_DROP_COLLECTION_ATTR]: collection };
   return {
-    props: { [PLANNER_DROP_ATTR]: id, [PLANNER_DROP_COLLECTION_ATTR]: collection },
+    props,
     dragging: mine !== null,
     over,
     allowed: over && mine?.allowed === true,

@@ -10,6 +10,7 @@ import hostToolbarTsx from "../../../../../snippets/planner/host-toolbar.tsx?raw
 import hostHeadsTsx from "../../../../../snippets/planner/host-heads.tsx?raw";
 import designMeasuresTsx from "../../../../../snippets/planner/design-measures.tsx?raw";
 import dockTsx from "../../../../../snippets/planner/dock.tsx?raw";
+import hostDragTsx from "../../../../../snippets/planner/host-drag.tsx?raw";
 
 ## The Week planner
 
@@ -119,9 +120,11 @@ grid's no-value row) and, with `undated`, those with no day at all, read with th
 It folds to a strip with its count (kept per collection). It is both a **source** and a
 **target** of the drag: a card dropped on a person's day assigns and plans it; a bar dropped on
 the column takes everybody off (the row field emptied, the days kept), asking `canDrop` with
-`{ rowValue: null, unplaced: true }` and `beforeChange` with `toRow: null`. A host whose own list
-is not a collection view joins the same drag with `usePlannerDraggable` (a source) and
-`usePlannerDropTarget` (a target), from `@jsudc/react/planner`.
+`{ rowValue: null, unplaced: true }` and `beforeChange` with `toRow: null`.
+
+**A list of your own instead of the column** — a table in a dock, a sidebar — is a drag source
+and a drop target too: see
+[Drag from and to your own elements](#drag-from-and-to-your-own-elements).
 
 **Its side.** `side: end` (the default) draws it after the grid; `side: start` before the row
 heads, as the layout's first child — the right in a right-to-left document, where the end is the
@@ -140,7 +143,7 @@ hides, it does not filter. An item is never counted twice.
 A technician who reads only their own row has no business with other people's unassigned work.
 `planner.unplaced: false` takes the column away **for that render**: it is not drawn in any
 state (no folded strip, no toggle), its undated query is not sent, it is no drop target and
-"Move to…" does not offer it.
+"Move to…" does not offer it (unless you give it an entry, `moveToUnplaced`).
 
 The window's items with no row value are then **drawn nowhere**, and not counted. That is the
 difference from the view's `unplaced.enabled: false`, which is for every reader: there, those
@@ -158,6 +161,10 @@ cannot be confirmed), then `beforeChange` with `via: "move-to"`. The grid is an 
 **one tab stop**: the arrows move between day cells and bars, Home / End to the first / last
 day, PageUp / PageDown a week (in the Day, a day — or the range's length), and the strip scrolls
 to keep the focus in view. Enter activates a bar.
+
+A row of your own list, which the grid does not draw, has the same dialog through
+`handle.openMoveTo(row)`; with the unplaced column off, `moveToUnplaced` puts "Unassigned" among
+its rows. Both are in [Drag from and to your own elements](#without-a-pointer-openmoveto-and-movetounplaced).
 
 ## The host's planner
 
@@ -183,6 +190,7 @@ hold.
 | `barProps(row, ctx)`, `cardProps(row, ctx)` | the host's `className`, `style` and `data-*` on the box of a bar, of a card (see [The box of a bar or a card](#the-box-of-a-bar-or-a-card)) |
 | `unplacedFolded`, `onUnplacedFoldedChange` | the unplaced column folded, controlled |
 | `unplaced` | `false`: no unplaced column for this render, and the no-value items drawn nowhere |
+| `moveToUnplaced` | `{ label }`: "Move to…" takes everybody off with no unplaced column drawn (see [below](#without-a-pointer-openmoveto-and-movetounplaced)) |
 | `dock` | a panel of the host's under the grid, with a handle between the two (see [A panel under the grid](#a-panel-under-the-grid)) |
 
 
@@ -388,6 +396,67 @@ keyboard hears nothing from the dock.
 The handle's name is the i18n key `PLANNER_DOCK_RESIZE`. The example app's `/planner/dock` draws
 it, with a table and a second planner on the page's own tabs.
 
+### Drag from and to your own elements
+
+Any element of the page can be a **drag source** or a **drop target** of the planner's drag: a
+row of your own table, a card in a sidebar, a "remove" zone. Two hooks from
+`@jsudc/react/planner`, whose `props` you spread on the element:
+
+| Hook | The element is | It returns |
+| --- | --- | --- |
+| `usePlannerDraggable({ collection, row, disabled?, preview? })` | a **source**: dragged onto a person's day, `row` is assigned and planned | `props`, `dragging` |
+| `usePlannerDropTarget({ collection, disabled? })` | a **target**: a bar or a card dropped on it is taken off everybody, its days kept | `props`, `dragging`, `over`, `allowed`, `refused` |
+| `usePlannerDrag()` | (any component) the drag in progress | `{ collection, id, over, moved, allowed }` or `null` |
+
+`collection` names the planner, so the element may be **anywhere on the page**: the hooks need not
+stand under the planner's `UdcDataView`, only under the same page as a mounted planner of that
+collection (with none, nothing happens). They work with the built-in column on or off
+(`unplaced: false`), for items with a day and with none, and go through the same `canDrag`,
+`canDrop` and `beforeChange` as the column's cards: a drop on a target asks `canDrop` with
+`{ rowValue: null, unplaced: true }` and `beforeChange` with `toRow: null`. `row` is a row of that
+collection as `list` returned it.
+
+<Code code={hostDragTsx} lang="tsx" title="PlanningPage.tsx" />
+
+**The carried card.** Inside the grid the planner draws its drop preview; outside it nothing says
+what is being dragged, unless the source gives a `preview`. The planner then draws what it returns
+in a box beside the pointer, over the whole page, from the start of the drag (after a few px; for
+a finger, after the still press) until the drop, Escape or a cancelled pointer. The pointer passes
+through it. The box stands on `<body>` and reads the planner's React context, not the source's;
+set its tokens on `:root`:
+
+| Variable | What it sets | Fallback |
+| --- | --- | --- |
+| `--udc-planner-drag-card-max-width` | the box's max width | none |
+| `--udc-planner-drag-card-shadow` | its `box-shadow` | a large soft shadow |
+| `--udc-planner-drag-card-radius` | its corners, which cut the content | `calc(var(--radius) * 0.75)` |
+
+**The source's fade is yours**: by `dragging` (`opacity: .45`, as above), or by a CSS rule on the
+`data-drag-source` the element carries while it is dragged — which can fade the whole row:
+
+```css
+tr:has([data-drag-source]) { opacity: .45; }
+```
+
+**Where to put a source's `props`.** On a block inside a table cell rather than on the `<tr>`:
+they hold `touch-action: none`, which a table row ignores. A swipe that starts on the source does
+not scroll, so leave some of the row outside it on a phone. A press on it selects no text.
+
+**A disabled target** (`disabled: true`) is none at all: its `props` are empty and `over` stays
+`false`.
+
+#### Without a pointer: openMoveTo and moveToUnplaced
+
+- `handle.openMoveTo(row)` opens "Move to…" for a row the grid does not draw — your list's
+  "Move to…" button. It starts from the row's own person, or from nobody; one that `canDrag`
+  refuses opens nothing. On closing, the focus goes back to the element that had it.
+- `moveToUnplaced: { label: "Unassigned" }` offers that label among the dialog's rows when no
+  unplaced column is drawn: choosing it is what a drop on your target is. With the built-in column
+  on, the column has its own entry and the option is ignored.
+
+Both ask `canDrop` and `beforeChange` with `via: "move-to"`. The example app's `/planner/dock`
+has all of it: a table of the unassigned orders under the grid, dragged from and to.
+
 ### Narrow screens
 
 Under **768px of the planner's own width** the planner switches to its narrow layout. The width
@@ -417,7 +486,8 @@ and label); the corner's fold-all and "Today" stay. A host draws its own with tw
 
 - `planner.handle`, a ref to a `PlannerHandle`: `setPreset(preset)`, `today()` (the Week scrolls
   to today, the Day goes back to one day, today), `step(1)` / `step(-1)` (the Day by its length,
-  the Week by a week) and `getView()`;
+  the Week by a week), `getView()` and `openMoveTo(row)` ("Move to…" for a row of
+  [your own list](#without-a-pointer-openmoveto-and-movetounplaced));
 - `planner.onViewChange(view)`, told on mount and whenever what the planner shows changes:
   `preset`, `presets`, the Day's `days` and `label` (`null` in the Week), and `navLocked` (the
   host's `dayRange` with no `onDayRangeChange`: nothing can move the Day).

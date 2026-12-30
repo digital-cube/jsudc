@@ -567,6 +567,29 @@ describe("the scroll frame: edge auto-scroll (9)", () => {
     auto?.stop();
   });
 
+  it("scrolls only under a pointer inside the box: not from a list under or beside it", () => {
+    render(<Frame teams={["A", "B", "C"]} initialColumn={20} />);
+    const el = frame();
+    const f = frames();
+    const auto = createEdgeAutoScroll(el, { insetLeft: ROW_HEAD, vertical: true, ...f });
+    const before = el.scrollLeft;
+    // Under the frame (a panel of the host's), left by the row heads, then by its right edge.
+    for (const x of [ROW_HEAD - 20, VIEW_W - 5]) {
+      auto.update(x, VIEW_H + 60);
+      expect(auto.active).toBe(false);
+    }
+    // Beside it (the unplaced column), as low as its bottom edge.
+    auto.update(VIEW_W + 60, VIEW_H - 5);
+    expect(auto.active).toBe(false);
+    expect(el.scrollLeft).toBe(before);
+    // Into the frame at the same edge: it scrolls; out under it: it stops.
+    auto.update(VIEW_W - 5, 200);
+    expect(auto.active).toBe(true);
+    auto.update(VIEW_W - 5, VIEW_H + 60);
+    act(() => f.run(2));
+    expect(auto.active).toBe(false);
+  });
+
   it("does nothing at an end it cannot pass", () => {
     render(<Frame teams={["A"]} />);
     const f = frames();

@@ -43,7 +43,9 @@ columns:
   # Q5: 330 of a phone's 390 px together, so the two are pinned only while the table's pane is at
   # least 640 px wide; under that they are still the first two columns and scroll with the rest.
   - {field: scheduled_for, pin: left, pin_above: 640, width: 130}
-  - {field: customer_name, pin: left, pin_above: 640, editable: true, width: 200}
+  # R3: `planner_source` is a cell of the /planner/dock page's table (the order dragged onto a
+  # technician's day); everywhere else no cell has that name, and it is drawn as plain text.
+  - {field: customer_name, pin: left, pin_above: 640, editable: true, width: 200, render: planner_source}
   - {field: scheduled_to, width: 130}
   - {field: title, editable: true, width: 260}
   - {field: technicians, width: 260}

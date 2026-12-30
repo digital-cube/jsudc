@@ -1733,6 +1733,33 @@
     padding: var(--udc-planner-padding, 0.5rem);
   }
   /*
+   * R3: the card a drag carries (`usePlannerDraggable`'s `preview`), the host's content in a box
+   * beside the pointer, over the whole page. It stands on <body>: set these on `:root` (`.dark`).
+   *   --udc-planner-drag-card-max-width  its max width [none]
+   *   --udc-planner-drag-card-shadow     its box-shadow, or none
+   *                                      [0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a]
+   *   --udc-planner-drag-card-radius     its corners, which cut the content [calc(var(--radius) * 0.75)]
+   */
+  .udc-planner-drag-card {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483647;
+    width: max-content;
+    max-width: var(--udc-planner-drag-card-max-width, none);
+    overflow: hidden;
+    border-radius: var(--udc-planner-drag-card-radius, calc(var(--radius) * 0.75));
+    background: var(--surface-raised);
+    color: var(--foreground);
+    box-shadow: var(
+      --udc-planner-drag-card-shadow,
+      0 10px 15px -3px #0000001a,
+      0 4px 6px -4px #0000001a
+    );
+    pointer-events: none;
+    user-select: none;
+  }
+  /*
    * R1: the dock (`planner.dock`), the host's panel under the grid, and the handle between them:
    *   --udc-planner-dock-handle-size   the handle's height, all of it to grab [0.75rem]
    *   --udc-planner-dock-line          the line across it, a colour [--border]

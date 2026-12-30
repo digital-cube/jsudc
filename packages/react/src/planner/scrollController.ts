@@ -423,7 +423,8 @@ const value = (v: number | (() => number) | undefined) =>
 
 /**
  * Scroll `el` while a drag's pointer is near its left or right edge (and, with `vertical`, its
- * top or bottom): faster the closer it is, stopped when it leaves the zone or `stop()` is called.
+ * top or bottom): faster the closer it is, stopped when it leaves the zone or the box, or `stop()`
+ * is called.
  * What a bar's drag in the planner uses; any pointer drives it.
  */
 export function createEdgeAutoScroll(
@@ -448,11 +449,16 @@ export function createEdgeAutoScroll(
     const r = el.getBoundingClientRect();
     const left = r.left + el.clientLeft + value(options.insetLeft);
     const right = r.left + el.clientLeft + el.clientWidth - value(options.insetRight);
-    let vx = x >= r.left && x <= r.right ? speed(x, left, right) : 0;
+    // Outside the box on either axis nothing scrolls: a drag that starts in a list under it, or
+    // passes beside it, is not at its edge.
+    const inside =
+      x >= r.left && x <= r.right && (y === undefined || (y >= r.top && y <= r.bottom));
+    if (!inside) return [0, 0];
+    let vx = speed(x, left, right);
     if (vx < 0 && el.scrollLeft <= 0) vx = 0;
     if (vx > 0 && el.scrollLeft >= el.scrollWidth - el.clientWidth) vx = 0;
     let vy = 0;
-    if (options.vertical && y !== undefined && y >= r.top && y <= r.bottom) {
+    if (options.vertical && y !== undefined) {
       vy = speed(y, r.top + el.clientTop, r.top + el.clientTop + el.clientHeight);
       if (vy < 0 && el.scrollTop <= 0) vy = 0;
       if (vy > 0 && el.scrollTop >= el.scrollHeight - el.clientHeight) vy = 0;

@@ -129,8 +129,11 @@ import {
   type PlannerDayRange,
   type PlannerDockContext,
   type PlannerDockOptions,
+  type PlannerDraggableArgs,
+  type PlannerDropTargetArgs,
   type PlannerHostOptions as PlannerEntryHostOptions,
   type PlannerFocusDays,
+  type PlannerHandle,
   type PlannerPanel,
   type PlannerRow,
   plannerDayWindow,
@@ -976,6 +979,20 @@ export const plannerDock: PlannerDockOptions = {
   onFoldedChange: (folded: boolean) => void folded,
 };
 export const dockHost: PlannerHostOptions = { dock: plannerDock };
+// R2-R4: a host's elements in the drag, "Move to…" from the host and onto nobody.
+declare const someHostRow: Row;
+export const hostSource: PlannerDraggableArgs = {
+  collection: "work_orders",
+  row: someHostRow,
+  disabled: false,
+  preview: () => "Carried",
+};
+export const hostTarget: PlannerDropTargetArgs = { collection: "work_orders", disabled: true };
+export const openMoveTo = (handle: PlannerHandle) => handle.openMoveTo(someHostRow);
+export const moveToNobody: PlannerHostOptions = {
+  unplaced: false,
+  moveToUnplaced: { label: "Unassigned" },
+};
 // @ts-expect-error a dock draws something
 export const emptyDock: PlannerDockOptions = {};
 

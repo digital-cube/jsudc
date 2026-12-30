@@ -29,6 +29,7 @@ import {
   type CSSProperties,
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -129,6 +130,7 @@ import {
 } from "./model.js";
 import { usePlannerNarrow } from "./narrow.js";
 import { PlannerDock } from "./PlannerDock.js";
+import { PlannerDragCard, type PlannerDragPoint } from "./PlannerDragCard.js";
 import { PlannerMoveToDialog, type PlannerMoveToRequest } from "./PlannerMoveTo.js";
 import {
   type BarLook,
@@ -213,6 +215,8 @@ interface DragSource {
   origin: "grid" | "list";
   /** A card of a Day range: the column (0-based) it was taken from. */
   column?: number | undefined;
+  /** The card the drag carries, a host source's (`usePlannerDraggable`'s `preview`). */
+  preview?: (() => ReactNode) | undefined;
 }
 
 /** A drag in progress: what is dragged, and where it would land now. */
@@ -778,6 +782,9 @@ function Planner({
   // --- the drag ------------------------------------------------------------------------------
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
+  /** Where the pointer is, and what moves the carried card there (while there is one). */
+  const dragPoint = useRef<PlannerDragPoint>({ x: 0, y: 0 });
+  const moveDragCard = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
   const rowsByKey = useMemo(
     () => new Map([...gridRows.map((r) => [r.key, r] as const), [NO_ROW, noRow] as const]),
@@ -943,6 +950,7 @@ function Planner({
     };
     const start = () => {
       started = true;
+      dragPoint.current = last;
       doc.getSelection?.()?.removeAllRanges();
       el.setAttribute("data-dragging", "");
     };
@@ -959,6 +967,8 @@ function Planner({
         start();
       }
       ev.preventDefault();
+      dragPoint.current = last;
+      moveDragCard.current?.();
       auto?.update(ev.clientX, ev.clientY);
       update();
     };
@@ -973,6 +983,8 @@ function Planner({
       doc.removeEventListener("pointerup", onUp);
       doc.removeEventListener("pointercancel", onCancel);
       doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("selectstart", onNative, true);
+      doc.removeEventListener("dragstart", onNative, true);
       el.removeEventListener("scroll", onScroll);
       auto?.stop();
       el.removeAttribute("data-dragging");
@@ -1018,6 +1030,9 @@ function Planner({
       ev.stopPropagation();
       finish(false);
     };
+    // A host's source may be text or a link: the press selects none of it, and the browser's own
+    // drag (which would cancel the pointer) does not start.
+    const onNative = (ev: Event) => ev.preventDefault();
     // The long press's menu (Android) and callout are not shown while a finger holds an item.
     const onContextMenu = (ev: Event) => ev.preventDefault();
     // The hold: the item is picked up where the finger rests (its drop preview shows at once);
@@ -1035,6 +1050,8 @@ function Planner({
     doc.addEventListener("pointerup", onUp);
     doc.addEventListener("pointercancel", onCancel);
     doc.addEventListener("keydown", onKey, true);
+    doc.addEventListener("selectstart", onNative, true);
+    doc.addEventListener("dragstart", onNative, true);
     el.addEventListener("scroll", onScroll, { passive: true });
   };
   const beginRef = useRef(beginDrag);
@@ -1081,10 +1098,16 @@ function Planner({
   // A host's own element starts this planner's drag (`usePlannerDraggable`).
   useEffect(
     () =>
-      registerPlannerDragStarter(collection, (pointer, row) => {
+      registerPlannerDragStarter(collection, (pointer, row, preview) => {
         if (pointer.button !== 0 || !canDrag(row)) return;
         const item = looseItemOf(row, opts, kinds, timeZone);
-        beginRef.current(pointer, { item, from: fromRowOf(row), kind: "move", origin: "list" });
+        beginRef.current(pointer, {
+          item,
+          from: fromRowOf(row),
+          kind: "move",
+          origin: "list",
+          preview,
+        });
       }),
     [collection, canDrag, opts, kinds, timeZone, fromRowOf],
   );
@@ -1105,12 +1128,19 @@ function Planner({
 
   // --- "Move to…" and an item's menu ---------------------------------------------------------
   const [moveReq, setMoveReq] = useState<PlannerMoveToRequest | null>(null);
-  /** Where the focus goes once the "Move to…" dialog has closed. */
-  const focusAfterMove = useRef<PlannerCursor | null>(null);
+  /**
+   * Where the focus goes once the "Move to…" dialog has closed: a place of the grid, or the
+   * element that had it (the host's, `handle.openMoveTo`).
+   */
+  const focusAfterMove = useRef<PlannerCursor | HTMLElement | null>(null);
   const applyFocusAfterMove = () => {
     const next = focusAfterMove.current;
     if (!next) return;
     focusAfterMove.current = null;
+    if (next instanceof HTMLElement) {
+      next.focus();
+      return;
+    }
     wantFocus.current = true;
     // Only that bar: until the write puts it in its row (`beforeChange` is awaited), the line's
     // other bars are not where the focus goes. Given up after a while (a refused write).
@@ -1127,6 +1157,27 @@ function Planner({
     [canDrag, titleOf],
   );
   const moveTo = readOnly ? undefined : openMoveTo;
+  /** `handle.openMoveTo`: a row of the host's own list, taken from the row it has, or from none. */
+  const openMoveToRow = (row: Row) => {
+    if (!canDrag(row)) return;
+    const active = rootRef.current?.ownerDocument.activeElement;
+    setMenu(null);
+    setMoveReq({
+      item: looseItemOf(row, opts, kinds, timeZone),
+      from: fromRowOf(row),
+      title: titleOf(row),
+      opener: active instanceof HTMLElement && active !== document.body ? active : null,
+    });
+  };
+  /**
+   * The dialog closes: the focus to `next` once it has let it go (its focus trap would pull it
+   * back in, then drop it on <body> as it unmounts). The kit's `onCloseAutoFocus` is the moment;
+   * a kit without it, a moment later.
+   */
+  const focusOnClose = (next: PlannerCursor | HTMLElement | null) => {
+    focusAfterMove.current = next;
+    if (next) window.setTimeout(() => applyFocusAfterMove(), 60);
+  };
   const onMenuChange = useCallback(
     (item: Pick<PlannerLooseItem, "id">, _row: PlannerRow | null, open: boolean) =>
       setMenu(open ? item.id : null),
@@ -1594,6 +1645,7 @@ function Planner({
       if (!f) return;
       f.scrollToColumn(Math.max(0, f.position().column + dir * 7), { behavior: "smooth" });
     },
+    openMoveTo: openMoveToRow,
   };
   const controlsRef = useRef(controls);
   controlsRef.current = controls;
@@ -1604,9 +1656,13 @@ function Planner({
       setPreset: (p) => controlsRef.current.setPreset(p),
       today: () => controlsRef.current.today(),
       step: (dir) => controlsRef.current.step(dir),
+      openMoveTo: (row) => controlsRef.current.openMoveTo(row),
     }),
     [],
   );
+
+  /** The card the drag carries (a host source's `preview`). */
+  const dragCard = drag?.preview?.();
 
   const frameStyle = {
     "--udc-frame-row-height": "var(--udc-planner-line-height, 2.25rem)",
@@ -2020,17 +2076,25 @@ function Planner({
         {dock ? (
           <PlannerDock collection={collection} dock={dock} narrow={narrow} layoutRef={layoutRef} />
         ) : null}
+        {dragCard !== null && dragCard !== undefined && dragCard !== false ? (
+          <PlannerDragCard at={dragPoint} move={moveDragCard}>
+            {dragCard}
+          </PlannerDragCard>
+        ) : null}
         <PlannerMoveToDialog
           request={moveReq}
           panels={movePanels}
-          unplacedLabel={unplacedOn ? unplacedLabel : null}
+          unplacedLabel={unplacedOn ? unplacedLabel : (hostOpts?.moveToUnplaced?.label ?? null)}
           hasEnd={!!opts.end_field}
           defaultDay={isDay ? shownDay : today}
           days={isRange ? dayInfos.map((d) => d.day) : undefined}
           canDrop={(target) =>
             moveReq ? host.get()?.canDrop?.(moveReq.item.row, target) !== false : false
           }
-          onCancel={() => setMoveReq(null)}
+          onCancel={() => {
+            focusOnClose(moveReq?.opener ?? null);
+            setMoveReq(null);
+          }}
           onConfirm={(choice) => {
             const req = moveReq;
             setMoveReq(null);
@@ -2051,22 +2115,27 @@ function Planner({
               kind: sameLength ? "move" : "resize",
               via: "move-to",
             });
-            // The focus follows the item to where it went — once the dialog has let it go (its
-            // focus trap would pull it back in, then drop it on <body> as it unmounts). The kit's
-            // `onCloseAutoFocus` is the moment; a kit without it, a moment later.
-            if (choice.to && first) {
-              const next: PlannerCursor = {
-                line: `row:${choice.to.key}`,
-                column: isRange
-                  ? Math.max(0, Math.min(win.days - 1, daysBetween(win.first, first)))
-                  : isDay
-                    ? 0
-                    : Math.max(0, daysBetween(win.first, first)),
-                bar: item.id,
-              };
-              focusAfterMove.current = next;
-              window.setTimeout(() => applyFocusAfterMove(), 60);
-            }
+            // The focus: back to the host's element that opened it; else after the item to where
+            // it went; taken off everybody, on the day of the grid the item was on.
+            const row = choice.to ?? from;
+            const day = choice.to ? first : item.first;
+            const column = day ? daysBetween(win.first, day) : -1;
+            const inGrid = choice.to !== null || (from.key !== NO_ROW && column < win.days);
+            focusOnClose(
+              req.opener
+                ? req.opener
+                : day && inGrid
+                  ? {
+                      line: `row:${row.key}`,
+                      column: isRange
+                        ? Math.max(0, Math.min(win.days - 1, column))
+                        : isDay
+                          ? 0
+                          : Math.max(0, column),
+                      bar: choice.to ? item.id : null,
+                    }
+                  : null,
+            );
           }}
           onCloseAutoFocus={(e) => {
             if (!focusAfterMove.current) return;

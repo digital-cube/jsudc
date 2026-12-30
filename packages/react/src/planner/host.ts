@@ -266,6 +266,14 @@ export interface PlannerHandle {
    * a week.
    */
   step(dir: 1 | -1): void;
+  /**
+   * Opens "Move to…" for a row of the collection the grid does not draw — a row of the host's own
+   * list, as `list` returned it (its id and version): what a drag of `usePlannerDraggable` does,
+   * from the keyboard. It starts from the row's own value, or from none. `canDrag(row)` `false`:
+   * nothing opens. The change is asked and written as any "Move to…" (`canDrop`, `beforeChange`
+   * with `via: "move-to"`). Closed, the focus is back on the element that had it.
+   */
+  openMoveTo(row: Row): void;
 }
 
 /** What the grid keeps at least above an open dock (px), without `dock.minGrid`. */
@@ -500,6 +508,15 @@ export interface PlannerHostOptions {
    * no `true`: a host cannot turn on a column the view does not configure.
    */
   unplaced?: false | undefined;
+  /**
+   * "Move to…" offers this label among its rows with no unplaced column drawn (`unplaced: false`,
+   * or a view without one): choosing it takes every row value off, as a drop on
+   * `usePlannerDropTarget` does — `canDrop` asked with `{ rowValue: null, unplaced: true }`,
+   * `beforeChange` with `toRow: null`, the days kept. So the keyboard can do what the pointer
+   * does with a host's own target. With the built-in column on, the column's own entry is there
+   * and this is ignored.
+   */
+  moveToUnplaced?: { label: string } | undefined;
   /** The unplaced column folded, controlled; else kept through `UdcStorage` per collection. */
   unplacedFolded?: boolean | undefined;
   /** Hears every fold and unfold of the unplaced column, controlled or not. */

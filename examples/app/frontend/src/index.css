@@ -270,3 +270,8 @@
     --udc-command-scrollbar-width: none;
   }
 }
+
+/* The card a drag out of /planner/dock's table carries (R3): it stands on <body>. */
+:root {
+  --udc-planner-drag-card-max-width: 272px;
+}

@@ -24,6 +24,8 @@ export interface PlannerMoveToRequest {
   /** The row it was opened from (the no-value row for a card of the unplaced column). */
   from: PlannerRow;
   title: string;
+  /** The host's element that had the focus (`handle.openMoveTo`): it has it back on closing. */
+  opener?: HTMLElement | null | undefined;
 }
 
 /** What "Move to…" chose: a row (`null`: the unplaced column) and the days. */
@@ -37,7 +39,10 @@ export interface PlannerMoveToDialogProps {
   request: PlannerMoveToRequest | null;
   /** The grid's rows, in their panels (a group's label heads its rows). */
   panels: readonly PlannerPanel[];
-  /** The unplaced column's label, when there is one. */
+  /**
+   * The entry that takes every row value off: the unplaced column's label when there is one, else
+   * the host's `moveToUnplaced`; `null`: not offered.
+   */
   unplacedLabel: string | null;
   /** The item has an end field (its last day can be chosen). */
   hasEnd: boolean;
@@ -91,12 +96,17 @@ function MoveToForm({
   const id = useId();
   const { item, from } = request;
   const rows = panels.flatMap((p) => p.rows);
-  const startRow = from.value === null && unplacedLabel !== null ? MOVE_TO_UNPLACED : from.key;
+  // An item with no row value starts on the grid's no-value row where that is drawn, else on the
+  // unplaced entry; with neither offered, on no row: the person chooses one before confirming.
+  const listed = rows.some((r) => r.key === from.key);
+  const startRow =
+    listed || from.value !== null ? from.key : unplacedLabel !== null ? MOVE_TO_UNPLACED : "";
   const [rowKey, setRowKey] = useState(startRow);
   const [first, setFirst] = useState<CivilDay>(item.first ?? defaultDay);
   const [last, setLast] = useState<CivilDay>(item.last ?? item.first ?? defaultDay);
   const toUnplaced = rowKey === MOVE_TO_UNPLACED;
   const to = toUnplaced ? null : (rows.find((r) => r.key === rowKey) ?? null);
+  const unchosen = !toUnplaced && to === null;
   // To the column, an item keeps its days (as a drop there does); an undated one has none.
   const days = toUnplaced
     ? { first: item.first, last: item.last }
@@ -112,7 +122,7 @@ function MoveToForm({
       day: days.first ? dayKey(days.first) : "",
       ...(toUnplaced ? { unplaced: true } : {}),
     });
-  const refused = moved && !allowed;
+  const refused = moved && !unchosen && !allowed;
   const pickFirst = (v: string | null) => {
     const d = parseDayKey(v);
     if (!d) return;
@@ -126,6 +136,7 @@ function MoveToForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (unchosen) return;
         if (!moved) onCancel();
         else if (allowed) onConfirm({ to, first: days.first, last: days.last });
       }}
@@ -140,6 +151,11 @@ function MoveToForm({
               value={rowKey}
               onChange={(e) => setRowKey(e.target.value)}
             >
+              {unchosen ? (
+                <option value={rowKey} disabled>
+                  {from.label}
+                </option>
+              ) : null}
               {unplacedLabel !== null ? (
                 <option value={MOVE_TO_UNPLACED}>{unplacedLabel}</option>
               ) : null}
@@ -233,7 +249,7 @@ function MoveToForm({
           type="submit"
           variant="primary"
           data-testid="planner-move-to-confirm"
-          disabled={refused}
+          disabled={refused || unchosen}
         >
           {t("APP", "PLANNER_MOVE_CONFIRM")}
         </Button>

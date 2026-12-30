@@ -1838,21 +1838,47 @@ planner_options:
   unlike the view's `unplaced.enabled: false`, where they are the grid's
   no-value row. Absent, the view's setting holds; there is no `true` (a host
   cannot turn on a column the view does not configure).
-- **A host's own list** that is not a collection view joins the same drag:
-  `usePlannerDraggable({ collection, row })` makes an element a source (spread
-  its `props`; a press and a move start the planner's drag of that row) and
-  `usePlannerDropTarget({ collection })` a target that takes every value off,
-  as the column (`over`, `allowed`, `refused`, `dragging` to draw it). Both go
+- **A host's own element as a drag source or a drop target** (0.16.0): a row of
+  the host's table, a card of a sidebar, joins the same drag, the built-in
+  column on or off, anywhere on the page (the hooks need no planner above them:
+  `collection` names it).
+  `usePlannerDraggable({ collection, row, disabled, preview })` makes an element
+  a source (spread its `props`; a press and a move start the planner's drag of
+  that row) and `usePlannerDropTarget({ collection, disabled })` a target that
+  takes every value off, as the column (`over`, `allowed`, `refused`, `dragging`
+  to draw it; `disabled`: no target at all, no attribute). Both go
   through `canDrag` / `canDrop` / `beforeChange`; nothing happens while no
   planner of that collection is mounted. `usePlannerDrag()` reads the drag in
-  progress.
+  progress. **The carried card** (R3): `preview: () => <Small row={row} />` is
+  drawn in a box beside the pointer, over the whole page, from the start of the
+  drag (a finger's: after the still press) until the drop or its cancel; without
+  it nothing follows the pointer outside the grid. The box stands on `<body>`:
+  set `--udc-planner-drag-card-max-width` (none), `-shadow` and `-radius` on
+  `:root`. **The source's fade is the host's**: `dragging` (`opacity: .45`), or a
+  rule on the `data-drag-source` the element carries meanwhile
+  (`tr:has([data-drag-source]) { opacity: .45 }`). Put the `props` on a block in
+  a cell, not on the `<tr>` (they hold `touch-action: none`, which a table row
+  ignores). Example app `/planner/dock`.
+
+  ```tsx
+  const { props, dragging } = usePlannerDraggable({
+    collection: "work_orders", row, preview: () => <SmallCard row={row} />,
+  });
+  <div {...props} style={{ ...props.style, opacity: dragging ? 0.45 : 1 }}>{row.title}</div>
+  ```
 - **Without a pointer** (0.16.0). **"Move to…"** — `M` on a focused bar or card,
   or the item's menu (its ⋯ button: on hover, on focus, always on touch;
   Shift+F10 opens it from the keyboard) — chooses a row (or the unplaced column)
   and the days (*From* / *Until*; a new *From* keeps the length). It goes the
   drop's way: `canDrag` decides whether it is offered, `canDrop` refuses a place
   (it cannot be confirmed), then `beforeChange` with `via: "move-to"` (a drag:
-  `via: "drag"`).
+  `via: "drag"`). For a row of the host's own list, which the grid does not
+  draw, `handle.openMoveTo(row)` (R3) opens it, and the focus goes back to the
+  element that had it; `canDrag` `false` opens nothing. With no unplaced column
+  drawn, `planner.moveToUnplaced: { label }` (R2) offers that label among the
+  rows: choosing it is a drop on `usePlannerDropTarget` (`toRow: null`, `canDrop`
+  asked with `unplaced: true`). With the column on, its own entry is there and
+  the option is ignored.
 - **The keyboard.** The grid has ONE tab stop (a roving focus): the arrows move
   between day cells and bars (a bar is passed over whole sideways; up and down
   go through a row's lines first), from a row's first day Left reaches its row
@@ -2064,12 +2090,13 @@ planner_options:
     cardProps: (row, ctx) => ({ "data-priority": row.priority }), // on the card's (its frame's)
     unplacedFolded, onUnplacedFoldedChange, // else kept through UdcStorage per collection
     unplaced: isTechnician ? false : undefined, // no column, the no-value items drawn nowhere
+    moveToUnplaced: { label: "Unassigned" }, // R2: "Move to…" takes everybody off with no column drawn
     // 0.21.0 (M10):
     narrowBelow: 768, // px of the planner's own width; false: never narrow
     renderUnplacedHead: ({ count, folded, label, narrow }) => <MyHead count={count} />,
     unplacedSections: false, // one list; else the view's unplaced.sections
     toolbar: false, // the host draws its own, with handle / onViewChange (below)
-    handle: plannerRef, // useRef<PlannerHandle>(null)
+    handle: plannerRef, // useRef<PlannerHandle>(null); R3: .openMoveTo(row) for a row of your own list
     onViewChange: setPlannerView, // { preset, presets, days, label, navLocked }
     preset, onPresetChange, // optional: the preset controlled (no ?preset=)
     // 0.21.0 (M10 2/2):
@@ -2136,6 +2163,7 @@ the `focusRange` under each row),
 and `-head-host` (with `renderUnplacedHead`), `planner-unplaced-fold` (the
 arrow at the head's end, `unplacedFoldButton: "end-on-hover"`; the column
 carries `data-fold-button="end"`, and `data-fold-overlay` under `"end-overlay"`),
+`planner-drag-card` (on `<body>`, a source's `preview`),
 `planner-dock-handle` (`data-dragging`) and `planner-dock` (`data-folded`,
 `data-mode`: `split`, `content` or `narrow`; with `dock`),
 `planner` carries `data-narrow`, `data-dock` (with `dock`), `data-bar-edge` (`barEdge: "inside"`) and
